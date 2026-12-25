@@ -55,6 +55,7 @@ struct SlopeSearchView: View {
                 }
             }
             .onChange(of: "\(filter.rawValue)|\(model.map?.id ?? "")|\(query)", initial: true) { found = model.map.map(results) ?? [] }
+            .onAppear { if let l = model.searchLifts { filter = l ? .lifts : .slopes; model.searchLifts = nil } }
             .sheet(isPresented: $adding) {
                 let start = model.canReport ? model.recorder.lastPoint?.coordinate : nil
                 MissingSheet(sp: model.speech, place: start == nil ? nil : model.speech.texts.missingStartsHere) { model.addMissing($0, start: start) }

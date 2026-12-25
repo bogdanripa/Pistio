@@ -564,6 +564,21 @@ final class ScreenTourUITests: XCTestCase {
             guard tap(id: "boardList") else { continue }
             shot("resort-page-live-status\(name)")
             pageDown(); shot("resort-page-live-status-below\(name)")
+            // Everything on the page leads somewhere: the hours to every lift's, a count to its part of the list, a line to its card on the map.
+            for _ in 0..<8 where !el("resortHours").isHittable { pageUp(x: 0.06) }
+            guard tap(id: "resortHours") else { continue }
+            shot("resort-page-every-lifts-hours\(name)")
+            _ = tap(id: "resortHours")
+            for _ in 0..<4 where !el("slopeCount").isHittable { pageUp(x: 0.06) }
+            guard tap(id: "slopeCount") else { continue }
+            sleep(1)
+            shot("resort-page-slopes-from-count\(name)")
+            let lines = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex
+            guard let line = lines.first(where: { $0.isHittable }) else { XCTFail("no slope to tap"); continue }
+            line.tap()
+            XCTAssertTrue(here(el("boardLine"), 15), "a tapped slope doesn't open its card")
+            XCTAssertFalse(el("resortClose").exists, "the page is still there")
+            shot("card-from-resort-page\(name)")
         }
     }
 

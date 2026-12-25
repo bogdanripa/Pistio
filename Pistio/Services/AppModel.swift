@@ -472,6 +472,29 @@ final class AppModel {
         frameArea = info.box
     }
 
+    /// Tapped on a resort page: that slope's or lift's card on the map, or the list of slopes or lifts.
+    struct WantedOnMap: Hashable {
+        enum What: Hashable { case way(String), list(lifts: Bool) }
+        let area: String, what: What, at = Date()
+    }
+    /// Waits for the page to go and the area's map to open; SkiView then shows it.
+    var wantedOnMap: WantedOnMap?
+    /// The list of slopes and lifts starts on its lifts, or its slopes; it takes this when it opens.
+    var searchLifts: Bool?
+
+    /// From [info]'s page to its map, straight to what was tapped there.
+    func show(_ what: WantedOnMap.What, in info: ResortInfo) {
+        if map?.id == info.id, !autoResort.away {
+            // Already on the map: the camera goes straight there, and being at the resort stays that (no visit from afar).
+            resortPage = nil
+            showExplore = false
+            selectedTab = .ski
+        } else {
+            visit(info)
+        }
+        wantedOnMap = WantedOnMap(area: info.id, what: what)
+    }
+
     /// A fix from the last 15 minutes (the map's).
     var hasFreshFix: Bool { recorder.lastPoint.map { Date().epoch - $0.time < 15 * 60 } ?? false }
 

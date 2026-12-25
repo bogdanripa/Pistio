@@ -703,6 +703,16 @@ class ScreenTourTest {
             shot("18-resort-page-live-status$name")
             rule.onNode(hasTestTag("board_list")).performScrollTo()
             tapTag("board_list"); shot("18-resort-page-live-status-list$name"); down(); shot("18-resort-page-live-status-below$name")
+            // Everything on the page leads somewhere: the hours to every lift's, a count to its part of the list, a line to its card on the map.
+            rule.onNode(hasTestTag("resort_hours")).performScrollTo()
+            tapTag("resort_hours"); shot("18-resort-page-every-lifts-hours$name"); tapTag("resort_hours")
+            rule.onNode(hasTestTag("slope_count")).performScrollTo()
+            tapTag("slope_count"); shot("18-resort-page-slopes-from-count$name")
+            rule.onAllNodes(hasTestTag("way_line"))[0].performScrollTo()
+            tapTag("way_line")
+            rule.waitFor(hasTestTag("board_line"), 15_000)
+            vm { check(it.resortPage.value == null) { "the page is still there" } }
+            shot("18-card-from-resort-page$name")
         }
     }
 

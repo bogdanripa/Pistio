@@ -2,6 +2,7 @@ package app.pistio.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -16,6 +17,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,7 +31,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -53,6 +58,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dehaze
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Map
@@ -83,6 +90,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +99,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,6 +132,7 @@ import app.pistio.core.conditions.WebcamAds
 import app.pistio.core.conditions.WebcamProblem
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortInfo
+import app.pistio.core.routing.HoursRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -516,6 +528,13 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var suggesting by remember { mutableStateOf(false) }
+    // "Every lift and slope", and every lift's hours, unfolded.
+    var listOpen by rememberSaveable(info.id) { mutableStateOf(false) }
+    var hoursOpen by rememberSaveable(info.id) { mutableStateOf(false) }
+    val headings = remember(info.id) { mutableMapOf<Boolean, Float>() }
+    val scope = rememberCoroutineScope()
+    // Clear of the status bar.
+    val below = with(LocalDensity.current) { 64.dp.toPx() }
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
     LaunchedEffect(info.id) { vm.container.boards.refresh(info.id, here = false, looking = true, keep = openInfo?.id == info.id) }
     val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
@@ -547,25 +566,43 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                     }
                 }
                 Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    val counts = AreaCounts.known(mapState?.first?.takeIf { openInfo?.id == info.id }, board, Time.now())
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val now = Time.now()
+                    val loaded = mapState?.first?.takeIf { openInfo?.id == info.id }
+                    val counts = AreaCounts.known(loaded, board, now)
+                    val listed = board?.saysSomething(now) == true
+                    // A tap on a count goes to them in the list below, or without one (the resort doesn't say what's open) to the map's own list.
+                    val toList: (Boolean) -> Unit = { lifts ->
+                        Usage.tap("resort_count", mapOf("area" to info.id, "of" to if (lifts) "lifts" else "slopes", "listed" to listed))
+                        if (!listed) vm.show(info, null, lifts) else {
+                            val unfolding = !listOpen
+                            listOpen = true
+                            scope.launch {
+                                if (unfolding) delay(350) // there's nothing to scroll to before
+                                headings[lifts]?.let { scroll.animateScrollTo((scroll.value + it - below).roundToInt()) }
+                            }
+                        }
+                    }
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
-                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f))
+                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f).testTag("slope_count"), down = listed) { toList(false) }
                             Stat(n.liftsOpen?.let { "$it/${n.lifts}" } ?: "${n.lifts}",
-                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f))
+                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f).testTag("lift_count"), down = listed) { toList(true) }
                         }
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
                     }
-                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now(), board).resortLine(sp).let {
-                        Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
-                        }
+                    val hours = app.pistio.core.routing.LiftHours.today(info.id, loaded, now, board)
+                    HoursTile(hours.resortLine(sp), hours.rows(now, sp), sp, hoursOpen, {
+                        Usage.tap("resort_hours", mapOf("area" to info.id, "open" to it))
+                        hoursOpen = it
+                    }) { way ->
+                        Usage.tap("resort_way", mapOf("area" to info.id, "way" to way, "from" to "hours"))
+                        vm.show(info, way)
                     }
-                    board?.takeIf { it.saysSomething(Time.now()) }?.let { BoardList(it, Time.now(), sp) }
+                    if (board != null && listed) BoardList(board, now, sp, listOpen, { listOpen = it }, { way, row ->
+                        Usage.tap("resort_way", mapOf("area" to info.id, "way" to way, "from" to "list", "status" to row.status?.key))
+                        vm.show(info, way)
+                    }, headings)
                     if (c != null) {
                         c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
                         PageSection(sp.texts.weatherNow) { WeatherTiles(c, sp) }
@@ -588,11 +625,35 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     if (suggesting) SuggestWebcamDialog(vm, info, sp) { suggesting = false }
 }
 
+/** A number on the resort page. With [onTap] it's a button; [down]: to something further down the page, else to another screen. */
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.background(Tile, RoundedCornerShape(14.dp)).padding(12.dp)) {
-        Text(value, fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
+private fun Stat(value: String, label: String, modifier: Modifier, down: Boolean = false, onTap: (() -> Unit)? = null) {
+    val haptics = LocalHapticFeedback.current
+    Row(modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Tile)
+        .then(if (onTap == null) Modifier else Modifier.clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTap() })
+        .padding(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(value, fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
+        }
+        if (onTap != null) Icon(if (down) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = Ink)
+    }
+}
+
+/** The ski area's hours; a tap unfolds every lift's. */
+@Composable
+private fun HoursTile(line: String, rows: List<HoursRow>, sp: Speech, open: Boolean, onOpen: (Boolean) -> Unit, onPick: (String) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tile)) {
+        Row(Modifier.fillMaxWidth()
+            .then(if (rows.isEmpty()) Modifier else Modifier.clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpen(!open) })
+            .heightIn(min = 48.dp).padding(12.dp).testTag("resort_hours"), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(line, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+            if (rows.isNotEmpty()) Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = Ink)
+        }
+        AnimatedVisibility(open && rows.isNotEmpty()) { HoursList(rows, sp, onPick) }
     }
 }
 

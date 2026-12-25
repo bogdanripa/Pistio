@@ -103,6 +103,7 @@ fun SkiScreen(vm: AppViewModel) {
     val leaderId = shareView.following?.takeIf { !it.ended }?.owner?.id
     val sp = vm.container.speech()
     var showSearch by remember { mutableStateOf(false) }
+    var searchStart by remember { mutableStateOf(SearchFilter.ALL) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
     /** The location button's pending fix: a tap on the Exploring card cancels it, so it can't pull the camera to me after. */
@@ -183,6 +184,28 @@ fun SkiScreen(vm: AppViewModel) {
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
     LaunchedEffect(selectedWayState?.id) { selectedWayState?.let { focus = BoundingBox.enclosing(it.geometry) } }
+    // Tapped on a resort page: its card or list, once that area's map is here.
+    val wanted by vm.wantedOnMap.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted, map?.id) {
+        val w = wanted ?: return@LaunchedEffect
+        if (map == null || map.id != w.area) return@LaunchedEffect
+        kotlinx.coroutines.delay(300) // the page has gone, and the camera is on the area
+        vm.wantedOnMap.value = null
+        val waited = Time.now() - w.at
+        val data = mapOf("area" to w.area, "wait_ms" to (waited * 1000).toInt())
+        // The map took minutes, or a route is being planned by now: a card out of nowhere would only be in the way.
+        if (waited >= 60 || plan != null) {
+            app.pistio.android.Diag.log("explore", "wanted_dropped", data + ("reason" to if (waited >= 60) "late" else "preview"))
+        } else if (w.way != null) {
+            val way = map.ways[w.way]
+            app.pistio.android.Diag.log("explore", "wanted_way", data + mapOf("way" to w.way, "found" to (way != null)), if (way == null) "warn" else "info")
+            if (way != null) { vm.selectedPoi.value = null; vm.selectedWay.value = way }
+        } else {
+            app.pistio.android.Diag.log("explore", "wanted_list", data + ("of" to if (w.lifts) "lifts" else "slopes"))
+            searchStart = if (w.lifts) SearchFilter.LIFTS else SearchFilter.SLOPES
+            showSearch = true
+        }
+    }
     val nearbyPanel by vm.navigator.nearbyPanel.collectAsStateWithLifecycle()
     LaunchedEffect(nearbyPanel) {
         val p = nearbyPanel ?: return@LaunchedEffect
@@ -327,7 +350,7 @@ fun SkiScreen(vm: AppViewModel) {
                 status = { SearchStatus(vm, sp) },
                 hint = if (map != null) remember(map.id, board, minute) { app.pistio.core.conditions.AreaCounts.of(map, board, Time.now()) }.label(sp) else null,
                 onClick = {
-                    if (map != null) showSearch = true
+                    if (map != null) { searchStart = SearchFilter.ALL; showSearch = true }
                     else {
                         app.pistio.android.Usage.tap("topbar_search_areas")
                         vm.exploreSearchFocus.value = true
@@ -417,7 +440,7 @@ fun SkiScreen(vm: AppViewModel) {
 
     if (showSearch && map != null) {
         ModalBottomSheet(onDismissRequest = { showSearch = false }) {
-            SlopeSearch(vm, onShow = { way ->
+            SlopeSearch(vm, searchStart, onShow = { way ->
                 showSearch = false
                 vm.selectedWay.value = way
                 focus = BoundingBox.enclosing(way.geometry)

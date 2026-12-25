@@ -1,9 +1,12 @@
 package app.pistio.android.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,32 +20,36 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.live.BoardCard
 import app.pistio.core.live.BoardRow
 import app.pistio.core.live.BoardStatus
 import app.pistio.core.live.LiveBoard
+import app.pistio.core.routing.HoursRow
 
 // What a resort says is open (LiveBoard), on a slope's or lift's card and on the resort page. Always with whose word it is.
 
@@ -72,13 +79,16 @@ fun BoardLine(card: BoardCard, modifier: Modifier = Modifier) {
     }
 }
 
-/** On the resort page: whose word the counts above are, and every lift and slope one tap away. */
+/**
+ * On the resort page: whose word the counts above are, and every lift and slope one tap away. [onPick]: a line tapped,
+ * with its piece on our map. [headings]: where "Lifts" and "Slopes" stand on the screen, for the counts to scroll to.
+ */
 @Composable
-fun BoardList(board: LiveBoard, now: Double, sp: Speech, startOpen: Boolean = false) {
-    var open by rememberSaveable(board.area) { mutableStateOf(startOpen) }
+fun BoardList(board: LiveBoard, now: Double, sp: Speech, open: Boolean, onOpen: (Boolean) -> Unit, onPick: (way: String, row: BoardRow) -> Unit,
+    headings: MutableMap<Boolean, Float> = mutableMapOf()) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BoardTile)) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 56.dp).padding(12.dp).testTag("board_list"),
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap("board_list", mapOf("area" to board.area, "open" to !open)); onOpen(!open) }
+            .heightIn(min = 56.dp).padding(12.dp).testTag("board_list"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(sp.texts.boardEveryLiftAndSlope, color = BoardInk, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp)
                 Text(board.source(now, sp), color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
@@ -86,44 +96,64 @@ fun BoardList(board: LiveBoard, now: Double, sp: Speech, startOpen: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = BoardInk)
         }
-        AnimatedVisibility(open) {
+        // From the top: the headings then stand where they stay while it unfolds.
+        AnimatedVisibility(open, enter = fadeIn() + expandVertically(expandFrom = Alignment.Top), exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) {
-                BoardRows(sp.texts.lifts, board.rows(lifts = true, now = now, sp = sp))
-                BoardRows(sp.texts.slopes, board.rows(lifts = false, now = now, sp = sp))
+                for (lifts in listOf(true, false)) BoardRows(if (lifts) sp.texts.lifts else sp.texts.slopes, board.rows(lifts, now, sp), sp, onPick) { headings[lifts] = it }
             }
         }
     }
 }
 
 @Composable
-private fun BoardRows(title: String, rows: List<BoardRow>) {
+private fun BoardRows(title: String, rows: List<BoardRow>, sp: Speech, onPick: (String, BoardRow) -> Unit, headingAt: (Float) -> Unit) {
     if (rows.isEmpty()) return
+    Text(title.uppercase(), Modifier.onGloballyPositioned { headingAt(it.positionInRoot().y) }.padding(top = 10.dp, bottom = 4.dp).semantics { heading() },
+        color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.2.sp)
+    for (r in rows) WayLine(r.name, r.words, r.status.dot, sp, r.way?.let { w -> { onPick(w, r) } })
+}
+
+/** Every lift's hours, under the resort's own on its page. A tap opens the lift on the map. */
+@Composable
+fun HoursList(rows: List<HoursRow>, sp: Speech, onPick: (way: String) -> Unit) {
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+        for (r in rows) WayLine(r.name, r.words, null, sp, r.way?.let { w -> { onPick(w) } })
+    }
+}
+
+/** A slope or lift by name and what's said about it. With [go], it's a button with a chevron; without (it isn't on our map), plain text. */
+@Composable
+private fun WayLine(name: String, words: String, dot: Color?, sp: Speech, go: (() -> Unit)?) {
     val large = LocalDensity.current.fontScale >= 1.5f
-    Text(title.uppercase(), Modifier.padding(top = 10.dp, bottom = 4.dp).semantics { heading() }, color = BoardMuted, fontFamily = PistioType.Body,
-        fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.2.sp)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (r in rows) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).background(r.status.dot, CircleShape))
+    val haptics = LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        .then(if (go == null) Modifier.semantics(mergeDescendants = true) {}
+            else Modifier.clickable(onClickLabel = sp.texts.showOnMap, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }.testTag("way_line"))
+        .heightIn(min = 48.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (dot != null) {
+            Box(Modifier.size(10.dp).background(dot, CircleShape))
             Spacer(Modifier.width(10.dp))
-            // At large text the word goes under the name: side by side, both would break inside words.
-            if (large) Column { RowName(r); RowWords(r, end = false) }
-            else {
-                RowName(r, Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                // Only the room it needs, so the name keeps the rest.
-                RowWords(r, Modifier.widthIn(max = 130.dp))
-            }
         }
+        // At large text the word goes under the name: side by side, both would break inside words.
+        if (large) Column(Modifier.weight(1f)) { RowName(name); RowWords(words, end = false) }
+        else {
+            RowName(name, Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            // Only the room it needs, so the name keeps the rest.
+            RowWords(words, Modifier.widthIn(max = 130.dp))
+        }
+        // Its room is kept on a line that opens nothing, so the words stay in one column.
+        if (go != null) Icon(Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = BoardMuted) else Spacer(Modifier.width(20.dp))
     }
 }
 
 @Composable
-private fun RowName(r: BoardRow, modifier: Modifier = Modifier) {
-    Text(r.name, modifier, color = BoardInk, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
+private fun RowName(name: String, modifier: Modifier = Modifier) {
+    Text(name, modifier, color = BoardInk, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
 }
 
 @Composable
-private fun RowWords(r: BoardRow, modifier: Modifier = Modifier, end: Boolean = true) {
-    Text(r.words, modifier, color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp,
+private fun RowWords(words: String, modifier: Modifier = Modifier, end: Boolean = true) {
+    Text(words, modifier, color = BoardMuted, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp,
         textAlign = if (end) TextAlign.End else TextAlign.Start)
 }
