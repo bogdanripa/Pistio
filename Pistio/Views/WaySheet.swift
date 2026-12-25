@@ -549,7 +549,8 @@ struct EndChoice: View {
                         if !model.fromAfar {
                             Text(o?.route.map { RouteAdvice.shared.about(seconds: $0.duration) }
                                  ?? (options.isEmpty ? "…" : SlopeCard.shared.fromTheLifts(sp: sp)))
-                                .font(.body(13, .semibold)).opacity(0.85).fitLines(2, scale: 0.8)
+                                .font(.body(13, .semibold)).opacity(0.85).fitLines(3, scale: 0.8)
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility1) // half a phone wide: bigger, "wyciągów" is cut
                         }
                     }
                     .padding(16)

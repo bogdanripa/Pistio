@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -225,8 +228,10 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         val route = p.route
         if (steps && route != null) {
             var focused by remember(route) { mutableStateOf<Int?>(null) }
-            // Half the screen has no room for a step under the heading at the largest sizes.
-            var tall by remember { mutableStateOf(sheets.fontScale > 1.3f) }
+            // Half the screen has no room for a step under the heading at the largest sizes. The phone's own size: the sheet
+            // follows it, while the Ski screen under it stops growing sooner.
+            val textSize = LocalConfiguration.current.fontScale
+            var tall by remember { mutableStateOf(textSize > 1.3f) }
             // Reading on keeps the map above the steps: only the handle, pulled up, makes the sheet taller. (Half open, Material's
             // own sheet grows with the first scroll, so it's always fully open here and the list has the height.)
             val room by animateDpAsState(LocalConfiguration.current.screenHeightDp.dp * (if (tall) 0.9f else 0.5f) - 48.dp, label = "steps")
@@ -406,12 +411,20 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
         p.liveNote(sp)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.testTag("preview_live_note")) }
         if (p.arrived) Text(sp.texts.previewYoureHere, style = MaterialTheme.typography.titleSmall, color = Brand.Teal)
     }
-    // Never scrolled away: it's what they compare with.
-    IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
+    // Never scrolled away: it's what they compare with. No way there with closures counted: the big button turns it back on.
+    if (p.problem != PreviewProblem.CLOSED_NOW) IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
     Spacer(Modifier.size(8.dp))
     // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
     // Another start is offered only where this one leads nowhere.
     val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY
+    // Side by side on a short phone, where one under the other leaves only a strip of map.
+    if (p.problem == null && !p.arrived && p.routes.size > 1 && LocalConfiguration.current.screenHeightDp < 700 && LocalDensity.current.fontScale < 1.15f) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Primary(sp.texts.previewShowSteps, "preview_show_steps", Modifier.weight(1f).fillMaxHeight(), route != null, onSteps)
+            Second(sp.texts.previewOtherWay, "preview_other_way", Modifier.weight(1f).fillMaxHeight()) { preview.choose((p.chosen + 1) % p.routes.size) }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (p.arrived) Primary(sp.texts.previewNavigateNow, "preview_navigate", onClick = vm::navigateFromPreview)
         when {
@@ -441,8 +454,8 @@ private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    Button({ Usage.previewTap(tag); onClick() }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), enabled = enabled,
+private fun Primary(label: String, tag: String, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true, onClick: () -> Unit) =
+    Button({ Usage.previewTap(tag); onClick() }, modifier.heightIn(min = 56.dp).testTag(tag), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy,
             disabledContainerColor = Color.White.copy(alpha = 0.16f), disabledContentColor = Color.White.copy(alpha = 0.6f))) {
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)

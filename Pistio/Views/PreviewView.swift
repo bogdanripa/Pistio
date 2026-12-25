@@ -325,8 +325,8 @@ private struct PreviewScreen: View {
                 close { preview.done() }
             }
             Words(scroll: scroll) { routeWords }.layoutPriority(-1) // the buttons first, then the words get all that's left
-            // Never scrolled away: it's what they compare with.
-            ignoreClosed
+            // Never scrolled away: it's what they compare with. No way there with closures counted: the big button turns it back on.
+            if p.problem != .closedNow { ignoreClosed }
             routeButtons
         }
     }

@@ -669,6 +669,7 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility4) // bigger, an iPhone SE splits "Tappenalmbah-n"
                     Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? texts.ride + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)

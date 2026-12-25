@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.Usage
 import app.pistio.android.data.texts
@@ -344,7 +345,13 @@ fun SkiScreen(vm: AppViewModel) {
                 },
             )
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
-            if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
+            if (map != null && !drawerFull) openInfo?.let { info ->
+                // Half under the drawer it's only a sliver: not drawn, its place kept.
+                var ends by remember { mutableFloatStateOf(0f) }
+                Box(Modifier.onGloballyPositioned { ends = it.positionInRoot().y + it.size.height }.graphicsLayer { alpha = if (ends > panelStarts + 8.dp.toPx()) 0f else 1f }) {
+                    ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true }
+                }
+            }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
             if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -374,7 +381,8 @@ fun SkiScreen(vm: AppViewModel) {
                         modifier = Modifier.align(Alignment.BottomStart).padding(end = 68.dp).fillMaxWidth()
                             .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
                 }
-                VoiceButton(vm, Modifier.align(Alignment.BottomEnd))
+                // A little smaller where 56 dp would reach over the chips.
+                VoiceButton(vm, Modifier.align(Alignment.BottomEnd), small = panelStarts - topEnds < with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() })
             }
             // Its top is also the top of whatever is under it: this column is there even when it's empty (then its bounds
             // are all zero, so its position is what counts).

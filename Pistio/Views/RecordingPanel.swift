@@ -15,7 +15,7 @@ struct LiveStat: View {
                 if !unit.isEmpty { Text(unit).font(.body(13, .bold)).foregroundStyle(color.opacity(0.75)) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.8).foregroundStyle(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.55)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

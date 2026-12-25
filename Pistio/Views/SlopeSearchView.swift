@@ -75,7 +75,7 @@ struct SlopeSearchView: View {
     @ViewBuilder private func row(_ r: ListRow, sp: Speech) -> some View {
         let way = r.way
         if r.gone {
-            UndoRow(sp: sp, undo: { model.closedForGood(way, .undo) }) { SlopeRow(way: way, detail: sp.texts.offYourMapShort).opacity(0.7) }
+            UndoRow(sp: sp, undo: { model.closedForGood(way, .undo) }) { SlopeRow(way: way, detail: sp.texts.offYourMapShort, showsClosed: false).opacity(0.7) }
         } else if let mine = r.added {
             UndoRow(sp: sp, undo: { model.undoFix(mine) }) { SlopeRow(way: way) }
         } else {
@@ -100,6 +100,8 @@ struct SlopeSearchView: View {
 struct SlopeRow: View {
     let way: MapWay
     var detail: String? = nil
+    /// Not beside Undo: the detail already says it, and a long name needs the room.
+    var showsClosed = true
     var body: some View {
         HStack(spacing: 12) {
             if way.isLift {
@@ -116,7 +118,7 @@ struct SlopeRow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if way.status == OperatingStatus.closed {
+            if showsClosed, way.status == OperatingStatus.closed {
                 Text(texts.closed).font(.caption.bold()).foregroundStyle(.red)
             }
         }
