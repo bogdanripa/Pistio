@@ -253,7 +253,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
-        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro" : "Greitspitzbahn")
+        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro express" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
         shot("24-search")
@@ -306,7 +306,7 @@ final class ReelUITests: XCTestCase {
         sleep(1)
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
         tab(0)
-        sleep(6)
+        pin(1)
         shot("31-my-way-to-the-meeting-point")
         button("arrive").tap()
         sleep(4)
@@ -393,7 +393,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
-        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro" : "Greitspitzbahn")
+        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro express" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
         button(lift).tap()
