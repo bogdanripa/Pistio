@@ -42,6 +42,8 @@ async function call(method, path, token, body) {
 }
 const signIn = async (sub, name, email) => (await call('POST', '/api/session', null, { idToken: `${sub}|${name}|${email || ''}` })).body.token;
 const settle = () => new Promise((r) => setTimeout(r, 50));
+/** Pushes go out after the answer: waits for what they leave behind, however slow the machine (5 s at most). */
+const until = async (done) => { for (const end = Date.now() + 5000; !(await done()) && Date.now() < end;) await settle(); };
 /** They skied at [area] today. */
 const skiedAt = (id, area) => pool.query(
   `INSERT INTO ski_visits (user_id, area, lat, lon, day, season, first_at)
@@ -226,8 +228,9 @@ test('push tokens: registered, moved on re-sign-in, dead ones dropped, bad ones 
   const owner = await pool.query(`SELECT user_id, env FROM push_tokens WHERE token = 'shared-phone'`);
   assert.deepEqual(owner.rows[0], { user_id: 'google:s1', env: 'production' });
   await call('POST', '/api/friend-requests', bogdan, { toId: 'google:s1' });
-  await settle(); await settle();
-  assert.equal((await pool.query(`SELECT 1 FROM push_tokens WHERE token = 'dead-token'`)).rowCount, 0);
+  const dead = async () => (await pool.query(`SELECT 1 FROM push_tokens WHERE token = 'dead-token'`)).rowCount;
+  await until(async () => (await dead()) === 0);
+  assert.equal(await dead(), 0);
   await call('DELETE', '/api/push-token', sergiu, { token: 'shared-phone' });
   assert.equal((await pool.query(`SELECT 1 FROM push_tokens WHERE token = 'shared-phone'`)).rowCount, 0);
 });
