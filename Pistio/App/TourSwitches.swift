@@ -7,7 +7,7 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace"]
+    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -33,6 +33,8 @@ enum TourSwitches {
         case "newslopes": AppModel.shared.newSlopes.waiting = ""
         // The card of a place they added: a tap on its pin, under their own dot.
         case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
+        case "reelfriend": ReelScene.push(1, from: ReelScene.people[0], to: AppModel.shared.userId, "Let's meet up! I'm on the slope below you 🎿")
+        case "reelgroup": ReelScene.push(2, from: ReelScene.people[1], to: AppModel.shared.userId, "Last one to Idalp buys the drinks 🍻", group: true)
         default: break
         }
     }

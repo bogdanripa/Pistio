@@ -688,6 +688,9 @@ final class AppModel {
         if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
         #endif
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "askNotifications") {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        }
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
         if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
         #endif

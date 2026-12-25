@@ -1,0 +1,122 @@
+import XCTest
+import CoreLocation
+
+/// Pictures for an ad, not a test: friends with English names skiing in Ischgl (`-reel YES`, ReelScene).
+/// `TEST_RUNNER_REEL_SHOTS=<folder>` is where they go; `TEST_RUNNER_REEL_PIN` moves the map ("lat,lon,metres").
+final class ReelUITests: XCTestCase {
+    private let env = ProcessInfo.processInfo.environment
+    private var app: XCUIApplication!
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() { continueAfterFailure = true }
+
+    private func launch(_ extra: [String] = [], pinned: Bool = true) {
+        app = XCUIApplication()
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 46.9804, longitude: 10.3245))
+        app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
+                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES"]
+            + (pinned ? ["-pinCamera", env["REEL_PIN"] ?? "46.9769,10.3225,1500"] : []) + extra
+        app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
+        app.launch()
+        sleep(3)
+        allow("Allow")
+        tab(0)
+        LocationForTests.allow(app)
+        XCTAssertTrue(el("startButton").waitForExistence(timeout: 120), "START isn't there")
+        sleep(12) // the map's own tiles
+        turn("moving")
+    }
+
+    private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+    private func tab(_ i: Int) { let t = app.tabBars.buttons.element(boundBy: i); _ = t.waitForExistence(timeout: 30); t.tap() }
+    private func button(_ says: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", says)).firstMatch }
+
+    private func allow(_ title: String) {
+        let b = springboard.buttons[title]
+        if b.waitForExistence(timeout: 4) { b.tap() }
+    }
+
+    private func turn(_ which: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("app.pistio.tour.\(which)" as CFString), nil, nil, true)
+    }
+
+    private func shot(_ name: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let folder = URL(fileURLWithPath: env["REEL_SHOTS"] ?? NSTemporaryDirectory())
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertNoThrow(try png.write(to: folder.appendingPathComponent("\(name).png")))
+    }
+
+    private func start() {
+        el("startButton").tap()
+        let keep = springboard.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if keep.waitForExistence(timeout: 5) { keep.tap() }
+        sleep(8)
+    }
+
+    /// `-askNotifications YES`: the app asks to send notifications at the start.
+    func test1_map_and_notifications() {
+        launch(["-askNotifications", "YES"])
+        shot("01-friends-already-skiing")
+        turn("reelfriend")
+        usleep(1_800_000)
+        shot("02-message-from-emma")
+        sleep(8)
+        turn("reelgroup")
+        usleep(1_800_000)
+        shot("03-message-from-the-crew")
+        sleep(8)
+        start()
+        shot("04-friends-on-the-map-half")
+        if el("drawerHandle").exists {
+            el("drawerHandle").press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+            sleep(3)
+            shot("04-friends-on-the-map")
+        }
+    }
+
+    func test2_friends_started_skiing() {
+        launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "day"])
+        shot("05-friends-started-skiing")
+    }
+
+    func test3_take_me_there() {
+        launch(["-openFriend", "demo-emma"], pinned: false)
+        sleep(2)
+        shot("06-friend-card")
+        app.swipeUp()
+        sleep(1)
+        shot("07-take-me-there")
+        guard el("takeMeThere").exists else { return XCTFail("no Take me there") }
+        el("takeMeThere").tap()
+        sleep(8)
+        shot("08-route-to-emma")
+    }
+
+    func test4_crew_chat_and_meet_up() {
+        launch(pinned: false)
+        tab(1)
+        sleep(2)
+        shot("09-friends")
+        el("groupRow").tap()
+        sleep(2)
+        shot("10-crew-chat")
+        app.buttons["back"].firstMatch.tap()
+        sleep(1)
+        el("meetUp").tap()
+        sleep(2)
+        shot("11-lets-meet-up")
+        for _ in 0..<3 where !button("Plan meet-up").isHittable { app.swipeUp() }
+        button("Plan meet-up").tap()
+        sleep(4)
+        app.swipeUp()
+        sleep(1)
+        shot("12-meeting-points")
+        let spot = button("Everyone there in")
+        guard spot.waitForExistence(timeout: 10) else { return XCTFail("no meeting point") }
+        spot.tap()
+        app.swipeDown()
+        sleep(8)
+        shot("13-everyones-route")
+    }
+}
