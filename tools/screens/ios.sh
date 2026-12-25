@@ -4,7 +4,7 @@
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # both phones together: half the time, on a Mac with memory to spare
-#   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
+#   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number: tools/screens/touched.py picks them
 #   PART=1 tools/screens/ios.sh                   # the first half of the stops; PART=2 the rest (two machines per phone)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
@@ -17,9 +17,11 @@ IFS=',' read -ra PHONE_LIST <<< "${PHONES:-iPhone SE (3rd generation),iPhone 17}
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT isn't empty"; exit 2; }
 TESTS=()
+[ "${ONLY:-}" != all ] || ONLY=
 for o in ${ONLY:-}; do
   o=${o#test}
-  names=$(grep -oE "func test$o[A-Za-z0-9_]*" PistioUITests/ScreenTourUITests.swift | sed 's/func //')
+  # 05 is test05_friends, not test05b_shake_largest_text.
+  names=$(grep -oE "func test[A-Za-z0-9_]+" PistioUITests/ScreenTourUITests.swift | sed 's/func //' | grep -E "^test$o(_|$)")
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+=("-only-testing:PistioUITests/ScreenTourUITests/$n"); done
 done
