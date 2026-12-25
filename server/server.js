@@ -13,6 +13,7 @@ import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import { VISITS_SCHEMA, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
+import { userMapReport } from './usermap.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import { createOverpass, OVERPASS_SCHEMA, PRESETS } from './overpass.js';
@@ -64,6 +65,7 @@ import { areaDataRoutes } from './areadata.js';
 import { locationRoutes } from './locations.js';
 import { shareRoutes } from './shares.js';
 import { siteRoutes } from './site.js';
+import { CAMPAIGNS_SCHEMA, campaignRoutes } from './campaigns.js';
 
 // --- App links (served by the backend so they get application/json, which the static host can't
 // give a file with no extension) ------------------------------------------------------------------
@@ -320,10 +322,14 @@ export function createApp({
     waiting: async () => await foundSlopes.staff.waiting() + await foundPlaces.staff.waiting(),
   };
   const desks = { closed: closedWays.staff, found, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const campaigns = campaignRoutes({ q });
   const overview = overviewReport(q, latestApk);
+  const userMap = userMapReport(q, resorts);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
+    map: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await userMap()) },
+    campaigns: { role: 'moderation', handle: desk({ HttpError, readJson }, campaigns.staff) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
     ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
     waiting: { handle: async (_req, _res, _rest, _email, json, may) => {
@@ -350,6 +356,7 @@ export function createApp({
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
     ...shareRoutes({ q, places }).routes,
     ...siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }).routes,
+    ...campaigns.routes,
     ...requests.routes,
     ...backup.routes,
     ...groups.routes,
@@ -400,7 +407,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
+    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) || campaigns.open.has(key) };
   });
 
   // Sweeps (phones don't poll). [sweepMs] 0 in the tests: none.
@@ -485,7 +492,7 @@ export async function migrate(pool) {
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
-  await pool.query(VISITS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
+  await pool.query(VISITS_SCHEMA); await pool.query(CAMPAIGNS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {

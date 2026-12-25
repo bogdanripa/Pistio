@@ -1,4 +1,4 @@
-// What the pages with a list and a decision share (closed runs, webcams, messages, problems): fetch, draw, decide, fetch again.
+// What the pages with a list and a decision share (closed runs, webcams, messages, problems, campaigns): fetch, draw, decide, fetch again.
 'use strict';
 window.Desk = (() => {
   const { $, el, call, start, counts } = window.Staff;
