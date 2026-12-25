@@ -9,7 +9,7 @@
 // Raw samples stay one season (120 days); nothing in them says who measured what beyond the user id.
 //
 // Logs: structured events the apps buffer on disk and send in batches. No raw GPS traces, no tokens or
-// emails (the apps strip them); kept 14 days to fix bugs and tune routing.
+// emails (the apps strip them); kept 90 days to fix bugs and tune routing.
 
 export const TELEMETRY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS queue_samples (
@@ -101,7 +101,7 @@ export const QUEUE_RETENTION_DAYS = 120;
 export const HISTORY_DAYS = 120;
 const HISTORY_DECAY_S = 30 * 86400 / Math.LN2;
 export const DAY_TYPES = ['wd', 'we'];
-export const LOG_RETENTION_DAYS = 14;
+export const LOG_RETENTION_DAYS = 90;
 export const MAX_SAMPLES_PER_POST = 50;
 export const MAX_LOGS_PER_POST = 200;
 
@@ -318,7 +318,7 @@ export function cleanLogs(body, now) {
     const id = device ? s(e?.id, 64) : null;
     if (id) { if (seen.has(id)) return []; seen.add(id); }
     let ts = n(e?.ts);
-    if (ts === null || ts > now + 600 || ts < now - 14 * 86400) ts = now;
+    if (ts === null || ts > now + 600 || ts < now - LOG_RETENTION_DAYS * 86400) ts = now;
     let data = null;
     if (e?.data && typeof e.data === 'object' && !Array.isArray(e.data)) {
       const text = JSON.stringify(e.data);

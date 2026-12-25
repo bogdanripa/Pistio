@@ -121,6 +121,7 @@ fun FriendsScreen(vm: AppViewModel) {
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
+            Usage.tap("pull_to_refresh")
             refreshing = true
             refreshScope.launch { runCatching { vm.container.refreshFriends(null) }; refreshing = false }
         },
@@ -274,8 +275,8 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                     placeholder = { Text(sp.texts.n1TheYellowBubble) })
                 Text(sp.texts.whoUsesThisName, style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(groupId == null, { groupId = null }, { Text(sp.texts.justMeTitle) })
-                    groups.forEach { g -> FilterChip(groupId == g.id, { groupId = g.id }, { Text(g.name) }) }
+                    FilterChip(groupId == null, { Usage.tap("invite_for", mapOf("group" to false)); groupId = null }, { Text(sp.texts.justMeTitle) })
+                    groups.forEach { g -> FilterChip(groupId == g.id, { Usage.tap("invite_for", mapOf("group" to true)); groupId = g.id }, { Text(g.name) }) }
                 }
                 if (existing.isNotEmpty()) {
                     Text(sp.texts.alreadyCalled, style = MaterialTheme.typography.labelMedium)

@@ -177,7 +177,9 @@ struct ReviewerSignInSheet: View {
     @FocusState private var focus: Field?
     private enum Field { case email, password }
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("ReviewerSignInSheet") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         let busy = model.account.busy
         let ready = !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty && !busy

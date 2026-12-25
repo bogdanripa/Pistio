@@ -70,6 +70,7 @@ struct FriendNudgeActions: View {
     }
 
     private func action(_ title: String, _ icon: String, primary: Bool = false, _ run: @escaping () -> Void) -> some View {
+        // usage: logged by the caller
         Button { onAction(); run() } label: {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 19, weight: .bold))

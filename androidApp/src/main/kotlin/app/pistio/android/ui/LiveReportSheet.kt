@@ -126,7 +126,7 @@ fun LiveReportSheet(vm: AppViewModel, sp: Speech) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 others.forEach { w ->
                     Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
-                        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "report_destination", "way" to w.id))
+                        Usage.tap("report_destination", mapOf("way" to w.id))
                         picked = w
                     }.testTag("report_other"), contentAlignment = Alignment.Center) { WayBadge(w, sp) }
                 }
@@ -309,6 +309,7 @@ private fun ReportTile(kind: ContributionKind, sp: Speech, on: Boolean, modifier
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
     Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.heightIn(min = 104.dp).background(bg, RoundedCornerShape(22.dp))
         .border(if (on) 4.dp else 0.dp, if (on) Brand.Teal else Color.Transparent, RoundedCornerShape(22.dp))
+        // usage: logged by the caller
         .clickable(press, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
         .semantics { if (on) stateDescription = sp.texts.sent }.testTag("report_${kind.name}").padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween) {

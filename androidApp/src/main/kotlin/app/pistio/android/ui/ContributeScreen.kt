@@ -170,11 +170,11 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
                 if (!way.isLift) add(ContributionKind.DIFFICULTY)
                 add(ContributionKind.LANDMARK)
             }
-            kinds.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.label(AppLanguage.speech)) }) }
+            kinds.forEach { k -> FilterChip(kind == k, { Usage.tap("contribute_kind", mapOf("kind" to k.name)); kind = k }, { Text(k.label(AppLanguage.speech)) }) }
         }
         if (kind == ContributionKind.DIFFICULTY) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { difficulty = d }, { Text(AppLanguage.speech.colour(d)) }) }
+                PisteDifficulty.entries.forEach { d -> FilterChip(difficulty == d, { Usage.tap("contribute_colour", mapOf("colour" to d.name)); difficulty = d }, { Text(AppLanguage.speech.colour(d)) }) }
             }
         } else {
             OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(),

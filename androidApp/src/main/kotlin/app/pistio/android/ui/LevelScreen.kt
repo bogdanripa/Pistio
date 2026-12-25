@@ -68,6 +68,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             // All three as tall as the tallest: with two lines in the middle one only, it stuck out of the row.
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
+                    // usage: logged as ui/setting
                     SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size), Modifier.fillMaxHeight(),
                         // The colour says which one; the check mark took the room of the words.
                         // Two lines at large text ("Rather / not"): on one line it shrank to half the size of its neighbours.

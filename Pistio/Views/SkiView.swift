@@ -455,7 +455,7 @@ struct SkiView: View {
     private var locationButton: some View {
         Button {
             let live = model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing)
-            Diag.log("ui", "tap", ["control": "map_locate", "mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
+            Analytics.tap("my_location", ["mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
             if live, model.recorder.allowed { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
             else { backToMe() }
         } label: {
@@ -490,9 +490,9 @@ struct SkiView: View {
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
                     ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox, areas: otherAreas)) { id in
-                        if model.previews.state == nil { selectedPoi = resort.pointsOfInterest.first { $0.id == id } }
+                        if model.previews.state == nil { Analytics.tap("map", ["poi": id]); selectedPoi = resort.pointsOfInterest.first { $0.id == id } }
                     } onWay: { id in
-                        if model.previews.state == nil { model.selectedWay = resort.ways[id] }
+                        if model.previews.state == nil { Analytics.tap("map", ["way": id]); model.selectedWay = resort.ways[id] }
                     }
                 }
                 if tracking {

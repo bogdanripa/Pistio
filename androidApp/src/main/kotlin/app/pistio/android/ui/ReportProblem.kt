@@ -197,6 +197,7 @@ private fun ProblemChoice(icon: ImageVector, label: String, hint: String, select
     val shape = RoundedCornerShape(18.dp)
     Row(modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
         .border(if (selected) 2.dp else 1.dp, if (selected) Brand.Blue else MaterialTheme.colorScheme.outlineVariant, shape)
+        // usage: logged by the caller
         .selectable(selected, onClick = pick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).background(if (selected) Brand.Blue else Brand.Blue.copy(alpha = 0.1f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center) {

@@ -431,9 +431,10 @@ private fun Warning(text: String, tag: String) = Text("⚠ $text", style = Mater
 /** The whole row is the switch. */
 @Composable
 private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).testTag("preview_ignore_closed"),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = { Usage.previewTap("preview_ignore_closed"); onChange(it) }).testTag("preview_ignore_closed"),
         verticalAlignment = Alignment.CenterVertically) {
         Text(sp.texts.previewIgnoreClosed, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        // usage: the row is the switch
         Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Navy,
             uncheckedTrackColor = Color.White.copy(alpha = 0.12f), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.White.copy(alpha = 0.6f)))
     }

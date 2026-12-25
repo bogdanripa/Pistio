@@ -64,7 +64,7 @@ struct ResortPickerPrompt: View {
                         Text(LocationWords.shared.off(sp: model.speech)).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                     }
                     Button {
-                        Diag.log("ui", "tap", ["control": "find_me", "blocked": blocked])
+                        Analytics.tap("find_me", ["blocked": blocked])
                         model.locateMe()
                     } label: {
                         Label(blocked ? LocationWords.shared.openSettings(sp: model.speech) : LocationWords.shared.findMe(sp: model.speech),
@@ -106,7 +106,7 @@ struct ExploringBar: View {
             .contentShape(Rectangle())
             // The card itself: back to the area I'm exploring (after panning away or showing me). Only the arrow shows me.
             .onTapGesture {
-                Diag.log("ui", "tap", ["control": "explore_card", "area": model.resorts.currentInfo?.id ?? ""])
+                Analytics.tap("explore_card", ["area": model.resorts.currentInfo?.id ?? ""])
                 model.fitMeAndArea = nil
                 if let box = model.resorts.currentInfo?.box { model.frameArea = box }
             }
@@ -115,7 +115,7 @@ struct ExploringBar: View {
             // own location button), and the area's page (conditions, webcams).
             HStack(spacing: 10) {
                 Button {
-                    Diag.log("ui", "tap", ["control": "explore_slopes", "area": model.resorts.currentInfo?.id ?? ""])
+                    Analytics.tap("explore_slopes", ["area": model.resorts.currentInfo?.id ?? ""])
                     model.fitMeAndArea = nil
                     if let box = model.resorts.currentInfo?.box { model.frameArea = box }
                 } label: {
@@ -125,7 +125,7 @@ struct ExploringBar: View {
                 .foregroundStyle(.white).accessibilityLabel(sp.texts.showTheSlopes)
                 .accessibilityIdentifier("exploreSlopes")
                 Button {
-                    Diag.log("ui", "tap", ["control": "explore_info", "area": model.resorts.currentInfo?.id ?? ""])
+                    Analytics.tap("explore_info", ["area": model.resorts.currentInfo?.id ?? ""])
                     if let info = model.resorts.currentInfo { model.resortPage = info }
                 } label: {
                     Image(systemName: "info").font(.title3.weight(.bold)).frame(width: 48, height: 48)

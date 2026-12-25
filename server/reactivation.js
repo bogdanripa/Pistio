@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS reactivation_daily (
 )`;
 
 // Recompute recent complete windows for late uploads. Never rewrite a window
-// that may already have lost part of its input to the 14-day purge.
+// that may already have lost part of its input to the 90-day purge.
 export async function rollup(pool, now = new Date()) {
   const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   for (let days = 5; days >= 0; days--) {

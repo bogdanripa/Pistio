@@ -498,6 +498,7 @@ struct PisteLabels: MapContent {
             Annotation("", coordinate: l.at, anchor: .center) {
                 PisteLabelView(label: l)
                     .offset(y: l.offsetY)
+                    // usage: logged by the caller
                     .onTapGesture { if let id = l.poiId { onPoi(id) } else if let id = l.wayId { onWay(id) } }
             }
             .annotationTitles(.hidden)

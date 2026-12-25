@@ -176,6 +176,7 @@ private struct ProblemChoice: View {
     }
 
     var body: some View {
+        // usage: logged by the caller
         Button(action: pick) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .bold))

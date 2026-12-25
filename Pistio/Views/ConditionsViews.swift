@@ -97,7 +97,7 @@ struct ConditionsPanel: View {
             .navigationTitle(info.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(sp.texts.done) { Analytics.tap("done"); dismiss() } }
-            .refreshable { await model.weather.load(q, force: true) }
+            .refreshable { Analytics.tap("pull_to_refresh"); await model.weather.load(q, force: true) }
         }
         .task(id: q.key) { await model.weather.load(q) }
     }
@@ -424,7 +424,9 @@ struct WebcamPage: View {
     @State private var failed = false
     @State private var attempt = 0
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("WebcamPage") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 0) {
             HStack(spacing: 4) {
@@ -619,7 +621,7 @@ struct ResortPageView: View {
             .padding(.horizontal, 16).padding(.bottom, 24)
         }
         .background(Color(uiColor: .systemBackground))
-        .refreshable { await model.weather.load(q, force: true) }
+        .refreshable { Analytics.tap("pull_to_refresh"); await model.weather.load(q, force: true) }
         .task(id: q.key) { await model.weather.load(q) }
         .task(id: info.id) { await model.boards.refresh(info.id, here: false, looking: true, keep: model.map?.id == info.id) }
         .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }

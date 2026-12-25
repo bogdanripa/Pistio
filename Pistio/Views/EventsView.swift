@@ -66,7 +66,7 @@ struct EventsView: View {
             }
             .background(alignment: .top) { CardColor.page.ignoresSafeArea() }
             .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await store.load(force: true) }
+            .refreshable { Analytics.tap("pull_to_refresh"); await store.load(force: true) }
             .navigationDestination(for: String.self) { EventDetailView(slug: $0) }
         }
         .sheet(isPresented: $picking) { CountryPicker(chosen: store.book.home, canClear: store.book.home != nil) { store.live(in: $0, from: "events") } }

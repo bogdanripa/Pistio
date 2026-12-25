@@ -327,6 +327,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
         // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            // usage: logged as ui/setting
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
         HomeCountryRow(vm)
@@ -359,6 +360,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         Text(SettingsWords.LANGUAGE)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
+                // usage: logged as ui/setting
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
         }
@@ -421,6 +423,7 @@ private fun BetterVoiceRow(vm: AppViewModel) {
 fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        // usage: logged as ui/setting
         Switch(checked, onChange, Modifier.testTag("toggle:$label"))
     }
 }

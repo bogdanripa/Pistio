@@ -116,7 +116,7 @@ struct FriendsView: View {
                 }
             }
             .scrollContentBackground(.hidden).background(CardColor.page)
-            .refreshable { await model.refreshFriends() }
+            .refreshable { Analytics.tap("pull_to_refresh"); await model.refreshFriends() }
             // Messages and requests arrive as notifications: asked for once there's someone they can come from.
             .onAppear { if reachable { model.askForNotificationsIfNeeded() } }
             .onChange(of: reachable) { _, now in if now, model.selectedTab == .friends { model.askForNotificationsIfNeeded() } }

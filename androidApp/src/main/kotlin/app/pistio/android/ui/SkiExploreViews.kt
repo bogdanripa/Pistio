@@ -89,12 +89,12 @@ internal fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: 
             }
             Spacer(Modifier.width(10.dp))
             ExploringRoundButton(Icons.Filled.Terrain, sp.texts.showTheSlopes, "exploring_slopes") {
-                Usage.tap("exploring_slopes", mapOf("area" to info?.id))
+                Usage.tap("explore_slopes", mapOf("area" to info?.id))
                 toSlopes()
             }
             Spacer(Modifier.width(8.dp))
             ExploringRoundButton(Icons.Filled.Info, sp.texts.conditions, "exploring_info") {
-                Usage.tap("exploring_info", mapOf("area" to info?.id))
+                Usage.tap("explore_info", mapOf("area" to info?.id))
                 vm.resorts.info.value?.let { vm.resortPage.value = it }
             }
         }
@@ -103,6 +103,7 @@ internal fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: 
 
 @Composable
 private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
+    // usage: logged by the caller
     Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
         .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button },
         contentAlignment = Alignment.Center) {

@@ -493,6 +493,7 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
         },
         confirmButton = {
             TextButton(enabled = !sending && name.isNotBlank() && link.lowercase().startsWith("https://"), onClick = {
+                Usage.tap("webcam_send")
                 sending = true
                 val q = vm.conditionsQuery(info)
                 val isImage = listOf(".jpg", ".jpeg", ".png", ".webp").any { link.lowercase().substringBefore('?').endsWith(it) }
@@ -546,7 +547,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                     info.name,
                     trailing = { IconButton(onClick = { Usage.tap("resort_page_close"); onClose() }) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
                 ) {
-                    if (!atIt) Button(onClick = { app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "open_slope_map", "area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
+                    if (!atIt) Button(onClick = { Usage.tap("open_slope_map", mapOf("area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                         Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSlopeMap, fontWeight = FontWeight.Bold)
                     }
@@ -745,7 +746,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(prefs.isOn(k), { on ->
-                        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "setting_notify_" + k.name.lowercase(), "value" to on))
+                        Usage.tap("setting_notify_" + k.name.lowercase(), mapOf("value" to on))
                         if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
                         if (on) askNotifications()
                         scope.launch { store.set(k, on) }

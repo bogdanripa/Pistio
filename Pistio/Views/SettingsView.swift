@@ -211,7 +211,9 @@ struct SettingsView: View {
 struct AccountDeletedView: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("AccountDeletedView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle").font(.system(size: 56)).foregroundStyle(.secondary)

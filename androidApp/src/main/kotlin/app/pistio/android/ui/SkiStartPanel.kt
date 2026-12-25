@@ -73,7 +73,7 @@ internal fun StartPanel(
     val welcome = welcomeRaw
     var denied by remember { mutableStateOf(false) }
     val start = {
-        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "start", "area" to vm.mapState.value?.first?.id))
+        Usage.tap("start", mapOf("area" to vm.mapState.value?.first?.id))
         vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
         // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
         val here = vm.tracker.state.value.lastPoint?.coordinate

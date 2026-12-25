@@ -521,6 +521,7 @@ fun SkiScreen(vm: AppViewModel) {
 @Composable
 private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false,
                        status: @Composable () -> Unit = {}) {
+    // usage: logged by the caller
     Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -533,6 +534,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 status()
             }
+            // usage: logged by the caller
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Brand.Blue) }
         }
     }
@@ -541,6 +543,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
 /** The Waze-style report button: warm and loud against the cold map so it's easy to find with gloves on. */
 @Composable
 private fun ReportChip(label: String, onClick: () -> Unit) {
+    // usage: logged by the caller
     AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) },
         leadingIcon = { Icon(Icons.Filled.Campaign, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFC2410C), labelColor = Color.White, leadingIconContentColor = Color.White),

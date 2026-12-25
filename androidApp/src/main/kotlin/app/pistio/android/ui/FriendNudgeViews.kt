@@ -118,6 +118,7 @@ private fun NudgeAction(label: String, icon: ImageVector, primary: Boolean, onDa
     val shape = RoundedCornerShape(14.dp)
     Column(modifier.heightIn(min = 56.dp).clip(shape).background(fill, shape)
         .then(if (onDark && !primary) Modifier.border(1.dp, Color.White.copy(alpha = 0.28f), shape) else Modifier)
+        // usage: logged by the caller
         .clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, Modifier.size(20.dp), tint = ink)

@@ -134,6 +134,7 @@ struct SentReport: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("reportThanks")
                 Button {
+                    Analytics.tap("report_undo")
                     Diag.log("report", "undo", ["kind": c.kind.name, "way": c.wayId])
                     withAnimation(.snappy) { model.contributions.dispute(c.id, by: model.userId) }
                 } label: {
@@ -274,7 +275,7 @@ struct LiveReportSheet: View {
                         ChipFlow(spacing: 8) {
                             ForEach(others, id: \.id) { w in
                                 Button {
-                                    Diag.log("ui", "tap", ["control": "report_destination", "way": w.id])
+                                    Analytics.tap("report_destination", ["way": w.id])
                                     withAnimation(.snappy) { picked = w }
                                 } label: { WayBadge(way: w).frame(minHeight: 48).contentShape(Rectangle()) }
                                 .buttonStyle(.plain)

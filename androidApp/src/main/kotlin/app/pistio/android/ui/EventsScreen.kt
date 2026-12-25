@@ -105,7 +105,7 @@ private fun ListScreen(vm: AppViewModel) {
     LaunchedEffect(page.next, page.sections) { page.next?.let { next -> store.saw(listOf(next) + page.sections.flatMap { it.events }) } }
     val again: () -> Unit = { scope.launch { store.load(force = true) } }
     val scroll = rememberScrollState()
-    PullToRefreshBox(isRefreshing = pulled, onRefresh = { pulled = true; scope.launch { store.load(force = true); pulled = false } }, modifier = Modifier.fillMaxSize().background(Brand.Powder)) {
+    PullToRefreshBox(isRefreshing = pulled, onRefresh = { Usage.tap("pull_to_refresh"); pulled = true; scope.launch { store.load(force = true); pulled = false } }, modifier = Modifier.fillMaxSize().background(Brand.Powder)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             EventsList(EventsTab(page, s.book.saved.filter { it.shown }.mapTo(HashSet()) { it.id }, friends, s.book.home, likely, s.loading, canFindMe = !location.granted), words, sp,
                 { EventsRepository.countryName(it, sp.lang) }, Cover, EventsActions(

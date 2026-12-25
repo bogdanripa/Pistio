@@ -199,6 +199,7 @@ struct MissingLink: View {
     let text: String
     let action: () -> Void
     var body: some View {
+        // usage: logged by the caller
         Button(action: action) {
             Label(text, systemImage: "plus").font(.body(14, .bold)).foregroundStyle(Color.brandLink)
                 .multilineTextAlignment(.leading).frame(minHeight: 48).contentShape(Rectangle())

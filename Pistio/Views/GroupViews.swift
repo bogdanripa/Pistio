@@ -132,6 +132,7 @@ struct GroupMembersView: View {
 
     /// The caller logs the tap.
     private func tile(_ symbol: String, _ label: String, tap: @escaping () -> Void) -> some View {
+        // usage: logged by the caller
         Button(action: tap) { TileLabel(symbol: symbol, label: label, reply: false) }.buttonStyle(TilePress())
     }
 
