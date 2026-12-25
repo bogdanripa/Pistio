@@ -294,6 +294,7 @@ private struct FounderCard: View {
 /// open that page or download one).
 private struct BetterVoiceRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open = false
 
     var body: some View {
@@ -320,9 +321,9 @@ private struct BetterVoiceRow: View {
             Button { Analytics.tap("hear_voice"); model.navigator.playVoiceSample() } label: {
                 // Not a Label: at the largest text its second line starts under the icon.
                 HStack(spacing: 12) {
-                    Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
+                    // At the large sizes the words need its room: an iPhone SE split "Posłuch-aj".
+                    if !typeSize.isAccessibilitySize { Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true) }
                     Text(SettingsWords.shared.hearVoice(sp: sp))
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // bigger, an iPhone SE splits "Posłuch-aj"
                 }
                 .frame(minHeight: 44)
             }
