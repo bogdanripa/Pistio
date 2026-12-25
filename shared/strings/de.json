@@ -87,7 +87,7 @@
   "atHomePistioOnlyNotices": "Zu Hause merkt Pistio nur große Ortswechsel, das kostet fast keinen Akku. Nahe am Skigebiet schaut es öfter nach, und beim Skifahren zeichnet es durchgehend auf. Dein Standort bleibt auf diesem Handy.",
   "atLeast2Letters": "Mindestens 2 Buchstaben",
   "atLeast2LettersSentence": "Mindestens 2 Buchstaben.",
-  "atPart": " in {n}",
+  "atPart": ": {n}",
   "atSlopeLevel": " Direkt an der Piste.",
   "atSlopeLevelAbout": " Direkt an der Piste: {poi}, etwa {minutes}.",
   "atSlopeLevelTitle": "Direkt an der Piste",

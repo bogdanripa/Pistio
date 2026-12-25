@@ -4,7 +4,7 @@
   "andMore": "und {n} weitere",
   "areaOpensBody": "Die Saison geht los. Pistio ist bereit, und du?",
   "areaOpensOn": "{place} öffnet am {day}",
-  "at_hut": " in {place}",
+  "at_hut": ": {place}",
   "at_lift_bottom": " unten bei {place}",
   "at_lift_top": " oben bei {place}",
   "at_way": ", {place}",
