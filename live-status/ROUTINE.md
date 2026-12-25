@@ -241,3 +241,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   time it gives can be when it looked, not when the operator last changed anything.
 - Look with the server's own client (`createLiveFetch`, or a first `try.mjs`) before you build on a site: one that answers curl or the browser can refuse our server.
 - A resort's shared board can lag behind the boards of its lift companies. Where there are several operators, compare them at the same minute, and read each one's own.
+- When a page often stalls, repeat the very same request before you blame our headers or name. The site may just be slow. A WordPress page names its
+  JSON version in its `Link` header: with `?_fields=content` it can hold the same table in a fraction of the size.

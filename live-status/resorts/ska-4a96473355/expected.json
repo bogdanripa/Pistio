@@ -1,0 +1,35 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "1",
+   "name": "Clabucet Superior",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2",
+   "name": "Sub Teleferic",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "3",
+   "name": "Clabucet Sosire",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "4",
+   "name": "Clabucet Varianta",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "5",
+   "name": "Cocosul",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}
