@@ -223,6 +223,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             if (canReport) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { CardHeading(SlopeCard.howIsIt(sp)) }
+                    Spacer(Modifier.width(8.dp))
                     Text(SlopeCard.oneTap(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val haptic = LocalHapticFeedback.current

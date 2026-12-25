@@ -582,6 +582,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                             }
                         }
                     }
+                    // As tall as each other, also when one label takes two lines.
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
@@ -629,14 +630,14 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier, down: Boolean = false, onTap: (() -> Unit)? = null) {
     val haptics = LocalHapticFeedback.current
-    Row(modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Tile)
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Tile)
         .then(if (onTap == null) Modifier else Modifier.clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTap() })
         .padding(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(value, fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
+        Row {
+            Text(value, Modifier.weight(1f), fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
+            if (onTap != null) Icon(if (down) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = Ink)
         }
-        if (onTap != null) Icon(if (down) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = Ink)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
     }
 }
 

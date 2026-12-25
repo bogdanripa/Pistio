@@ -116,7 +116,7 @@ class LiftTimingTest {
         assertEquals(WaitSource.USUAL, w.source)
         assertEquals("Busier than usual today (×1.6)", c.busyLine(ursul.id, Speech.EN))
         assertEquals("Busier than usual today (×1.4)", c.busyLine("other", Speech.EN))
-        assertEquals("Azi e mai liber ca de obicei (×0.7)", c.copy(liftTodayFactors = mapOf(ursul.id to 0.7)).busyLine(ursul.id, Speech.RO))
+        assertEquals("Azi e mai liber ca de obicei (×0,7)", c.copy(liftTodayFactors = mapOf(ursul.id to 0.7)).busyLine(ursul.id, Speech.RO))
         assertNull(c.copy(liftTodayFactors = mapOf(ursul.id to 1.1)).busyLine(ursul.id, Speech.EN))
         assertNull(RoutingConditions(0.0).busyLine(ursul.id, Speech.EN))
     }

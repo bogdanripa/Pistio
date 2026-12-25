@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -190,7 +191,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                         Text(sp.texts.shakeAgain)
                     }
                     ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
-                        Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
+                        Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                     else -> CircularProgressIndicator(color = Color.White)
                 }
@@ -199,11 +200,13 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                     // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
                     TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
                         Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
-                        Text("  " + sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = { onDismiss(); sendLink() }) {
                         Icon(Icons.Filled.Link, null, tint = Color.White)
-                        Text("  " + sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

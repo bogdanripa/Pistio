@@ -141,7 +141,7 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 - Buttons 1–2 words; titles 1–4 words. Numbers over words.
 - Celebrate, never scold. Safety copy (Accident, Closed) stays plain, no jokes.
-- Every text ships in English and Romanian. Romanian is always "tu", short and spoken, and keeps the English words skiers use (friends, live, crew, ski day, offline). Check that the Romanian fits too: it runs longer.
+- Every text ships in all six languages (English, Romanian, Italian, Polish, French, German). They talk like a friend: always "tu", "ty" or "du", short. Romanian is always "tu", short and spoken, and keeps the English words skiers use (friends, live, crew, ski day, offline). German and French run longest: when a text doesn't fit, look for a shorter word first and change the layout second (Bogdan, 25 Dec 2026).
 - Every string fits the smallest phone at the largest default text size, and no word splits in two.
 
 ## Layout, platforms and accessibility

@@ -90,7 +90,7 @@ data class VoiceCommand(
 }
 
 /**
- * Understands short spoken requests in English and Romanian: "let's go to slope 32", "take me to the
+ * Understands short spoken requests in English and Romanian (the other languages through [SpokenRequests]): "let's go to slope 32", "take me to the
  * Fortini chair", "du-mă la pârtia 32", "stop navigation", "what's next", "how long".
  * Speech recognition itself is done by the phone or watch; this only interprets the text.
  */
@@ -147,7 +147,7 @@ object VoiceCommands {
 
     /** [friends]: the names "where's Ana?" can be about. */
     fun parse(text: String, map: ResortMap?, speech: Speech, friends: List<String>): VoiceCommand {
-        val t = text.lowercase().trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
+        val t = SpokenRequests.english(text.lowercase().trim().trimEnd('.', '!', '?', ' ', '\u00A0').replace(Regex("\\s+"), " "), speech.lang)
         fun has(vararg phrases: String) = phrases.any { t.contains(it) }
         val s = speech
 
@@ -298,7 +298,7 @@ object VoiceCommands {
 
     /** The skier's answer to "Top or bottom?" about [way]; null when it isn't one (then it's a new command). */
     fun answerEnd(text: String, way: MapWay, s: Speech): VoiceCommand? {
-        val end = WayEnds.parse(text) ?: return null
+        val end = WayEnds.parse(SpokenRequests.english(text.lowercase().trim(), s.lang)) ?: return null
         return endOf(way, end, text, s, s.nickname(way) ?: s.shortName(way))
     }
 
@@ -313,9 +313,12 @@ object VoiceCommands {
             else -> null
         }
     }
-    private val yesWords = setOf("yes", "yeah", "yep", "sure", "ok", "okay", "go", "da", "sigur", "hai", "mergem", "mergi", "bine")
-    private val noWords = setOf("no", "nope", "cancel", "don", "dont", "t", "nu", "renunta", "lasa")
-    private val politeWords = setOf("please", "thanks", "there", "anyway", "te", "rog", "acolo", "totusi", "mersi")
+    private val yesWords = setOf("yes", "yeah", "yep", "sure", "ok", "okay", "go", "da", "sigur", "hai", "mergem", "mergi", "bine",
+        "si", "certo", "andiamo", "va", "bene", "tak", "jasne", "pewnie", "dobrze", "jedziemy", "oui", "ouais", "vas", "y", "d", "accord", "ja", "klar", "gerne", "los")
+    private val noWords = setOf("no", "nope", "cancel", "don", "dont", "t", "nu", "renunta", "lasa",
+        "annulla", "lascia", "nie", "anuluj", "non", "annule", "nein", "abbrechen")
+    private val politeWords = setOf("please", "thanks", "there", "anyway", "te", "rog", "acolo", "totusi", "mersi",
+        "grazie", "per", "favore", "comunque", "prosze", "mimo", "merci", "s", "il", "plait", "quand", "meme", "bitte", "danke", "trotzdem")
 
     /** "Samnaun", "the village of Samnaun": a village, unless a slope or lift has exactly that name. */
     private fun villageNamed(said: String, map: ResortMap): Village? {

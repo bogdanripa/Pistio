@@ -61,7 +61,7 @@ data class WayDetails(
 
         private fun facts(way: MapWay, s: Speech): String {
             val km = way.length / 1000
-            val length = if (km >= 1) "${(km * 10).roundToInt() / 10.0} km" else "${(way.length / 10).roundToInt() * 10} m"
+            val length = if (km >= 1) s.km(way.length) else "${(way.length / 10).roundToInt() * 10} m"
             val parts = mutableListOf<String>()
             when (way.type) {
                 WayType.PISTE -> {

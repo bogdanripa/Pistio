@@ -13,7 +13,10 @@ def git(*args):
     return subprocess.run(("git",) + args, capture_output=True, text=True, check=True).stdout
 
 def texts(rev, lang):
-    return json.loads(git("show", f"{rev}:shared/strings/{lang}.json"))
+    try:
+        return json.loads(git("show", f"{rev}:shared/strings/{lang}.json"))
+    except subprocess.CalledProcessError:
+        return {}  # a language added since
 
 def last_build():
     for line in git("log", "--format=%H %s", "HEAD~1").splitlines():
@@ -30,7 +33,7 @@ screens = [f for f in changed if f.startswith(SCREENS)]
 print("\nScreens changed:")
 print("\n".join("  " + f for f in screens) or "  none")
 
-keys = sorted({k for lang in ("en", "ro") for a, b in [(texts(since, lang), texts("HEAD", lang))]
+keys = sorted({k for lang in ("en", "ro", "it", "pl", "fr", "de") for a, b in [(texts(since, lang), texts("HEAD", lang))]
                for k in a.keys() | b.keys() if a.get(k) != b.get(k)})
 print("\nTexts changed, and where they show:")
 for k in keys:

@@ -248,10 +248,10 @@ export const slugOf = (title, date) => {
 /** "13–20 March", "27 February – 6 March", "30 December 2026 – 2 January 2027" (the year when it isn't [year]). */
 export function dateRange(d, lang, year) {
   const end = d.endDate || d.startDate;
-  const part = (date, o) => new Intl.DateTimeFormat(lang === 'ro' ? 'ro-RO' : 'en-GB', { timeZone: 'UTC', ...o }).format(new Date(`${date}T00:00:00Z`));
+  const part = (date, o) => new Intl.DateTimeFormat(!lang || lang === 'en' ? 'en-GB' : lang, { timeZone: 'UTC', ...o }).format(new Date(`${date}T00:00:00Z`));
   const y = (date) => (year && date.slice(0, 4) !== String(year) || d.startDate.slice(0, 4) !== end.slice(0, 4) ? { year: 'numeric' } : {});
   const full = (date) => part(date, { day: 'numeric', month: 'long', ...y(date) });
   if (end === d.startDate) return full(end);
-  return d.startDate.slice(0, 7) === end.slice(0, 7) ? `${Number(d.startDate.slice(8))}–${full(end)}` : `${full(d.startDate)} – ${full(end)}`;
+  return d.startDate.slice(0, 7) === end.slice(0, 7) ? `${Number(d.startDate.slice(8))}${lang === 'de' ? '.' : ''}–${full(end)}` : `${full(d.startDate)} – ${full(end)}`;
 }
 export const placeOf = (d, lang) => [d.venue, d.locality, d.country && countryName(d.country, lang)].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
