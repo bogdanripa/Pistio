@@ -716,6 +716,36 @@ class ScreenTourTest {
         }
     }
 
+    /** From home, on the page of a resort whose map isn't open: a tapped line opens that map, then the lift's card on it. */
+    @Test fun t18c_resortPageFromAfar() {
+        start(T.AWAY)
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        vm { it.visit(area) }
+        rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == area.id }
+        val map = T.c.mapState.value!!.first
+        val now = app.pistio.core.Time.now()
+        T.inst.runOnMainSync {
+            T.c.boards.show(app.pistio.core.live.LiveBoardCache(map.id, app.pistio.core.PistioCore.demoBoard(map, now), now))
+            T.c.autoResort.endExplore()
+        }
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        check(T.c.mapState.value?.first?.id != area.id) { "the map is still open" }
+        step("resort page from afar") {
+            vm { it.resortPage.value = area }
+            rule.waitFor(hasTestTag("lift_count"), 15_000)
+            rule.onNode(hasTestTag("lift_count")).performScrollTo()
+            tapTag("lift_count")
+            rule.waitFor(hasTestTag("way_line"), 10_000)
+            rule.onAllNodes(hasTestTag("way_line"))[0].performScrollTo()
+            tapTag("way_line")
+            rule.waitFor(hasTestTag("board_line"), 60_000)
+            check(T.c.mapState.value?.first?.id == area.id) { "another map" }
+            vm { check(it.resortPage.value == null) { "the page is still there" } }
+            shot("18-card-from-afar")
+        }
+    }
+
     /** A route previewed from home (issue 227): a closed lift's card, the question, the pin, too far, the route and its steps. */
     @Test fun t19_routePreview() = routePreview("")
     @Test fun t19b_routePreviewLargestText() { T.shell("settings put system font_scale 2.0"); routePreview("-largest-text") }

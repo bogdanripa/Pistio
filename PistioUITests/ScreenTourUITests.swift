@@ -582,6 +582,32 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// From home, on the page of a resort whose map isn't open: a tapped line opens that map, then the lift's card on it.
+    func test18b_resort_page_from_afar() {
+        launch(["-demoBoard", "YES", "-exploreArea", "Mayrhofen Hippach"], at: Self.bucharest)
+        guard here(el("exploringBar"), 120) || here(el("exploreCard"), 5) else { return XCTFail("Mayrhofen didn't open") }
+        sleep(3)
+        guard tap(id: "mapLocate"), here(el("exploreResorts"), 30) else { return XCTFail("not back home") }
+        guard tap(id: "exploreResorts") else { return }
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_' AND label CONTAINS[c] 'Mayrhofen'")).firstMatch
+        if !here(row, 5) {
+            let field = app.searchFields.firstMatch
+            guard here(field, 5) else { return XCTFail("nothing to type in") }
+            typeText(in: field, "Mayrhofen")
+        }
+        guard here(row, 10) else { return XCTFail("Mayrhofen isn't found") }
+        row.tap()
+        sleep(2)
+        for _ in 0..<6 where !el("liftCount").isHittable { pageDown(x: 0.06) }
+        guard tap(id: "liftCount") else { return }
+        sleep(1)
+        guard let line = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex.first(where: { $0.isHittable }) else { return XCTFail("no lift to tap") }
+        line.tap()
+        XCTAssertTrue(here(el("boardLine"), 60), "a lift tapped from afar doesn't open its card")
+        XCTAssertFalse(el("liftCount").exists, "the page is still there")
+        shot("card-from-afar-page")
+    }
+
     /// The shake screen at the largest text: it scrolls, and its way out stays.
     func test05b_shake_largest_text() {
         launch(Self.everyday + Self.largest)
