@@ -255,12 +255,12 @@ internal enum class SearchFilter {
 
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
 @Composable
-internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
+internal fun SlopeSearch(vm: AppViewModel, start: SearchFilter, onShow: (MapWay) -> Unit) {
     TrackScreen("slope_search")
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val map = mapState?.first ?: return
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(SearchFilter.ALL) }
+    var filter by remember { mutableStateOf(start) }
     Column(Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.nameNumberOrColour) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

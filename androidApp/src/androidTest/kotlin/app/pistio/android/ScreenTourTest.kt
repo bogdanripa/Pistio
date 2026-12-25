@@ -703,6 +703,46 @@ class ScreenTourTest {
             shot("18-resort-page-live-status$name")
             rule.onNode(hasTestTag("board_list")).performScrollTo()
             tapTag("board_list"); shot("18-resort-page-live-status-list$name"); down(); shot("18-resort-page-live-status-below$name")
+            // Everything on the page leads somewhere: the hours to every lift's, a count to its part of the list, a line to its card on the map.
+            rule.onNode(hasTestTag("resort_hours")).performScrollTo()
+            tapTag("resort_hours"); shot("18-resort-page-every-lifts-hours$name"); tapTag("resort_hours")
+            rule.onNode(hasTestTag("slope_count")).performScrollTo()
+            tapTag("slope_count"); shot("18-resort-page-slopes-from-count$name")
+            rule.onAllNodes(hasTestTag("way_line"))[0].performScrollTo()
+            tapTag("way_line")
+            rule.waitFor(hasTestTag("board_line"), 15_000)
+            vm { check(it.resortPage.value == null) { "the page is still there" } }
+            shot("18-card-from-resort-page$name")
+        }
+    }
+
+    /** From home, on the page of a resort whose map isn't open: a tapped line opens that map, then the lift's card on it. */
+    @Test fun t18c_resortPageFromAfar() {
+        start(T.AWAY)
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        val area = app.pistio.android.data.SkiAreas.catalog(T.ctx).areas.first { it.name.contains("Mayrhofen", ignoreCase = true) }
+        vm { it.visit(area) }
+        rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == area.id }
+        val map = T.c.mapState.value!!.first
+        val now = app.pistio.core.Time.now()
+        T.inst.runOnMainSync {
+            T.c.boards.show(app.pistio.core.live.LiveBoardCache(map.id, app.pistio.core.PistioCore.demoBoard(map, now), now))
+            T.c.autoResort.endExplore()
+        }
+        rule.waitFor(hasTestTag("away_card"), 30_000)
+        check(T.c.mapState.value?.first?.id != area.id) { "the map is still open" }
+        step("resort page from afar") {
+            vm { it.resortPage.value = area }
+            rule.waitFor(hasTestTag("lift_count"), 15_000)
+            rule.onNode(hasTestTag("lift_count")).performScrollTo()
+            tapTag("lift_count")
+            rule.waitFor(hasTestTag("way_line"), 10_000)
+            rule.onAllNodes(hasTestTag("way_line"))[0].performScrollTo()
+            tapTag("way_line")
+            rule.waitFor(hasTestTag("board_line"), 60_000)
+            check(T.c.mapState.value?.first?.id == area.id) { "another map" }
+            vm { check(it.resortPage.value == null) { "the page is still there" } }
+            shot("18-card-from-afar")
         }
     }
 
