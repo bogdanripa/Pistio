@@ -26,14 +26,14 @@ final class ReelUITests: XCTestCase {
         return n.count >= 2 ? CLLocation(latitude: n[0], longitude: n[1]) : nil
     }
 
-    private func launch(_ which: String = "main", _ extra: [String] = [], pinned: Bool = true) {
+    private func launch(_ which: String = "main", _ extra: [String] = [], pinned: Bool = true, kept: Bool = true) {
         scene = plan(which)
         guard let top = at(scene["top"]) else { return XCTFail("no plan for \(which)") }
         app = XCUIApplication()
         XCUIDevice.shared.location = XCUILocation(location: top)
         app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
                                "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES", "-reelPlace", campiglio ? "campiglio" : "ischgl",
-                               "-demoDay", "YES", "-demoKeep", "YES", "-reelMorning", scene["morning"] ?? "", "-reelPeople", scene["people"] ?? ""]
+                               "-demoDay", "YES", "-demoKeep", kept ? "YES" : "NO", "-reelMorning", scene["morning"] ?? "", "-reelPeople", scene["people"] ?? ""]
             + (pinned ? ["-pinCamera", scene["pin"] ?? ""] : []) + extra
         app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
         app.launch()
@@ -253,6 +253,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap(); sleep(1) }
         let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro express" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
@@ -278,7 +279,8 @@ final class ReelUITests: XCTestCase {
         button("Plan meet-up").tap()
         sleep(4)
         let spot = button("Everyone there in")
-        guard spot.waitForExistence(timeout: 10) else { return XCTFail("no meeting point") }
+        for _ in 0..<3 where !spot.waitForExistence(timeout: 4) { app.swipeUp() } // seven people push the points off the screen
+        guard spot.exists else { return XCTFail("no meeting point") }
         spot.tap()
         sleep(4)
         showMeetUpMap()
@@ -317,7 +319,7 @@ final class ReelUITests: XCTestCase {
     /// (docs/test-accounts.md), its key in `TEST_RUNNER_PISTIO_TEST_KEY`.
     func test8_weather() throws {
         guard let key = env["PISTIO_TEST_KEY"], !key.isEmpty else { throw XCTSkip("no test key") }
-        launch("main", ["-testAccount", "reel", "-testKey", key])
+        launch("main", ["-testAccount", "reel", "-testKey", key], kept: false) // signed in for real: the day stays a demo
         start()
         el("conditionsLine").tap()
         sleep(8)
@@ -393,6 +395,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap(); sleep(1) }
         let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro express" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
@@ -408,8 +411,10 @@ final class ReelUITests: XCTestCase {
         el("previewChoose").tap()
         guard el("previewDirections").waitForExistence(timeout: 10) else { return XCTFail("no picker") }
         sleep(3)
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
-        for to in [CGVector(dx: 0.6, dy: 0.25), CGVector(dx: 0.35, dy: 0.45), CGVector(dx: 0.45, dy: 0.3)] {
+        // Campiglio's slopes come down from the north-west of this lift; anywhere else is a walk.
+        let from = app.coordinate(withNormalizedOffset: campiglio ? CGVector(dx: 0.3, dy: 0.4) : CGVector(dx: 0.45, dy: 0.42))
+        for to in campiglio ? [CGVector(dx: 0.6, dy: 0.55)]
+            : [CGVector(dx: 0.6, dy: 0.25), CGVector(dx: 0.35, dy: 0.45), CGVector(dx: 0.45, dy: 0.3)] {
             from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(3)
             if el("previewDirections").isEnabled { break }

@@ -774,6 +774,9 @@ final class AppModel {
     /// While recording: measure lift queues as they happen and share each wait once, after the ride up has ended.
     private func checkQueues() {
         // A demo morning is made up: nothing from it is measured or shared.
+        #if DEBUG
+        if ReelScene.on { return }  // the ad pictures' morning too, though it's kept like a real one (-demoKeep)
+        #endif
         guard recorder.isRecording, !recorder.isDemo, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
         lastQueueCheck = Date()
         let points = recorder.points
