@@ -1,20 +1,10 @@
 name: screens
 # The screen tour (docs/design-system.md): pictures of every tab, sheet, dialog and empty state. Made-up people and places only.
-#   Only the screens a change touches (Bogdan, 23 Dec 2026): a new version number on main runs nothing by itself; the build's
-#   touched stops are run by hand ("only"). The whole tour only when asked for.
-#   A pull request: Android, and the tightest iPhone (smallest phone, longest texts). GitHub gives this repository about
-#   five Macs at a time; with four iPhone tours per push, compile checks and the build itself waited for hours.
-#   By hand, any branch: choose the phones, and which stops (numbers of the tour's tests, e.g. "03 05").
+#   Nothing starts it by itself, no pull request and no new version number (Bogdan, 25 Dec 2026: "They should not start
+#   automatically. You need to have a step that decides what ui tests need to run, based on the changes").
+#   The `pick` job decides: tools/screens/touched.py reads what changed and names the stops that show it, often none, and then
+#   no phone is started. Or say which stops ("only"), "all" for the whole tour, when Bogdan asks for it.
 on:
-  pull_request:
-    paths:
-      - 'Pistio/Views/**'
-      - 'PistioUITests/ScreenTourUITests.swift'
-      - 'androidApp/src/main/kotlin/app/pistio/android/ui/**'
-      - 'androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt'
-      - 'shared/strings/**'
-      - 'tools/screens/**'
-      - '.github/workflows/screens.yml'
   workflow_dispatch:
     inputs:
       phones:
@@ -28,11 +18,14 @@ on:
         options: [random, all, en, ro, it, pl, fr, de]
         default: random
       only:
-        description: 'Only these stops, by number (empty: the whole tour)'
+        description: 'Empty: the stops the changes need. Or stops by number ("03 05"), or "all" for the whole tour'
+        default: ''
+      since:
+        description: 'Changes since this commit (empty: since the branch left main; on main, since the last build)'
         default: ''
 
 concurrency:
-  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.only }}
+  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.only }}-${{ inputs.since }}
   cancel-in-progress: true
 
 permissions:
@@ -41,36 +34,44 @@ permissions:
 jobs:
   # One draw per run: every phone and both halves of a whole tour show the same language, so the platforms can be
   # compared screen by screen, and "Re-run failed jobs" keeps it.
-  lang:
+  pick:
     runs-on: ubuntu-24.04
     outputs:
       lang: ${{ steps.draw.outputs.lang }}
+      iphone: ${{ inputs.only || steps.stops.outputs.iphone }}
+      android: ${{ inputs.only || steps.stops.outputs.android }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: |
-            shared/strings
-            tools/screens/langs.sh
+          fetch-depth: 0
       - id: draw
         env:
           LANGS: ${{ inputs.lang || 'random' }}
         run: tools/screens/langs.sh
+      - name: Which stops do the changes need?
+        id: stops
+        if: inputs.only == ''
+        env:
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -o pipefail
+          python3 tools/screens/touched.py "$SINCE" | tee stops.txt
+          { echo '```'; cat stops.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   iphone:
-    needs: lang
-    if: inputs.phones != 'android'
+    needs: pick
+    if: inputs.phones != 'android' && needs.pick.outputs.iphone != ''
     runs-on: xcode-27
     timeout-minutes: 90 # the whole walk takes 43 to 50 minutes after the build and the phone's start; at 60 it was cut off
     strategy:
       fail-fast: false
-      # iPhone machines are few, and the compile checks wait for the same ones. A pull request gets the tightest pair
-      # (smallest phone, longest texts); all four are for the build that goes out ("Run workflow").
+      # iPhone machines are few, and the compile checks wait for the same ones.
       matrix:
-        phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
+        phone: ${{ fromJSON((inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
         # Half the stops each, when it's the whole tour: two machines per phone.
-        part: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.only == '') && '[1, 2]' || '[""]') }}
-        # The language drawn by the `lang` job (Bogdan, 25 Dec 2026: a new language mustn't add test time); "all" walks every one.
-        lang: ${{ fromJSON(format('["{0}"]', needs.lang.outputs.lang)) }}
+        part: ${{ fromJSON((needs.pick.outputs.iphone == 'all') && '[1, 2]' || '[""]') }}
+        # The language drawn by the `pick` job (Bogdan, 25 Dec 2026: a new language mustn't add test time); "all" walks every one.
+        lang: ${{ fromJSON(format('["{0}"]', needs.pick.outputs.lang)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -91,7 +92,7 @@ jobs:
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ needs.pick.outputs.iphone }}
           PART: ${{ matrix.part }}
         run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
@@ -106,15 +107,15 @@ jobs:
           retention-days: 14
 
   android:
-    needs: lang
-    if: ${{ !startsWith(inputs.phones, 'iphone') }}
+    needs: pick
+    if: ${{ !startsWith(inputs.phones, 'iphone') && needs.pick.outputs.android != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         phone: [small, regular]
-        lang: ${{ fromJSON(format('["{0}"]', needs.lang.outputs.lang)) }}
+        lang: ${{ fromJSON(format('["{0}"]', needs.pick.outputs.lang)) }}
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
       # At the regular size the emulator vanishes without a word partway through, always at the same stop (no crash line, memory free): there it draws another way.
@@ -146,7 +147,7 @@ jobs:
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ needs.pick.outputs.android }}
         # The build's helpers go first: with them and the phone the machine is short of memory.
         run: |
           ./gradlew --stop

@@ -29,6 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Every control says in the logs that it was used
         run: python3 tools/usage/check.py
+      - name: Every screen file says which stops of the screen tour show it (tools/screens/stops.json)
+        run: python3 tools/screens/touched.py --check
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
