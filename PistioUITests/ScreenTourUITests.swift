@@ -583,7 +583,7 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     /// From home, on the page of a resort whose map isn't open: a tapped line opens that map, then the lift's card on it.
-    func test18b_resort_page_from_afar() {
+    func test18c_resort_page_from_afar() {
         launch(["-demoBoard", "YES", "-exploreArea", "Mayrhofen Hippach"], at: Self.bucharest)
         guard here(el("exploringBar"), 120) || here(el("exploreCard"), 5) else { return XCTFail("Mayrhofen didn't open") }
         sleep(3)
