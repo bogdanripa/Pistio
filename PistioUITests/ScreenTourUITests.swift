@@ -573,8 +573,9 @@ final class ScreenTourUITests: XCTestCase {
             guard tap(id: "slopeCount") else { continue }
             sleep(1)
             shot("resort-page-slopes-from-count\(name)")
+            // Under the heading: above it is still the last lift, and nobody knows whether that one runs.
             let lines = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex
-            guard let line = lines.first(where: { $0.isHittable }) else { XCTFail("no slope to tap"); continue }
+            guard let line = lines.first(where: { $0.frame.minY > app.frame.height * 0.18 && $0.isHittable }) else { XCTFail("no slope to tap"); continue }
             line.tap()
             XCTAssertTrue(here(el("boardLine"), 15), "a tapped slope doesn't open its card")
             XCTAssertFalse(el("resortClose").exists, "the page is still there")
@@ -601,7 +602,7 @@ final class ScreenTourUITests: XCTestCase {
         for _ in 0..<6 where !el("liftCount").isHittable { pageDown(x: 0.06) }
         guard tap(id: "liftCount") else { return }
         sleep(1)
-        guard let line = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex.first(where: { $0.isHittable }) else { return XCTFail("no lift to tap") }
+        guard let line = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex.first(where: { $0.frame.minY > app.frame.height * 0.18 && $0.isHittable }) else { return XCTFail("no lift to tap") }
         line.tap()
         XCTAssertTrue(here(el("boardLine"), 60), "a lift tapped from afar doesn't open its card")
         XCTAssertFalse(el("liftCount").exists, "the page is still there")
