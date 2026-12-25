@@ -1,6 +1,5 @@
 package app.pistio.android.ui
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +56,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.FriendNudgePlace
-import app.pistio.core.social.Invites
 
 /*
  * "Skiing is better with friends": the card on Ski, the empty Friends list and the prompt after a finished day.
@@ -93,30 +91,22 @@ private fun Bubble(icon: ImageVector, fill: Color, ink: Color, d: Dp, modifier: 
  * an invite link (anywhere). [onDark]: on the blue card / night sheet, or on the light Friends list.
  */
 @Composable
-fun FriendNudgeActions(vm: AppViewModel, sp: Speech, place: FriendNudgePlace, onDark: Boolean = true, onTap: () -> Unit = {}) {
+fun FriendNudgeActions(vm: AppViewModel, sp: Speech, place: FriendNudgePlace, onDark: Boolean = true, onTap: () -> Unit = {}, onShake: () -> Unit) {
     val context = LocalContext.current
     val nudge = vm.container.friendNudge
-    var shaking by remember { mutableStateOf(false) }
     var qrLink by remember { mutableStateOf<String?>(null) }
-    val shareLink: () -> Unit = {
-        val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id)
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invites.message(r.invite, r.link, sp.lang))
-            .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
-        context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
-    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NudgeAction(sp.texts.shake, Icons.Filled.Vibration, primary = true, onDark, Modifier.weight(1f)) {
-            nudge.tapped("shake", place); onTap(); shaking = true
+            nudge.tapped("shake", place); onTap(); onShake()
         }
         NudgeAction(sp.texts.myQr, Icons.Filled.QrCode, primary = false, onDark, Modifier.weight(1f)) {
             nudge.tapped("qr", place); onTap()
             qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link
         }
         NudgeAction(sp.texts.sendLink, Icons.Filled.Share, primary = false, onDark, Modifier.weight(1f)) {
-            nudge.tapped("link", place); onTap(); shareLink()
+            nudge.tapped("link", place); onTap(); shareInvite(context, vm, sp, null)
         }
     }
-    if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = shareLink)
     qrLink?.let { InviteQrDialog(it, sp) { qrLink = null } }
 }
 
@@ -137,7 +127,7 @@ private fun NudgeAction(label: String, icon: ImageVector, primary: Boolean, onDa
 
 /** On the Ski home screen above Start, with fewer than two friends and not while recording. Dismissible. */
 @Composable
-fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int) {
+fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int, onShake: () -> Unit) {
     val nudge = vm.container.friendNudge
     val copy = nudge.copy(FriendNudgePlace.HOME, friends, sp)
     LaunchedEffect(Unit) { nudge.shown(FriendNudgePlace.HOME) }
@@ -153,7 +143,7 @@ fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int) {
                     Text(copy.text, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f))
                 }
             }
-            FriendNudgeActions(vm, sp, FriendNudgePlace.HOME)
+            FriendNudgeActions(vm, sp, FriendNudgePlace.HOME, onShake = onShake)
         }
         IconButton(onClick = { nudge.dismissed(FriendNudgePlace.HOME) },
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
@@ -166,7 +156,7 @@ fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int) {
 
 /** The empty Friends list: a picture, why, and the three ways to add someone. */
 @Composable
-fun FriendsEmptyState(vm: AppViewModel, sp: Speech) {
+fun FriendsEmptyState(vm: AppViewModel, sp: Speech, onShake: () -> Unit) {
     val nudge = vm.container.friendNudge
     val copy = nudge.copy(FriendNudgePlace.FRIENDS, 0, sp)
     LaunchedEffect(Unit) { nudge.shown(FriendNudgePlace.FRIENDS) }
@@ -175,7 +165,7 @@ fun FriendsEmptyState(vm: AppViewModel, sp: Speech) {
         FriendsIllustration(116.dp)
         Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 32.sp, color = Brand.Navy, textAlign = TextAlign.Center)
         Text(copy.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        FriendNudgeActions(vm, sp, FriendNudgePlace.FRIENDS, onDark = false)
+        FriendNudgeActions(vm, sp, FriendNudgePlace.FRIENDS, onDark = false, onShake = onShake)
         Text(sp.texts.nextToYouShakeNo,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
@@ -191,6 +181,8 @@ fun AfterDayFriendsSheet(vm: AppViewModel) {
     val sp = vm.container.speech()
     val copy = nudge.copy(FriendNudgePlace.AFTER_DAY, 0, sp)
     var answered by remember { mutableStateOf(false) }
+    var shaking by remember { mutableStateOf(false) }
+    ShakeHost(vm, sp, shaking) { shaking = false }
     LaunchedEffect(Unit) { nudge.shown(FriendNudgePlace.AFTER_DAY) }
     val close = { notNow: Boolean ->
         // "Not now", or swiped away without choosing: a dismissal.
@@ -204,7 +196,7 @@ fun AfterDayFriendsSheet(vm: AppViewModel) {
             FriendsIllustration(110.dp)
             Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 34.sp, color = Color.White, textAlign = TextAlign.Center)
             Text(copy.text, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
-            FriendNudgeActions(vm, sp, FriendNudgePlace.AFTER_DAY) { answered = true }
+            FriendNudgeActions(vm, sp, FriendNudgePlace.AFTER_DAY, onTap = { answered = true }, onShake = { shaking = true })
             TextButton(onClick = { close(true) }) {
                 Text(sp.texts.notNow, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
             }

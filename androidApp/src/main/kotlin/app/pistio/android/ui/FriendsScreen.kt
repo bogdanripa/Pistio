@@ -1,6 +1,5 @@
 package app.pistio.android.ui
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +59,6 @@ import app.pistio.core.social.FriendCard
 import app.pistio.core.social.FriendLive
 import app.pistio.core.social.GroupChat
 import app.pistio.core.social.GroupMember
-import app.pistio.core.social.Invites
 import app.pistio.core.social.SkiGroup
 import kotlinx.coroutines.launch
 
@@ -80,6 +78,8 @@ fun FriendsScreen(vm: AppViewModel) {
     val groups = graph.activeGroups(now)
     var newGroup by remember { mutableStateOf(false) }
     var meetUp by remember { mutableStateOf(false) }
+    var shaking by remember { mutableStateOf(false) }
+    ShakeHost(vm, sp, shaking) { shaking = false }
     var friendSheet by remember { mutableStateOf<String?>(null) }
     val openGroup by vm.groupChat.collectAsStateWithLifecycle()
     val mode by vm.social.mode.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ fun FriendsScreen(vm: AppViewModel) {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
                 EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
-                    InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true)
+                    InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true, onShake = { shaking = true })
                     Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
                         Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
@@ -143,7 +143,7 @@ fun FriendsScreen(vm: AppViewModel) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.heightIn(min = 6.dp))
             // No friends yet: the friendly empty state comes first, with the three ways to add someone.
-            if (emptyState) FriendsEmptyState(vm, sp)
+            if (emptyState) FriendsEmptyState(vm, sp, onShake = { shaking = true })
             FriendRequestsSection(vm, sp)
             suggestion?.let { s ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
@@ -216,18 +216,11 @@ fun FriendsScreen(vm: AppViewModel) {
 }
 
 @Composable
-fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modifier = Modifier, primary: Boolean = false) {
+fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modifier = Modifier, primary: Boolean = false, onShake: () -> Unit) {
     val context = LocalContext.current
     var askNearby by remember { mutableStateOf(false) }
-    var shaking by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
-    val shareLink: () -> Unit = {
-        val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
-        val text = Invites.message(r.invite, r.link, sp.lang)
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-            .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
-        context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
-    }
+    val shareLink: () -> Unit = { shareInvite(context, vm, sp, group) }
     // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
     val onClick: () -> Unit = { if (group == null) { askNearby = true } else { shareLink() } }
     if (primary) {
@@ -243,7 +236,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
         // Three answers of the same size, one under the other: they never fit side by side.
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { askNearby = false; shaking = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Button(onClick = { askNearby = false; onShake() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(sp.texts.yesShakePhones, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(onClick = { askNearby = false; finding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -254,7 +247,6 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
                 }
             }
         })
-    if (shaking) ShakeDialog(vm, sp, onDismiss = { shaking = false }, sendLink = { shareLink() })
     if (finding) FindFriendDialog(vm, sp, onDismiss = { finding = false }, sendLink = { shareLink() })
 }
 

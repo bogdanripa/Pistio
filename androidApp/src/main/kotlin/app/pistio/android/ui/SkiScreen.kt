@@ -112,6 +112,8 @@ fun SkiScreen(vm: AppViewModel) {
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
+    var shaking by remember { mutableStateOf(false) }
+    ShakeHost(vm, sp, shaking) { shaking = false }
     var showConditions by remember { mutableStateOf(false) }
     // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens half way.
     // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
@@ -392,7 +394,7 @@ fun SkiScreen(vm: AppViewModel) {
                 // Friends already skiing (on the Start card) say it better: then no nudge.
                 if (!awayPrompt && shareView.offer == null && route == null && group == null && skiing.isEmpty() &&
                     vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.HOME, nudgeState, socialGraph.friends.size, rec.isRecording)) {
-                    FriendNudgeCard(vm, sp, socialGraph.friends.size)
+                    FriendNudgeCard(vm, sp, socialGraph.friends.size, onShake = { shaking = true })
                 }
             }
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)

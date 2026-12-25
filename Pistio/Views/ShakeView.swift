@@ -24,76 +24,100 @@ struct ShakeView: View {
 
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
-        VStack(spacing: 22) {
-            Spacer(minLength: 8)
-            Image(systemName: icon).font(.system(size: 72, weight: .bold)).foregroundStyle(Color.brandTeal)
-                .symbolEffect(.bounce, value: phase == .searching)
-            Text(title(sp)).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
-            Text(subtitle(sp)).font(.body(16)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
-            if phase == .ready {
-                // Bump to add a friend (BumpToFriend): iPhone to iPhone, no shaking needed.
-                Label(sp.texts.bothOnIphoneJustTouch, systemImage: "iphone.gen3.radiowaves.left.and.right")
-                    .font(.body(14, .bold)).foregroundStyle(Color.brandTeal).multilineTextAlignment(.center)
-            }
-
-            switch phase {
-            case .found(let people):
-                VStack(spacing: 10) {
-                    ForEach(people) { p in
-                        Button { confirm(p) } label: {
-                            HStack {
-                                Avatar(name: p.name, picture: p.picture, size: 42)
-                                Text(people.count == 1 ? sp.texts.addWithName(name: p.name) : p.name)
-                                    .font(.body(18, .bold))
-                                Spacer()
-                                Image(systemName: "person.crop.circle.badge.plus")
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 10)
-                            .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandTeal))
-                            .foregroundStyle(Color.brandNavy)
-                        }
+        GeometryReader { screen in
+            // Scrolls only when it has to: a small phone with the largest text.
+            ScrollView {
+                VStack(spacing: 22) {
+                    Spacer(minLength: 8)
+                    Image(systemName: icon).font(.system(size: 72, weight: .bold)).foregroundStyle(Color.brandTeal)
+                        .symbolEffect(.bounce, value: phase == .searching)
+                    Text(title(sp)).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
+                    Text(subtitle(sp)).font(.body(16)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
+                    if phase == .ready {
+                        // Bump to add a friend (BumpToFriend): iPhone to iPhone, no shaking needed.
+                        Label(sp.texts.bothOnIphoneJustTouch, systemImage: "iphone.gen3.radiowaves.left.and.right")
+                            .font(.body(14, .bold)).foregroundStyle(Color.brandTeal).multilineTextAlignment(.center)
                     }
-                    Button(sp.texts.noneOfThemShakeAgain) { phase = .ready }
-                        .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85)).padding(.top, 4)
+
+                    switch phase {
+                    case .found(let people):
+                        VStack(spacing: 10) {
+                            ForEach(people) { p in
+                                Button { confirm(p) } label: {
+                                    HStack {
+                                        Avatar(name: p.name, picture: p.picture, size: 42)
+                                        Text(people.count == 1 ? sp.texts.addWithName(name: p.name) : p.name)
+                                            .font(.body(18, .bold))
+                                        Spacer()
+                                        Image(systemName: "person.crop.circle.badge.plus")
+                                    }
+                                    .padding(.horizontal, 14).padding(.vertical, 10)
+                                    .frame(maxWidth: .infinity)
+                                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandTeal))
+                                    .foregroundStyle(Color.brandNavy)
+                                }
+                            }
+                            Button(sp.texts.noneOfThemShakeAgain) { phase = .ready }
+                                .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85)).padding(.top, 4)
+                        }
+                    case .friends:
+                        Button(sp.texts.done) { dismiss() }
+                            .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
+                    case .nobody, .declined, .failed:
+                        Button(sp.texts.shakeAgain) { phase = .ready }
+                            .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
+                    case .ready:
+                        // For anyone who can't shake (or a phone in a mitten): same as a shake.
+                        Button(sp.texts.tapInsteadOfShaking) { shook("tap") }
+                            .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
+                    default:
+                        ProgressView().tint(.white)
+                    }
+                    Spacer()
+                    if !isFriends {
+                        // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                        Button {
+                            let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil,
+                                                              resortId: model.map?.id)
+                            qrLink = r.link
+                        } label: {
+                            Label(sp.texts.theyDontHavePistioShow, systemImage: "qrcode")
+                                .font(.body(15, .bold))
+                        }
+                        .foregroundStyle(Color.brandTeal)
+                    }
+                    if !isFriends {
+                        Button { dismiss(); sendLink() } label: {
+                            Label(sp.texts.notNextToYouSend, systemImage: "link")
+                                .font(.body(15, .bold))
+                        }
+                        .foregroundStyle(.white)
+                    }
                 }
-            case .friends:
-                Button(sp.texts.done) { dismiss() }
-                    .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
-            case .nobody, .declined, .failed:
-                Button(sp.texts.shakeAgain) { phase = .ready }
-                    .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
-            case .ready:
-                // For anyone who can't shake (or a phone in a mitten): same as a shake.
-                Button(sp.texts.tapInsteadOfShaking) { shook("tap") }
-                    .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
-            default:
-                ProgressView().tint(.white)
+                .padding(.horizontal, 24).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, minHeight: screen.size.height)
             }
-            Spacer()
-            if !isFriends {
-                // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
-                Button {
-                    let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil,
-                                                      resortId: model.map?.id)
-                    qrLink = r.link
-                } label: {
-                    Label(sp.texts.theyDontHavePistioShow, systemImage: "qrcode")
-                        .font(.body(15, .bold))
-                }
-                .foregroundStyle(Color.brandTeal)
-            }
-            if !isFriends {
-                Button { dismiss(); sendLink() } label: {
-                    Label(sp.texts.notNextToYouSend, systemImage: "link")
-                        .font(.body(15, .bold))
-                }
-                .foregroundStyle(.white)
-            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, 58) // the close button's strip: nothing scrolls under it
+        // The way out, in every state: a full-screen cover can't be swiped away.
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 36, height: 36).background(Circle().fill(Color.brandNight.opacity(0.6)))
+                    .overlay(Circle().stroke(.white.opacity(0.25)))
+                    .frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(TilePress())
+            .accessibilityLabel(sp.texts.close)
+            .accessibilityIdentifier("shakeClose")
+            .padding(.top, 10).padding(.horizontal, 10)
+        }
         .background(LinearGradient(colors: [.brandNavy, .brandBlue], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        // Became friends by touching phones: this screen has done its job, like Done after a shake.
+        .onChange(of: BumpToFriend.shared.card) { old, new in
+            if old?.phase == .friends, new == nil { dismiss() }
+        }
         .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
         }
@@ -202,6 +226,33 @@ struct ShakeView: View {
         guard let graph = try? await model.server.social() else { return false }
         model.social.apply(server: graph)
         return graph.friends.contains { $0.id == p.id }
+    }
+}
+
+extension View {
+    /// The shake screen over this page. On the page itself, never on a card or a list's row: "Add your first friend"
+    /// leaves the page the moment there is a friend, and took the shake screen with it, or closed and opened it again.
+    func shakeScreen(_ shaking: Binding<Bool>) -> some View { modifier(ShakeScreen(shaking: shaking)) }
+}
+
+private struct ShakeScreen: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var shaking: Bool
+    @State private var message: String?
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: $shaking) {
+                ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
+            }
+            .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+            }
+    }
+
+    private func shareLink() {
+        let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id)
+        message = Invites.shared.message(invite: r.invite, link: r.link, lang: model.speech.lang)
     }
 }
 

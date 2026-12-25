@@ -307,6 +307,38 @@ class ScreenTourTest {
         }
     }
 
+    /** The shake screen at the largest text: it scrolls, and its way out stays. */
+    @Test fun t05b_shakeLargestText() {
+        T.shell("settings put system font_scale 2.0")
+        start(T.AWAY, "demogroup")
+        step("shake at the largest text") {
+            friends()
+            rule.tapText(texts.addAFriend, substring = true)
+            rule.tapText(texts.yesShakePhones)
+            // The friends list behind it may cut a message's preview; the shake screen itself scrolls.
+            shot("05-shake-largest-text", rowsMayCut = true); down(); shot("05-shake-largest-text-below", rowsMayCut = true)
+            tapTag("shake_close")
+            rule.waitGone(hasTestTag("shake_close"))
+        }
+    }
+
+    /** Opened from "Add your first friend", which leaves the page once there is one: the shake screen stays to say so. */
+    @Test fun t05c_firstFriendWhileShaking() {
+        start(T.AWAY, "friendnudge")
+        step("first friend while shaking") {
+            vm { it.tab.value = Tab.FRIENDS }
+            rule.tapText(texts.shake)
+            rule.waitFor(hasTestTag("shake_close"), 10_000)
+            T.shell("setprop debug.pistio.friendnudge 0") // from here the card goes by the friends there are
+            vm { it.social.debugGroup(it.userId, "Tester") }
+            Thread.sleep(2_000)
+            rule.waitForIdle()
+            check(rule.exists(hasTestTag("shake_close"))) { "the shake screen went away with the card" }
+            tapTag("shake_close")
+            rule.waitFor(hasTestTag("group_row"), 10_000) // the friend really was there
+        }
+    }
+
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
         step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); down(); shot("05-friends-end", rowsMayCut = true); up(); up() }
@@ -327,7 +359,11 @@ class ScreenTourTest {
             rule.tapText(texts.addAFriend, substring = true)
             rule.tapText(texts.yesShakePhones)
             shot("05-shake")
-            T.device.pressBack()
+            rule.tapText(texts.tapInsteadOfShaking)
+            rule.waitText(texts.shakeAgain) // not signed in to the server: "No connection", laid out like "Nobody found"
+            shot("05-shake-again")
+            tapTag("shake_close")
+            rule.waitGone(hasTestTag("shake_close"))
         }
         step("new group") { rule.tapText(texts.aNewGroup); shot("05-new-group"); T.device.pressBack(); closeKeyboard() }
         step("friend card") {
