@@ -716,6 +716,7 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             XCTAssertEqual(el("previewIgnoreClosed").value as? String, "1", "closures are ignored by default")
             shot("preview-question\(name)")
+            if name.isEmpty { XCTAssertFalse(app.descendants(matching: .any)["previewWordsScroll"].exists, "the words are cut: the question") }
             // The X: back to the card; asked again from there.
             guard tap(id: "previewClose"), here(el("takeMeTop"), 10) else { return XCTFail("the X didn't go back to the card") }
             guard tap(id: "takeMeTop"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker") }
@@ -735,6 +736,7 @@ final class ScreenTourUITests: XCTestCase {
             XCTAssertEqual(el("previewHint").label, tooFar, "still near the slopes")
             XCTAssertFalse(el("previewDirections").isEnabled, "a start, far from the slopes")
             shot("preview-too-far\(name)")
+            if name.isEmpty { XCTAssertFalse(app.descendants(matching: .any)["previewWordsScroll"].exists, "the words are cut: too far") }
             guard tap(id: "previewClose"), here(el("takeMeTop"), 10) else { return XCTFail("the X didn't go back to the card") }
             guard tap(id: "takeMeTop"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker the second time") }
             sleep(3)
@@ -751,7 +753,7 @@ final class ScreenTourUITests: XCTestCase {
             guard tap(id: "previewDirections"), here(el("previewTime"), 40) else { return XCTFail("no route") }
             sleep(3)
             shot("preview-route\(name)")
-            if name.isEmpty { XCTAssertLessThanOrEqual(el("previewFrom").frame.maxY, el("previewIgnoreClosed").frame.minY + 2, "the start's name isn't whole") }
+            if name.isEmpty { XCTAssertFalse(app.descendants(matching: .any)["previewWordsScroll"].exists, "the words are cut: the route") }
             XCTAssertFalse(el("guidanceBanner").exists, "nothing guides them")
             if tap(id: "previewShowSteps") {
                 sleep(1)
@@ -770,6 +772,7 @@ final class ScreenTourUITests: XCTestCase {
             el("previewIgnoreClosed").switches.firstMatch.exists ? el("previewIgnoreClosed").switches.firstMatch.tap() : el("previewIgnoreClosed").tap()
             sleep(4)
             shot("preview-closures-count\(name)")
+            if name.isEmpty { XCTAssertFalse(app.descendants(matching: .any)["previewWordsScroll"].exists, "the words are cut: without closed lifts") }
             guard tap(id: "previewClose") else { return }
             XCTAssertTrue(here(el("exploreCard"), 10), "the X didn't go back to the resort")
         }

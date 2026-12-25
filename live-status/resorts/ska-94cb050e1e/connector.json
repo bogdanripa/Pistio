@@ -1,0 +1,562 @@
+{
+  "area": "ska-94cb050e1e",
+  "name": "Serre Chevalier",
+  "source": "https://www.skipass.com/neige/serre-chevalier.html",
+  "thirdParty": "Skipass.com",
+  "hosts": [
+    "www.skipass.com"
+  ],
+  "timeZone": "Europe/Paris",
+  "closes": "16:15",
+  "expect": {
+    "lifts": 57,
+    "slopes": 82
+  },
+  "items": {
+    "slope:AIGUILLETTE": [
+      "osm-way-30755591"
+    ],
+    "slope:Arthur BAUCHET": [
+      "osm-way-660235699"
+    ],
+    "slope:BOIS DES COQS": [
+      "osm-way-253972502",
+      "osm-way-1098902723"
+    ],
+    "slope:MYRTILLES": [
+      "osm-way-253972513",
+      "osm-way-1097688814"
+    ],
+    "slope:PETIT ALPE": [
+      "osm-way-35273896",
+      "osm-way-1098902716"
+    ],
+    "slope:SALUDES": [
+      "osm-way-53003926"
+    ],
+    "slope:AILEFROIDE": [
+      "osm-way-253972499",
+      "osm-way-1100587560"
+    ],
+    "slope:BARRES": [
+      "osm-way-34078003",
+      "osm-way-568771773",
+      "osm-way-1103731503"
+    ],
+    "slope:BEZ": [
+      "osm-way-569443053",
+      "osm-way-569747993",
+      "osm-way-1233772934",
+      "osm-way-1233772935",
+      "osm-way-1233772936",
+      "osm-way-1333165154"
+    ],
+    "slope:CABANE": [
+      "osm-way-259101544",
+      "osm-way-1100594022",
+      "osm-way-1238522572",
+      "osm-way-1464874321"
+    ],
+    "slope:CHAMEANT": [
+      "osm-way-568773959",
+      "osm-way-656722713"
+    ],
+    "slope:CLOT GAUTHIER": [
+      "osm-way-34079959",
+      "osm-way-253972504"
+    ],
+    "slope:CREUX DU LOUP": [
+      "osm-way-1100587558",
+      "osm-way-1452950531",
+      "osm-way-1452950532",
+      "osm-way-1452950533"
+    ],
+    "slope:CUCUMELLE": [
+      "osm-way-30755504",
+      "osm-way-253972506"
+    ],
+    "slope:GLAIZE": [
+      "osm-way-1464439702",
+      "osm-way-1464439703"
+    ],
+    "slope:GOULET": [
+      "osm-way-1464439701",
+      "osm-way-1464874320"
+    ],
+    "slope:LAC": [
+      "osm-way-1100594018",
+      "osm-way-1464874324"
+    ],
+    "slope:LACETS": [
+      "osm-way-660189390",
+      "osm-way-1103886428",
+      "osm-way-1473366991"
+    ],
+    "slope:PRE DE JEANNE": [
+      "osm-way-568773961",
+      "osm-way-1100594019"
+    ],
+    "slope:SELLETTES": [
+      "osm-way-34077999",
+      "osm-way-34079958"
+    ],
+    "slope:SUPER DRAYE": [
+      "osm-way-1100587561"
+    ],
+    "slope:TRAVERSE": [
+      "osm-way-660189413",
+      "osm-way-1103634288",
+      "osm-way-1238522570"
+    ],
+    "slope:ALPAGE": [
+      "osm-way-569407903",
+      "osm-way-1099822270"
+    ],
+    "slope:CASSE DU BOEUF": [
+      "osm-way-568771402"
+    ],
+    "slope:FANGEAS": [
+      "osm-way-49302080",
+      "osm-way-194536056",
+      "osm-way-1099822269"
+    ],
+    "slope:FORET": [
+      "osm-way-35273897",
+      "osm-way-569941925",
+      "osm-way-1099703286",
+      "osm-way-1099703287"
+    ],
+    "slope:GENEPI": [
+      "osm-way-234079346",
+      "osm-way-1099822268",
+      "osm-way-1475236532",
+      "osm-way-1475236534"
+    ],
+    "slope:MARTEAU": [
+      "osm-way-660172943",
+      "osm-way-660172944",
+      "osm-way-1238535870",
+      "osm-way-1238535871"
+    ],
+    "slope:ROCHER DE L ENFER": [
+      "osm-way-660464421",
+      "osm-way-1103084231"
+    ],
+    "slope:AYA": [
+      "osm-way-49302088"
+    ],
+    "slope:CHAUME": [
+      "osm-way-236559703",
+      "osm-way-236859855"
+    ],
+    "slope:CORVARIA": [
+      "osm-way-236559704",
+      "osm-way-1104013444"
+    ],
+    "slope:JARDIN": [
+      "osm-way-236559702"
+    ],
+    "slope:ROCHAMOUT": [
+      "osm-way-656001611",
+      "osm-way-1104026885"
+    ],
+    "slope:BERGERS": [
+      "osm-way-34077164",
+      "osm-way-1097688812",
+      "osm-way-1097688813"
+    ],
+    "slope:CHAUVET": [
+      "osm-way-1475568452"
+    ],
+    "slope:CONDAMINE": [
+      "osm-way-1097719940",
+      "osm-way-660235694"
+    ],
+    "slope:PELVOUX": [
+      "osm-way-253975080",
+      "osm-way-1097719938",
+      "osm-way-1097719941"
+    ],
+    "slope:COMBES": [
+      "osm-way-35273891",
+      "osm-way-1099703274"
+    ],
+    "slope:EFTANIS": [
+      "osm-way-569941927",
+      "osm-way-1475236536",
+      "osm-way-1475236537",
+      "osm-way-1475236538"
+    ],
+    "slope:GRAND ALPE": [
+      "osm-way-253654833",
+      "osm-way-1098902720"
+    ],
+    "slope:GRAND SERRE": [
+      "osm-way-35273899"
+    ],
+    "slope:MUR CHEVALIER": [
+      "osm-way-1474529605"
+    ],
+    "slope:VALLONS": [
+      "osm-way-35273892",
+      "osm-way-35273893",
+      "osm-way-327310399",
+      "osm-way-508463581",
+      "osm-way-923728497",
+      "osm-way-1098902718",
+      "osm-way-1098902725",
+      "osm-way-1238802934",
+      "osm-way-1238802936",
+      "osm-way-1238802937",
+      "osm-way-1238802938",
+      "osm-way-1238802939",
+      "osm-way-1238802941",
+      "osm-way-1238802942",
+      "osm-way-1238802943"
+    ],
+    "slope:DRAYE": [
+      "osm-way-569941926"
+    ],
+    "slope:MELEZES": [
+      "osm-way-34079964",
+      "osm-way-1100587547"
+    ],
+    "slope:PYLONES": [
+      "osm-way-254508049"
+    ],
+    "slope:EYCHAUDA": [
+      "osm-way-34075023",
+      "osm-way-1363339383"
+    ],
+    "slope:PAS DE L ANE": [
+      "osm-way-34075021",
+      "osm-way-1104022099",
+      "osm-way-1238525500",
+      "osm-way-1238525501"
+    ],
+    "slope:ROUGE YRET": [
+      "osm-way-236559707",
+      "osm-way-656220081",
+      "osm-way-1104013447"
+    ],
+    "slope:REMPARTS": [
+      "osm-way-33131081",
+      "osm-way-1097738818"
+    ],
+    "lift:Tapis ARAVET 1": [
+      "osm-way-253972514"
+    ],
+    "lift:Tapis ARAVET 2": [
+      "osm-way-253972515"
+    ],
+    "lift:Télésiège FORET": [
+      "osm-way-22797788"
+    ],
+    "lift:Tapis CHARMETTES": [
+      "osm-way-368481004"
+    ],
+    "lift:Télésiège AYA": [
+      "osm-way-19652503"
+    ],
+    "lift:Télésiège BACHAS": [
+      "osm-way-22797816"
+    ],
+    "lift:Télésiège LAUZIERES": [
+      "osm-way-236559696"
+    ],
+    "lift:Télésiège CLOT GAUTHIER": [
+      "osm-way-22797797"
+    ],
+    "lift:Télésiège VALLONS": [
+      "osm-way-97092013"
+    ],
+    "lift:Téléski PRE DE JEANNE": [
+      "osm-way-1452950525"
+    ],
+    "lift:Tapis RATIER": [
+      "osm-way-253972517"
+    ],
+    "lift:Téléphérique SERRE CHEVALIER": [
+      "osm-way-53028298"
+    ],
+    "lift:Télésiège COMBES": [
+      "osm-way-22797814"
+    ],
+    "lift:Télécabine PROREL 1": [
+      "osm-way-1033578499"
+    ],
+    "lift:Téléski PITCHOUNETS": [
+      "osm-way-22797810"
+    ],
+    "lift:Télésiège AIGUILLETTE": [
+      "osm-way-22797789"
+    ],
+    "lift:Télésiège PROREL": [
+      "osm-way-22797804"
+    ],
+    "lift:Téléski BOIS DES COQS 2": [
+      "osm-way-253972540"
+    ],
+    "lift:Télésiège CIBOUIT": [
+      "osm-way-22797787"
+    ],
+    "lift:Télésiège CUCUMELLE": [
+      "osm-way-19652500"
+    ],
+    "lift:Télésiège EYCHAUDA": [
+      "osm-way-22797790"
+    ],
+    "lift:Télésiège YRET": [
+      "osm-way-19652498"
+    ],
+    "lift:Télésiège GRAND SERRE": [
+      "osm-way-22797796"
+    ],
+    "lift:Téléski GRAND ALPE": [
+      "osm-way-22797798"
+    ],
+    "lift:Téléski REPLAT": [
+      "osm-way-253654835"
+    ],
+    "slope:BRETELLE CORVARIA": [
+      "osm-way-236559705",
+      "osm-way-1104034746"
+    ],
+    "slope:ROUTE DES ESPAGNOLS": [
+      "osm-way-236559694",
+      "osm-way-236981586"
+    ],
+    "slope:BRIANCE": [
+      "osm-way-253653221",
+      "osm-way-660429270",
+      "osm-way-1100587555"
+    ],
+    "slope:LUC ALPHAND": [
+      "osm-way-254508037"
+    ],
+    "slope:CELVAN": [
+      "osm-way-83809807",
+      "osm-way-304080250",
+      "osm-way-362769056",
+      "osm-way-586079572",
+      "osm-way-586079573",
+      "osm-way-1097686145",
+      "osm-way-1488798874"
+    ],
+    "slope:CHEMIN": [
+      "osm-way-52996070",
+      "osm-way-1097719943"
+    ],
+    "slope:COULOIRS": [
+      "osm-way-253975081"
+    ],
+    "slope:CHEMIN DE RONDE": [
+      "osm-way-253975082"
+    ],
+    "slope:CROCUS": [
+      "osm-way-664353356",
+      "osm-way-1097738816"
+    ],
+    "slope:CROIX MICHEL": [
+      "osm-way-660235679",
+      "osm-way-1098579478"
+    ],
+    "slope:GRANDE GARGOUILLE": [
+      "osm-way-34077162",
+      "osm-way-1097719950"
+    ],
+    "slope:VAUBAN": [
+      "osm-way-791845918",
+      "osm-way-1098579477"
+    ],
+    "slope:YETI": [
+      "osm-way-254519091"
+    ],
+    "slope:TABUC": [
+      "osm-way-664385039",
+      "osm-way-1104026878"
+    ],
+    "slope:ISOLEE": [
+      "osm-way-253972511",
+      "osm-way-1100587557",
+      "osm-way-1544573931"
+    ],
+    "slope:PRAIRIES": [
+      "osm-way-253972516",
+      "osm-way-1103886430"
+    ],
+    "slope:ROUTE FREJUS": [
+      "osm-way-49302091",
+      "osm-way-569443051",
+      "osm-way-803845563",
+      "osm-way-803845564",
+      "osm-way-804824945",
+      "osm-way-1103886443",
+      "osm-way-1233772932",
+      "osm-way-1233772933",
+      "osm-way-1413564610",
+      "osm-way-1464874322"
+    ],
+    "lift:Télécabine PROREL 2": [
+      "osm-way-22797806"
+    ],
+    "lift:Télésiège CROIX LA NORE": [
+      "osm-way-320330585"
+    ],
+    "lift:Télésiège ROCHER BLANC": [
+      "osm-way-22797801"
+    ],
+    "lift:Téléski STADE": [
+      "osm-way-22797786"
+    ],
+    "lift:Téléski TOURON": [
+      "osm-way-52996772"
+    ],
+    "lift:Téléski BOIS DES COQS 1": [
+      "osm-way-22797807"
+    ],
+    "slope:EDUITS": [
+      "osm-way-30755615",
+      "osm-way-660441342"
+    ],
+    "slope:ECHAILLON": [
+      "osm-way-253972507",
+      "osm-way-1475045709",
+      "osm-way-1475045714",
+      "osm-way-1102779143"
+    ],
+    "slope:TRAFLECHE": [
+      "osm-way-1363203242",
+      "osm-way-1467562625"
+    ],
+    "slope:LIEVRE BLANC": [
+      "osm-way-568775158",
+      "osm-way-1099846960"
+    ],
+    "slope:TROIS CROIX": [
+      "osm-way-664369236",
+      "osm-way-1099822261"
+    ],
+    "slope:CHENE": [
+      "osm-way-253972519",
+      "osm-way-1099846962",
+      "osm-way-1099846961"
+    ],
+    "slope:NOIRE CIBOUIT": [
+      "osm-way-22381786",
+      "osm-way-1544573927",
+      "osm-way-1544573928",
+      "osm-way-1104022102"
+    ],
+    "slope:ROUGE CIBOUIT": [
+      "osm-way-236559701",
+      "osm-way-1238525505",
+      "osm-way-1238525506",
+      "osm-way-1104022100"
+    ],
+    "slope:COL DU VENT": [
+      "osm-way-236559695",
+      "osm-way-1544573929",
+      "osm-way-1104013448"
+    ],
+    "slope:TETRAS": [
+      "osm-way-655690085",
+      "osm-way-1104022103"
+    ],
+    "slope:COMBE RATEAU": [
+      "osm-way-49302101",
+      "osm-way-655690084",
+      "osm-way-1238525502",
+      "osm-way-1483909730",
+      "osm-way-1483909731"
+    ],
+    "slope:LA VERTE": [
+      "osm-way-660189418",
+      "osm-way-660189421",
+      "osm-way-1103886438"
+    ],
+    "slope:CLOT GAILLARD": [
+      "osm-way-34075018"
+    ],
+    "slope:ROUTE ARAVET": [
+      "osm-way-656735415",
+      "osm-way-660217830",
+      "osm-way-1473363288"
+    ],
+    "lift:Téléski EYCHAUDA": [
+      "osm-way-253972509"
+    ],
+    "lift:Télécabine ARAVET": [
+      "osm-way-33130933"
+    ],
+    "lift:Télésiège CASSE DU BOEUF": [
+      "osm-way-22797812"
+    ],
+    "lift:Télésiège COTE CHEVALIER": [
+      "osm-way-587524859"
+    ],
+    "lift:Téléski AICHE": [
+      "osm-way-254513183"
+    ],
+    "lift:Téléski ALPAGE": [
+      "osm-way-49302085"
+    ],
+    "lift:Téléski BEZ": [
+      "osm-way-236982363"
+    ],
+    "lift:Téléski CHAZELAY": [
+      "osm-way-254513190"
+    ],
+    "lift:Téléski MICKEY": [
+      "osm-way-236250560"
+    ],
+    "lift:Téléski ETOILE": [
+      "osm-way-19652501"
+    ],
+    "lift:Téléski PRE CHABERT": [
+      "osm-way-22381792"
+    ],
+    "lift:Télécabine PONTILLAS": [
+      "osm-way-1134105407"
+    ],
+    "lift:Téléski BARRES": [
+      "osm-way-22797800"
+    ],
+    "lift:Téléski CLOT": [
+      "osm-way-22797803"
+    ],
+    "lift:Téléski MEA": [
+      "osm-way-22797815"
+    ],
+    "lift:Télécabine RATIER": [
+      "osm-way-220111918"
+    ],
+    "lift:Télésiège BLETONET": [
+      "osm-way-22797811"
+    ],
+    "lift:Télésiège OREE DU BOIS": [
+      "osm-way-22797784"
+    ],
+    "lift:Téléski PRE RATIER 1": [
+      "osm-way-22797785"
+    ],
+    "lift:Téléski PRE RATIER 2": [
+      "osm-way-22797791"
+    ],
+    "lift:Téléski CHAMPCELLA": [
+      "osm-way-53028299"
+    ],
+    "lift:Téléski CHANTELOUBE": [
+      "osm-way-236859856"
+    ],
+    "lift:Téléski ECOLE": [
+      "osm-way-236859860"
+    ],
+    "lift:Télécorde PRA LONG": [
+      "osm-way-253975089"
+    ],
+    "lift:Tapis MEA": [
+      "osm-way-1473372783"
+    ]
+  }
+}

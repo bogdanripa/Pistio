@@ -117,12 +117,11 @@ private struct PreviewScreen: View {
                 // The panel's words scroll before it covers the last strip of map.
                 Spacer(minLength: p.step == .pick ? 0 : 72)
                 if p.step == .pick { mapButtons }
-                Group {
-                    switch p.step {
-                    case .ask: ask
-                    case .pick: pick
-                    default: show
-                    }
+                // Chosen for the panel as a whole: a stack shares its room out between its parts, and words that can shrink
+                // got less than they needed with half the map still free above them.
+                ViewThatFits(in: .vertical) {
+                    step(scroll: false)
+                    step(scroll: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .nightPanel()
@@ -266,31 +265,39 @@ private struct PreviewScreen: View {
 
     // MARK: the panel
 
-    private var ask: some View {
+    @ViewBuilder private func step(scroll: Bool) -> some View {
+        switch p.step {
+        case .ask: ask(scroll: scroll)
+        case .pick: pick(scroll: scroll)
+        default: show(scroll: scroll)
+        }
+    }
+
+    private func ask(scroll: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                Words {
+                Words(scroll: scroll) {
                     Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
                     Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
                 }
                 close { cancel() }
-            }
+            }.layoutPriority(-1)
             ignoreClosed
             primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
         }
     }
 
-    private var pick: some View {
+    private func pick(scroll: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                Words {
+                Words(scroll: scroll) {
                     end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
                     // With the arrows open on a short phone there's only room for the start; the flag is on the map.
                     if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
                 }
                 close { cancel() }
-            }
+            }.layoutPriority(-1)
             primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
         }
     }
@@ -304,7 +311,7 @@ private struct PreviewScreen: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier(id)
     }
 
-    private var show: some View {
+    private func show(scroll: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             // The way out stays in its corner while the words under it scroll.
             HStack(alignment: .top, spacing: 8) {
@@ -317,7 +324,7 @@ private struct PreviewScreen: View {
                 Spacer(minLength: 0)
                 close { preview.done() }
             }
-            Words { routeWords }
+            Words(scroll: scroll) { routeWords }.layoutPriority(-1) // the buttons first, then the words get all that's left
             // Never scrolled away: it's what they compare with.
             ignoreClosed
             routeButtons
@@ -443,22 +450,24 @@ private struct PreviewScreen: View {
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         // Reading on keeps the map above the steps: only the handle makes the sheet taller.
         .presentationContentInteraction(.scrolls)
+        // Half open it's glass, and the grey line on top can't be read over the dark card.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .accessibilityIdentifier("previewSteps")
         // Half the screen has no room for a step under the heading at the largest sizes.
         .onAppear { detent = typeSize.isAccessibilitySize ? .large : .medium }
     }
 }
 
-/// The words of a step: whole when there's room, else they scroll and the buttons under them stay.
-/// Nothing is measured and kept: a kept height stayed too small when the route came in, and faded a line out.
+/// The words of a step: whole, or in what's left of the panel's room, where they scroll and the buttons under them stay.
 private struct Words<Content: View>: View {
+    let scroll: Bool
     @ViewBuilder let content: Content
     private static var fade: CGFloat { 28 }
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            words
+        if scroll {
             ScrollView { words.padding(.bottom, Self.fade) }
+                .accessibilityIdentifier("previewWordsScroll")
                 .frame(minHeight: 64)
                 // More below: the last line fades out instead of being cut.
                 .mask {
@@ -467,6 +476,8 @@ private struct Words<Content: View>: View {
                         LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
                     }
                 }
+        } else {
+            words
         }
     }
 
