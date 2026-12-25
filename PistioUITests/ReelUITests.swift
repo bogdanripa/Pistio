@@ -410,7 +410,9 @@ final class ReelUITests: XCTestCase {
         app.launch()
         LocationForTests.allow(app)
         guard el("exploringBar").waitForExistence(timeout: 120) || el("exploreCard").exists else { return XCTFail("the resort didn't open") }
-        sleep(8)
+        sleep(6)
+        // Events seen, so its red number isn't in the pictures.
+        tab(3); sleep(3); tab(0); sleep(3)
         turn("moving")
         el("topSearch").tap()
         let field = app.searchFields.firstMatch

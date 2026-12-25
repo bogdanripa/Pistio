@@ -81,7 +81,7 @@ class ReelTest {
     private fun launch(which: String = "main") {
         scene = JSONObject(file("scenes.json")).getJSONObject(place!!).getJSONObject(which)
         // Android's cards are taller and the map's credits lie on the map: some scenes have a camera of their own.
-        scene.optJSONObject("android")?.let { own -> own.keys().forEach { scene.put(it, own.getString(it)) } }
+        JSONObject(file("scenes.json")).getJSONObject("$place-android").optJSONObject(which)?.let { own -> own.keys().forEach { scene.put(it, own.getString(it)) } }
         val top = at(scene.getString("top"))
         T.ready(name = "Alex", at = top)
         T.inst.runOnMainSync { T.c.settings.update { it.copy(language = "en") } }
