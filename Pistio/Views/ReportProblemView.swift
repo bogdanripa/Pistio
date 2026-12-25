@@ -39,7 +39,7 @@ struct ReportProblemSheet: View {
                             // Large text: the name gets a line of its own, so words don't break.
                             let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
                             line {
-                                Text(sp.texts.about).font(.body(15, .semibold)).foregroundStyle(.secondary)
+                                Text(sp.texts.aboutPart.trimmingCharacters(in: .whitespaces)).font(.body(15, .semibold)).foregroundStyle(.secondary)
                                 WayBadge(way: way)
                             }
                         } else if let poi {

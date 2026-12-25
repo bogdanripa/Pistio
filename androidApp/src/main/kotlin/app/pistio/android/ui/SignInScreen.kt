@@ -127,6 +127,8 @@ fun SignInScreen(vm: AppViewModel) {
         // Short phones (a 5" 1080x1920, big font sizes): the headline and buttons don't fit, so the page scrolls and
         // the stretchy gaps become fixed ones. Otherwise Sign in would sit below the screen's edge, out of reach.
         val short = maxHeight < 800.dp
+        // The smallest phones: Sign in is on the first screen, whole.
+        val smallest = maxHeight < 700.dp
         Column(Modifier.fillMaxSize().systemBarsPadding().then(if (short) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
             .padding(horizontal = 28.dp, vertical = 16.dp)) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
@@ -135,8 +137,8 @@ fun SignInScreen(vm: AppViewModel) {
             Text(texts.skiSnowboardCompanion, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp, color = Brand.Teal)
             Spacer(Modifier.height(30.dp))
-            val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (short) 48.sp else 60.sp,
-                lineHeight = if (short) 50.sp else 62.sp)
+            val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (smallest) 40.sp else if (short) 48.sp else 60.sp,
+                lineHeight = if (smallest) 42.sp else if (short) 50.sp else 62.sp)
             Column(Modifier.obliqueLikeTheSite()) {
                 Text(texts.yourCrew, style = big, color = Color.White, maxLines = 1)
                 Text(texts.yourRuns, style = big.copy(brush = Brand.glow), maxLines = 1)

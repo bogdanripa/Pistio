@@ -1,7 +1,8 @@
 import XCTest
 import CoreLocation
 
-/// Long names at the largest text sizes, in English and Romanian: nothing that names a place or a person may be cut off.
+/// Long names at the largest text sizes, in one language picked at random: nothing that names a
+/// place or a person may be cut off. `TEST_RUNNER_TOUR_LANG=ro` picks the language, to repeat a finding (it says which one it was).
 ///
 /// How a cut is found: debug builds launched with `-truncationProbe YES` lay every name text (the ones drawn with
 /// `.fitLines(…)`, see FitText.swift) out a second time, hidden and without a line limit, and compare the heights.
@@ -18,6 +19,17 @@ final class LongNamesUITests: XCTestCase {
     static let mayrhofen = CLLocation(latitude: 47.1640, longitude: 11.8420)
     static let longMe = "Alexandru-Constantin Popescu-Ionescu"
     static let longFriend = "Maria-Magdalena Constantinescu-Dumitrescu"
+
+    private static let strings = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("shared/strings")
+    /// One for the whole run: a new language never makes it longer.
+    static let lang: String = {
+        if let asked = ProcessInfo.processInfo.environment["TOUR_LANG"] { return asked }
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: strings.path)) ?? []
+        return files.filter { $0.hasSuffix(".json") }.randomElement()?.replacingOccurrences(of: ".json", with: "") ?? "en"
+    }()
+    /// The app's own words in [lang]: buttons are found by what they say.
+    private static let texts = (try? Data(contentsOf: strings.appendingPathComponent("\(lang).json")))
+        .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
 
     var app: XCUIApplication!
 
@@ -46,6 +58,7 @@ final class LongNamesUITests: XCTestCase {
 
     /// Fails for every text on screen the probe saw cut, and for [mustFit] texts that run off the window's sides.
     func assertNothingCut(_ screen: String, mustFit: [String] = [], file: StaticString = #filePath, line: UInt = #line) {
+        let screen = "\(screen) (\(Self.lang))"
         sleep(1) // layout settles (sheets animate in)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "\(name) \(screen)"
@@ -68,39 +81,30 @@ final class LongNamesUITests: XCTestCase {
     // MARK: tests
 
     /// What the 7 AM briefing opens: today next to yesterday, whole at the largest text sizes.
-    func test00_briefing_en() { briefing("en") }
-    func test00_briefing_ro() { briefing("ro") }
-    func test00_briefing_de() { briefing("de") }
-
-    private func briefing(_ lang: String) {
+    func test00_briefing() {
+        let lang = Self.lang
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             launch(lang, size: size, ["-demoBriefing", "YES"])
             XCTAssertTrue(el("dayCompare").waitForExistence(timeout: 30), "today next to yesterday (\(lang), \(size))")
-            assertNothingCut("briefing \(lang) \(size)")
+            assertNothingCut("briefing \(size)")
             for i in 1...4 {
                 app.swipeUp()
-                assertNothingCut("briefing \(lang) \(size), below \(i)")
+                assertNothingCut("briefing \(size), below \(i)")
             }
             app.terminate()
         }
     }
 
-    func test01_ski_and_slope_card_en() { skiAndSlopeCard("en") }
-    func test02_ski_and_slope_card_ro() { skiAndSlopeCard("ro") }
-    func test02_ski_and_slope_card_de() { skiAndSlopeCard("de") }
-    func test03_friends_and_group_en() { friendsAndGroup("en") }
-    func test04_friends_and_group_ro() { friendsAndGroup("ro") }
-    func test04_friends_and_group_de() { friendsAndGroup("de") }
     func test05_exploring_largest_text() {
-        launch("ro", size: "UICTContentSizeCategoryAccessibilityXXXL", ["-exploreArea", "Campiglio Dolomiti di Brenta"])
+        launch(Self.lang, size: "UICTContentSizeCategoryAccessibilityXXXL", ["-exploreArea", "Campiglio Dolomiti di Brenta"])
         XCTAssertTrue(el("exploringBar").waitForExistence(timeout: 40), "exploring Campiglio")
         assertNothingCut("exploring card", mustFit: ["CAMPIGLIO"])
     }
 
     /// Ski screen at Mayrhofen (top bar, conditions line, Start card with friends skiing), then the slope card of
     /// Red 66 Rastkogel Panoramaabfahrt with its TAKE ME TO buttons, from the search and from the map.
-    func skiAndSlopeCard(_ lang: String) {
-        launch(lang, ["-demoFriendsSkiing", "YES"])
+    func test01_ski_and_slope_card() {
+        launch(Self.lang, ["-demoFriendsSkiing", "YES"])
         XCTAssertTrue(el("startButton").waitForExistence(timeout: 60), "at Mayrhofen with START")
         XCTAssertTrue(el("topSearch").waitForExistence(timeout: 10))
         assertNothingCut("ski screen", mustFit: ["Mayrhofen"])
@@ -117,7 +121,7 @@ final class LongNamesUITests: XCTestCase {
         // TAKE ME TO is at the bottom of the list.
         app.swipeUp()
         assertNothingCut("slope detail")
-        let show = app.buttons["Show on map"]
+        let show = app.buttons[Self.texts["showOnMap"] as? String ?? "Show on map"]
         if show.waitForExistence(timeout: 5) {
             show.tap()
             XCTAssertTrue(el("takeMeTo").waitForExistence(timeout: 15), "the slope card's TAKE ME TO")
@@ -137,8 +141,8 @@ final class LongNamesUITests: XCTestCase {
     }
 
     /// Friends tab with the demo group (long names, long group name), and a friend's sheet.
-    func friendsAndGroup(_ lang: String) {
-        launch(lang, ["-demoGroup", "YES"])
+    func test03_friends_and_group() {
+        launch(Self.lang, ["-demoGroup", "YES"])
         let tab = app.tabBars.buttons.element(boundBy: 1)
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()

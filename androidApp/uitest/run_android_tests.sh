@@ -2,6 +2,7 @@
 # Instrumented UI tests on the running emulator (or a USB phone), then screenshots and a crash check.
 #   androidApp/uitest/run_android_tests.sh                       # all tests
 #   androidApp/uitest/run_android_tests.sh SkiExploreTest        # one class
+#   TOUR_LANG=ro androidApp/uitest/run_android_tests.sh LongNamesTest   # in this language, not one picked at random
 #   SHOTS=docs/review/build30 androidApp/uitest/run_android_tests.sh
 # Needs network (ski area maps come from the Pistio server). Exit code: gradle's, or 3 on a crash/ANR in logcat.
 set -u
@@ -10,6 +11,12 @@ ADB=${ADB:-~/Library/Android/sdk/platform-tools/adb}
 SHOTS=${SHOTS:-androidApp/build/outputs/uitest-shots}
 ARGS=()
 [ $# -gt 0 ] && ARGS=(-Pandroid.testInstrumentationRunnerArguments.class=app.pistio.android.$1)
+# One language for the whole run, drawn here: every test starts in a process of its own and would draw another.
+if [[ "${GRADLE_EXTRA:-}" != *tourLang=* ]]; then
+  lang=$(LANGS=${TOUR_LANG:-} tools/screens/langs.sh) || exit 2
+  echo "Language: $lang (the same again: TOUR_LANG=$lang)"
+  ARGS+=("-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang")
+fi
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
