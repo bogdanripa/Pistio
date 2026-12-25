@@ -45,7 +45,7 @@ Nothing was matched, there's no source.
   top. "Sorica Sosire" or "Sorica Telescaun" open doesn't mean all of Sorica is. The same goes for Cazacu and its drag lift part.
 
 ## Message to the resort
-A draft, not sent. For the town's tourism centre, and it can go to SUSA and Azuga Turism too.
+Sent to the town's tourism centre by a person on 2026-12-25. No answer yet: don't send it again. It could go to SUSA and Azuga Turism too.
 
 > Bună ziua,
 >
@@ -59,4 +59,4 @@ A draft, not sent. For the town's tourism centre, and it can go to SUSA and Azug
 > Vă mulțumim și vă dorim un sezon frumos!
 
 ## Message to Unde Schiem
-The draft in Sinaia's notes (ska-249b71bbd0) fits Azuga too: one message can ask for both.
+The draft in Sinaia's notes (ska-249b71bbd0) was sent on 2026-12-25 and asks about Azuga too.

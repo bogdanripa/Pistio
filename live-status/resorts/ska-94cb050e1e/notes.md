@@ -68,7 +68,7 @@ Every slope match has the same colour on both sides, but for a piece of Chêne. 
   Bayrou, Stade (slope), Cordeliers, Club, Dame des Neiges, Moulière, Ensa, Bois, Cabane du Berger, Parc abri, and our unnamed slopes.
 
 ## Message to the resort
-A draft, not sent.
+Sent by a person on 2026-12-25. No answer yet: don't send it again.
 
 > Bonjour,
 >

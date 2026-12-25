@@ -45,9 +45,10 @@
       <p class="store-note">Out now on the App Store and Google Play.</p>
     </div>
 
-    <div class="phone">
+    <a class="phone" href="assets/app-map.webp" data-shots aria-haspopup="dialog">
       <img src="assets/app-map.webp" width="660" height="1434" alt="Pistio on an iPhone: Emma, Jack, Olivia, Ryan, Chloe and George on the piste map of Madonna di Campiglio, with the day being recorded below">
-    </div>
+      <span class="phone-more">See more screens <span aria-hidden="true">→</span></span>
+    </a>
   </div>
   <svg class="ridge" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 160 L0 110 L120 70 L210 100 L330 30 L420 85 L520 55 L610 95 L720 20 L830 90 L930 60 L1040 105 L1150 40 L1260 92 L1360 66 L1440 96 L1440 160 Z" fill="#F3F6FB"/>
@@ -59,22 +60,6 @@
   <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>First 10,000 ride free for life</span><span>Built with OpenStreetMap</span>
   <span>Record every run</span><span>Voice directions</span><span>Regroup in one tap</span><span>Huts &amp; slope-level toilets</span><span>Friends nearby</span><span>First 10,000 ride free for life</span><span>Built with OpenStreetMap</span>
 </div></div>
-
-<section id="screens" class="shots">
-  <div class="wrap">
-    <h2 class="display section-title reveal">A day with <span class="glow-text">your crew</span></h2>
-    <p class="section-lead reveal">Six friends, one mountain, real screens from the app.</p>
-  </div>
-  <ul class="shots-row" tabindex="0" aria-label="Screens from the app">
-    <li><img src="assets/app-skiing.webp" width="660" height="1434" loading="lazy" alt="A notice on the map: Emma and Jack are skiing at Madonna di Campiglio"><h3>Know when they’re out</h3><p>Pistio tells you when friends start skiing at your resort.</p></li>
-    <li><img src="assets/app-chat.webp" width="660" height="1434" loading="lazy" alt="The crew’s chat, with big one-tap answers"><h3>Talk in one tap</h3><p>Answers for cold fingers, sent to the whole crew.</p></li>
-    <li><img src="assets/app-meetup.webp" width="660" height="1434" loading="lazy" alt="Meet up: the friends to include and three suggested meeting points"><h3>Let’s meet up</h3><p>It suggests spots, and when everyone can be there.</p></li>
-    <li><img src="assets/app-route.webp" width="660" height="1434" loading="lazy" alt="The way to George: the map with the route, and the steps below it"><h3>Take me to George</h3><p>The map on top, every slope and lift below.</p></li>
-    <li><img src="assets/app-way.webp" width="660" height="1434" loading="lazy" alt="On the way to George: the next turn, over the running ski day"><h3>Then just ski</h3><p>The next turn stays on the map while your day records.</p></li>
-    <li><img src="assets/app-voice.webp" width="660" height="1434" loading="lazy" alt="The words “Take me to Folgarida” heard by the microphone button"><h3>Or just say it</h3><p>“Take me to Folgarida.” Gloves stay on.</p></li>
-    <li><img src="assets/app-open.webp" width="660" height="1434" loading="lazy" alt="Madonna di Campiglio: 88 of 107 slopes open, 51 of 58 lifts running"><h3>See what’s open</h3><p>Lifts and slopes, at resorts that share it.</p></li>
-  </ul>
-</section>
 
 <section id="features">
   <div class="wrap">
@@ -242,6 +227,21 @@
   </div>
 </dialog>
 
+<dialog class="shots" id="shots" aria-label="Screens of the app">
+  <button class="dl-x" type="button" data-close aria-label="Close">×</button>
+  <ul class="shots-row" tabindex="0" aria-label="Screens, swipe or use the arrow keys">
+    <li><img src="assets/app-map.webp" width="660" height="1434" loading="lazy" alt="Pistio on an iPhone: Emma, Jack, Olivia, Ryan, Chloe and George on the piste map of Madonna di Campiglio, with the day being recorded below"><h3>Your crew on the map</h3><p>Everyone in sight while your day records.</p></li>
+    <li><img src="assets/app-skiing.webp" width="660" height="1434" loading="lazy" alt="A notice on the map: Emma and Jack are skiing at Madonna di Campiglio"><h3>Know when they’re out</h3><p>Pistio tells you when friends start skiing at your resort.</p></li>
+    <li><img src="assets/app-chat.webp" width="660" height="1434" loading="lazy" alt="The crew’s chat, with big one-tap answers"><h3>Talk in one tap</h3><p>Answers for cold fingers, sent to the whole crew.</p></li>
+    <li><img src="assets/app-meetup.webp" width="660" height="1434" loading="lazy" alt="Meet up: the friends to include and three suggested meeting points"><h3>Let’s meet up</h3><p>It suggests spots, and when everyone can be there.</p></li>
+    <li><img src="assets/app-route.webp" width="660" height="1434" loading="lazy" alt="The way to George: the map with the route, and the steps below it"><h3>Take me to George</h3><p>The map on top, every slope and lift below.</p></li>
+    <li><img src="assets/app-way.webp" width="660" height="1434" loading="lazy" alt="On the way to George: the next turn, over the running ski day"><h3>Then just ski</h3><p>The next turn stays on the map while your day records.</p></li>
+    <li><img src="assets/app-voice.webp" width="660" height="1434" loading="lazy" alt="The words “Take me to Folgarida” heard by the microphone button"><h3>Or just say it</h3><p>“Take me to Folgarida.” Gloves stay on.</p></li>
+    <li><img src="assets/app-open.webp" width="660" height="1434" loading="lazy" alt="Madonna di Campiglio: 88 of 107 slopes open, 51 of 58 lifts running"><h3>See what’s open</h3><p>Lifts and slopes, at resorts that share it.</p></li>
+  </ul>
+  <div class="shots-nav"><button type="button" data-step="-1" aria-label="Previous screen">←</button><span aria-live="polite"></span><button type="button" data-step="1" aria-label="Next screen">→</button></div>
+</dialog>
+
 <footer>
   <div class="wrap">
     <span>© 2026 Pistio. Map data © OpenStreetMap contributors.</span>
@@ -270,6 +270,24 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
     const c=v=>Math.max(-1,Math.min(1,v)),x=c((e.clientX-r.left-r.width/2)/r.width),y=c((e.clientY-r.top-r.height/2)/r.height);
     pin.style.setProperty('--x',x);pin.style.setProperty('--y',y)});
   area.addEventListener('pointerleave',()=>{pin.style.setProperty('--x',0);pin.style.setProperty('--y',0)});
+})();
+
+// The phone at the top opens a gallery: swipe, the arrows, or the arrow keys.
+(()=>{
+  const dlg=document.getElementById('shots'),phone=document.querySelector('[data-shots]');
+  if(!dlg||!dlg.showModal)return;
+  const row=dlg.querySelector('.shots-row'),n=row.children.length,count=dlg.querySelector('[aria-live]'),steps=[...dlg.querySelectorAll('[data-step]')];
+  let at=0;
+  const show=()=>{count.textContent=(at+1)+' of '+n;steps[0].disabled=at===0;steps[1].disabled=at===n-1};
+  const go=(i,behavior)=>{at=Math.max(0,Math.min(n-1,i));row.scrollTo({left:at*row.clientWidth,behavior});show()};
+  const smooth=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth';
+  let settle;
+  row.addEventListener('scroll',()=>{clearTimeout(settle);settle=setTimeout(()=>{at=Math.round(row.scrollLeft/row.clientWidth);show()},90)});
+  phone.addEventListener('click',e=>{e.preventDefault();dlg.showModal();go(0,'instant');row.focus({preventScroll:true})});
+  steps.forEach(b=>b.addEventListener('click',()=>go(at+Number(b.dataset.step),smooth)));
+  dlg.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(at+d,smooth)}});
+  dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg||e.target.tagName==='LI')dlg.close()});
+  addEventListener('resize',()=>{if(dlg.open)go(at,'instant')});
 })();
 
 // Download dialog: iPhone goes straight to the App Store, Android straight to Google Play; others pick.

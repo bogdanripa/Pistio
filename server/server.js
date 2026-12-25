@@ -13,6 +13,7 @@ import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import { VISITS_SCHEMA, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
+import { userMapReport } from './usermap.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import { createOverpass, OVERPASS_SCHEMA, PRESETS } from './overpass.js';
@@ -321,9 +322,11 @@ export function createApp({
   };
   const desks = { closed: closedWays.staff, found, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
   const overview = overviewReport(q, latestApk);
+  const userMap = userMapReport(q, resorts);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
+    map: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await userMap()) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
     ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
     waiting: { handle: async (_req, _res, _rest, _email, json, may) => {

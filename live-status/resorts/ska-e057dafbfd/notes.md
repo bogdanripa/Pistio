@@ -44,7 +44,7 @@ Nothing yet.
 Nothing yet, as there is no board. Our map has two Sulinar, two Lupului and many slopes without a name here.
 
 ## Message to the resort
-To Ana Teleferic. A person sends it.
+Sent to Ana Teleferic by a person on 2026-12-25. No answer yet: don't send it again.
 
 > Bună ziua,
 >
