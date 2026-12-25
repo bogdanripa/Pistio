@@ -1,10 +1,13 @@
 package app.pistio.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,8 +74,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -219,9 +226,13 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         if (steps && route != null) {
             var focused by remember(route) { mutableStateOf<Int?>(null) }
             // Half the screen has no room for a step under the heading at the largest sizes.
+            var tall by remember { mutableStateOf(sheets.fontScale > 1.3f) }
+            // Reading on keeps the map above the steps: only the handle, pulled up, makes the sheet taller. (Half open, Material's
+            // own sheet grows with the first scroll, so it's always fully open here and the list has the height.)
+            val room by animateDpAsState(LocalConfiguration.current.screenHeightDp.dp * (if (tall) 0.9f else 0.5f) - 48.dp, label = "steps")
             CompositionLocalProvider(LocalDensity provides sheets) { ModalBottomSheet(onDismissRequest = { steps = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheets.fontScale > 1.3f)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = { StepsHandle { tall = true } }) {
+                Column(Modifier.testTag("preview_steps").heightIn(max = room).verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                     // They've just read this: the room is for the steps, which follow every size.
                     CompositionLocalProvider(LocalDensity provides Density(sheets.density, sheets.fontScale.coerceAtMost(1.3f))) { Column {
                     Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
@@ -241,6 +252,22 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
             } }
         }
     }
+}
+
+/** The sheet's own handle, which also tells when it's pulled up. Pulled down, it closes the sheet as always. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StepsHandle(onUp: () -> Unit) {
+    Box(Modifier.fillMaxWidth().testTag("preview_steps_handle").pointerInput(Unit) {
+        awaitEachGesture {
+            val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.y
+            while (true) {
+                val now = awaitPointerEvent(PointerEventPass.Initial).changes.first()
+                if (start - now.position.y > 16.dp.toPx()) { onUp(); break }
+                if (!now.pressed) break
+            }
+        }
+    }, contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
 }
 
 private val PIN_HEIGHT = 54.dp

@@ -435,6 +435,8 @@ private struct PreviewScreen: View {
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        // Reading on keeps the map above the steps: only the handle makes the sheet taller.
+        .presentationContentInteraction(.scrolls)
         .accessibilityIdentifier("previewSteps")
         // Half the screen has no room for a step under the heading at the largest sizes.
         .onAppear { detent = typeSize.isAccessibilitySize ? .large : .medium }

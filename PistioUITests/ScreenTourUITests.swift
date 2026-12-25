@@ -753,6 +753,13 @@ final class ScreenTourUITests: XCTestCase {
             if tap(id: "previewShowSteps") {
                 sleep(1)
                 shot("preview-steps\(name)")
+                // Reading on leaves the map where it was.
+                let done = app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["done"] as? String ?? "")).firstMatch
+                let top = done.frame.minY
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)))
+                sleep(1)
+                XCTAssertEqual(done.frame.minY, top, accuracy: 3, "scrolling the steps moved the sheet")
+                shot("preview-steps-scrolled\(name)")
                 _ = tap("done")
                 sleep(1)
             }

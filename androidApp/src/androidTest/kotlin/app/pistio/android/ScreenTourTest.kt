@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -762,6 +763,14 @@ class ScreenTourTest {
             shot("19-preview-route$name")
             tapTag("preview_show_steps")
             shot("19-preview-steps$name")
+            // Reading on leaves the map where it was; the handle, pulled up, gives the steps the room.
+            val sheet = rule.onNode(hasTestTag("preview_steps"))
+            val top = { sheet.fetchSemanticsNode().positionInWindow.y }
+            val before = top()
+            sheet.performTouchInput { swipeUp() }
+            rule.waitForIdle()
+            check(kotlin.math.abs(top() - before) < 3f) { "scrolling the steps moved the sheet: $before -> ${top()}" }
+            shot("19-preview-steps-scrolled$name")
             T.device.pressBack()
             rule.waitGone(hasTestTag("preview_steps"))
             // Without the closed lift: the same two ends, and what to do about it.
