@@ -18,7 +18,7 @@ Predeal, and a piste map with the same slopes as ours. It also runs the cable ca
   January). `hours` has the chairlift's, so an open Clăbucet Sosire shows as not known from 16:30, though the drag lift there runs until 19:00.
   On 25 December and 1 January the first ride is at 10:30. **After 10 January, read /program/ again** and set the new hours and date.
 - robots.txt closes only /wp-admin/. Terms (https://www.teleferic.ro/termeni-si-conditii/, 5.2 and 5.4): content may be copied and used
-  only "in scopuri personale sau non-comerciale", other use needs "acordul scris expres" (written consent). We have none. Nothing
+  only "in scopuri personale sau non-comerciale", other use needs "acordul scris expres" (written consent). We have none. **Non-commercial use only**: fine while Pistio is free. Nothing
   about automated reading.
 
 **Compared on 2026-12-25, 11:36:** all 5 are the same in the HTML and on the page in the browser: Clabucet Sosire open, the other 4 closed.
