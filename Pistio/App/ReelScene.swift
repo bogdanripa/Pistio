@@ -33,7 +33,9 @@ enum ReelScene {
     ]
 
     static func friends(on map: ResortMap) -> [Friend] {
-        people.enumerated().map { i, p in
+        // `-reelOnly "demo-george"` (or "none"): a picture far out, where everyone together would be one heap.
+        let only = UserDefaults.standard.string(forKey: "reelOnly")?.components(separatedBy: ",")
+        return people.filter { only?.contains($0.id) ?? true }.enumerated().map { i, p in
             let at = Coordinate(latitude: p.lat, longitude: p.lon)
             return Friend(id: p.id, name: p.name, ability: p.ability, position: at, updatedAt: Date().addingTimeInterval(-15), activity: p.activity,
                           currentWay: p.activity == .stopped ? nil : map.nearestWay(to: at, maxDistance: 60)?.displayName, battery: p.battery, charging: false,

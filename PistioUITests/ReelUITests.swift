@@ -22,6 +22,7 @@ final class ReelUITests: XCTestCase {
         app.launch()
         sleep(3)
         allow("Allow")
+        nameScreen()
         tab(0)
         LocationForTests.allow(app)
         XCTAssertTrue(el("startButton").waitForExistence(timeout: 120), "START isn't there")
@@ -36,6 +37,15 @@ final class ReelUITests: XCTestCase {
     private func allow(_ title: String) {
         let b = springboard.buttons[title]
         if b.waitForExistence(timeout: 4) { b.tap() }
+    }
+
+    /// The first launch after an install may still ask "Is this your name?".
+    private func nameScreen() {
+        let field = app.textFields["First name"]
+        guard !app.tabBars.firstMatch.waitForExistence(timeout: 5), field.exists else { return }
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Alex")
+        app.buttons["Done"].firstMatch.tap()
     }
 
     private func turn(_ which: String) {
@@ -74,18 +84,35 @@ final class ReelUITests: XCTestCase {
         let keep = springboard.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
         if keep.waitForExistence(timeout: 5) { keep.tap() }
         ski()
+        // The drawer down, for more of the map.
+        let handle = el("drawerHandle")
+        if handle.exists {
+            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+            sleep(3)
+        }
     }
 
-    /// Down blue 11 towards Idalp, a fix a second: the panel says Skiing, not Starting.
+    /// A fix a second along the slope: the panel says Skiing, not Starting. `TEST_RUNNER_REEL_SKI`: the way, "lat,lon;lat,lon".
+    /// Ischgl: down blue 11 towards Idalp.
     private func ski() {
-        for i in 0..<30 {
-            let f = Double(i) / 30
-            let at = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 46.9804 + 0.0004 * f, longitude: 10.3245 - 0.0038 * f),
-                                altitude: 2_420 - 55 * f, horizontalAccuracy: 5, verticalAccuracy: 4, course: 278, speed: 9.5, timestamp: Date())
-            XCUIDevice.shared.location = XCUILocation(location: at)
+        let way = (skiWay ?? env["REEL_SKI"] ?? (campiglio ? "46.2241,10.8520;46.22463,10.85003;46.22548,10.84913;46.22645,10.84837;46.22727,10.84842" : "46.9804,10.3245;46.9810,10.3185")).split(separator: ";")
+            .map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count == 2 }
+        guard way.count > 1 else { return sleep8() }
+        let steps = 48
+        for i in 0...steps {
+            let at = Double(i) / Double(steps) * Double(way.count - 1), k = min(Int(at), way.count - 2), f = at - Double(k)
+            let fix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: way[k][0] + (way[k + 1][0] - way[k][0]) * f,
+                                                                    longitude: way[k][1] + (way[k + 1][1] - way[k][1]) * f),
+                                 altitude: (campiglio ? 2_050 : 2_420) - 90 * Double(i) / Double(steps), horizontalAccuracy: 5, verticalAccuracy: 4,
+                                 course: -1, speed: 9.5, timestamp: Date())
+            XCUIDevice.shared.location = XCUILocation(location: fix)
             usleep(900_000)
         }
     }
+
+    private var skiWay: String?
+    private func sleep8() { sleep(8) }
 
     /// The route's own Go, at the foot of its steps; the steps close and the turn banner stays.
     private func go() {
@@ -110,12 +137,7 @@ final class ReelUITests: XCTestCase {
         shot("03-message-from-the-crew")
         sleep(8)
         start()
-        shot("04-friends-on-the-map-half")
-        if el("drawerHandle").exists {
-            el("drawerHandle").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-            sleep(3)
-            shot("04-friends-on-the-map")
-        }
+        shot("04-friends-on-the-map")
     }
 
     func test2_friends_started_skiing() {
@@ -174,7 +196,7 @@ final class ReelUITests: XCTestCase {
 
     /// `TEST_RUNNER_REEL_LIFT`: where to, as the search finds it.
     func test6_to_a_lift() {
-        launch(pin: env["REEL_LIFT_PIN"] ?? "46.9670,10.3350,4000")
+        launch(pin: env["REEL_LIFT_PIN"] ?? (campiglio ? "46.2123,10.8706,3900" : "46.9700,10.3268,2300"))
         el("topSearch").tap()
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
@@ -258,24 +280,27 @@ final class ReelUITests: XCTestCase {
     /// Madonna di Campiglio only: George is at Rifugio Graffer.
     func test0a_take_me_to_george() throws {
         guard campiglio else { throw XCTSkip("Campiglio only") }
-        launch(["-openFriend", "demo-george"], pinned: false)
+        launch(["-openFriend", "demo-george", "-reelOnly", "demo-george"], pin: env["REEL_GEORGE_PIN"] ?? "46.2171,10.8636,4700")
         sleep(2)
         for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
         shot("51-george-card")
         el("takeMeThere").tap()
         sleep(8)
-        shot("52-route-to-george")
         directions("53-steps-to-george", "54-on-the-way-to-george")
     }
 
     func test0b_take_me_to_folgarida() throws {
         guard campiglio else { throw XCTSkip("Campiglio only") }
-        launch(pinned: false)
+        launch(["-reelOnly", "none"], pin: env["REEL_FOLGARIDA_PIN"] ?? "46.2300,10.8500,11000")
         turn("reelsay")
         sleep(2)
         shot("55-saying-take-me-to-folgarida")
         turn("reelgo")
-        sleep(10)
+        sleep(3)
+        shot("56-route-to-folgarida-answer")
+        // Without the app's answer in front of it.
+        let answer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Route to Folgarida'")).firstMatch
+        for _ in 0..<40 where answer.exists { sleep(1) }
         shot("56-route-to-folgarida")
         directions("57-steps-to-folgarida", "58-on-the-way-to-folgarida")
     }
@@ -286,9 +311,21 @@ final class ReelUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
             sleep(2)
             shot(steps)
+            go()
+        } else if app.buttons["Steps"].firstMatch.exists { // on the way already: the banner's list
+            app.buttons["Steps"].firstMatch.tap()
+            sleep(2)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+            sleep(2)
+            shot(steps)
+            app.buttons["Done"].firstMatch.tap()
+            sleep(2)
         }
-        go()
-        if el("startButton").exists { start() }
+        if el("startButton").exists {
+            shot(onTheWay.replacingOccurrences(of: "on-the-way", with: "whole-route"))
+            start()
+        }
         shot(onTheWay)
     }
 }
