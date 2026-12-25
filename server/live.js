@@ -120,8 +120,9 @@ const EARLY_MIN = 15;
 /**
  * What to show and leave out of routes at [t]: the [snapshot]'s items with { closedUntil?, opens?, riddenAt? }.
  * - A real ride ([ridden]: item id -> when) opens a lift again, until a newer word from the board.
- * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time. A slope has no hours of its own:
- *   its "open" from the day just isn't known any more.
+ * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time: an evening session. A slope has no
+ *   hours of its own: its "open" from the day just isn't known any more. A board can keep the day's "open" for a while under a time
+ *   that moves on by itself, so that word only counts once the board has closed at least half of the lifts whose day is over.
  * - From a third party that gives no time, lifts that said open yesterday are only believed once one of them changed today (carriedOver).
  * - An open from well before today's opening isn't today's. Read in the last quarter of an hour before, it counts: the next read is
  *   as far away, and a lift would be "not known" just when people get on it.
@@ -132,6 +133,8 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
   const known = hours && now.localDate <= hours.until ? hours : null;
   const day = known && span(known.area), atNight = day && (checked.localTime < day.opens || checked.localTime >= day.closes);
   const night = (kind) => atNight && !snapshot.items.some((i) => i.kind === kind && i.status === 'open'), asleep = { lift: night('lift'), slope: night('slope') };
+  const over = known && said?.localDate === now.localDate ? snapshot.items.filter((i) => i.kind === 'lift' && said.localTime >= (span(known.lifts?.[i.id]) || day).closes) : [];
+  const evening = over.length > 0 && over.filter((i) => i.status !== 'open').length * 2 >= over.length;
   return snapshot.items.map((i) => {
     const rode = i.kind === 'lift' && ridden[i.id] > (snapshot.updatedAt ?? snapshot.checkedAt - RIDE_S) && t - ridden[i.id] < CLOSURE_S ? ridden[i.id] : null;
     const h = known && span((i.kind === 'lift' && known.lifts?.[i.id]) || known.area);
@@ -140,7 +143,7 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
     if (rode && out.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
     else if (asleep[i.kind]) { if (i.status !== 'unknown') out.status = 'unknown'; }
     else if (closures[i.id] > t) out.closedUntil = closures[i.id];
-    const extended = h && said && said.localDate === now.localDate && said.localTime >= h.closes;
+    const extended = h && evening && said.localTime >= h.closes;
     if (h && (now.localTime < h.opens || now.localTime >= h.closes) && !extended && !(rode && contextAt(rode, tz).localTime >= h.closes)) {
       if (i.kind === 'lift') Object.assign(out, { status: 'closed', opens: h.opens });
       else if (out.status === 'open') out.status = 'unknown';
