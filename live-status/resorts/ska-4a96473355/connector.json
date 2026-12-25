@@ -1,0 +1,17 @@
+{
+  "area": "ska-4a96473355",
+  "name": "Clăbucet",
+  "source": "https://www.teleferic.ro/starea-partiilor/",
+  "hosts": ["www.teleferic.ro"],
+  "timeZone": "Europe/Bucharest",
+  "closes": "16:30",
+  "hours": { "area": "09:00-16:30", "until": "2027-01-10" },
+  "expect": { "lifts": 0, "slopes": 5 },
+  "items": {
+    "1": ["osm-way-23853618", "osm-way-23853621"],
+    "2": ["osm-way-23853704"],
+    "3": ["osm-way-309728563"],
+    "4": ["osm-way-309728564"],
+    "5": ["osm-way-218086539", "osm-way-218366836", "osm-way-244149358", "osm-way-244150725"]
+  }
+}
