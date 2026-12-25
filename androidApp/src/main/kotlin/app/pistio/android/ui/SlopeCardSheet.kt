@@ -234,6 +234,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         pair.forEach { k ->
                             val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
                             ReportLine(k, sp, on = on, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                Usage.tap("live_report", mapOf("kind" to k.name, "way" to way.id))
                                 if (!on) {
                                     vm.submit(k, way, "")
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -375,7 +376,7 @@ private fun ReportLine(k: ContributionKind, sp: Speech, on: Boolean, modifier: M
     Row(modifier.scale(if (on) 1.03f else 1f).heightIn(min = 60.dp).clip(shape)
         .background(if (on) k.reportColor else MaterialTheme.colorScheme.surface)
         .border(if (on) 3.dp else 0.dp, if (on) Brand.Night else Color.Transparent, shape)
-        .clickable(onClick = { Usage.tap("way_report", mapOf("kind" to k.name)); onTap() })
+        .clickable(onClick = onTap) // usage: logged by the caller
         .semantics { contentDescription = title; if (on) stateDescription = sp.texts.sent }
         .testTag("slope_report_${k.name}")
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

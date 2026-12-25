@@ -310,7 +310,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportKind.entries.forEach { k ->
                         OutlinedButton(enabled = !sending, onClick = {
-                            Usage.tap("how_is_it_send")
+                            Usage.tap("how_is_it_send", mapOf("kind" to k.name))
                             sending = true
                             scope.launch {
                                 try {
@@ -386,7 +386,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         c.webcams.forEach { w ->
             Box(Modifier.size(220.dp, 132.dp).clip(RoundedCornerShape(14.dp)).background(Brand.hero)
-                .combinedClickable(onClick = { app.pistio.android.Usage.tap("webcam_open"); open = w.openUrl }, onLongClick = { reporting = w })) {
+                .combinedClickable(onClick = { app.pistio.android.Usage.tap("webcam_open", mapOf("id" to w.id)); open = w.openUrl }, onLongClick = { reporting = w })) {
                 val bmp by produceState(Photos.cached(w.imageUrl), w.imageUrl) { if (value == null) value = Photos.load(w.imageUrl) }
                 bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     ?: Icon(Icons.Filled.Videocam, null, Modifier.align(Alignment.Center).size(36.dp), tint = Color.White.copy(alpha = 0.6f))
@@ -408,7 +408,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                 Column {
                     WebcamProblem.entries.forEach { p ->
                         TextButton(onClick = {
-                            Usage.tap("webcam_problem")
+                            Usage.tap("webcam_problem", mapOf("id" to w.id, "problem" to p.name))
                             reporting = null
                             scope.launch { runCatching { vm.container.server.reportWebcam(w.id, p) }; reported = true }
                         }) { Text(p.label(sp)) }

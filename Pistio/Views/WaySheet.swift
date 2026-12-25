@@ -256,7 +256,7 @@ struct WaySheet: View {
         let on = LiveReports.shared.mine(contributions: model.contributions.all, user: model.userId, resortId: map.id,
                                          wayId: way.id, kind: k, now: Date().epoch) != nil
         return Button {
-            Analytics.tap("way_fact", ["kind": k.name, "value": value])
+            Analytics.tap("live_report", ["kind": k.name, "way": way.id])
             guard !on else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 model.submit(k, way: way, value: "")
