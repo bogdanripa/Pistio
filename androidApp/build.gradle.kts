@@ -15,6 +15,15 @@ val googleWebClientId: String = run {
         ?: ""
 }
 
+// A release build without the web client id ships with Google sign-in broken (build 51 did, from a
+// checkout without local.properties). Fail any release task instead.
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any { it.project == project && Regex("(assemble|bundle)Release").matches(it.name) }
+    if (releasing && !googleWebClientId.endsWith(".apps.googleusercontent.com")) {
+        throw GradleException("pistio.googleWebClientId is empty: set it in local.properties (see docs/google-sign-in.md) before a release build")
+    }
+}
+
 /**
  * Release (upload key) signing, read from a properties file kept outside the repo:
  * ~/.pistio/keystore.properties by default, or the path in PISTIO_KEYSTORE_PROPERTIES.
@@ -67,7 +76,7 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 51
+        versionCode = 52
         versionName = "1.0.10"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.

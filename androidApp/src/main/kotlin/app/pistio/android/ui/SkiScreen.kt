@@ -2,65 +2,34 @@
 
 package app.pistio.android.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.data.texts
-import kotlinx.coroutines.tasks.await
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
-
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.heightIn
-
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.heightIn
-
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -73,54 +42,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.DownhillSkiing
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wc
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -128,119 +71,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
-import app.pistio.android.R
-import app.pistio.android.Tab
 import app.pistio.core.BoundingBox
 import app.pistio.core.Time
-import app.pistio.core.community.ContributionKind
-import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PointOfInterest
-import app.pistio.core.map.Provenance
-import app.pistio.core.map.ResortInfo
-import app.pistio.core.map.WayDetails
-import app.pistio.core.presence.LocationWords
 import app.pistio.core.routing.Need
 import app.pistio.core.community.LiveReportStyle
-import app.pistio.core.community.QueueTimes
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Event
-
-/** Five tabs: the map is home; friends, the logbook, events and everything else are one tap away. */
-@Composable
-fun PistioRoot(vm: AppViewModel) {
-    val tab by vm.tab.collectAsStateWithLifecycle()
-    val account by vm.account.account.collectAsStateWithLifecycle()
-    if (account == null) { SignInScreen(vm); return }
-    val settingsState by vm.settings.state.collectAsStateWithLifecycle()
-    if (!settingsState.askedLevel) { LevelScreen(vm); return }
-    // Existing users, once after this update: confirm the name friends see (never mid-day).
-    val recordingNow by vm.tracker.state.collectAsStateWithLifecycle()
-    if (!settingsState.nameConfirmed && !recordingNow.isRecording) { ConfirmNameScreen(vm); return }
-    val sp = vm.container.speech()
-    val requests by vm.social.requests.collectAsStateWithLifecycle()
-    // The Friends number: requests to answer and messages I haven't seen.
-    val messages by vm.container.messages.version.collectAsStateWithLifecycle()
-    val unread = remember(messages) { vm.container.messages.unread().values.sum() }
-    val groupChat by vm.groupChat.collectAsStateWithLifecycle()
-    // Events I haven't seen yet: a dot, no number.
-    val events by vm.container.events.state.collectAsStateWithLifecycle()
-    val newEvents = remember(events, tab) { events.book.hasNew(events.book.forMe(events.who, Time.now())) }
-    // A day finished on the screen opens in the Logbook.
-    val finishedDay by vm.container.finishedDay.collectAsStateWithLifecycle()
-    LaunchedEffect(finishedDay) { if (finishedDay != null) vm.tab.value = Tab.LOGBOOK }
-    CompositionLocalProvider(LocalOpenEvent provides vm::showEvent) { Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            // A group's chat has the whole screen.
-            if (tab != Tab.FRIENDS || groupChat == null) NavigationBar {
-                val tabs = listOf(
-                    Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
-                    Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
-                    Triple(Tab.LOGBOOK, sp.texts.logbook, Icons.Filled.Book),
-                    Triple(Tab.EVENTS, sp.texts.eventsTab, Icons.Filled.Event),
-                    Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
-                )
-                val labelStyle = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0f, androidx.compose.ui.unit.TextUnitType.Sp))
-                val labelSize = tabLabelSize(tabs.map { it.second }, labelStyle, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
-                tabs.forEach { (t, label, icon) ->
-                    val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
-                    NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
-                        icon = {
-                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
-                            else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
-                            else Icon(icon, null)
-                        },
-                        // One line, always whole, all the same size ([tabLabelSize]).
-                        label = { Text(label, maxLines = 1, softWrap = false, style = labelStyle.copy(fontSize = labelSize)) })
-                }
-            }
-        },
-    ) { padding ->
-        InviteWelcomeDialog(vm)
-        FriendRequestDialog(vm)
-        NewSlopesNote(vm)
-        AfterDayFriendsSheet(vm)
-        BackgroundLocationOnce(vm)
-        val explore by vm.showExplore.collectAsStateWithLifecycle()
-        val page by vm.resortPage.collectAsStateWithLifecycle()
-        if (explore) ExploreScreen(vm) { vm.showExplore.value = false }
-        page?.let { ResortPage(vm, it) { vm.resortPage.value = null } }
-        TrackScreen("tab_" + tab.name.lowercase())
-        Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
-            when (tab) {
-                Tab.SKI -> CardsStayOffTheMap { SkiScreen(vm) }
-                Tab.FRIENDS -> FriendsScreen(vm)
-                Tab.LOGBOOK -> LogbookScreen(vm)
-                Tab.EVENTS -> EventsScreen(vm)
-                Tab.MORE -> MoreScreen(vm)
-            }
-            AcceptedBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
-            FriendDayBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
-            UpdateBanner(vm, Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(WindowInsets.statusBars)))
-        }
-    } }
-}
-
-/**
- * On a short phone the cards on the map stop growing at 1.3: bigger, they covered the whole map, with Report, the weather
- * and the microphone under them. Sheets and questions are windows of their own and follow every size (iPhone: the same).
- */
-@Composable
-private fun CardsStayOffTheMap(content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
-    CompositionLocalProvider(
-        LocalDensity provides if (short) Density(density.density, density.fontScale.coerceAtMost(1.3f)) else density, content = content)
-}
 
 /**
  * Home: the piste map edge to edge, a search bar on top, and one big Start button at the bottom.
@@ -717,398 +561,6 @@ internal fun NightPanel(fill: Boolean = false, content: @Composable androidx.com
     }
 }
 
-/**
- * The one big button, on a night-sky card. Arriving at a ski area it greets you by name ("Welcome to Madonna di
- * Campiglio"). Asks for location (and notifications) the first time.
- */
-@Composable
-private fun StartPanel(
-    vm: AppViewModel, sp: Speech, resortName: String?,
-    skiing: List<app.pistio.android.data.Friend> = emptyList(), pictureOf: (String) -> String? = { null },
-    onSkiingTap: (List<app.pistio.android.data.Friend>) -> Unit = {},
-) {
-    // Seen: logged once per change in how many (no names).
-    var loggedSkiing by remember { mutableIntStateOf(0) }
-    LaunchedEffect(skiing.size) {
-        if (skiing.isNotEmpty() && skiing.size != loggedSkiing) app.pistio.android.Diag.log("friends_skiing", "impression", mapOf("n" to skiing.size))
-        loggedSkiing = skiing.size
-    }
-    val settings by vm.settings.state.collectAsStateWithLifecycle()
-    val welcomeRaw by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
-    val welcome = welcomeRaw
-    var denied by remember { mutableStateOf(false) }
-    val start = {
-        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "start", "area" to vm.mapState.value?.first?.id))
-        vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
-        // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
-        val here = vm.tracker.state.value.lastPoint?.coordinate
-        val resort = vm.mapState.value?.first
-        if (here != null && resort != null && app.pistio.android.data.DemoSwitch.on()) {
-            val demo = app.pistio.core.activity.DemoDay.track(resort, here, app.pistio.core.Time.now())
-            vm.tracker.loadDemo(if (app.pistio.android.data.DemoSwitch.midLift()) app.pistio.core.activity.DemoDay.midLift(demo, app.pistio.core.Time.now()) else demo)
-        }
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
-    }
-    // At the largest text sizes the words need the card's whole width: START goes under them.
-    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-    // Big text on a short phone: the slogan makes way, so the map keeps its microphone and credits.
-    val tight = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f &&
-        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
-    val words: @Composable (Modifier) -> Unit = { mod ->
-            Column(mod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val name = welcome ?: resortName
-                Text((if (welcome != null) sp.texts.welcomeToTitle else if (name != null) sp.texts.todayAt
-                    else sp.texts.readyToRide).uppercase(),
-                    style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                FitText((name ?: sp.texts.letsGo).uppercase(), style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White, maxLines = 2, minScale = 0.6f)
-                if (skiing.isEmpty()) {
-                    if (!tight) Text(sp.texts.runsLiftsSpeedAndWhere,
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f))
-                } else FriendsSkiingRow(skiing, sp, pictureOf) { onSkiingTap(skiing) }
-                if (settings.autoStartDay && vm.container.presence.hasBackgroundPermission) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(Icons.Filled.Notifications, null, Modifier.size(14.dp), tint = Brand.Teal)
-                    Spacer(Modifier.width(4.dp))
-                    Text(sp.texts.startsByItselfOnYour, style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
-                }
-                if (denied) Text(sp.texts.locationIsOffAllowIt,
-                    color = Brand.Signal, style = MaterialTheme.typography.bodySmall)
-            }
-    }
-    // A glowing ring around a gradient disc: the one thing to press.
-    val button: @Composable () -> Unit = {
-            Box(Modifier.size(112.dp).background(Brand.Teal.copy(alpha = 0.16f), CircleShape).padding(8.dp)) {
-                Box(Modifier.fillMaxSize().background(Brand.glow, CircleShape).clickable {
-                    if (vm.tracker.hasPermission) start()
-                    else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }, contentAlignment = Alignment.Center) {
-                    // One line inside the disc at every text size.
-                    FitText("START", fontFamily = PistioType.Display, fontSize = 26.sp, letterSpacing = 1.5.sp, color = Color.White,
-                        maxLines = 1, minScale = 0.4f, modifier = Modifier.padding(horizontal = 12.dp))
-                }
-            }
-    }
-    NightPanel {
-        if (stacked) Column(Modifier.testTag("start_panel").fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            words(Modifier.fillMaxWidth())
-            button()
-        } else Row(Modifier.testTag("start_panel"), verticalAlignment = Alignment.CenterVertically) {
-            words(Modifier.weight(1f))
-            Spacer(Modifier.width(14.dp))
-            button()
-        }
-    }
-}
-
-/**
- * In another ski area (Explore, or zoomed in over it): its name, how far, and two round buttons: the slopes (the
- * camera back over the area) and its page. No START. Home is the map's own location button; panning well away goes
- * home by itself (AutoResort.cameraSettled).
- */
-@Composable
-private fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: () -> Unit) {
-    val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    val info by vm.resorts.info.collectAsStateWithLifecycle()
-    // "You're 120 km away": from my last fix (any age), the ski area's box.
-    val km = info?.let { i -> (rec.lastPoint?.coordinate ?: vm.container.autoResort.lastHere())?.let { vm.container.autoResort.kmTo(i, it) } }
-    NightPanel {
-        Row(Modifier.testTag("exploring_bar"), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).testTag("exploring_card")) {
-                Text(sp.texts.exploring.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
-                FitText(name.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, minScale = 0.5f)
-                km?.let { Text(sp.texts.youreKmAway(it), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f)) }
-            }
-            Spacer(Modifier.width(10.dp))
-            ExploringRoundButton(Icons.Filled.Terrain, sp.texts.showTheSlopes, "exploring_slopes") {
-                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_slopes", "area" to info?.id))
-                toSlopes()
-            }
-            Spacer(Modifier.width(8.dp))
-            ExploringRoundButton(Icons.Filled.Info, sp.texts.conditions, "exploring_info") {
-                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_info", "area" to info?.id))
-                vm.resorts.info.value?.let { vm.resortPage.value = it }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
-        .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button },
-        contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** "Sergiu and Daniel are already skiing. Let's go!" with their pictures; tap shows them on the map. */
-@Composable
-private fun FriendsSkiingRow(skiing: List<app.pistio.android.data.Friend>, sp: Speech, pictureOf: (String) -> String?, onTap: () -> Unit) {
-    val line = app.pistio.core.social.FriendsSkiing.line(skiing.map { it.name }, sp)
-    Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onTap).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-            skiing.take(3).forEach { f -> PersonAvatar(f.name, pictureOf(f.id), size = 30, ring = Brand.Navy, ringWidth = 2) }
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
-    }
-}
-
-/** Live day: what I'm doing, a big clock, poster numbers, and a deliberate Finish. */
-/** A live number with a smaller unit beside it; three equal columns. */
-@Composable
-private fun LiveStat(value: String, unit: String, label: String, modifier: Modifier, color: Color = Color.White) {
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, fontFamily = PistioType.Display, fontSize = 30.sp, color = color, maxLines = 1)
-            if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = color.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
-        }
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
-            color = Color.White.copy(alpha = 0.6f), maxLines = 1)
-    }
-}
-
-/** Recording: a red dot that breathes. */
-@Composable
-private fun PulsingDot() {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
-    val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400)), label = "pulse")
-    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(10.dp).graphicsLayer { scaleX = 1 + 1.2f * k; scaleY = scaleX; alpha = 1 - k }.background(Brand.Signal.copy(alpha = 0.5f), CircleShape))
-        Box(Modifier.size(10.dp).background(Brand.Signal, CircleShape))
-    }
-}
-
-/**
- * Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (all the way
- * up: today's runs and lifts, scrolling, with Pause and Finish kept at the bottom). [stop]: 0 peek, 1 half, 2 full.
- */
-@Composable
-private fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val s by vm.tracker.state.collectAsStateWithLifecycle()
-    val mapState by vm.mapState.collectAsStateWithLifecycle()
-    var now by remember { mutableDoubleStateOf(Time.now()) }
-    var confirm by remember { mutableStateOf(false) }
-    var confirmUndo by remember { mutableStateOf(false) }
-    var drag by remember { mutableFloatStateOf(0f) }
-    val currentStop by androidx.compose.runtime.rememberUpdatedState(stop)
-    LaunchedEffect(Unit) { while (true) { now = Time.now(); kotlinx.coroutines.delay(1000) } }
-    val label = Color.White.copy(alpha = 0.6f)
-    val st = s.liveStats
-    Box(modifier.testTag("recording_panel").offset { androidx.compose.ui.unit.IntOffset(0, drag.coerceAtLeast(-60f).toInt()) }
-        .pointerInput(Unit) {
-            detectVerticalDragGestures(
-                onDragEnd = {
-                    val stop = currentStop
-                    if (drag < -120f) onStop((stop + if (drag < -500f) 2 else 1).coerceAtMost(2))
-                    else if (drag > 120f) onStop((stop - if (drag > 500f) 2 else 1).coerceAtLeast(0))
-                    drag = 0f
-                },
-                onDragCancel = { drag = 0f },
-            ) { change, dy -> change.consume(); drag += dy }
-        }
-        .animateContentSize()) {
-    NightPanel(fill = stop == 2) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            onClickLabel = sp.texts.showMoreOrLess) { onStop((stop + 1) % 3) }.testTag("drawer_handle"),
-            contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
-        }
-        // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (s.isPaused) Box(Modifier.size(10.dp).background(Color.White.copy(alpha = 0.5f), CircleShape)) else PulsingDot()
-            Spacer(Modifier.width(8.dp))
-            // On a lift: its icon ahead of "On Chairlift 56", white on the night panel.
-            app.pistio.core.activity.LiveStatus.liftKind(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate)?.let { k ->
-                Icon(k.imageVector, k.spokenName, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude)?.let {
-                Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Brand.Teal)
-            }
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
-                style = if (stop == 1) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge, color = Color.White)
-            Spacer(Modifier.width(10.dp))
-            s.startedAt?.let { Text(sp.texts.since + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
-                letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
-        }
-        Spacer(Modifier.height(10.dp))
-        // Undo stands in for the hint, the last run and the queue: the closed drawer has no room for one line more.
-        val undo = remember(now.toLong(), s.startedAt) { vm.container.presence.undo(s.startedAt) }
-        val canUndo = undo != app.pistio.core.presence.AutoStart.Undo.HIDDEN
-        val undoLine = @Composable {
-            StartedByItself(sp) {
-                if (undo == app.pistio.core.presence.AutoStart.Undo.ASK) confirmUndo = true
-                else vm.container.presence.undoAutoStart("app")
-            }
-        }
-        if (canUndo && st.runs == 0) undoLine()
-        else if (st.runs == 0) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                Icon(Icons.Filled.DownhillSkiing, null, tint = Brand.Teal)
-                Spacer(Modifier.width(10.dp))
-                Text(sp.texts.yourStatsShowUpAfter,
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
-            }
-        } else Row {
-            LiveStat("${st.runs}", "", sp.texts.runs, Modifier.weight(1f))
-            LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.texts.topSpeed, Modifier.weight(1f), Brand.Teal)
-            LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.texts.skiedTitle, Modifier.weight(1f))
-        }
-        // The run just finished, readable at a glance on the lift, whatever the drawer's height.
-        if (canUndo) { if (st.runs > 0) undoLine() }
-        else if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.testTag("last_run"))
-        }
-        if (stop >= 1) {
-            Spacer(Modifier.height(10.dp))
-            if (st.runs > 0) Row {
-                LiveStat(Format.speedNumber(st.averageSpeed), "km/h", sp.texts.typicalSpeed, Modifier.weight(1f))
-                LiveStat(Format.distanceNumber(st.verticalDescent), Format.distanceUnit(st.verticalDescent), sp.texts.vertical, Modifier.weight(1f))
-                LiveStat("${st.liftRides}", "", sp.texts.lifts, Modifier.weight(1f))
-            }
-            val queue by vm.container.lastQueue.collectAsStateWithLifecycle()
-            // Past tense, and gone 10 min after that ride: not "you're queueing" while you sit in a hut.
-            val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 1000.0) {
-                while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() / 1000.0 }
-            }
-            queue?.takeIf { !canUndo }?.let { q -> q.drawerLine(now, sp, mapState?.first?.ways?.get(q.liftId))?.let { line -> q to line } }?.let { (q, line) ->
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).background(q.level.color, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text(line,
-                        style = MaterialTheme.typography.labelLarge, color = Color.White,
-                        modifier = Modifier.weight(1f))
-                    Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
-                }
-            }
-        }
-        if (stop == 2) {
-            // Runs and lift rides as they happened, newest on top; the list takes the rest of the screen and scrolls.
-            Spacer(Modifier.height(12.dp))
-            Text(sp.texts.todayCaps, style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.2.sp)
-            if (s.timeline.isEmpty()) {
-                Text(sp.texts.yourRunsAndLiftsShow,
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
-                Spacer(Modifier.weight(1f))
-            } else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
-                items(s.timeline.asReversed(), key = { it.id }) { item ->
-                    item.run?.let { LiveRunRow(it) }
-                    item.lift?.let { LiveLiftRow(it, sp) }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
-                }
-            }
-        }
-        if (stop >= 1) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
-                if (!s.demo) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f).heightIn(min = 52.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
-                    Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (s.isPaused) sp.texts.resume else sp.texts.pause)
-                }
-                // Once a day, and never by accident: plain words beside Pause, not a second loud button.
-                TextButton(onClick = { confirm = true }, Modifier.weight(1f).heightIn(min = 52.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.85f))) {
-                    FitText(sp.texts.finishSkiDay, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-        }
-    }
-    }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(sp.texts.finishYourSkiDay) },
-        text = { Text(sp.texts.itsSavedToYourLogbook) },
-        confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.texts.finish) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.keepRecording) } },
-    )
-    if (confirmUndo) AlertDialog(
-        onDismissRequest = { confirmUndo = false },
-        title = { Text(sp.texts.dropThisRecording) },
-        text = { Text(sp.texts.whatsRecordedSoFarIsnt) },
-        confirmButton = { TextButton(onClick = { confirmUndo = false; vm.container.presence.undoAutoStart("app") }) { Text(sp.texts.dropIt) } },
-        dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text(sp.texts.keepRecording) } },
-    )
-}
-
-/** "Started by itself   Undo": on one line, or Undo underneath when the text is too large for that. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun StartedByItself(sp: Speech, onUndo: () -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-            Text(sp.texts.startedByItself, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.85f), modifier = Modifier.testTag("started_by_itself"))
-        }
-        TextButton(onClick = onUndo, Modifier.heightIn(min = 48.dp).testTag("undo_auto_start"),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-            Text(sp.texts.undo, color = Brand.Teal, fontWeight = FontWeight.ExtraBold)
-        }
-    }
-}
-
-/** "3  1.2 km · 340 m down · 4 min   62 km/h" */
-@Composable
-private fun LiveRunRow(run: app.pistio.core.activity.RunSummary) {
-    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Text("${run.number}", color = TrackColor, fontWeight = FontWeight.Black, fontSize = 18.sp)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("${Format.distance(run.distance)} · ${Format.distance(run.vertical)} ↓", color = Color.White,
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("${Format.time(run.start)} · ${Format.duration(run.duration)}", color = Color.White.copy(alpha = 0.65f),
-                style = MaterialTheme.typography.bodySmall)
-        }
-        Text(Format.speed(run.topSpeed), color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-    }
-}
-
-/**
- * A lift ride in the "Today" list, quieter than a run: its icon in a thin ring, muted text, the climb on the right.
- * "Gondola 37 Spinale  10:42 · 6 min · queue 3 min   ↑ 600 m"
- */
-@Composable
-private fun LiveLiftRow(ride: app.pistio.core.activity.LiftRide, sp: Speech) {
-    val details = listOfNotNull(Format.time(ride.start), Format.duration(ride.duration), app.pistio.core.activity.DayTimeline.waitLabel(ride, sp))
-        .joinToString(" · ")
-    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.08f), CircleShape).drawBehind {
-            val w = 1.5.dp.toPx()
-            drawCircle(Color.White.copy(alpha = 0.45f), radius = size.minDimension / 2 - w / 2,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-        }, contentAlignment = Alignment.Center) {
-            Icon(ride.kind.imageVector, ride.kind.spokenName, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(app.pistio.core.activity.DayTimeline.title(ride, sp), color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(details, color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Text("↑ ${Format.distance(ride.vertical)}", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
 /** "George is nearby": a friend from my crew just came within a few hundred metres after a while away. */
 @Composable
 private fun NearbyBanner(vm: AppViewModel) {
@@ -1128,86 +580,6 @@ private fun NearbyBanner(vm: AppViewModel) {
             }
         }
     }
-}
-
-/** No ski area yet. Pistio normally picks it from where you are; this is the fallback. */
-@Composable
-private fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = null) {
-    val loading by vm.resorts.loading.collectAsStateWithLifecycle()
-    val rec by vm.tracker.state.collectAsStateWithLifecycle()
-    Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
-        onClose?.let { close ->
-            IconButton(onClick = close, Modifier.align(Alignment.TopEnd)) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.texts.close, tint = Color(0xFF5B6475))
-            }
-        }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (loading.isLoading || loading.failed != null) {
-                AreaLoadingChip(vm, sp)
-                return@Column
-            }
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
-            // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
-            val location = rememberLocationAsk(vm, "away_card")
-            Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp),
-                style = MaterialTheme.typography.titleMedium, color = Brand.Navy, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(if (location.granted) sp.texts.pistioWakesUpWhenYou else LocationWords.why(sp),
-                style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
-            nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-            if (!location.granted) {
-                if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
-                OutlinedButton(onClick = {
-                    app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "find_me", "blocked" to location.blocked))
-                    location.ask {}
-                }, Modifier.heightIn(min = 52.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, Brand.Blue)) {
-                    Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp), tint = Brand.Blue)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Brand.Blue, fontWeight = FontWeight.ExtraBold)
-                }
-            } else if (rec.lastPoint == null) Text(sp.texts.waitingForYourLocation,
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
-            val context = androidx.compose.ui.platform.LocalContext.current
-            remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
-            ExploreButton(vm, sp)
-        }
-    } }
-}
-
-
-/** Everything that isn't skiing: reminders, improving the map, settings. */
-@Composable
-fun MoreScreen(vm: AppViewModel) {
-    var contributing by remember { mutableStateOf(false) }
-    val sp = vm.container.speech()
-    var problem by remember { mutableStateOf(false) }
-    if (contributing) { ContributeScreen(vm, onBack = { contributing = false }); return }
-    var notifications by remember { mutableStateOf(false) }
-    if (notifications) { NotificationsScreen(vm, onBack = { notifications = false }); return }
-    Column(Modifier.fillMaxSize()) {
-        HeroHeader(sp.texts.pistio, sp.texts.settingsCommunity)
-        SettingsSheet(vm) {
-            ListItem(headlineContent = { Text(sp.texts.notifications) },
-                supportingContent = { Text(sp.texts.chooseWhatPistioTellsYou) },
-                leadingContent = { Icon(Icons.Filled.Notifications, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { notifications = true })
-            ListItem(headlineContent = { Text(sp.texts.improveTheMap) },
-                supportingContent = { Text(sp.texts.reportClosuresAndQueuesName) },
-                leadingContent = { Icon(Icons.Filled.Map, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { contributing = true })
-            ListItem(headlineContent = { Text(sp.texts.reportAProblem) },
-                supportingContent = { Text(sp.texts.wrongMapDangerOffensiveContent) },
-                leadingContent = { Icon(Icons.Filled.Flag, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { problem = true })
-            HorizontalDivider()
-        }
-    }
-    if (problem) ModalBottomSheet(onDismissRequest = { problem = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { ReportProblemSheet(vm) { problem = false } }
 }
 
 /**
@@ -1238,104 +610,4 @@ internal fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, 
         listOfNotNull(s.points.firstOrNull(), s.points.lastOrNull()).forEach { out += MapItem.Dot(it, Color(style.LIFT.toInt()).copy(alpha = a), "", 6.0) }
     }
     return out
-}
-
-
-/** "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
-    val state by vm.resorts.loading.collectAsStateWithLifecycle()
-    val name = state.loading?.name
-    val failed = state.failed
-    if (name == null && failed == null) return
-    // The map servers are busy: calm, no button, it retries by itself.
-    failed?.takeIf { state.keepsTrying }?.let { b ->
-        Row(Modifier.testTag("area_busy").background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(sp.texts.mapServersAreBusyWell(b.name),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-        }
-        return
-    }
-    var now by remember { mutableStateOf(app.pistio.core.Time.now()) }
-    LaunchedEffect(state.since) { while (state.since != null) { now = app.pistio.core.Time.now(); kotlinx.coroutines.delay(1_000) } }
-    val slow = state.isSlow(now)
-    // The button goes under the words when both don't fit on one line: beside it they were cut ("Mayrhofen Hippach nu s-a").
-    FlowRow(Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
-        .padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
-        val words = MaterialTheme.typography.labelLarge
-        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-            if (name != null) {
-                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(if (slow) sp.texts.stillLoadingFirstTimeCan(name) else sp.texts.loadingWithN(name), style = words, color = MaterialTheme.colorScheme.onSurface)
-            } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
-        }
-        if (slow || failed != null) Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-            modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 32.dp)) { Text(sp.texts.tryAgain) }
-    }
-}
-
-/** "Pistio 1.0.2 (26) is out · Update": opens Google Play or the website's APK, whichever this came from. */
-@Composable
-fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val available by vm.container.update.available.collectAsStateWithLifecycle()
-    val a = available ?: return
-    val sp = vm.container.speech()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Row(
-        modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
-            .background(Brand.Navy, RoundedCornerShape(16.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.CloudDownload, null, tint = Brand.Teal)
-        Spacer(Modifier.width(10.dp))
-        Text(sp.texts.pistioIsOut(version = a.version, build = a.build),
-            color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Button(onClick = {
-            app.pistio.android.Diag.log("update", "open", mapOf("build" to a.build))
-            val url = if (app.pistio.android.data.AppUpdate.channel(context) == "play") "https://play.google.com/store/apps/details?id=app.pistio.android" else a.url
-            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-        }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
-            Text(sp.texts.update)
-        }
-        IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.notNow, tint = Color.White.copy(alpha = 0.7f)) }
-    }
-}
-
-
-
-/**
- * The map's location button while exploring: one fix (on screen, GPS is fine), fed to the tracker for my dot and
- * "N km away", and a view with both me and the ski area. Null when there's no fix (or no permission).
- */
-@android.annotation.SuppressLint("MissingPermission")
-private suspend fun locateWhileExploring(vm: AppViewModel, context: android.content.Context, info: app.pistio.core.map.ResortInfo?): BoundingBox? {
-    if (!vm.tracker.hasPermission) { app.pistio.android.Diag.log("explore", "locate_no_permission", level = "warn"); return null }
-    val loc: android.location.Location? = runCatching<android.location.Location?> {
-        com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
-            .getCurrentLocation(com.google.android.gms.location.CurrentLocationRequest.Builder()
-                .setPriority(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY).setMaxUpdateAgeMillis(60_000)
-                .setDurationMillis(20_000).build(), null)
-            .await()
-    }.onFailure { app.pistio.android.Diag.log("explore", "locate_failed", mapOf("error" to it.javaClass.simpleName), "error") }.getOrNull()
-    if (loc == null) { app.pistio.android.Diag.log("explore", "locate_no_fix", level = "warn"); return null }
-    vm.tracker.ingestCoarse(loc)
-    val me = app.pistio.core.Coordinate(loc.latitude, loc.longitude)
-    // Not exploring (home, or away): just where I am.
-    if (info == null) { app.pistio.android.Diag.log("explore", "located_me", mapOf("accuracyM" to loc.accuracy.toInt())); // Away: the whole town around me (~16 km across). At a resort: the slopes around me.
-        return BoundingBox.around(me, if (vm.container.autoResort.away.value) 8_000.0 else 1_500.0) }
-    val b = info.box
-    app.pistio.android.Diag.log("explore", "located", mapOf("area" to info.id, "km" to vm.container.autoResort.kmTo(info, me), "accuracyM" to loc.accuracy.toInt()))
-    // Far from the explored area (Madonna from Bucharest): just me, at a local zoom; both would be a map of Europe.
-    // Near (≤ 25 km): me and the area together. Explore stays open either way.
-    if (!b.expanded(25_000.0).contains(me)) return BoundingBox.around(me, 2_000.0)
-    return BoundingBox.enclosing(listOf(me, app.pistio.core.Coordinate(b.minLatitude, b.minLongitude), app.pistio.core.Coordinate(b.maxLatitude, b.maxLongitude)))
-        ?.let { e ->
-            // Room for the search bar and chips above and the Exploring bar below, so both ends stay in sight.
-            val dLat = maxOf(e.maxLatitude - e.minLatitude, 0.01); val dLon = maxOf(e.maxLongitude - e.minLongitude, 0.01)
-            BoundingBox(e.minLatitude - dLat * 0.7, e.minLongitude - dLon * 0.2, e.maxLatitude + dLat * 1.1, e.maxLongitude + dLon * 0.2)
-        }
 }

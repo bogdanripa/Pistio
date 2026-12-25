@@ -22,6 +22,7 @@ import { allows } from './notifyprefs.js';
 import { badgeCount } from './groupchat.js';
 import { texts } from './texts.js';
 import { isZone } from './eventrules.js';
+import { sendEach } from './push.js';
 
 export const FRIEND_REQUEST_SCHEMA = `
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_hash text;
@@ -161,13 +162,8 @@ export function friendRequestRoutes(ctx) {
         || (await q(`SELECT ${onlyDayPosition('$1', '$2')} AS y`, [userId, now() - DAY_POSITION_QUIET_S])).rows[0].y;
       // The app icon's number: a request waiting counts too (groupchat.js).
       const badge = tokens.some((x) => x.chat) ? await badgeCount(q, userId, now()) : undefined;
-      let gone = [];
-      for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-        const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
-          { ...pushText(kind, name, lang), quiet, badge, data: { kind: `friend_${kind}`, name, ...data } });
-        gone = gone.concat(out.gone);
-      }
-      if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
+      await sendEach(q, push, tokens,
+        (lang) => ({ ...pushText(kind, name, lang), quiet, badge, data: { kind: `friend_${kind}`, name, ...data } }));
     } catch (e) {
       log.error('friend request push:', e.message);
     }

@@ -12,6 +12,7 @@
 import { allows } from './notifyprefs.js';
 import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
 import { texts } from './texts.js';
+import { sendEach } from './push.js';
 
 export const VERSION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_builds (
@@ -65,17 +66,15 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
       [t - RECORDING_WINDOW_S, t - DAY_POSITION_QUIET_S]);
     let sent = 0;
     for (const row of r.rows) {
-      const say = texts(row.lang);
-      const out = await push.send([row], {
-        title: say('updateTitle'),
-        body: say('updateBody', { version: row.version, build: row.build }),
+      const out = await sendEach(q, push, [row], (lang) => ({
+        title: texts(lang)('updateTitle'),
+        body: texts(lang)('updateBody', { version: row.version, build: row.build }),
         data: { kind: 'update', channel: row.channel, build: String(row.build), url: CHANNEL_URLS[row.channel] },
         quiet: true,
-      });
+      }));
       sent += out.sent;
       // Once per build, whatever happened: a phone that missed it sees the banner when it opens.
       await q('UPDATE push_tokens SET notified_build = $2 WHERE token = $1', [row.token, row.build]);
-      if (out.gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [out.gone]);
     }
     return { sent };
   }
