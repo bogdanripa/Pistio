@@ -1,1 +1,0 @@
-Pistio now speaks Italian, Polish, French and German too. A much smaller app, slopes that stay on the map when you zoom, a close button on the route preview and on shake to add a friend, "Take me there" to any meeting point, and a quicker voice. Plus lots of fixes.
