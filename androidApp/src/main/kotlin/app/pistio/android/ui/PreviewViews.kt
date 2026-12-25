@@ -1,10 +1,13 @@
 package app.pistio.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,24 +31,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,8 +73,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -202,8 +210,8 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
             Box(Modifier.heightIn(max = panelRoom).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
                 NightPanel {
                     when (p.step) {
-                        PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
-                        PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onBack = preview::back) {
+                        PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onClose = ::cancel)
+                        PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onClose = ::cancel) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             preview.confirm()
                         }
@@ -217,9 +225,13 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         if (steps && route != null) {
             var focused by remember(route) { mutableStateOf<Int?>(null) }
             // Half the screen has no room for a step under the heading at the largest sizes.
+            var tall by remember { mutableStateOf(sheets.fontScale > 1.3f) }
+            // Reading on keeps the map above the steps: only the handle, pulled up, makes the sheet taller. (Half open, Material's
+            // own sheet grows with the first scroll, so it's always fully open here and the list has the height.)
+            val room by animateDpAsState(LocalConfiguration.current.screenHeightDp.dp * (if (tall) 0.9f else 0.5f) - 48.dp, label = "steps")
             CompositionLocalProvider(LocalDensity provides sheets) { ModalBottomSheet(onDismissRequest = { steps = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheets.fontScale > 1.3f)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding().testTag("preview_steps")) {
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = { StepsHandle(sp, { steps = false }) { tall = true } }) {
+                Column(Modifier.testTag("preview_steps").heightIn(max = room).verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                     // They've just read this: the room is for the steps, which follow every size.
                     CompositionLocalProvider(LocalDensity provides Density(sheets.density, sheets.fontScale.coerceAtMost(1.3f))) { Column {
                     Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
@@ -238,6 +250,25 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
                 }
             } }
         }
+    }
+}
+
+/** The sheet's own handle with an X beside it, which also tells when it's pulled up. Pulled down, it closes the sheet as always. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StepsHandle(sp: Speech, onClose: () -> Unit, onUp: () -> Unit) {
+    Box(Modifier.fillMaxWidth().testTag("preview_steps_handle").pointerInput(Unit) {
+        awaitEachGesture {
+            val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.y
+            while (true) {
+                val now = awaitPointerEvent(PointerEventPass.Initial).changes.first()
+                if (start - now.position.y > 16.dp.toPx()) { onUp(); break }
+                if (!now.pressed) break
+            }
+        }
+    }, contentAlignment = Alignment.Center) {
+        BottomSheetDefaults.DragHandle()
+        IconButton(onClose, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
     }
 }
 
@@ -296,27 +327,39 @@ private fun ColumnScope.Words(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onCancel: () -> Unit) {
-    Words {
-        FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
-        Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onClose: () -> Unit) {
+    Row(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        Column(Modifier.weight(1f)) { Words {
+            FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
+            Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        } }
+        CloseCorner(sp, onClose)
     }
     IgnoreClosed(sp, p.ignoreClosed, onIgnore)
     Spacer(Modifier.size(8.dp))
     Primary(sp.texts.previewChooseStart, "preview_choose", onClick = onChoose)
-    Quiet(sp.texts.cancel, "preview_cancel", Modifier.fillMaxWidth(), onCancel)
 }
 
 @Composable
-private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, onBack: () -> Unit, onConfirm: () -> Unit) {
-    Words {
-        End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
-        // With the arrows open on a short phone there's only room for the start; the flag is on the map.
-        if (!startOnly) End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, onClose: () -> Unit, onConfirm: () -> Unit) {
+    Row(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        Column(Modifier.weight(1f)) { Words {
+            End(sp.texts.previewStart, p.startLine(sp), Brand.Teal, "preview_start")
+            // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+            if (!startOnly) End(sp.texts.previewDestination, p.destinationName(sp).replaceFirstChar { it.uppercase() }, Color.White, "preview_destination")
+        } }
+        CloseCorner(sp, onClose)
     }
     Spacer(Modifier.size(12.dp))
     Primary(sp.texts.previewGetDirections, "preview_directions", enabled = p.spot == PreviewSpot.READY, onClick = onConfirm)
-    Quiet(sp.texts.back, "preview_back", Modifier.fillMaxWidth(), onBack)
+}
+
+/** The X in the panel's top corner. */
+@Composable
+private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
+    Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
+    }
 }
 
 /** "START / Near Chalet Kaya". */
@@ -332,14 +375,23 @@ private fun End(label: String, name: String, color: Color, tag: String) {
 private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSteps: () -> Unit) {
     val preview = vm.preview
     val route = p.route
+    // Under the time; beside the X while there is none.
+    val destination: @Composable () -> Unit = { FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3) }
+    // The way out stays in its corner while the words under it scroll.
+    Row(Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
+            if (route != null) Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
+            else destination()
+        }
+        CloseCorner(sp, preview::done)
+    }
     Words {
-        Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
         if (route != null) {
-            Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
             Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
             p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
         }
-        FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+        if (route != null) destination()
         Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         if (route != null) {
             RouteAdvice.avoidedLine(route, sp)?.let { Warning(it, "preview_avoided") }
@@ -357,6 +409,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
     IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
     Spacer(Modifier.size(8.dp))
     // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    // Another start is offered only where this one leads nowhere.
     val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (p.arrived) Primary(sp.texts.previewNavigateNow, "preview_navigate", onClick = vm::navigateFromPreview)
@@ -367,17 +420,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             p.arrived -> Second(sp.texts.previewShowSteps, "preview_show_steps", Modifier.fillMaxWidth(), route != null, onSteps)
             else -> Primary(sp.texts.previewShowSteps, "preview_show_steps", enabled = route != null, onClick = onSteps)
         }
-        val rest: @Composable () -> Unit = {
-            if (p.routes.size > 1) Quiet(sp.texts.previewOtherWay, "preview_other_way") { preview.choose((p.chosen + 1) % p.routes.size) }
-            Quiet(sp.texts.done, "preview_done", onClick = preview::done)
-        }
-        // Three of them don't fit side by side on a short phone, nor two in big text: two rows, never three.
-        val rows = p.routes.size > 1 || LocalDensity.current.fontScale >= 1.15f
-        if (rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", Modifier.fillMaxWidth(), onClick = preview::changeStart)
-        EvenButtons(Modifier.fillMaxWidth()) {
-            if (!rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
-            rest()
-        }
+        if (p.routes.size > 1) Second(sp.texts.previewOtherWay, "preview_other_way", Modifier.fillMaxWidth()) { preview.choose((p.chosen + 1) % p.routes.size) }
     }
 }
 
@@ -407,7 +450,3 @@ private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick
 private fun Second(label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     OutlinedButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }
-
-@Composable
-private fun Quiet(label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    TextButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }
