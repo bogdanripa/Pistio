@@ -39,7 +39,25 @@ permissions:
   contents: read
 
 jobs:
+  # One draw per run: every phone and both halves of a whole tour show the same language, so the platforms can be
+  # compared screen by screen, and "Re-run failed jobs" keeps it.
+  lang:
+    runs-on: ubuntu-24.04
+    outputs:
+      lang: ${{ steps.draw.outputs.lang }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            shared/strings
+            tools/screens/langs.sh
+      - id: draw
+        env:
+          LANGS: ${{ inputs.lang || 'random' }}
+        run: tools/screens/langs.sh
+
   iphone:
+    needs: lang
     if: inputs.phones != 'android'
     runs-on: xcode-27
     timeout-minutes: 90 # the whole walk takes 43 to 50 minutes after the build and the phone's start; at 60 it was cut off
@@ -51,8 +69,8 @@ jobs:
         phone: ${{ fromJSON((github.event_name == 'pull_request' || inputs.phones == 'iphone-se') && '["iPhone SE (3rd generation)"]' || inputs.phones == 'iphone-17' && '["iPhone 17"]' || '["iPhone SE (3rd generation)", "iPhone 17"]') }}
         # Half the stops each, when it's the whole tour: two machines per phone.
         part: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.only == '') && '[1, 2]' || '[""]') }}
-        # One random language by default (Bogdan, 25 Dec 2026: a new language mustn't add test time); "all" walks every one.
-        lang: ${{ fromJSON(format('["{0}"]', inputs.lang || 'random')) }}
+        # The language drawn by the `lang` job (Bogdan, 25 Dec 2026: a new language mustn't add test time); "all" walks every one.
+        lang: ${{ fromJSON(format('["{0}"]', needs.lang.outputs.lang)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -70,7 +88,6 @@ jobs:
       - name: Phones on this machine
         run: xcrun simctl list devicetypes | grep iPhone; xcrun simctl list runtimes
       - name: Tour
-        id: tour
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
@@ -80,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.phone }}-${{ steps.tour.outputs.lang || matrix.lang }}${{ matrix.part && format('-part{0}', matrix.part) }}
+          name: screens-${{ matrix.phone }}-${{ matrix.lang }}${{ matrix.part && format('-part{0}', matrix.part) }}
           path: |
             build/screens/ios/*.jpg
             build/screens/ios/*.txt
@@ -89,6 +106,7 @@ jobs:
           retention-days: 14
 
   android:
+    needs: lang
     if: ${{ !startsWith(inputs.phones, 'iphone') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -96,7 +114,7 @@ jobs:
       fail-fast: false
       matrix:
         phone: [small, regular]
-        lang: ${{ fromJSON(format('["{0}"]', inputs.lang || 'random')) }}
+        lang: ${{ fromJSON(format('["{0}"]', needs.lang.outputs.lang)) }}
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
       # At the regular size the emulator vanishes without a word partway through, always at the same stop (no crash line, memory free): there it draws another way.
@@ -125,7 +143,6 @@ jobs:
       - name: Build
         run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
       - name: Tour
-        id: tour
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
@@ -141,7 +158,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-android-${{ matrix.phone }}-${{ steps.tour.outputs.lang || matrix.lang }}
+          name: screens-android-${{ matrix.phone }}-${{ matrix.lang }}
           path: |
             build/screens/android/**
             emulator.log

@@ -18,7 +18,7 @@ for o in ${ONLY:-}; do
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+="${TESTS:+,app.pistio.android.}ScreenTourTest#$n"; done
 done
-LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh)
+LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh) || exit 2
 echo "Languages: $LANGS"
 rc=0
 for phone in ${PHONES:-small regular}; do

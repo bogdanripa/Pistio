@@ -1,5 +1,5 @@
 #!/bin/bash
-# The screen tour on iPhone: every tab, main sheet, dialog and empty state, on a small and a regular iPhone, in both
+# The screen tour on iPhone: every tab, main sheet, dialog and empty state, on a small and a regular iPhone, in
 # one language picked at random (tools/screens/langs.sh; LANGS=all for every one, one walk per phone), one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
@@ -11,7 +11,7 @@ set -u
 cd "$(dirname "$0")/../.." || exit 2
 OUT=${OUT:-$PWD/build/screens/ios-$(date +%m%d-%H%M%S)}
 DERIVED=${DERIVED:-$PWD/build/screens/derived}
-LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh)
+LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh) || exit 2
 echo "Languages: $LANGS"
 IFS=',' read -ra PHONE_LIST <<< "${PHONES:-iPhone SE (3rd generation),iPhone 17}"
 mkdir -p "$OUT"
