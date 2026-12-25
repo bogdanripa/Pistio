@@ -53,6 +53,14 @@ test('inside Instagram and Facebook people count; what previews a link, or loads
   assert.equal((await clicks()).ad, 2);
 });
 
+test('Meta checking an ad does not count, even as an ordinary browser', async () => {
+  const had = (await clicks()).ad, query = '?fbclid=x';
+  for (const ip of ['2a03:2880:f800:1::', '173.252.95.10', '31.13.127.1']) await click(`/c-ad${query}`, { ip });
+  assert.equal((await clicks()).ad, had);
+  for (const ip of ['2a02:2f0e:1::5', '151.38.1.1', 'unknown']) await click(`/c-ad${query}`, { ip });
+  assert.equal((await clicks()).ad, had + 3);
+});
+
 test('nobody fills the list with made-up codes, and what cannot be a code still opens the homepage', async () => {
   const had = Object.keys(await clicks()).length;
   await click('/c-a.b'); await click(`/c-${'x'.repeat(61)}`);
