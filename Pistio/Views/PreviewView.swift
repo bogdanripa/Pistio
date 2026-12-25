@@ -117,12 +117,11 @@ private struct PreviewScreen: View {
                 // The panel's words scroll before it covers the last strip of map.
                 Spacer(minLength: p.step == .pick ? 0 : 72)
                 if p.step == .pick { mapButtons }
-                Group {
-                    switch p.step {
-                    case .ask: ask
-                    case .pick: pick
-                    default: show
-                    }
+                // Chosen for the panel as a whole: a stack shares its room out between its parts, and words that can shrink
+                // got less than they needed with half the map still free above them.
+                ViewThatFits(in: .vertical) {
+                    step(scroll: false)
+                    step(scroll: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .nightPanel()
@@ -266,28 +265,40 @@ private struct PreviewScreen: View {
 
     // MARK: the panel
 
-    private var ask: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Words {
-                Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
-                Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-            }
-            ignoreClosed
-            primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
-            quiet(sp.texts.cancel, "previewCancel") { cancel() }
+    @ViewBuilder private func step(scroll: Bool) -> some View {
+        switch p.step {
+        case .ask: ask(scroll: scroll)
+        case .pick: pick(scroll: scroll)
+        default: show(scroll: scroll)
         }
     }
 
-    private var pick: some View {
+    private func ask(scroll: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words {
-                end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
-                // With the arrows open on a short phone there's only room for the start; the flag is on the map.
-                if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
-            }
+            HStack(alignment: .top, spacing: 8) {
+                Words(scroll: scroll) {
+                    Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
+                    Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                }
+                close { cancel() }
+            }.layoutPriority(-1)
+            ignoreClosed
+            primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
+        }
+    }
+
+    private func pick(scroll: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Words(scroll: scroll) {
+                    end(sp.texts.previewStart, p.startLine(sp: sp), .brandTeal, "previewStart")
+                    // With the arrows open on a short phone there's only room for the start; the flag is on the map.
+                    if !(arrows && whole.height < 640 && typeSize >= .xxLarge) { end(sp.texts.previewDestination, sentence(p.destinationName(sp: sp)), .white, "previewDestination") }
+                }
+                close { cancel() }
+            }.layoutPriority(-1)
             primary(sp.texts.previewGetDirections, "previewDirections", enabled: p.spot == .ready) { confirmed += 1; preview.confirm() }
-            quiet(sp.texts.back, "previewBack") { preview.back() }
         }
     }
 
@@ -300,9 +311,20 @@ private struct PreviewScreen: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier(id)
     }
 
-    private var show: some View {
+    private func show(scroll: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words { routeWords }
+            // The way out stays in its corner while the words under it scroll.
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
+                    if let route = p.route {
+                        Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).fitLines(1, scale: 0.6).accessibilityIdentifier("previewTime")
+                    } else { destination }
+                }
+                Spacer(minLength: 0)
+                close { preview.done() }
+            }
+            Words(scroll: scroll) { routeWords }.layoutPriority(-1) // the buttons first, then the words get all that's left
             // Never scrolled away: it's what they compare with.
             ignoreClosed
             routeButtons
@@ -310,14 +332,12 @@ private struct PreviewScreen: View {
     }
 
     @ViewBuilder private var routeWords: some View {
-        Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
         if let route = p.route {
-            Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).accessibilityIdentifier("previewTime")
             line(RouteAdvice.shared.detailLine(route: route, sp: sp), .white, .bold)
             if let t = p.closedWarning(sp: sp) { line("⚠ " + t, Self.amber).accessibilityIdentifier("previewClosedWarning") }
         }
-        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-        line(p.fromLine(sp: sp), .white.opacity(0.8))
+        if p.route != nil { destination }
+        line(p.fromLine(sp: sp), .white.opacity(0.8)).accessibilityIdentifier("previewFrom")
         if let route = p.route {
             if let t = RouteAdvice.shared.avoidedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
             if let t = RouteAdvice.shared.closedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
@@ -329,7 +349,24 @@ private struct PreviewScreen: View {
         if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
     }
 
+    /// Under the time; beside the X while there is none.
+    private var destination: some View {
+        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func close(_ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 36, height: 36).background(.white.opacity(0.14), in: Circle())
+                .frame(width: 48, height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(TilePress())
+        .accessibilityLabel(sp.texts.close).accessibilityIdentifier("previewClose")
+        .padding(.top, -10).padding(.trailing, -10)
+    }
+
     /// The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    /// Another start is offered only where this one leads nowhere.
     @ViewBuilder private var routeButtons: some View {
         let another = p.problem == .samePlace || p.problem == .noWay
         if p.arrived { primary(sp.texts.previewNavigateNow, "previewNavigate") { model.navigateFromPreview() } }
@@ -340,26 +377,13 @@ private struct PreviewScreen: View {
         } else if p.problem != nil {
             primary(sp.texts.tryAgain, "previewRetry") { preview.retry() }
         } else if p.arrived {
-            second(sp.texts.previewShowSteps, "previewShowSteps", wide: true) { steps = true }.disabled(p.route == nil)
+            second(sp.texts.previewShowSteps, "previewShowSteps") { steps = true }.disabled(p.route == nil)
         } else {
             primary(sp.texts.previewShowSteps, "previewShowSteps", enabled: p.route != nil) { steps = true }
         }
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { otherButtons(change: !another, wide: false) }
-            VStack(spacing: 8) {
-                if !another { second(sp.texts.previewChangeStart, "previewChange", wide: true) { preview.changeStart() } }
-                HStack(spacing: 8) { otherButtons(change: false, wide: true) }
-            }
-        }
-    }
-
-    @ViewBuilder private func otherButtons(change: Bool, wide: Bool) -> some View {
-        if change { second(sp.texts.previewChangeStart, "previewChange", wide: wide) { preview.changeStart() } }
-        if !wide { Spacer(minLength: 0) }
         if p.routes.count > 1 {
-            quiet(sp.texts.previewOtherWay, "previewOtherWay", wide: wide) { preview.choose(way: (p.chosen + 1) % Int32(p.routes.count)) }
+            second(sp.texts.previewOtherWay, "previewOtherWay") { preview.choose(way: (p.chosen + 1) % Int32(p.routes.count)) }
         }
-        quiet(sp.texts.done, "previewDone", wide: wide) { preview.done() }
     }
 
     private static let amber = Color(red: 1, green: 196 / 255, blue: 107 / 255)
@@ -385,18 +409,10 @@ private struct PreviewScreen: View {
         .buttonStyle(TilePress()).disabled(!enabled).accessibilityIdentifier(id)
     }
 
-    private func second(_ label: String, _ id: String, wide: Bool = false, tap: @escaping () -> Void) -> some View {
+    private func second(_ label: String, _ id: String, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 48)
                 .overlay(Capsule().stroke(.white.opacity(0.6), lineWidth: 1.5)).contentShape(Capsule())
-        }
-        .buttonStyle(TilePress()).accessibilityIdentifier(id)
-    }
-
-    private func quiet(_ label: String, _ id: String, wide: Bool = true, tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
-                .contentShape(Rectangle())
         }
         .buttonStyle(TilePress()).accessibilityIdentifier(id)
     }
@@ -423,40 +439,50 @@ private struct PreviewScreen: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sp.texts.done) { steps = false } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { steps = false } label: { Image(systemName: "xmark").fontWeight(.bold) }
+                        .accessibilityLabel(sp.texts.close).accessibilityIdentifier("previewStepsClose")
+                }
+            }
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        // Reading on keeps the map above the steps: only the handle makes the sheet taller.
+        .presentationContentInteraction(.scrolls)
+        // Half open it's glass, and the grey line on top can't be read over the dark card.
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .accessibilityIdentifier("previewSteps")
         // Half the screen has no room for a step under the heading at the largest sizes.
         .onAppear { detent = typeSize.isAccessibilitySize ? .large : .medium }
     }
 }
 
-/// The words of a step: they scroll when the text is big, and the buttons under them stay.
+/// The words of a step: whole, or in what's left of the panel's room, where they scroll and the buttons under them stay.
 private struct Words<Content: View>: View {
+    let scroll: Bool
     @ViewBuilder let content: Content
-    @State private var needs: CGFloat = 0
-    @State private var has: CGFloat = 0
     private static var fade: CGFloat { 28 }
-    private var cut: Bool { needs > has + 1 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
-                .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in needs = h } })
-                .padding(.bottom, cut ? Self.fade : 0)
+        if scroll {
+            ScrollView { words.padding(.bottom, Self.fade) }
+                .accessibilityIdentifier("previewWordsScroll")
+                .frame(minHeight: 64)
+                // More below: the last line fades out instead of being cut.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                    }
+                }
+        } else {
+            words
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(minHeight: min(max(needs, 1), 64), maxHeight: max(needs, 1))
-        .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in has = h } })
-        // More below: the last line fades out instead of being cut.
-        .mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, cut ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
-            }
-        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

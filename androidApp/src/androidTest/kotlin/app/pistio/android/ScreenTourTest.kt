@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -733,10 +734,10 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("preview_ask"), 10_000)
             check(state()!!.ignoreClosed) { "closures aren't ignored by default" }
             shot("19-preview-question$name")
-            // Cancel: back to the card; asked again from there.
-            tapTag("preview_cancel")
+            // The X: back to the card; asked again from there.
+            tapTag("preview_close")
             rule.waitFor(hasTestTag("take_me_top"), 10_000)
-            check(state() == null) { "Cancel left the preview open" }
+            check(state() == null) { "the X left the preview open" }
             tapTag("take_me_top")
         }
         step("preview pick$name") {
@@ -744,6 +745,15 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("preview_pin"), 10_000)
             Thread.sleep(2_000)
             shot("19-preview-pick$name")
+            // The X: back to the card here too.
+            tapTag("preview_close")
+            rule.waitFor(hasTestTag("take_me_top"), 10_000)
+            check(state() == null) { "the X left the preview open" }
+            tapTag("take_me_top")
+            rule.waitFor(hasTestTag("preview_ask"), 10_000)
+            tapTag("preview_choose")
+            rule.waitFor(hasTestTag("preview_pin"), 10_000)
+            Thread.sleep(1_000)
             tapTag("preview_arrows")
             underPin(Coordinate(near.latitude - 0.12, near.longitude - 0.12))
             rule.waitUntil(15_000) { state()?.spot == app.pistio.core.routing.PreviewSpot.TOO_FAR }
@@ -762,17 +772,22 @@ class ScreenTourTest {
             shot("19-preview-route$name")
             tapTag("preview_show_steps")
             shot("19-preview-steps$name")
-            T.device.pressBack()
+            // Reading on leaves the map where it was; the handle, pulled up, gives the steps the room.
+            val sheet = rule.onNode(hasTestTag("preview_steps"))
+            val top = { sheet.fetchSemanticsNode().positionInWindow.y }
+            val before = top()
+            sheet.performTouchInput { swipeUp() }
+            rule.waitForIdle()
+            check(kotlin.math.abs(top() - before) < 3f) { "scrolling the steps moved the sheet: $before -> ${top()}" }
+            shot("19-preview-steps-scrolled$name")
+            tapTag("preview_steps_close")
             rule.waitGone(hasTestTag("preview_steps"))
             // Without the closed lift: the same two ends, and what to do about it.
             tapTag("preview_ignore_closed")
             rule.waitUntil(30_000) { state()?.let { !it.ignoreClosed && !it.working } == true }
             check(state()!!.start == p.start && state()!!.destination == p.destination) { "an end changed" }
             shot("19-preview-closures-count$name")
-            tapTag("preview_change")
-            rule.waitFor(hasTestTag("preview_pin"), 10_000)
-            tapTag("preview_back")
-            tapTag("preview_done")
+            tapTag("preview_close")
             rule.waitFor(hasTestTag("exploring_bar"), 10_000)
         }
     }
