@@ -23,6 +23,7 @@ import androidx.test.uiautomator.Until
 import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.TilePrefetch
 import app.pistio.core.Coordinate
+import app.pistio.core.i18n.Lang
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
 import java.util.concurrent.TimeUnit
@@ -41,6 +42,8 @@ object T {
     val ctx: Context get() = inst.targetContext
     val app get() = ctx.applicationContext as PistioApplication
     val c get() = app.container
+    /** The one language this run is in, picked at random so a new one never makes it longer. `tourLang=ro` picks it, to repeat a finding. */
+    val lang: String by lazy { InstrumentationRegistry.getArguments().getString("tourLang") ?: Lang.entries.random().tag }
     val device: UiDevice get() = UiDevice.getInstance(inst)
 
     /** Bucharest: no ski area within ~100 km. */

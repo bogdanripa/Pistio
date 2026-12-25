@@ -33,7 +33,8 @@ screens = [f for f in changed if f.startswith(SCREENS)]
 print("\nScreens changed:")
 print("\n".join("  " + f for f in screens) or "  none")
 
-keys = sorted({k for lang in ("en", "ro", "it", "pl", "fr", "de") for a, b in [(texts(since, lang), texts("HEAD", lang))]
+languages = [f.rsplit("/", 1)[-1][:-5] for f in git("-C", top, "ls-tree", "--name-only", "HEAD", "shared/strings/").splitlines()]
+keys = sorted({k for lang in languages for a, b in [(texts(since, lang), texts("HEAD", lang))]
                for k in a.keys() | b.keys() if a.get(k) != b.get(k)})
 print("\nTexts changed, and where they show:")
 for k in keys:

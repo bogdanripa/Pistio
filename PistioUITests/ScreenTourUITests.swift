@@ -2,17 +2,17 @@ import XCTest
 import CoreLocation
 
 /// A picture of every tab, main sheet, dialog and empty state, for the review every build passes before it is uploaded
-/// (docs/design-system.md, "Screen tour"). `tools/screens/ios.sh` runs it on a small and a regular iPhone, in both
-/// languages, and lays the pictures out on one page per phone and language.
+/// (docs/design-system.md, "Screen tour"). `tools/screens/ios.sh` runs it on a small and a regular iPhone, in one
+/// language picked at random, and lays the pictures out on one page per phone.
 ///
 /// It also fails on what a machine can see: a text cut off (the truncation probe, see LongNamesUITests), a button wider
 /// than the screen, and two buttons side by side with different heights (one of them wrapped).
 ///
 /// One walk, like a person's: stops that need the same made-up people and days share one start of the app, and every
-/// screen is photographed in both languages while it is open (TourSwitches changes the running app). A stop that fails
+/// screen is photographed in every language asked for while it is open (TourSwitches changes the running app). A stop that fails
 /// is reported and the next one goes on, from a new start if the app is stuck somewhere.
 ///
-/// `TEST_RUNNER_TOUR_LANG=en,ro` picks the languages (the first is the one the walk taps in),
+/// `TEST_RUNNER_TOUR_LANG=ro` (or `en,ro`) picks the languages (the first is the one the walk taps in),
 /// `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures to `<folder>-<language>`.
 final class ScreenTourUITests: XCTestCase {
     private static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
