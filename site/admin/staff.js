@@ -12,7 +12,7 @@ window.Staff = (() => {
   const TABS = [
     ['/admin/', 'Overview', null], ['/admin/map/', 'Map', 'analytics'], ['/admin/events/', 'Events', 'events', 'events'], ['/admin/closed/', 'Closed runs', 'moderation', 'closed'], ['/admin/found/', 'New on the map', 'moderation', 'found'],
     ['/admin/webcams/', 'Webcams', 'moderation', 'webcams'], ['/admin/messages/', 'Messages', 'moderation', 'messages'],
-    ['/admin/problems/', 'Problems', 'moderation', 'problems'], ['/admin/analytics/', 'Analytics', 'analytics'],
+    ['/admin/problems/', 'Problems', 'moderation', 'problems'], ['/admin/campaigns/', 'Campaigns', 'moderation'], ['/admin/analytics/', 'Analytics', 'analytics'],
   ];
   let counted = false, begin = null, begun = false, drawn = false;
 

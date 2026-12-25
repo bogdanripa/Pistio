@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Itinerary
@@ -153,7 +154,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         p.wayId?.let { id -> vm.selectedWay.value = map?.ways?.get(id) }
         p.poiId?.let { id -> vm.selectedPoi.value = map?.pointsOfInterest?.firstOrNull { it.id == id } }
     }
-    BackHandler { if (p.step == PreviewStep.ASK) cancel() else preview.back() }
+    BackHandler { Usage.previewTap("system_back"); if (p.step == PreviewStep.ASK) cancel() else preview.back() }
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag("route_preview")) {
         val density = LocalDensity.current
@@ -268,7 +269,7 @@ private fun StepsHandle(sp: Speech, onClose: () -> Unit, onUp: () -> Unit) {
         }
     }, contentAlignment = Alignment.Center) {
         BottomSheetDefaults.DragHandle()
-        IconButton(onClose, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
+        IconButton({ Usage.previewTap("preview_steps_close"); onClose() }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
     }
 }
 
@@ -308,7 +309,7 @@ private fun MapButtons(sp: Speech, arrows: Boolean, onArrows: () -> Unit, onZoom
 
 @Composable
 private fun MapButton(icon: ImageVector, says: String, tag: String, on: Boolean = false, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Brand.Teal else Brand.Navy.copy(alpha = 0.88f)).clickable(onClick = onClick).testTag(tag)
+    Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Brand.Teal else Brand.Navy.copy(alpha = 0.88f)).clickable { Usage.previewTap(tag); onClick() }.testTag(tag)
         .semantics { contentDescription = says; role = Role.Button }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = if (on) Brand.Navy else Color.White, modifier = Modifier.size(24.dp))
     }
@@ -356,7 +357,7 @@ private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, on
 
 /** The X in the panel's top corner. */
 @Composable
-private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
+private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton({ Usage.previewTap("preview_close"); onClick() }, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
     Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
         Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
     }
@@ -430,9 +431,10 @@ private fun Warning(text: String, tag: String) = Text("⚠ $text", style = Mater
 /** The whole row is the switch. */
 @Composable
 private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).testTag("preview_ignore_closed"),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = { Usage.previewTap("preview_ignore_closed"); onChange(it) }).testTag("preview_ignore_closed"),
         verticalAlignment = Alignment.CenterVertically) {
         Text(sp.texts.previewIgnoreClosed, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        // usage: the row is the switch
         Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Navy,
             uncheckedTrackColor = Color.White.copy(alpha = 0.12f), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.White.copy(alpha = 0.6f)))
     }
@@ -440,7 +442,7 @@ private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), enabled = enabled,
+    Button({ Usage.previewTap(tag); onClick() }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy,
             disabledContainerColor = Color.White.copy(alpha = 0.16f), disabledContentColor = Color.White.copy(alpha = 0.6f))) {
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -448,5 +450,5 @@ private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick
 
 @Composable
 private fun Second(label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
+    OutlinedButton({ Usage.previewTap(tag); onClick() }, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }

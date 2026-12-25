@@ -1,6 +1,7 @@
 package app.pistio.android.data
 
 import android.content.Context
+import app.pistio.android.Usage
 import app.pistio.core.account.SignOut
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.SkierProfile
@@ -123,9 +124,21 @@ class Settings(context: Context) {
     /** The name set here is this account's. */
     fun nameIsOf(accountId: String) = prefs.edit().putString("nameOwner", accountId).apply()
 
+    /** Every setting changed, by hand or not, except the name (its text is theirs). */
+    private fun logChanges(old: SettingsState, new: SettingsState) {
+        fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
+            "contributeTraces" to s.contributeTraces, "shareNewSlopes" to s.shareNewSlopes, "newSlopesTold" to s.newSlopesTold, "voiceGuidance" to s.voiceGuidance,
+            "language" to s.language, "skiDayReminders" to s.skiDayReminders, "autoStartDay" to s.autoStartDay, "notifyFriendDays" to s.notifyFriendDays,
+            "prefGreen" to s.routePrefs.green.name, "prefBlue" to s.routePrefs.blue.name, "prefRed" to s.routePrefs.red.name, "prefBlack" to s.routePrefs.black.name,
+            "askedLevel" to s.askedLevel, "nameConfirmed" to s.nameConfirmed, "messageRulesAgreed" to s.messageRulesAgreed)
+        values(old).zip(values(new)).forEach { (a, b) -> if (a != b) Usage.setting(b.first, b.second) }
+    }
+
     fun update(change: (SettingsState) -> SettingsState) {
-        val s = change(_state.value)
+        val old = _state.value
+        val s = change(old)
         _state.value = s
+        logChanges(old, s)
         prefs.edit()
             .putString("displayName", s.displayName)
             .putString("ability", s.ability.name)

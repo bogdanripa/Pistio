@@ -39,7 +39,7 @@ const OPENED = `((category = 'app' AND event = 'foreground') OR (category = 'ui'
 const SKIERS = `(SELECT id FROM account_kinds WHERE kind = 'skier')`;
 
 /**
- * How many skiers opened the app on each of the last 12 days, kept because the logs behind it go after 14 days. The
+ * How many skiers opened the app on each of the last 12 days, kept because the logs behind it go after 90 days. The
  * last 6 are worked out again each time, for phones that send late; an older day stays as it was first written.
  */
 export async function overviewRollup(pool) {

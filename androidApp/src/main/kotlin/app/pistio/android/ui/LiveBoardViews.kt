@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.live.BoardCard
 import app.pistio.core.live.BoardRow
@@ -77,7 +78,7 @@ fun BoardLine(card: BoardCard, modifier: Modifier = Modifier) {
 fun BoardList(board: LiveBoard, now: Double, sp: Speech, startOpen: Boolean = false) {
     var open by rememberSaveable(board.area) { mutableStateOf(startOpen) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BoardTile)) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 56.dp).padding(12.dp).testTag("board_list"),
+        Row(Modifier.fillMaxWidth().clickable { Usage.tap("board_list", mapOf("open" to !open)); open = !open }.heightIn(min = 56.dp).padding(12.dp).testTag("board_list"),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(sp.texts.boardEveryLiftAndSlope, color = BoardInk, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp)

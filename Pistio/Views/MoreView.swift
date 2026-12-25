@@ -24,7 +24,7 @@ struct MoreView: View {
                             if on { model.presence.enable() } else { model.presence.refresh() }
                         }
                     if settings.skiDayReminders && !model.presence.hasAlwaysPermission {
-                        Button(sp.texts.allowLocationAlways) { model.presence.enable() }
+                        Button(sp.texts.allowLocationAlways) { Analytics.tap("allow_location_always"); model.presence.enable() }
                     }
                 } header: {
                     Text(sp.texts.skiDayReminders)
@@ -36,13 +36,13 @@ struct MoreView: View {
                     NavigationLink { NotificationsView() } label: {
                         Label(sp.texts.notifications, systemImage: "bell.badge")
                     }
-                    Button { showContribute = true } label: {
+                    Button { Analytics.tap("improve_the_map"); showContribute = true } label: {
                         row(sp.texts.improveTheMap, "map")
                     }
-                    Button { showProblem = true } label: {
+                    Button { Analytics.tap("report_problem"); showProblem = true } label: {
                         row(sp.texts.reportAProblem, "flag")
                     }
-                    Button { showSettings = true } label: {
+                    Button { Analytics.tap("settings"); showSettings = true } label: {
                         row(sp.texts.settings, "gearshape")
                     }
                 }

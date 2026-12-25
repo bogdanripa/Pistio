@@ -44,7 +44,7 @@ struct ChatHeader<Trailing: View, Below: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Button(action: back) {
+                Button(action: { Analytics.tap("group_chat_back"); back() }) {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.backward").font(.system(size: 21, weight: .bold)).foregroundStyle(.white)
                         if elsewhere > 0 { RedBadge(count: elsewhere) }
@@ -162,7 +162,7 @@ struct GroupChatView: View {
         VStack(spacing: 0) {
             ChatHeader(name: g.name, line: GroupChat.shared.hereLine(people: people, group: group, mode: mode, iAmHere: model.onLocation, sp: sp),
                        elsewhere: elsewhere, back: { dismiss() }, trailing: {
-                Button { members = true } label: {
+                Button { Analytics.tap("group_members"); members = true } label: {
                     Image(systemName: "person.3.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 48, height: 48).background(CardColor.sent, in: RoundedRectangle(cornerRadius: 16))
                 }
@@ -208,7 +208,7 @@ struct GroupChatView: View {
     }
 
     private func showOnMap(_ g: SkiGroup, _ sp: Speech) -> some View {
-        Button { model.social.choose(groupId: g.id) } label: {
+        Button { Analytics.tap("group_on_map"); model.social.choose(groupId: g.id) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "figure.skiing.downhill").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
                 Text(GroupChat.shared.showOnMap(sp: sp)).font(.body(15, .heavy)).foregroundStyle(.white).fitLines(nil)
@@ -233,13 +233,14 @@ struct GroupChatView: View {
         let shown = big && !moreReplies ? Array(list.prefix(likeliest)) : Array(list)
         let tile = { (i: Int) in
             let s = shown[i]
-            return Button { moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+            return Button { Analytics.tap("group_quick_message", ["code": s.code.name]); moreReplies = false; model.messages.send(s, toGroup: groupId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                 .buttonStyle(TilePress())
                 .accessibilityHint(sp.texts.sendsItToTheGroup)
                 .accessibilityIdentifier("quickSuggestion")
         }
         let tiles = ForEach(shown.indices, id: \.self) { tile($0) }
         let write = Button {
+            Analytics.tap("write_your_own")
             if model.settings.messageRulesAgreed { writing = true } else { askRules = true }
         } label: { TileLabel(symbol: "pencil", label: FriendCard.shared.writeYourOwn(sp: sp), reply: false) }
             .buttonStyle(TilePress())
@@ -248,7 +249,7 @@ struct GroupChatView: View {
             let stack = VStack(spacing: 10) {
                 tiles
                 if list.count > likeliest {
-                    Button { moreReplies.toggle() } label: {
+                    Button { Analytics.tap("more_replies", ["open": !moreReplies]); moreReplies.toggle() } label: {
                         TileLabel(symbol: moreReplies ? "chevron.up" : "chevron.down",
                                   label: moreReplies ? GroupChat.shared.fewerReplies(sp: sp) : GroupChat.shared.moreReplies(sp: sp), reply: false)
                     }
@@ -301,7 +302,7 @@ private struct PeopleStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(people, id: \.member.id) { p in
-                    Button { open(p.member.id) } label: {
+                    Button { Analytics.tap("group_person"); open(p.member.id) } label: {
                         VStack(spacing: 0) {
                             Avatar(name: p.member.name, picture: p.member.picture, size: 48, ring: p.here ? .brandTeal : CardColor.batteryEmpty)
                             let first = FriendsSkiing.shared.firstName(name: p.member.name)
@@ -348,7 +349,7 @@ private struct GroupLines: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
             }
             if !all, lines.count > shown {
-                Button { all = true } label: {
+                Button { Analytics.tap("earlier_messages"); all = true } label: {
                     Text(FriendCard.shared.earlier(sp: model.speech)).font(.body(13, .bold)).foregroundStyle(Color.brandLink)
                         .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                 }
@@ -364,7 +365,7 @@ private struct GroupLines: View {
                         HStack(alignment: .bottom, spacing: 0) {
                             // The target is bigger than the photo looks.
                             if l.showPhoto {
-                                Button { open(l.message.fromId) } label: {
+                                Button { Analytics.tap("message_photo"); open(l.message.fromId) } label: {
                                     Avatar(name: l.person.name, picture: l.person.picture, size: 32)
                                         .frame(width: 40, height: 44, alignment: .bottomLeading).contentShape(Rectangle())
                                 }

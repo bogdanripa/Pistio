@@ -27,7 +27,7 @@ struct AddPlaceRow: View {
                     }
                 }
             }
-            MissingLink(text: text) { adding = true }
+            MissingLink(text: text) { Analytics.tap("place_missing"); adding = true }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sensoryFeedback(.success, trigger: added)
@@ -86,6 +86,7 @@ private struct PlaceSheet: View {
                         FixHint(text: sp.texts.placeShared)
                     }
                     Button {
+                        Analytics.tap("add_place", ["retry": retry])
                         if retry { finder.look() } else if let place, let at = spot.at { send(place, at); dismiss() }
                     } label: {
                         Text(retry ? sp.texts.tryAgain : sp.texts.addToMap).font(.body(17, .heavy)).frame(maxWidth: .infinity, minHeight: 44)
@@ -98,7 +99,7 @@ private struct PlaceSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color(uiColor: .systemGroupedBackground))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("add_place_cancel"); dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear { finder.look() }
@@ -117,7 +118,7 @@ private struct PlaceSheet: View {
     }
 
     private func pick(_ k: PointOfInterest.Kind, _ text: String, _ symbol: String) -> some View {
-        FixPick(text: text, on: kind == k, color: .brandBlue, symbol: symbol, height: 64) {
+        FixPick(control: "place_" + k.name, text: text, on: kind == k, color: .brandBlue, symbol: symbol, height: 64) {
             if kind != k, toilets == .noToilets { toilets = nil }
             kind = k
         }
@@ -126,7 +127,7 @@ private struct PlaceSheet: View {
 
     /// Not needed, so a second tap takes it back.
     private func answer(_ a: ToiletAnswer, _ text: String) -> some View {
-        FixPick(text: text, on: toilets == a, color: .brandBlue) { toilets = toilets == a ? nil : a }
+        FixPick(control: "place_wc_" + a.name, text: text, on: toilets == a, color: .brandBlue) { toilets = toilets == a ? nil : a }
             .accessibilityIdentifier("placeToilets.\(a.name)")
     }
 }

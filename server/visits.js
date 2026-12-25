@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS site_secret (day date PRIMARY KEY, secret text NOT NU
 CREATE TABLE IF NOT EXISTS site_seen (day date NOT NULL, who text NOT NULL, PRIMARY KEY (day, who));
 `;
 
-const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|python|curl/i;
+/** Robots by the name they give, and apps fetching a shared link for its preview. */
+export const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|meta-external|^whatsapp\/|python|curl/i;
 const TODAY = `(now() AT TIME ZONE 'Europe/Bucharest')::date`;
 
 /** Forgets who visited on earlier days. */

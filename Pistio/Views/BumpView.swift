@@ -13,7 +13,7 @@ struct BumpView: View {
         ZStack {
             if let card = bump.card {
                 Color.black.opacity(0.45).ignoresSafeArea()
-                    .onTapGesture { if card.phase != .waiting && card.phase != .joining { dismissOrDecline(card) } }
+                    .onTapGesture { Analytics.tap("bump_dismiss"); if card.phase != .waiting && card.phase != .joining { dismissOrDecline(card) } }
                     .transition(.opacity)
                 content(card)
                     .padding(.horizontal, 22)
@@ -49,19 +49,19 @@ struct BumpView: View {
         switch card.phase {
         case .ask:
             VStack(spacing: 10) {
-                Button { bump.confirm() } label: {
+                Button { Analytics.tap("bump_add_friend"); bump.confirm() } label: {
                     Label(sp.texts.addFriend, systemImage: "person.crop.circle.badge.plus")
                         .font(.body(18, .bold)).frame(maxWidth: .infinity).padding(.vertical, 12)
                         .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandTeal))
                         .foregroundStyle(Color.brandNavy)
                 }
-                Button(sp.texts.notNow) { bump.decline() }
+                Button(sp.texts.notNow) { Analytics.tap("bump_not_now"); bump.decline() }
                     .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
             }
         case .waiting, .joining:
             ProgressView().tint(.white).padding(.vertical, 8)
         case .friends, .declined, .failed:
-            Button(sp.texts.done) { bump.dismiss() }
+            Button(sp.texts.done) { Analytics.tap("bump_done"); bump.dismiss() }
                 .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
         }
     }

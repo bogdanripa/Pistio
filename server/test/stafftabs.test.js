@@ -50,7 +50,7 @@ test('only the owner opens them; events staff see and count only events', async 
 test('every tab has its page, and a shared bar that names it', () => {
   const file = (p) => new URL(`../../site/admin/${p}`, import.meta.url);
   const paths = [...readFileSync(file('staff.js'), 'utf8').matchAll(/\['\/admin\/([a-z]*\/?)'/g)].map((m) => m[1]);
-  assert.deepEqual(paths, ['', 'map/', 'events/', 'closed/', 'found/', 'webcams/', 'messages/', 'problems/', 'analytics/']);
+  assert.deepEqual(paths, ['', 'map/', 'events/', 'closed/', 'found/', 'webcams/', 'messages/', 'problems/', 'campaigns/', 'analytics/']);
   for (const p of paths) {
     assert.ok(existsSync(file(`${p}index.html`)), p);
     const page = readFileSync(file(`${p}index.html`), 'utf8');

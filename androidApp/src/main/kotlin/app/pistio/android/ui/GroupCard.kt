@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pistio.android.Usage
 import app.pistio.core.group.MemberStatus
 import app.pistio.core.i18n.Speech
 import app.pistio.core.group.RegroupStatus
@@ -42,12 +43,12 @@ fun GroupCard(summary: RegroupSummary, speech: Speech, onStop: () -> Unit, onMee
                     Text(headline(summary, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(sp.texts.waitingAt + summary.meetingName, style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = onStop) { Icon(Icons.Filled.Close, sp.texts.stopWaiting) }
+                IconButton(onClick = { Usage.tap("wait_for_group_stop"); onStop() }) { Icon(Icons.Filled.Close, sp.texts.stopWaiting) }
             }
             summary.members.sortedBy { order(it.status) }.forEach { MemberRow(it, sp) }
             summary.alternative?.let { alt ->
                 if (onMeetElsewhere != null) {
-                    OutlinedButton(onClick = onMeetElsewhere, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { Usage.tap("meet_elsewhere"); onMeetElsewhere() }, modifier = Modifier.fillMaxWidth()) {
                         Text(sp.texts.meetAtInsteadEveryoneIn(meetingName = alt.meetingName, minutes = sp.minutes(alt.latestArrival)))
                     }
                 }

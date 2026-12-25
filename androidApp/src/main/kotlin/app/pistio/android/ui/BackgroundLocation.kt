@@ -63,6 +63,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
@@ -155,6 +156,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                     Text(sp.texts.toTurnItOnChoose,
                         color = Brand.Signal, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Button(onClick = {
+                        Usage.tap("background_location_settings", mapOf("from" to from))
                         Diag.log("permission", "background_settings_opened", mapOf("from" to from))
                         openAppSettings(context)
                     }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
@@ -162,6 +164,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                     }
                 } else {
                     Button(onClick = {
+                        Usage.tap("background_location_continue", mapOf("from" to from))
                         Diag.log("permission", "background_disclosure", mapOf("event" to "accepted", "from" to from))
                         val fg = vm.tracker.hasPermission
                         when {
@@ -174,6 +177,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                     }
                 }
                 TextButton(onClick = {
+                    Usage.tap("background_location_no_thanks", mapOf("from" to from))
                     Diag.log("permission", "background_disclosure", mapOf("event" to "declined", "from" to from))
                     onDone(false)
                 }) { Text(sp.texts.noThanks) }
@@ -246,7 +250,7 @@ private fun AccuracyOff(vm: AppViewModel, sp: Speech) {
     LaunchedEffect(Unit) { Diag.log("permission", "accuracy_off") }
     Text(sp.texts.cantTellWhenYouArrive, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton(onClick = {
-        Diag.log("ui", "tap", mapOf("control" to "accuracy_on"))
+        Usage.tap("accuracy_on")
         val settings = { runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } }
         val request = LocationSettingsRequest.Builder()
             .addLocationRequest(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000).build()).setAlwaysShow(true).build()
@@ -275,14 +279,14 @@ fun AutoStartSetting(vm: AppViewModel, sp: Speech) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.Switch(s.autoStartDay, { on ->
-            Diag.log("ui", "tap", mapOf("control" to "setting_auto_start", "value" to on))
+            Usage.tap("setting_auto_start", mapOf("value" to on))
             vm.settings.update { it.copy(autoStartDay = on) }
             if (on && !granted) disclose = true
             vm.container.presence.refresh("setting")
         }, Modifier.testTag("toggle:auto_start"))
     }
     if (s.autoStartDay && !granted) {
-        TextButton(onClick = { Diag.log("ui", "tap", mapOf("control" to "allow_all_the_time")); disclose = true }, contentPadding = PaddingValues(0.dp)) {
+        TextButton(onClick = { Usage.tap("allow_all_the_time"); disclose = true }, contentPadding = PaddingValues(0.dp)) {
             Text(sp.texts.needsLocationAllowAllThe)
         }
     }

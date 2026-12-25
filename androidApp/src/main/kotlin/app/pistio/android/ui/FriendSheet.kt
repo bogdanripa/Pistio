@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
+import app.pistio.android.Usage
 import app.pistio.android.data.rememberPhoto
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
@@ -167,7 +168,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             FriendCardView(card, vm.userId, sp, { time.format(java.util.Date((it * 1000).toLong())) },
-                onSend = { app.pistio.android.Usage.tap("friend_quick_message"); vm.container.messages.send(it, friendId) },
+                onSend = { app.pistio.android.Usage.tap("friend_quick_message", mapOf("code" to it.code.name)); vm.container.messages.send(it, friendId) },
                 onSendText = { app.pistio.android.Usage.tap("friend_typed_message"); vm.container.messages.sendText(it, friendId) },
                 canWrite = { settings.messageRulesAgreed.also { if (!it) askRules = true } },
                 writing = writing, setWriting = { writing = it },
@@ -210,9 +211,9 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         title = { Text(sp.texts.removeQuestion(name)) },
         text = { Text(sp.texts.youllStopSeeingEachOther) },
         confirmButton = {
-            TextButton(onClick = { vm.social.removeFriend(friendId); removing = false; onDismiss() }) { Text(sp.texts.removeFriend, color = Color(0xFFC22F14)) }
+            TextButton(onClick = { Usage.tap("remove_friend_confirm"); vm.social.removeFriend(friendId); removing = false; onDismiss() }) { Text(sp.texts.removeFriend, color = Color(0xFFC22F14)) }
         },
-        dismissButton = { TextButton(onClick = { removing = false }) { Text(FriendCard.cancel(sp)) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("remove_friend_cancel"); removing = false }) { Text(FriendCard.cancel(sp)) } })
     if (reporting) ReportOrBlockDialog(vm, RequestPerson(friendId, name, picture), vm.container.messages.canReport(friendId), sp,
         onBlocked = { reporting = false; onDismiss() }, onClose = { reporting = false })
 }
@@ -238,22 +239,24 @@ internal fun ChatOnScreen(vm: AppViewModel, chat: String, version: Int) {
 /** Before the first typed message on this phone (both stores ask for it): what's not OK, and the Terms. */
 @Composable
 internal fun MessageRulesDialog(sp: Speech, onAgree: () -> Unit, onCancel: () -> Unit) {
+    TrackScreen("message_rules")
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     AlertDialog(onDismissRequest = onCancel,
         title = { Text(FriendCard.rulesTitle(sp)) },
         text = {
             Column {
                 Text(FriendCard.rulesText(sp))
-                TextButton(onClick = { uri.openUri(app.pistio.android.data.TERMS_URL) }) { Text(FriendCard.rulesRead(sp)) }
+                TextButton(onClick = { Usage.tap("message_rules_read"); uri.openUri(app.pistio.android.data.TERMS_URL) }) { Text(FriendCard.rulesRead(sp)) }
             }
         },
-        confirmButton = { TextButton(onClick = onAgree, modifier = Modifier.testTag("agree_rules")) { Text(FriendCard.rulesAgree(sp), fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(FriendCard.cancel(sp)) } })
+        confirmButton = { TextButton(onClick = { Usage.tap("message_rules_agree"); onAgree() }, modifier = Modifier.testTag("agree_rules")) { Text(FriendCard.rulesAgree(sp), fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("message_rules_cancel"); onCancel() }) { Text(FriendCard.cancel(sp)) } })
 }
 
 /** "Report messages" (when they typed something) and "Block Matei". Both say at once if there's no signal. */
 @Composable
 private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canReport: Boolean, sp: Speech, onBlocked: () -> Unit, onClose: () -> Unit) {
+    TrackScreen("report_or_block")
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var reported by remember { mutableStateOf(false) }
@@ -275,11 +278,12 @@ private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canRepo
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 if (canReport && !reported) TextButton(enabled = !busy, modifier = Modifier.testTag("report_messages"),
-                    onClick = { run({ vm.social.reportMessages(person.id) }) { reported = true } }) { Text(FriendCard.report(sp)) }
+                    onClick = { Usage.tap("report_messages"); run({ vm.social.reportMessages(person.id) }) { reported = true } }) { Text(FriendCard.report(sp)) }
                 TextButton(enabled = !busy, modifier = Modifier.testTag("block_person"), onClick = {
+                    Usage.tap("block_person")
                     run({ vm.social.block(person) }) { vm.container.messages.forget(person.id); onBlocked() }
                 }) { Text(FriendCard.block(person.name, sp), color = Color(0xFFC22F14)) }
-                TextButton(onClick = onClose) { Text(if (reported) sp.texts.done else FriendCard.cancel(sp)) }
+                TextButton(onClick = { Usage.tap("report_or_block_close"); onClose() }) { Text(if (reported) sp.texts.done else FriendCard.cancel(sp)) }
             }
         })
 }

@@ -14,6 +14,7 @@ struct NavigateIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        Diag.log("siri", "intent", ["name": UsageTrail.companion.snake(s: "Navigate")])
         let model = AppModel.shared
         await model.start()
         let reply = model.navigator.handleVoice("take me to \(destination)", speak: false)
@@ -30,6 +31,7 @@ struct AskPistioIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        Diag.log("siri", "intent", ["name": UsageTrail.companion.snake(s: "AskPistio")])
         let model = AppModel.shared
         await model.start()
         return .result(dialog: IntentDialog(stringLiteral: model.navigator.handleVoice(request, speak: false)))
@@ -41,6 +43,7 @@ struct StopNavigationIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        Diag.log("siri", "intent", ["name": UsageTrail.companion.snake(s: "StopNavigation")])
         AppModel.shared.navigator.stop()
         return .result(dialog: "Navigation stopped.")
     }
@@ -51,6 +54,7 @@ struct StartRecordingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        Diag.log("siri", "intent", ["name": UsageTrail.companion.snake(s: "StartRecording")])
         let model = AppModel.shared
         await model.start()
         if !model.recorder.isRecording { model.recorder.startRecording() }
@@ -64,6 +68,7 @@ struct GroupStatusIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        Diag.log("siri", "intent", ["name": UsageTrail.companion.snake(s: "GroupStatus")])
         let model = AppModel.shared
         await model.start()
         return .result(dialog: IntentDialog(stringLiteral: model.regroup.status()))

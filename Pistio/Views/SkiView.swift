@@ -27,9 +27,9 @@ private struct RoutePicked: ViewModifier {
                 }
             }
             .alert(question, isPresented: $askAnyway) {
-                Button(model.speech.texts.goThereAnyway) { model.navigator.answerAnyway(true) }
+                Button(model.speech.texts.goThereAnyway) { Analytics.tap("go_anyway"); model.navigator.answerAnyway(true) }
                     .keyboardShortcut(.defaultAction) // the filled one
-                Button(model.speech.texts.dontGoThere, role: .cancel) { model.navigator.answerAnyway(false) }
+                Button(model.speech.texts.dontGoThere, role: .cancel) { Analytics.tap("dont_go_there"); model.navigator.answerAnyway(false) }
             }
             // A route picked on screen opens as an itinerary first (steps, time, distance, Start).
             .onChange(of: model.navigator.awaitingStart) { _, waiting in
@@ -389,7 +389,7 @@ struct SkiView: View {
             .contentShape(RoundedRectangle(cornerRadius: 28))
             .onTapGesture {
                 // An area open: its slopes and lifts. None (away): Explore, typing straight away.
-                if model.map != nil { showSearch = true }
+                if model.map != nil { Analytics.tap("top_search"); showSearch = true }
                 else { Analytics.tap("topbar_search_areas"); model.exploreSearch = true; model.showExplore = true }
             }
             .accessibilityElement(children: .combine)
@@ -407,19 +407,19 @@ struct SkiView: View {
                     // Only on location: reporting, nearby places and the group need me there (exploring hides them).
                     if model.onLocation {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
-                    Button { reporting = true } label: {
+                    Button { Analytics.tap("report"); reporting = true } label: {
                         Label(model.speech.texts.report, systemImage: "megaphone.fill").fontWeight(.heavy)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
-                    Button { model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
+                    Button { Analytics.tap("nearby_toilets"); model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
                         Label(model.speech.texts.toilets, systemImage: "toilet")
                     }
-                    Button { model.navigator.reply(model.navigator.findNearby(.food)) } label: {
+                    Button { Analytics.tap("nearby_food"); model.navigator.reply(model.navigator.findNearby(.food)) } label: {
                         Label(model.speech.texts.food, systemImage: "fork.knife")
                     }
                     if model.regroup.summary == nil, model.navigator.route == nil, !model.friends.friends.isEmpty, model.recorder.lastPoint != nil {
-                        Button { model.navigator.reply(model.regroup.start()) } label: {
+                        Button { Analytics.tap("wait_for_group"); model.navigator.reply(model.regroup.start()) } label: {
                             Label(model.speech.texts.waitForGroup, systemImage: "person.3")
                         }
                     }
@@ -455,7 +455,7 @@ struct SkiView: View {
     private var locationButton: some View {
         Button {
             let live = model.recorder.isRecording || (model.resorts.currentInfo != nil && !model.autoResort.away && !model.autoResort.browsing)
-            Diag.log("ui", "tap", ["control": "map_locate", "mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
+            Analytics.tap("my_location", ["mode": live ? "follow" : (model.autoResort.browsing ? "explore" : "away")])
             if live, model.recorder.allowed { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
             else { backToMe() }
         } label: {
@@ -490,9 +490,9 @@ struct SkiView: View {
                 if let resort = model.map, let layers = MapLayerCache.shared.layers(for: resort) {
                     ResortOverlay(layers: layers, zoom: zoom, faded: tracking, stretch: stretch, view: viewBox)
                     PisteLabels(labels: layers.labels(zoom: zoom, view: viewBox, areas: otherAreas)) { id in
-                        if model.previews.state == nil { selectedPoi = resort.pointsOfInterest.first { $0.id == id } }
+                        if model.previews.state == nil { Analytics.tap("map", ["poi": id]); selectedPoi = resort.pointsOfInterest.first { $0.id == id } }
                     } onWay: { id in
-                        if model.previews.state == nil { model.selectedWay = resort.ways[id] }
+                        if model.previews.state == nil { Analytics.tap("map", ["way": id]); model.selectedWay = resort.ways[id] }
                     }
                 }
                 if tracking {
@@ -508,6 +508,7 @@ struct SkiView: View {
                 Perf.count("camera.end")
                 if let more = model.previews.mapRests(proxy, ctx.camera, byUser: camera.positionedByUser) { camera = more }
                 MapMotion.shared.zoom = MapZoom.of(ctx.region, width: geo.size.width)
+                if camera.positionedByUser, !model.previews.active { Analytics.mapMoved(metresAcross: ctx.region.span.latitudeDelta * 111_320) }
                 MapMotion.shared.lines = model.map.flatMap { MapLayerCache.shared.layers(for: $0)?.lineCount } ?? 0
                 // In quarter steps: a pan (same zoom, give or take rounding) then changes nothing on the map.
                 let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
@@ -542,6 +543,7 @@ struct SkiView: View {
                 let reach = proxy.convert(CGPoint(x: point.x + 22, y: point.y), from: .local)
                     .map { here.distanceTo(other: Coordinate(latitude: $0.latitude, longitude: $0.longitude)) } ?? 22 * metresPerPoint
                 let way = map.nearestWay(to: here, maxDistance: max(reach, 15))
+                Analytics.tap("map", ["way": way?.id])
                 if let way { model.selectedWay = way }
             }
             // Muted base with real relief: tilt the map for a panorama like the printed one.
@@ -592,6 +594,7 @@ struct SkiView: View {
             ForEach(otherAreas, id: \.id) { a in
                 Annotation("", coordinate: a.box.center.cl, anchor: .center) {
                     AreaName(name: a.name).onTapGesture {
+                        Analytics.tap("map_area_name", ["area": a.id])
                         let c = a.box.center
                         withAnimation { camera = .region(BoundingBox.companion.around(c: c, metres: 3_500).region) }
                     }
@@ -611,7 +614,7 @@ struct SkiView: View {
                     }
                     Annotation("", coordinate: m.position.cl, anchor: .bottom) {
                         FriendBubble(name: m.name, picture: picture(m.id), concern: m.concern)
-                            .onTapGesture { friendSheet = FriendID(id: m.id) }
+                            .onTapGesture { Analytics.tap("map_friend", ["group": true]); friendSheet = FriendID(id: m.id) }
                     }
                 }
             } else {
@@ -624,7 +627,7 @@ struct SkiView: View {
                                      updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId || f.id == spotlight)
                             .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
                             .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
-                            .onTapGesture { friendSheet = FriendID(id: f.id) }
+                            .onTapGesture { Analytics.tap("map_friend"); friendSheet = FriendID(id: f.id) }
                     }
                 }
             }
@@ -694,7 +697,7 @@ struct SkiView: View {
             // Always in reach: in the list, a warning and a long name pushed it off a small phone's half sheet.
             .safeAreaInset(edge: .bottom) {
                 if model.navigator.route != nil, model.navigator.awaitingStart {
-                    Button { model.navigator.start(); showRoute = false } label: {
+                    Button { Analytics.tap("route_go"); model.navigator.start(); showRoute = false } label: {
                         Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.borderedProminent)
@@ -705,7 +708,7 @@ struct SkiView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .contentMargins(.top, 0, for: .scrollContent)
-            .toolbar { Button(model.speech.texts.done) { showRoute = false } }
+            .toolbar { Button(model.speech.texts.done) { Analytics.tap("route_steps_done"); showRoute = false } }
         }
         // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
         .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])
@@ -732,7 +735,7 @@ struct NearbyBanner: View {
             .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
             .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(radius: 6, y: 3)
-            .onTapGesture { model.nearby.last = nil }
+            .onTapGesture { Analytics.tap("nearby_banner_close"); model.nearby.last = nil }
             .task(id: a.title) {
                 try? await Task.sleep(for: .seconds(20))
                 model.nearby.last = nil
