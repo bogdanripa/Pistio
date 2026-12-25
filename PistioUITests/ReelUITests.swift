@@ -119,4 +119,85 @@ final class ReelUITests: XCTestCase {
         sleep(8)
         shot("13-everyones-route")
     }
+
+    // MARK: the second set, directions
+
+    func test5_to_emma_step_by_step() {
+        launch(["-openFriend", "demo-emma"], pinned: false)
+        for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
+        el("takeMeThere").tap()
+        sleep(8)
+        shot("21-route-to-emma")
+        directions("22-steps-to-emma", "23-on-the-way-to-emma")
+    }
+
+    /// `TEST_RUNNER_REEL_LIFT`: where to, as the search finds it.
+    func test6_to_a_lift() {
+        launch(pinned: false)
+        el("topSearch").tap()
+        let field = app.searchFields.firstMatch
+        _ = field.waitForExistence(timeout: 10)
+        field.tap()
+        let lift = env["REEL_LIFT"] ?? "Greitspitzbahn"
+        field.typeText(lift)
+        sleep(2)
+        shot("24-search")
+        button(lift).tap()
+        sleep(1)
+        for _ in 0..<4 where !button("Show on map").isHittable { app.swipeUp() }
+        button("Show on map").tap()
+        sleep(3)
+        shot("25-lift-card")
+        el("takeMeTop").tap()
+        sleep(8)
+        shot("26-route-to-the-lift")
+        directions("27-steps-to-the-lift", "28-on-the-way-to-the-lift")
+    }
+
+    func test7_group_directions() {
+        launch(pinned: false)
+        tab(1)
+        sleep(2)
+        el("meetUp").tap()
+        sleep(2)
+        for _ in 0..<3 where !button("Plan meet-up").isHittable { app.swipeUp() }
+        button("Plan meet-up").tap()
+        sleep(4)
+        let spot = button("Everyone there in")
+        guard spot.waitForExistence(timeout: 10) else { return XCTFail("no meeting point") }
+        spot.tap()
+        sleep(8)
+        app.swipeDown()
+        sleep(2)
+        shot("29-group-directions")
+        for name in ["Emma", "Jack"] {
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'ETA'", name)).firstMatch
+            for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+            if row.exists { row.tap(); sleep(1); shot("30-steps-for-\(name.lowercased())"); row.tap(); sleep(1) }
+        }
+        let go = button("Navigate me there")
+        for _ in 0..<5 where !go.isHittable { app.swipeUp() }
+        guard go.exists else { return XCTFail("no way for me") }
+        go.tap()
+        sleep(1)
+        if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        tab(0)
+        sleep(6)
+        shot("31-my-way-to-the-meeting-point")
+    }
+
+    private func directions(_ steps: String, _ onTheWay: String) {
+        if app.buttons["Steps"].exists {
+            app.buttons["Steps"].tap()
+            sleep(2)
+            shot(steps)
+            app.buttons["Done"].firstMatch.tap()
+            sleep(2)
+        }
+        let go = app.buttons.matching(NSPredicate(format: "label ==[c] 'Go'")).firstMatch
+        guard go.exists else { return XCTFail("no Go") }
+        go.tap()
+        sleep(6)
+        shot(onTheWay)
+    }
 }
