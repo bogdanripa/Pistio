@@ -355,9 +355,12 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.equal(all(16, 30), 'open,closed,unknown'); assert.equal(at(16, 30)[1].opens, '08:30');
   assert.equal(all(17, 0), 'closed,closed,unknown');
   assert.equal(all(20, 0, {}, { checkedAt: rome(20) }), 'closed,closed,unknown');
-  // The resort itself said so after closing time: an evening session. A third party's word isn't enough for that.
-  assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'open,open,open');
-  assert.equal(all(20, 0, {}, { updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  // The resort itself said so after closing time, with the other lifts closed: an evening session. A third party's word isn't enough for that.
+  const evening = { items: snapshot.items.with(0, { ...snapshot.items[0], status: 'closed' }) };
+  assert.equal(all(20, 0, {}, { ...evening, updatedAt: rome(19) }), 'closed,open,open');
+  assert.equal(all(20, 0, {}, { ...evening, updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  // Ischgl, 25 December 2026, 16:45: the time moves on by itself, and every lift still says open.
+  assert.equal(all(16, 46, {}, { updatedAt: rome(16, 45) }), 'open,closed,unknown'); assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'closed,closed,unknown');
   assert.equal(all(33, 0), 'unknown,unknown,unknown'); assert.equal(all(33, 0, { hours: null }), 'unknown,unknown,unknown');
   assert.equal(all(20, 0, { hours: null }), 'open,open,open');
   assert.equal(all(20, 0, { hours: { ...hours, until: '2026-12-21' } }), 'open,open,open');
