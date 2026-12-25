@@ -36,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,7 +157,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 // Large text: the name gets the card's whole width, under the badge (and clear of Close), and comes first.
                 if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     badge()
-                    WholeWordsTitle(d.title.uppercase())
+                    WholeWords(d.title.uppercase(), CardTitle, Modifier.semantics { heading() })
                     facts()
                     called()
                 } else Row(verticalAlignment = Alignment.Top) {
@@ -163,7 +165,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f).padding(end = 60.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // clear of the white stripe
                         facts()
-                        WholeWordsTitle(d.title.uppercase())
+                        WholeWords(d.title.uppercase(), CardTitle, Modifier.semantics { heading() })
                         called()
                     }
                 }
@@ -215,7 +217,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(if (end == WayEnd.TOP) Icons.Filled.Landscape else Icons.Filled.SouthEast, null, tint = fg, modifier = Modifier.size(26.dp))
                             Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 36.sp)
-                            if (time != null) Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            // Half a phone wide: "remontées" would break at the largest text.
+                            if (time != null) WholeWords(time, TextStyle(color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body,
+                                fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp))
                         }
                     }
                 }
@@ -419,13 +423,16 @@ private fun FooterLink(control: String, text: String, onClick: () -> Unit) {
     }
 }
 
-/** The card's name, 30 sp, a little smaller when a long word (PANORAMAABFAHRT) would otherwise break mid-word. */
+/** The card's name. */
+private val CardTitle = TextStyle(color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 32.sp)
+
+/** A text that gets a little smaller when a long word (PANORAMAABFAHRT) would otherwise break mid-word. */
 @Composable
-private fun WholeWordsTitle(text: String) {
+private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier) {
     var scale by remember(text) { mutableStateOf(1f) }
     var ready by remember(text) { mutableStateOf(false) }
-    Text(text, color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp * scale, lineHeight = 32.sp * scale,
-        modifier = Modifier.semantics { heading() }.drawWithContent { if (ready) drawContent() },
+    Text(text, style = LocalTextStyle.current.merge(style), fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
         onTextLayout = { r ->
             val split = (0 until r.lineCount - 1).any { i ->
                 val e = r.getLineEnd(i)

@@ -706,14 +706,18 @@ final class ScreenTourUITests: XCTestCase {
         // Big text can push Toilets off the right edge of the sliding row of chips.
         let says = Self.texts["toilets"] as? String ?? ""
         let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
-        if here(chip, 5), !chip.isHittable {
-            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+        // Half off the edge counts as tappable, but the tap didn't open the list: slide until all of it shows.
+        for _ in 0..<4 where here(chip, 5) && chip.frame.maxX > app.frame.width {
+            let width = app.frame.width, row = chip.frame.midY / app.frame.height
+            let by = min((chip.frame.maxX - width + 24) / width, 0.6) // 24: the first points of a drag don't slide
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8 - by, dy: row)),
+                       withVelocity: .default, thenHoldForDuration: 0.5)
             sleep(1)
         }
         if tap("toilets") {
-            sleep(1)
+            let title = Self.texts["nearestToilets"] as? String ?? ""
+            guard here(app.staticTexts[title].firstMatch, 10) else { return XCTFail("the list of toilets didn't open") }
             shot("toilets-nearby-largest-text")
             for i in 1...2 { pageDown(x: 0.08); shot("toilets-nearby-largest-text-\(i)") }
             for _ in 0..<4 where !(el("somethingMissing").exists && el("somethingMissing").isHittable) { pageDown(x: 0.08) }
