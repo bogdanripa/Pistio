@@ -357,9 +357,9 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         info?.let { current -> TextButton(onClick = { Usage.tap("refresh_map"); vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
-        Text(SettingsWords.LANGUAGE)
+        Text(SettingsWords.language(sp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
+            (listOf("system" to SettingsWords.phoneDefault(sp)) + app.pistio.core.i18n.Lang.entries.map { it.tag to it.label }).forEach { (tag, label) ->
                 // usage: logged as ui/setting
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
@@ -612,7 +612,7 @@ private fun FounderCard(vm: AppViewModel) {
                 val earned = b.badge != null
                 val title = b.title + (b.badge?.let { " #$it" } ?: "")
                 Text("⛷  $title", style = MaterialTheme.typography.titleLarge)
-                if (earned) Text(SettingsWords.badgeFree(sp) + " · " + b.earnedOn)
+                if (earned) Text(SettingsWords.badgeEarned(b.earnedOn.orEmpty(), sp))
                 else {
                     Text(SettingsWords.badgeDays(sp) + "  ${b.days} / ${b.requiredDays}")
                     Text(SettingsWords.badgeFriends(sp) + "  ${b.activated} / ${b.requiredFriends}")

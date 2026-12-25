@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import class Shared.Lang
 import Speech
 
 /// Listens for one request ("take me to slope 32"). Uses the headset microphone when a Bluetooth
@@ -19,13 +20,12 @@ final class VoiceInput {
     @ObservationIgnored private var onResult: ((String) -> Void)?
     @ObservationIgnored private var onError: ((String) -> Void)?
 
-    /// Language setting ("en", "ro"); set by the navigator. Commands are understood in both.
+    /// Language setting ("en", "ro"); set by the navigator. Commands are understood in it.
     @ObservationIgnored var languageTag: () -> String = { phoneLanguageTag }
 
-    /// English or Romanian, following the language setting.
+    /// Follows the language setting.
     private var recognizer: SFSpeechRecognizer? {
-        let ro = languageTag().hasPrefix("ro")
-        return SFSpeechRecognizer(locale: Locale(identifier: ro ? "ro-RO" : "en-US"))
+        SFSpeechRecognizer(locale: Locale(identifier: Lang.companion.fromTag(tag: languageTag()).locale))
             ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     }
 

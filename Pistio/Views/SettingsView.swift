@@ -93,10 +93,9 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(SettingsWords.shared.guidance(sp: sp), isOn: $settings.voiceGuidance)
-                    Picker(SettingsWords.shared.LANGUAGE, selection: $settings.language) {
+                    Picker(SettingsWords.shared.language(sp: sp), selection: $settings.language) {
                         Text(SettingsWords.shared.phoneDefault(sp: sp)).tag("system")
-                        Text("English").tag("en")
-                        Text("Română").tag("ro")
+                        ForEach(Lang.entries, id: \.tag) { Text($0.label).tag($0.tag) }
                     }
                     BetterVoiceRow()
                 } header: {
@@ -244,7 +243,7 @@ private struct FounderCard: View {
                 let title = b.title + (b.badge.map { " #\($0)" } ?? "")
                 Label(title, systemImage: "figure.skiing.downhill").font(.headline).foregroundStyle(Color.brandTeal)
                 if let date = b.earnedOn {
-                    Text(SettingsWords.shared.badgeFree(sp: sp) + " · " + date)
+                    Text(SettingsWords.shared.badgeEarned(on: date, sp: sp))
                 } else {
                     LabeledContent(SettingsWords.shared.badgeDays(sp: sp), value: "\(b.days) / \(b.requiredDays)")
                     LabeledContent(SettingsWords.shared.badgeFriends(sp: sp), value: "\(b.activated) / \(b.requiredFriends)")

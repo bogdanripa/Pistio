@@ -132,11 +132,11 @@ struct SectionLabel: View {
 
 enum Format {
     static func distance(_ m: Double) -> String {
-        m >= 1000 ? String(format: "%.1f km", m / 1000) : "\(Int(m.rounded())) m"
+        m >= 1000 ? String(format: "%.1f km", locale: locale, m / 1000) : "\(Int(m.rounded())) m"
     }
     static func speed(_ mps: Double) -> String { String(format: "%.0f km/h", mps * 3.6) }
     static func speedNumber(_ mps: Double) -> String { String(format: "%.0f", mps * 3.6) }
-    static func distanceNumber(_ m: Double) -> String { m >= 1000 ? String(format: "%.1f", m / 1000) : "\(Int(m.rounded()))" }
+    static func distanceNumber(_ m: Double) -> String { m >= 1000 ? String(format: "%.1f", locale: locale, m / 1000) : "\(Int(m.rounded()))" }
     static func distanceUnit(_ m: Double) -> String { m >= 1000 ? "km" : "m" }
     static func altitude(_ m: Double?) -> String { m.map { "\(Int($0.rounded())) m" } ?? "–" }
     static func duration(_ s: TimeInterval) -> String {

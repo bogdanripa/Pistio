@@ -117,7 +117,7 @@ final class AppSettings {
     var autoStartDay: Bool {
         didSet { UserDefaults.standard.set(autoStartDay, forKey: "autoStartDay"); if autoStartDay != oldValue { Analytics.setting("autoStartDay", autoStartDay) } }
     }
-    /// "system" (follow the phone), "en" or "ro".
+    /// "system" (follow the phone), or a language's tag ("en", "ro", "it"…).
     var language: String {
         didSet { UserDefaults.standard.set(language, forKey: "language"); if language != oldValue { Analytics.setting("language", language) } }
     }

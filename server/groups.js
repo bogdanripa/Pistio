@@ -57,7 +57,8 @@ export const LINKED = (a, b, t) => `(${NOT_BLOCKED(a, b)} AND (EXISTS (SELECT 1 
               WHERE ga.user_id = ${a} AND gb.user_id = ${b} AND ${ACTIVE('gg', t)})))`;
 
 /** Names that already say "group", so the sentence doesn't say it twice. */
-const SAYS_GROUP = { en: /\b(group|crew)$/i, ro: /\b(grup|grupul|gașca|gasca)\b/i };
+const SAYS_GROUP = { en: /\b(group|crew)$/i, ro: /\b(grup|grupul|gașca|gasca)\b/i,
+  it: /\b(gruppo|crew)\b/i, pl: /\b(grupa|ekipa|crew)\b/i, fr: /\b(groupe|bande|crew)\b/i, de: /(gruppe|crew)\b/i };
 
 function groupPhrase(groupName, lang) {
   const t = texts(lang);

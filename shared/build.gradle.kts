@@ -15,7 +15,7 @@ val generateTexts by tasks.registering {
     inputs.dir(source)
     outputs.dir(out)
     doLast {
-        val languages = listOf("en", "ro")
+        val languages = listOf("en", "ro", "it", "pl", "fr", "de")
         @Suppress("UNCHECKED_CAST")
         val all = languages.associateWith { JsonSlurper().parse(source.file("$it.json").asFile, "UTF-8") as Map<String, Any> }
         val base = all.getValue("en")

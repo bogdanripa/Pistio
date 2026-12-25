@@ -299,7 +299,7 @@ struct NewGroupSheet: View {
                     Text(sp.texts.groupsLastKeepOneFor)
                 }
             }
-            .navigationTitle(sp.texts.aNewGroup)
+            .navigationTitle(sp.texts.aNewGroupTitle) // between two buttons: one short word
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("new_group_cancel"); dismiss() } }

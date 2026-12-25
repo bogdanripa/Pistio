@@ -138,7 +138,7 @@ data class RoutingConditions(
         val f = todayFactorFor(liftId) ?: return null
         if (kotlin.math.abs(f - 1) < 0.15) return null
         val r = kotlin.math.round(f * 10).toInt()
-        val x = "×${r / 10}.${r % 10}"
+        val x = "×${r / 10}${sp.texts.decimalSeparator}${r % 10}"
         return if (f > 1) sp.texts.busierThanUsualToday(x)
         else sp.texts.quieterThanUsualToday(x)
     }

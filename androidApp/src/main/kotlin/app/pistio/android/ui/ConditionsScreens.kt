@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -554,14 +556,15 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                 }
                 Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     val counts = AreaCounts.known(mapState?.first?.takeIf { openInfo?.id == info.id }, board, Time.now())
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // As tall as each other, also when one label takes two lines.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
-                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f))
+                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f).fillMaxHeight())
                             Stat(n.liftsOpen?.let { "$it/${n.lifts}" } ?: "${n.lifts}",
-                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f))
+                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f).fillMaxHeight())
                         }
-                        c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
+                        c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f).fillMaxHeight()) }
                     }
                     app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now(), board).resortLine(sp).let {
                         Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),

@@ -44,7 +44,7 @@ data class SettingsState(
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
     val voiceGuidance: Boolean = true,
-    /** "system" (follow the phone), "en" or "ro". */
+    /** "system" (follow the phone), or a language's tag ("en", "ro", "it"…). */
     val language: String = "system",
     /** Remind me to start (and finish) recording when I'm at a ski area. Needs "Allow all the time" location. */
     val skiDayReminders: Boolean = true,
