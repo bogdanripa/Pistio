@@ -79,6 +79,8 @@ object FirstSteps {
         "voice/command" -> "voice_used"
         "report/saved" -> "report_sent"
         "friends/request_sent", "share_sheet/invite" -> "friend_invited"
+        // Android only knows that the share sheet opened.
+        "share_sheet/opened" -> "friend_invited".takeIf { data["what"] == "invite" }
         "friends/request_accepted", "friends/bump_friended" -> "friend_added"
         "friends/shake_confirmed" -> "friend_added".takeIf { data["result"] == "friends" }
         else -> null

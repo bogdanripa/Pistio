@@ -182,6 +182,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
                 share = {
                     did("share")
                     val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words.share(e)).putExtra(Intent.EXTRA_SUBJECT, words.title(e))
+                    Usage.shareOpened("event")
                     context.startActivity(Intent.createChooser(share, sp.texts.shareEvent))
                 },
                 site = { did("site"); if (it.startsWith("https://") || it.startsWith("http://")) runCatching { uri.openUri(it) } },

@@ -77,7 +77,10 @@ class LogBuffer(private val max: Int = 5000) {
     /** Sending [batch] failed: it stays, to be sent later. */
     fun failed(@Suppress("UNUSED_PARAMETER") batch: List<LogEvent>) { inFlight = null }
 
-    fun encode(): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), events.toList())
+    fun encode(): String = encode(snapshot())
+
+    /** What's waiting now, to [encode] without holding up whoever logs next. */
+    fun snapshot(): List<LogEvent> = events.toList()
 
     fun load(s: String?) {
         val list = s?.takeIf { it.isNotBlank() }?.let {
@@ -95,6 +98,11 @@ class LogBuffer(private val max: Int = 5000) {
         /** Characters per batch, well under the server's 256 KB. */
         private const val MAX_BATCH = 100_000
         private val json = Json { ignoreUnknownKeys = true }
+
+        fun encode(events: List<LogEvent>): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), events)
+
+        /** How long an event may wait before the buffer is written to disk (s): a long one, after hours offline, less often. */
+        fun saveDelay(size: Int): Int = if (size > 500) 30 else 5
 
         /** 16 random hex digits. */
         fun newId(): String = kotlin.random.Random.nextLong().toULong().toString(16).padStart(16, '0')

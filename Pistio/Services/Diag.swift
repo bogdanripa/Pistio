@@ -106,7 +106,7 @@ enum Diag {
             // On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process.
             guard !saveScheduled else { return }
             saveScheduled = true
-            queue.asyncAfter(deadline: .now() + 5) {
+            queue.asyncAfter(deadline: .now() + Double(LogBuffer.companion.saveDelay(size: buffer.size))) {
                 saveScheduled = false
                 try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
             }

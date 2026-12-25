@@ -240,6 +240,7 @@ internal fun shareInvite(context: Context, vm: AppViewModel, sp: Speech, group: 
     val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invites.message(r.invite, r.link, sp.lang))
         .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
+    Usage.shareOpened("invite")
     context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
 }
 

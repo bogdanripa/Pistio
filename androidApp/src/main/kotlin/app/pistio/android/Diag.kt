@@ -55,7 +55,7 @@ object Diag {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashFile?.writeText("build $build ($version)\n" + CrashTrace.clean(e.stackTraceToString())) }
-            runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } }
+            save()
             previous?.uncaughtException(t, e)
         }
         this.app = app
@@ -156,7 +156,7 @@ object Diag {
     private fun saveSoon() {
         val s = scope ?: return
         if (!saving.compareAndSet(false, true)) return
-        s.launch(Dispatchers.IO) { delay(5_000); saving.set(false); save() }
+        s.launch(Dispatchers.IO) { delay(LogBuffer.saveDelay(synchronized(buffer) { buffer.size }) * 1000L); saving.set(false); save() }
     }
 
     /**
@@ -188,7 +188,10 @@ object Diag {
         }
     }
 
-    private fun save() { runCatching { synchronized(buffer) { file?.writeText(buffer.encode()) } } }
+    /** Taps log on the main thread: they never wait for the disk, only for the list to be copied. */
+    private fun save() {
+        runCatching { synchronized(saving) { val events = synchronized(buffer) { buffer.snapshot() }; file?.writeText(LogBuffer.encode(events)) } }
+    }
 }
 
 
@@ -213,6 +216,9 @@ object Usage {
 
     /** The same in a route preview: under its own name, which never carries the ski area. */
     fun previewTap(control: String) = Diag.log(RoutePreview.LOG, "tap", synchronized(trail) { trail.tap(control) })
+
+    /** Android's share sheet opened with an "invite", "group", "event" or "badge" (it doesn't say if it was sent; the iPhone's does). */
+    fun shareOpened(what: String) = Diag.log("share_sheet", "opened", mapOf("what" to what))
 
     /** A setting changed: what it is now, never a name or another text of theirs. */
     fun setting(name: String, value: Any?) = Diag.log("ui", "setting", mapOf("name" to UsageTrail.snake(name), "value" to value))

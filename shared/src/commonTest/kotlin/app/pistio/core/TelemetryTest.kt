@@ -57,6 +57,10 @@ class TelemetryTest {
         assertTrue(Telemetry.logsBody(next, "d", "ios", "1", "7").contains("\"id\":\"${next[0].id}\""))
         val again = LogBuffer().also { it.load(b.encode()) }
         assertEquals(next.map { it.id }, again.batch().map { it.id })
+        // Written from a copy, while more arrives.
+        val copy = b.snapshot()
+        b.add(Telemetry.event(5.0, "info", "app", "e5", null, emptyMap()))
+        assertEquals(next.map { it.id }, LogBuffer().also { it.load(LogBuffer.encode(copy)) }.batch().map { it.id })
     }
 
     @Test
@@ -91,6 +95,8 @@ class TelemetryTest {
         assertEquals("at_ski_area", FirstSteps.of("area", "arrived", mapOf("area" to "madonna")))
         assertEquals("friend_invited", FirstSteps.of("share_sheet", "invite", emptyMap()))
         assertNull(FirstSteps.of("share_sheet", "badge", emptyMap()))
+        assertEquals("friend_invited", FirstSteps.of("share_sheet", "opened", mapOf("what" to "invite")))
+        assertNull(FirstSteps.of("share_sheet", "opened", mapOf("what" to "event")))
         assertNull(FirstSteps.of("ui", "tap", mapOf("control" to "start")))
         // The step itself is not a step.
         assertNull(FirstSteps.of(FirstSteps.CATEGORY, "step", mapOf("step" to "opened")))

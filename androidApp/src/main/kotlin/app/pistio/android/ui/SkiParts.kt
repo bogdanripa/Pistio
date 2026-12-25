@@ -632,6 +632,7 @@ private fun FounderCard(vm: AppViewModel) {
                                 sp.texts.skiWithMeOnPistioOpen + "\n" + r.link
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                            Usage.shareOpened("badge")
                             context.startActivity(android.content.Intent.createChooser(send, title))
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { shareError = true }

@@ -174,6 +174,7 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
         scope.launch {
             val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            Usage.shareOpened("group")
             context.startActivity(Intent.createChooser(send, sp.texts.shareTheGroupLink))
         }
     }
