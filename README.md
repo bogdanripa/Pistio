@@ -201,6 +201,8 @@ reach the server. It knows only the home country, and uses it for "new event" pu
   (`staffRoutes`). Pages that are a list and a decision share `site/admin/desk.js` and `desk` in `server/staff.js`.
 - **Map of skiers**, `/admin/map/` (`server/usermap.js`): live and last seen, as numbers per ski area, never who or where exactly, as the privacy page says. Drawn with Leaflet over our
   own country outlines (`world.json`, Natural Earth), so no map service learns where our skiers are.
+- **Campaign links**, `pistioapp.com/c-<code>` (`server/campaigns.js`): any code works at once, opens the homepage and counts a click. Names and numbers are at
+  `/admin/campaigns/`. Link previews and robots don't count.
 - **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
   `EVENTS_APPROVAL=off` (what partners send in goes live without staff).
 - **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.

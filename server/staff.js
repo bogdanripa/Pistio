@@ -1,7 +1,7 @@
 // Staff: who may use the pages under /admin (static files, site/admin) and what those pages fetch under /api/admin.
 // Sign-in is a Google account; the signed ID token is the cookie and is checked again on every request. No Pistio
 // account is made. Events: EVENTS_STAFF (comma-separated; ANALYTICS_EMAIL when unset). Analytics and moderation (closed
-// slopes and lifts, webcams, reported messages, problem reports): ANALYTICS_EMAIL.
+// slopes and lifts, webcams, reported messages, problem reports, campaign links): ANALYTICS_EMAIL.
 // Partners sign in the same way at /partners (partners.js), with a cookie of their own.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -12,7 +12,8 @@ const COOKIE = '__Secure-pistioStaff';
 const ORIGIN = 'https://pistioapp.com';
 /** Pages by the address people type or bookmarked: without the slash. */
 const PAGES = { '/admin': '/admin/', '/admin/map': '/admin/map/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/',
-  '/admin/closed': '/admin/closed/', '/admin/found': '/admin/found/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/' };
+  '/admin/closed': '/admin/closed/', '/admin/found': '/admin/found/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/',
+  '/admin/campaigns': '/admin/campaigns/' };
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
