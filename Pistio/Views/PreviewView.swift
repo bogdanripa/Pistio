@@ -268,14 +268,16 @@ private struct PreviewScreen: View {
 
     private var ask: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Words {
-                Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
-                Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 8) {
+                Words {
+                    Text(p.title(sp: sp)).font(.body(21, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("previewAsk")
+                    Text(p.intro(sp: sp)).font(.body(15)).foregroundStyle(.white.opacity(0.8)).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                }
+                close { cancel() }
             }
             ignoreClosed
             primary(sp.texts.previewChooseStart, "previewChoose") { preview.choose() }
-            quiet(sp.texts.cancel, "previewCancel") { cancel() }
         }
     }
 
@@ -403,14 +405,6 @@ private struct PreviewScreen: View {
         .buttonStyle(TilePress()).accessibilityIdentifier(id)
     }
 
-    private func quiet(_ label: String, _ id: String, tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 48)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(TilePress()).accessibilityIdentifier(id)
-    }
-
     // MARK: the steps
 
     private var stepsSheet: some View {
@@ -433,7 +427,12 @@ private struct PreviewScreen: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sp.texts.done) { steps = false } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { steps = false } label: { Image(systemName: "xmark").fontWeight(.bold) }
+                        .accessibilityLabel(sp.texts.close).accessibilityIdentifier("previewStepsClose")
+                }
+            }
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))

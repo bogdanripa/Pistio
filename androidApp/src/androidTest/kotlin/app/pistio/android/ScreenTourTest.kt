@@ -734,10 +734,10 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("preview_ask"), 10_000)
             check(state()!!.ignoreClosed) { "closures aren't ignored by default" }
             shot("19-preview-question$name")
-            // Cancel: back to the card; asked again from there.
-            tapTag("preview_cancel")
+            // The X: back to the card; asked again from there.
+            tapTag("preview_close")
             rule.waitFor(hasTestTag("take_me_top"), 10_000)
-            check(state() == null) { "Cancel left the preview open" }
+            check(state() == null) { "the X left the preview open" }
             tapTag("take_me_top")
         }
         step("preview pick$name") {
@@ -745,7 +745,7 @@ class ScreenTourTest {
             rule.waitFor(hasTestTag("preview_pin"), 10_000)
             Thread.sleep(2_000)
             shot("19-preview-pick$name")
-            // The X: back to the card, as Cancel does.
+            // The X: back to the card here too.
             tapTag("preview_close")
             rule.waitFor(hasTestTag("take_me_top"), 10_000)
             check(state() == null) { "the X left the preview open" }
@@ -780,7 +780,7 @@ class ScreenTourTest {
             rule.waitForIdle()
             check(kotlin.math.abs(top() - before) < 3f) { "scrolling the steps moved the sheet: $before -> ${top()}" }
             shot("19-preview-steps-scrolled$name")
-            T.device.pressBack()
+            tapTag("preview_steps_close")
             rule.waitGone(hasTestTag("preview_steps"))
             // Without the closed lift: the same two ends, and what to do about it.
             tapTag("preview_ignore_closed")

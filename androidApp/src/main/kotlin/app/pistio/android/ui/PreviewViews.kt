@@ -51,7 +51,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -211,7 +210,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
             Box(Modifier.heightIn(max = panelRoom).onGloballyPositioned { panelStarts = it.positionInRoot().y }) {
                 NightPanel {
                     when (p.step) {
-                        PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onCancel = ::cancel)
+                        PreviewStep.ASK -> Ask(sp, p, onIgnore = preview::ignoreClosed, onChoose = preview::choose, onClose = ::cancel)
                         PreviewStep.PICK -> Pick(sp, p, startOnly = arrows && short && density.fontScale >= 1.15f, onClose = ::cancel) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             preview.confirm()
@@ -231,7 +230,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
             // own sheet grows with the first scroll, so it's always fully open here and the list has the height.)
             val room by animateDpAsState(LocalConfiguration.current.screenHeightDp.dp * (if (tall) 0.9f else 0.5f) - 48.dp, label = "steps")
             CompositionLocalProvider(LocalDensity provides sheets) { ModalBottomSheet(onDismissRequest = { steps = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = { StepsHandle { tall = true } }) {
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = { StepsHandle(sp, { steps = false }) { tall = true } }) {
                 Column(Modifier.testTag("preview_steps").heightIn(max = room).verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                     // They've just read this: the room is for the steps, which follow every size.
                     CompositionLocalProvider(LocalDensity provides Density(sheets.density, sheets.fontScale.coerceAtMost(1.3f))) { Column {
@@ -254,10 +253,10 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
     }
 }
 
-/** The sheet's own handle, which also tells when it's pulled up. Pulled down, it closes the sheet as always. */
+/** The sheet's own handle with an X beside it, which also tells when it's pulled up. Pulled down, it closes the sheet as always. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StepsHandle(onUp: () -> Unit) {
+private fun StepsHandle(sp: Speech, onClose: () -> Unit, onUp: () -> Unit) {
     Box(Modifier.fillMaxWidth().testTag("preview_steps_handle").pointerInput(Unit) {
         awaitEachGesture {
             val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.y
@@ -267,7 +266,10 @@ private fun StepsHandle(onUp: () -> Unit) {
                 if (!now.pressed) break
             }
         }
-    }, contentAlignment = Alignment.Center) { BottomSheetDefaults.DragHandle() }
+    }, contentAlignment = Alignment.Center) {
+        BottomSheetDefaults.DragHandle()
+        IconButton(onClose, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
+    }
 }
 
 private val PIN_HEIGHT = 54.dp
@@ -325,15 +327,17 @@ private fun ColumnScope.Words(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onCancel: () -> Unit) {
-    Words {
-        FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
-        Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+private fun ColumnScope.Ask(sp: Speech, p: PreviewState, onIgnore: (Boolean) -> Unit, onChoose: () -> Unit, onClose: () -> Unit) {
+    Row(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        Column(Modifier.weight(1f)) { Words {
+            FitText(p.title(sp), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 4, modifier = Modifier.semantics { heading() }.testTag("preview_ask"))
+            Text(p.intro(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        } }
+        CloseCorner(sp, onClose)
     }
     IgnoreClosed(sp, p.ignoreClosed, onIgnore)
     Spacer(Modifier.size(8.dp))
     Primary(sp.texts.previewChooseStart, "preview_choose", onClick = onChoose)
-    Quiet(sp.texts.cancel, "preview_cancel", Modifier.fillMaxWidth(), onCancel)
 }
 
 @Composable
@@ -443,7 +447,3 @@ private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick
 private fun Second(label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     OutlinedButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }
-
-@Composable
-private fun Quiet(label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    TextButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }

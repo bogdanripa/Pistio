@@ -716,8 +716,8 @@ final class ScreenTourUITests: XCTestCase {
             sleep(2)
             XCTAssertEqual(el("previewIgnoreClosed").value as? String, "1", "closures are ignored by default")
             shot("preview-question\(name)")
-            // Cancel: back to the card; asked again from there.
-            guard tap(id: "previewCancel"), here(el("takeMeTop"), 10) else { return XCTFail("Cancel didn't go back to the card") }
+            // The X: back to the card; asked again from there.
+            guard tap(id: "previewClose"), here(el("takeMeTop"), 10) else { return XCTFail("the X didn't go back to the card") }
             guard tap(id: "takeMeTop"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker") }
             sleep(3)
             XCTAssertFalse(el("previewDirections").isEnabled, "nothing is chosen yet")
@@ -756,13 +756,13 @@ final class ScreenTourUITests: XCTestCase {
                 sleep(1)
                 shot("preview-steps\(name)")
                 // Reading on leaves the map where it was.
-                let done = app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["done"] as? String ?? "")).firstMatch
-                let top = done.frame.minY
+                let close = el("previewStepsClose")
+                let top = close.frame.minY
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)))
                 sleep(1)
-                XCTAssertEqual(done.frame.minY, top, accuracy: 3, "scrolling the steps moved the sheet")
+                XCTAssertEqual(close.frame.minY, top, accuracy: 3, "scrolling the steps moved the sheet")
                 shot("preview-steps-scrolled\(name)")
-                _ = tap("done")
+                _ = tap(id: "previewStepsClose")
                 sleep(1)
             }
             // Without the closed lift.
