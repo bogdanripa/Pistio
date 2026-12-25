@@ -38,17 +38,37 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 RUN=$(find "$DERIVED/Build/Products" -name "*.xctestrun" | head -1)
 echo "$(date +%T) built"
+# The tour's log silent for 40 seconds: the app may be stuck. What its main thread does then goes in <phone>-hang-N.log
+# (three at most), and its beginning is printed.
+watch_hang() { # phone, simulator
+  local n=0 log="$OUT/$1.log" pid file
+  while [ $n -lt 3 ]; do
+    sleep 10
+    [ -f "$log" ] && [ $(($(date +%s) - $(stat -f %m "$log"))) -ge 40 ] || continue
+    pid=$(pgrep -f "$2/.*/Pistio.app/Pistio" | head -1)
+    [ -n "$pid" ] || continue
+    n=$((n + 1)); file="$OUT/$1-hang-$n.log"
+    ps -o %cpu=,time= -p "$pid" > "$file.cpu"
+    sample "$pid" 4 -mayDie -file "$file" > /dev/null 2>&1
+    echo "$(date +%T) $1: silent for 40 s at: $(grep -E '^ +t = ' "$log" | tail -1 | cut -c1-160)"
+    echo "cpu and time: $(cat "$file.cpu")"; rm -f "$file.cpu"
+    head -150 "$file" | cut -c1-260
+    sleep 60
+  done
+}
 one() { # phone
-  local phone id rc lang
+  local phone id rc lang watcher
   phone=$(echo "$1" | sed 's/ (.*//; s/ /-/g')
   id=$(xcrun simctl create "tour-$phone" "$1") || return 2
   xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
   echo "$(date +%T) $phone is on"
+  watch_hang "$phone" "$id" & watcher=$!
   TEST_RUNNER_TOUR_LANG=${LANGS// /,} TEST_RUNNER_TOUR_SHOTS="$OUT/$phone" \
     xcodebuild test-without-building -xctestrun "$RUN" -destination "id=$id" "${TESTS[@]}" -collect-test-diagnostics never \
     -resultBundlePath "$OUT/$phone.xcresult" > "$OUT/$phone.log" 2>&1
   rc=$?
+  kill "$watcher" 2> /dev/null
   echo "$(date +%T) $phone toured"
   xcrun simctl delete "$id"
   for lang in $LANGS; do python3 tools/screens/sheet.py "$OUT/$phone-$lang" "$OUT/$phone-$lang.jpg"; done
