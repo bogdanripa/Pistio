@@ -239,3 +239,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
 - When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
   time it gives can be when it looked, not when the operator last changed anything.
+- Look with the server's own client (`createLiveFetch`, or a first `try.mjs`) before you build on a site: one that answers curl or the browser can refuse our server.
+- A resort's shared board can lag behind the boards of its lift companies. Where there are several operators, compare them at the same minute, and read each one's own.

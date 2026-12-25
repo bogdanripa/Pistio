@@ -1,0 +1,46 @@
+{
+  "area": "ska-4c87ad2b81",
+  "name": "Livigno",
+  "source": "https://www.carosello3000.com/it/inverno/my3000-live/impianti-aperti-livigno",
+  "hosts": [
+    "www.carosello3000.com",
+    "gestione.sitas.ski"
+  ],
+  "timeZone": "Europe/Rome",
+  "expect": {
+    "lifts": 10,
+    "slopes": 0
+  },
+  "items": {
+    "lift-14": [
+      "osm-way-37991374"
+    ],
+    "lift-16": [
+      "osm-way-37991377"
+    ],
+    "lift-27": [
+      "osm-way-49766985"
+    ],
+    "lift-28": [
+      "osm-way-37991703"
+    ],
+    "lift-19": [
+      "osm-way-37991704"
+    ],
+    "lift-11": [
+      "osm-way-531902028"
+    ],
+    "lift-12": [
+      "osm-way-531902030"
+    ],
+    "lift-13": [
+      "osm-way-49764844"
+    ],
+    "lift-15": [
+      "osm-way-37991376"
+    ],
+    "lift-25": [
+      "osm-way-37991706"
+    ]
+  }
+}

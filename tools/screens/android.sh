@@ -1,6 +1,7 @@
 #!/bin/bash
 # The screen tour on Android, on the running emulator: every tab, main sheet, dialog and empty state, on a small and a
-# regular phone (the emulator's screen is resized), in both languages, one page of pictures each.
+# regular phone (the emulator's screen is resized), in one language picked at random (tools/screens/langs.sh; LANGS=all for every
+# one), one page of pictures each.
 #   tools/screens/android.sh                       # everything, into build/screens/android-<time>
 #   PHONES=small LANGS=ro tools/screens/android.sh
 #   ONLY="05 09b" tools/screens/android.sh         # some stops, by number
@@ -17,13 +18,15 @@ for o in ${ONLY:-}; do
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+="${TESTS:+,app.pistio.android.}ScreenTourTest#$n"; done
 done
+LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh) || exit 2
+echo "Languages: $LANGS"
 rc=0
 for phone in ${PHONES:-small regular}; do
   case $phone in
     small) $ADB shell wm size 720x1280; $ADB shell wm density 320 ;;   # 360 x 640 dp
     *) $ADB shell wm size 1080x2400; $ADB shell wm density 420 ;;      # 411 x 914 dp
   esac
-  for lang in ${LANGS:-en ro}; do
+  for lang in $LANGS; do
     slug=$phone-$lang
     SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
       androidApp/uitest/run_android_tests.sh "${TESTS:-ScreenTourTest}" > "$OUT/$slug.log" 2>&1 || rc=1
