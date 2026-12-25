@@ -50,6 +50,20 @@ class LiveBoardTest {
     }
 
     @Test
+    fun aLineOpensItsPieceOnTheMapAndTheHoursNameEveryLift() {
+        val b = board(item("f", "Fortini", "lift", "open", listOf(fortini.id, "other")), item("x", "New lift", "lift", "open", emptyList()),
+            item("u", "Ursul", "lift", "closed", listOf(ursul.id), ""","closedUntil":${now + 3600}"""), item("s", "53", "slope", "open", listOf(red.id)),
+            hours = """{"area":"08:30-16:30","lifts":{"f":"08:00-17:00"},"until":"2027-04-30"}""")
+        assertEquals(mapOf("f" to fortini.id, "x" to null, "u" to ursul.id), b.rows(lifts = true, now = now, sp = Speech.EN).associate { it.id to it.way })
+        // The same from home, where the map isn't loaded.
+        for (m in listOf(map, null)) assertEquals(listOf("Fortini 08:00–17:00 ${fortini.id}", "New lift 08:30–16:30 null", "Ursul Closed ${ursul.id}"),
+            LiftHours.today("sample", m, now, TimeZone.UTC, b).rows(now, Speech.EN).map { "${it.name} ${it.words} ${it.way}" })
+        // Nobody has said any hours: nothing to list. Another ski area's list counts for nothing.
+        assertEquals(emptyList(), LiftHours.today("sample", null, now, TimeZone.UTC, board(item("f", "Fortini", "lift", "open", listOf(fortini.id)))).rows(now, Speech.EN))
+        assertEquals(emptyList(), LiftHours.today("other", null, now, TimeZone.UTC, b).rows(now, Speech.EN))
+    }
+
+    @Test
     fun routesGoRoundWhatTheResortClosedAndTheReasonStaysApart() {
         val b = board(closedRed(), item("f", "Fortini", "lift", "open", listOf(fortini.id)))
         val c = PistioCore.conditions(now, map, emptyList(), b)

@@ -570,6 +570,9 @@ struct ResortPageView: View {
     /// Set when the page is a sheet of its own: ✕ closes it. Nil on a page opened from the list in Explore: ‹ goes back.
     var close: (() -> Void)?
     @State private var suggesting = false
+    /// "Every lift and slope", and every lift's hours, unfolded.
+    @State private var listOpen = false
+    @State private var hoursOpen = false
 
     var body: some View { trackedBody.tracked("ResortPageView") }
 
@@ -580,7 +583,7 @@ struct ResortPageView: View {
         let here = model.lastKnownPlace
         let km = here.map { Int((SkiAreas.catalog.distance(r: info, c: $0) / 1000).rounded()) }
         let atIt = model.resorts.currentInfo?.id == info.id && !model.autoResort.away && !model.autoResort.browsing
-        ScrollView {
+        ScrollViewReader { scroll in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HeroHeader(eyebrow: atIt ? sp.texts.youreHere
                            : km.map { sp.texts.exploringKmAway(n: $0) } ?? sp.texts.exploring,
@@ -601,7 +604,7 @@ struct ResortPageView: View {
                 // Pulled down, the page stays dark above the header.
                 .background(alignment: .top) { Color.brandNight.frame(height: 800).offset(y: -800).accessibilityHidden(true) }
                 .padding(.horizontal, -16)
-                stats(c)
+                stats(c, scroll)
                 if let c {
                     if let d = c.compare, d.isCurrent(now: Date().epoch) { DayCompareCard(c: d) }
                     section(sp.texts.weatherNow) { WeatherTiles(c: c) }
@@ -619,7 +622,7 @@ struct ResortPageView: View {
                 .disabled(!model.server.hasSession)
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
-        }
+        } }
         .background(Color(uiColor: .systemBackground))
         .refreshable { Analytics.tap("pull_to_refresh"); await model.weather.load(q, force: true) }
         .task(id: q.key) { await model.weather.load(q) }
@@ -641,33 +644,95 @@ struct ResortPageView: View {
         .ownHeader { if let close { close() } else { dismiss() } }
     }
 
-    @ViewBuilder private func stats(_ c: ResortConditions?) -> some View {
+    @ViewBuilder private func stats(_ c: ResortConditions?, _ scroll: ScrollViewProxy) -> some View {
         let sp = model.speech
         let now = Date().epoch
         let board = model.boards.of(info.id)
-        let counts = AreaCounts.companion.known(map: model.resorts.loadedMap(info.id), board: board, now: now)
+        let listed = board?.saysSomething(now: now) == true
+        let map = model.resorts.loadedMap(info.id)
+        let counts = AreaCounts.companion.known(map: map, board: board, now: now)
         HStack(spacing: 10) {
             if let counts {
-                stat(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", counts.slopesOpen != nil ? sp.texts.slopesOpen : sp.texts.slopes)
-                stat(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", counts.liftsOpen != nil ? sp.texts.liftsRunning : sp.texts.liftsLower)
+                count(counts.slopesOpen.map { "\($0)/\(counts.slopes)" } ?? "\(counts.slopes)", counts.slopesOpen != nil ? sp.texts.slopesOpen : sp.texts.slopes,
+                      lifts: false, listed: listed, scroll)
+                count(counts.liftsOpen.map { "\($0)/\(counts.lifts)" } ?? "\(counts.lifts)", counts.liftsOpen != nil ? sp.texts.liftsRunning : sp.texts.liftsLower,
+                      lifts: true, listed: listed, scroll)
             }
             // A count only, and only when someone is there ("0 skiers" helps nobody).
             if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
-        Label(LiftHours.companion.today(areaId: info.id, map: model.resorts.loadedMap(info.id), now: now, board: board).resortLine(sp: sp), systemImage: "clock.fill")
-            .font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-            .accessibilityIdentifier("resortHours")
-        if let board, board.saysSomething(now: now) { BoardList(board: board, now: now, sp: sp) }
+        .fixedSize(horizontal: false, vertical: true) // as tall as each other, also when one label takes two lines
+        let hours = LiftHours.companion.today(areaId: info.id, map: map, now: now, board: board)
+        hoursTile(hours.resortLine(sp: sp), hours.rows(now: now, sp: sp))
+        if let board, listed {
+            BoardList(board: board, now: now, sp: sp, open: $listOpen) { way, row in
+                Analytics.tap("resort_way", ["area": info.id, "way": way, "from": "list", "status": row.status?.key])
+                model.show(.way(way), in: info)
+            }
+        }
+    }
+
+    /// The ski area's hours; a tap unfolds every lift's.
+    @ViewBuilder private func hoursTile(_ line: String, _ rows: [HoursRow]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let title = HStack(spacing: 8) {
+                Label(line, systemImage: "clock.fill")
+                    .font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading).fitLines(nil)
+                Spacer(minLength: 0)
+                if !rows.isEmpty { chevron(hoursOpen ? "chevron.up" : "chevron.down") }
+            }
+            .padding(12).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+            if rows.isEmpty {
+                title.accessibilityIdentifier("resortHours")
+            } else {
+                Button {
+                    Analytics.tap("resort_hours", ["area": info.id, "open": !hoursOpen, "lifts": rows.count])
+                    withAnimation(.snappy) { hoursOpen.toggle() }
+                } label: { title }
+                    .buttonStyle(TilePress()).accessibilityIdentifier("resortHours")
+                if hoursOpen {
+                    HoursList(rows: rows, sp: model.speech) { way in
+                        Analytics.tap("resort_way", ["area": info.id, "way": way, "from": "hours"])
+                        model.show(.way(way), in: info)
+                    }
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+                }
+            }
+        }
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .sensoryFeedback(.impact(weight: .light), trigger: hoursOpen)
+        .sensoryFeedback(.impact(weight: .light), trigger: listOpen)
+    }
+
+    /// How many slopes or lifts: a tap goes to them in the list below, or without one (the resort doesn't say what's
+    /// open) to the map's own list.
+    private func count(_ value: String, _ label: String, lifts: Bool, listed: Bool, _ scroll: ScrollViewProxy) -> some View {
+        Button {
+            Analytics.tap("resort_count", ["area": info.id, "of": lifts ? "lifts" : "slopes", "listed": listed])
+            guard listed else { model.show(.list(lifts: lifts), in: info); return }
+            withAnimation(.snappy) { listOpen = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(80)) // unfolded first: there's nothing to scroll to before
+                // Not the very top: the round button stands there.
+                withAnimation { scroll.scrollTo(BoardList.anchor(lifts: lifts), anchor: UnitPoint(x: 0, y: 0.12)) }
+            }
+        } label: {
+            stat(value, label).overlay(alignment: .topTrailing) { chevron(listed ? "chevron.down" : "chevron.right").padding(14) }
+        }
+        .buttonStyle(TilePress())
+        .accessibilityIdentifier(lifts ? "liftCount" : "slopeCount")
+    }
+
+    private func chevron(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandInk).accessibilityHidden(true)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.display(28)).foregroundStyle(Color.brandInk)
-            Text(label).font(.body(12)).foregroundStyle(.secondary).lineLimit(2)
+            Text(label).font(.body(12)).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 

@@ -12,6 +12,30 @@ private struct RoutePicked: ViewModifier {
     /// Kept while the alert fades, when the navigator has let go of it.
     @State private var question = ""
 
+    private func showWanted() async {
+        guard let w = model.wantedOnMap, let map = model.map, map.id == w.area else { return }
+        // Two sheets can't swap in the same moment: after the page has gone.
+        try? await Task.sleep(for: .milliseconds(650))
+        guard !Task.isCancelled else { return }
+        model.wantedOnMap = nil
+        let waited = Date().timeIntervalSince(w.at)
+        // The map took minutes, or a route is being planned by now: a card out of nowhere would only be in the way.
+        guard waited < 60, model.previews.state == nil else {
+            Diag.log("explore", "wanted_dropped", ["area": w.area, "reason": waited < 60 ? "preview" : "late", "wait_ms": Int(waited * 1000)])
+            return
+        }
+        switch w.what {
+        case .way(let id):
+            let way = map.ways[id]
+            Diag.log("explore", "wanted_way", ["area": w.area, "way": id, "found": way != nil, "wait_ms": Int(waited * 1000)], level: way == nil ? "warn" : "info")
+            if let way { model.selectedWay = way }
+        case .list(let lifts):
+            Diag.log("explore", "wanted_list", ["area": w.area, "of": lifts ? "lifts" : "slopes", "wait_ms": Int(waited * 1000)])
+            model.searchLifts = lifts
+            showSearch = true
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             // No way there without a colour I said no to: my call. After the sheet it was picked in has gone.
@@ -36,8 +60,12 @@ private struct RoutePicked: ViewModifier {
                 // After the slope/place sheet has gone.
                 if waiting { Task { try? await Task.sleep(for: .milliseconds(650)); if model.navigator.awaitingStart { showRoute = true } } }
             }
+            // Tapped on a resort page: its card or list, once that area's map is here.
+            .task(id: Wanted(what: model.wantedOnMap, map: model.map?.id)) { await showWanted() }
     }
 }
+
+private struct Wanted: Hashable { let what: AppModel.WantedOnMap?; let map: String? }
 
 /// Home: the piste map edge to edge, a search bar on top and one big Start button at the bottom.
 /// While recording, the Start button becomes the day's live stats. Tap any slope, lift or hut for details.

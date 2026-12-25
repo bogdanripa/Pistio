@@ -118,7 +118,7 @@ class LiveBoard internal constructor(
 
     /** Every lift, or every slope, for the resort page: what isn't open comes first, each group in the resort's own order. */
     fun rows(lifts: Boolean, now: Double, sp: Speech): List<BoardRow> =
-        items.filter { it.isLift == lifts }.map { BoardRow(it.id, it.name, status(it, now), words(it, now, sp) ?: sp.texts.boardNotKnown) }
+        items.filter { it.isLift == lifts }.map { BoardRow(it.id, it.name, status(it, now), words(it, now, sp) ?: sp.texts.boardNotKnown, it.ways.firstOrNull()) }
             .sortedBy { NOT_OPEN_FIRST.indexOf(it.status) }
 
     /** Whose word it is and how old, for the skier to judge. Always says when the age isn't known. */
@@ -180,8 +180,8 @@ class LiveBoard internal constructor(
 /** What a slope's or lift's card says: "Open", and under it whose word that is and how old. */
 data class BoardCard(val status: BoardStatus, val title: String, val source: String)
 
-/** One line of the resort page's list. [status] null: not known. */
-data class BoardRow(val id: String, val name: String, val status: BoardStatus?, val words: String)
+/** One line of the resort page's list. [status] null: not known. [way]: its (first) piece on our map, what a tap on the line opens; null: not on it. */
+data class BoardRow(val id: String, val name: String, val status: BoardStatus?, val words: String, val way: String?)
 
 /**
  * The last answer about one ski area, kept on the phone, and when to ask again. [at]: when it came.
