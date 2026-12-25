@@ -5,6 +5,8 @@ import CoreLocation
 /// `TEST_RUNNER_REEL_SHOTS=<folder>` is where they go; `TEST_RUNNER_REEL_PIN` moves the map ("lat,lon,metres").
 final class ReelUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
+    /// `TEST_RUNNER_REEL_PLACE=campiglio`: Madonna di Campiglio instead of Ischgl.
+    private var campiglio: Bool { env["REEL_PLACE"] == "campiglio" }
     private var app: XCUIApplication!
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -12,10 +14,10 @@ final class ReelUITests: XCTestCase {
 
     private func launch(_ extra: [String] = [], pinned: Bool = true) {
         app = XCUIApplication()
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 46.9804, longitude: 10.3245))
+        XCUIDevice.shared.location = XCUILocation(location: campiglio ? CLLocation(latitude: 46.2241, longitude: 10.8520) : CLLocation(latitude: 46.9804, longitude: 10.3245))
         app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
-                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES"]
-            + (pinned ? ["-pinCamera", env["REEL_PIN"] ?? "46.9769,10.3225,1500"] : []) + extra
+                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES", "-reelPlace", campiglio ? "campiglio" : "ischgl"]
+            + (pinned ? ["-pinCamera", env["REEL_PIN"] ?? (campiglio ? "46.2231,10.8487,1700" : "46.9769,10.3225,1500")] : []) + extra
         app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
         app.launch()
         sleep(3)
@@ -138,7 +140,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
-        let lift = env["REEL_LIFT"] ?? "Greitspitzbahn"
+        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
         shot("24-search")

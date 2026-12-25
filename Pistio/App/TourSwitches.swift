@@ -34,7 +34,7 @@ enum TourSwitches {
         // The card of a place they added: a tap on its pin, under their own dot.
         case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
         case "reelfriend": ReelScene.push(1, from: ReelScene.people[0], to: AppModel.shared.userId, "Let's meet up! I'm on the slope below you 🎿")
-        case "reelgroup": ReelScene.push(2, from: ReelScene.people[1], to: AppModel.shared.userId, "Last one to Idalp buys the drinks 🍻", group: true)
+        case "reelgroup": ReelScene.push(2, from: ReelScene.people[1], to: AppModel.shared.userId, "Last one to \(ReelScene.spot) buys the drinks 🍻", group: true)
         default: break
         }
     }
