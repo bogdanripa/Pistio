@@ -247,3 +247,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   JSON version in its `Link` header: with `?_fields=content` it can hold the same table in a fraction of the size.
 - A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
   even after the browser's refresh, its own list isn't kept up there.
+- Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
+- A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
