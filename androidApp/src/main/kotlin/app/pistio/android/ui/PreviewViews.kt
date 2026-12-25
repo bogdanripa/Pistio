@@ -375,11 +375,14 @@ private fun End(label: String, name: String, color: Color, tag: String) {
 private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSteps: () -> Unit) {
     val preview = vm.preview
     val route = p.route
+    // Under the time; beside the X while there is none.
+    val destination: @Composable () -> Unit = { FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3) }
     // The way out stays in its corner while the words under it scroll.
     Row(Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
             Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
             if (route != null) Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
+            else destination()
         }
         CloseCorner(sp, preview::done)
     }
@@ -388,7 +391,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
             p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
         }
-        FitText(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 3)
+        if (route != null) destination()
         Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         if (route != null) {
             RouteAdvice.avoidedLine(route, sp)?.let { Warning(it, "preview_avoided") }

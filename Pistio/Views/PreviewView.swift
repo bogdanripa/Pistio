@@ -312,7 +312,7 @@ private struct PreviewScreen: View {
                     Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
                     if let route = p.route {
                         Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).fitLines(1, scale: 0.6).accessibilityIdentifier("previewTime")
-                    }
+                    } else { destination }
                 }
                 Spacer(minLength: 0)
                 close { preview.done() }
@@ -329,8 +329,8 @@ private struct PreviewScreen: View {
             line(RouteAdvice.shared.detailLine(route: route, sp: sp), .white, .bold)
             if let t = p.closedWarning(sp: sp) { line("⚠ " + t, Self.amber).accessibilityIdentifier("previewClosedWarning") }
         }
-        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-        line(p.fromLine(sp: sp), .white.opacity(0.8))
+        if p.route != nil { destination }
+        line(p.fromLine(sp: sp), .white.opacity(0.8)).accessibilityIdentifier("previewFrom")
         if let route = p.route {
             if let t = RouteAdvice.shared.avoidedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
             if let t = RouteAdvice.shared.closedLine(route: route, sp: sp) { line("⚠ " + t, Self.amber) }
@@ -340,6 +340,11 @@ private struct PreviewScreen: View {
         if let t = p.problemLine(sp: sp) { line(t, Self.amber, .bold).padding(.vertical, 4).accessibilityIdentifier("previewProblem") }
         if let t = p.liveNote(sp: sp) { line(t, .white.opacity(0.7)).accessibilityIdentifier("previewLiveNote") }
         if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
+    }
+
+    /// Under the time; beside the X while there is none.
+    private var destination: some View {
+        Text(sentence(p.destinationName(sp: sp))).font(.body(17, .bold)).foregroundStyle(.white).fitLines(nil).fixedSize(horizontal: false, vertical: true)
     }
 
     private func close(_ tap: @escaping () -> Void) -> some View {
@@ -444,30 +449,29 @@ private struct PreviewScreen: View {
     }
 }
 
-/// The words of a step: they scroll when the text is big, and the buttons under them stay.
+/// The words of a step: whole when there's room, else they scroll and the buttons under them stay.
+/// Nothing is measured and kept: a kept height stayed too small when the route came in, and faded a line out.
 private struct Words<Content: View>: View {
     @ViewBuilder let content: Content
-    @State private var needs: CGFloat = 0
-    @State private var has: CGFloat = 0
     private static var fade: CGFloat { 28 }
-    private var cut: Bool { needs > has + 1 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
-                .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in needs = h } })
-                .padding(.bottom, cut ? Self.fade : 0)
+        ViewThatFits(in: .vertical) {
+            words
+            ScrollView { words.padding(.bottom, Self.fade) }
+                .frame(minHeight: 64)
+                // More below: the last line fades out instead of being cut.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+                    }
+                }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(minHeight: min(max(needs, 1), 64), maxHeight: max(needs, 1))
-        .background(GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in has = h } })
-        // More below: the last line fades out instead of being cut.
-        .mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, cut ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
-            }
-        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) { content }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

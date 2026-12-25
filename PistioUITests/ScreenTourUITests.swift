@@ -751,6 +751,7 @@ final class ScreenTourUITests: XCTestCase {
             guard tap(id: "previewDirections"), here(el("previewTime"), 40) else { return XCTFail("no route") }
             sleep(3)
             shot("preview-route\(name)")
+            if name.isEmpty { XCTAssertLessThanOrEqual(el("previewFrom").frame.maxY, el("previewIgnoreClosed").frame.minY + 2, "the start's name isn't whole") }
             XCTAssertFalse(el("guidanceBanner").exists, "nothing guides them")
             if tap(id: "previewShowSteps") {
                 sleep(1)
