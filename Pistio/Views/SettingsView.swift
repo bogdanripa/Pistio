@@ -238,7 +238,7 @@ private struct FounderCard: View {
                 let title = b.title + (b.badge.map { " #\($0)" } ?? "")
                 Label(title, systemImage: "figure.skiing.downhill").font(.headline).foregroundStyle(Color.brandTeal)
                 if let date = b.earnedOn {
-                    Text(SettingsWords.shared.badgeFree(sp: sp) + " · " + date)
+                    Text(SettingsWords.shared.badgeEarned(on: date, sp: sp))
                 } else {
                     LabeledContent(SettingsWords.shared.badgeDays(sp: sp), value: "\(b.days) / \(b.requiredDays)")
                     LabeledContent(SettingsWords.shared.badgeFriends(sp: sp), value: "\(b.activated) / \(b.requiredFriends)")

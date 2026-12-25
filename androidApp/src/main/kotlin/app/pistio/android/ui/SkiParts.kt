@@ -603,7 +603,7 @@ private fun FounderCard(vm: AppViewModel) {
                 val earned = b.badge != null
                 val title = b.title + (b.badge?.let { " #$it" } ?: "")
                 Text("⛷  $title", style = MaterialTheme.typography.titleLarge)
-                if (earned) Text(SettingsWords.badgeFree(sp) + " · " + b.earnedOn)
+                if (earned) Text(SettingsWords.badgeEarned(b.earnedOn.orEmpty(), sp))
                 else {
                     Text(SettingsWords.badgeDays(sp) + "  ${b.days} / ${b.requiredDays}")
                     Text(SettingsWords.badgeFriends(sp) + "  ${b.activated} / ${b.requiredFriends}")
