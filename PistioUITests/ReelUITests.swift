@@ -188,6 +188,23 @@ final class ReelUITests: XCTestCase {
         shot("31-my-way-to-the-meeting-point")
     }
 
+    /// The resort's weather and snow, as they really are now.
+    func test8_weather() {
+        launch(pinned: false)
+        el("conditionsLine").tap()
+        sleep(8)
+        shot("41-weather")
+        let all = button("forecast and webcams")
+        for _ in 0..<4 where !all.isHittable { app.swipeUp() }
+        guard all.exists else { return XCTFail("no way to the resort's page") }
+        all.tap()
+        sleep(8)
+        shot("42-resort-weather")
+        app.swipeUp()
+        sleep(2)
+        shot("43-forecast")
+    }
+
     private func directions(_ steps: String, _ onTheWay: String) {
         if app.buttons["Steps"].exists {
             app.buttons["Steps"].tap()
