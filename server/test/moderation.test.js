@@ -146,6 +146,45 @@ test('blocking: no messages, no location even in a shared group, no requests, no
   assert.deepEqual([s.friends.map((f) => f.id), s.blocked], [[I], []]);
 });
 
+test('blocking: neither is in the list, the notices or the link of a group they share; the others see both', async () => {
+  const [gia, hal] = await pair('g-gia', 'g-hal');
+  const [G, H, K] = ['google:g-gia', 'google:g-hal', 'google:g-kai'];
+  const kai = (await pair('g-gia', 'g-kai'))[1];
+  // Hal makes the group and its link; everyone else is in it.
+  await call('POST', '/api/groups', hal, { id: 'group-block-2', name: 'Crew', memberIds: [G] });
+  await call('POST', '/api/groups/group-block-2/members', gia, { memberIds: [K] });
+  const link = (await call('POST', '/api/groups/group-block-2/link', hal, {})).body.invite;
+  const group = async (t) => (await call('GET', '/api/social', t)).body.groups.find((x) => x.id === 'group-block-2');
+  const lists = async (t) => { const x = await group(t); return [x.memberIds.toSorted(), x.members.map((m) => m.id).toSorted()]; };
+  const linkFrom = async (t) => { const i = (await call('POST', '/api/groups/group-block-2/link', t, {})).body.invite; return [i.id, i.fromId]; };
+  const told = async (id) => (await pool.query(`SELECT kind FROM group_notices WHERE recipient_id = $1 AND group_id = 'group-block-2' ORDER BY id`, [id])).rows.map((r) => r.kind);
+  assert.deepEqual(await lists(gia), [[G, H, K], [G, H, K]]);
+
+  await call('POST', '/api/blocks', gia, { userId: H });
+  assert.deepEqual(await lists(gia), [[G, K], [G, K]], 'who blocked');
+  assert.deepEqual(await lists(hal), [[H, K], [H, K]], 'who was blocked');
+  assert.deepEqual(await lists(kai), [[G, H, K], [G, H, K]], 'the others see both');
+  // The same in what comes back from changing the group.
+  const renamed = (await call('PUT', '/api/groups/group-block-2', hal, { name: 'Crew 2' })).body.groups.find((x) => x.id === 'group-block-2');
+  assert.deepEqual([renamed.name, renamed.memberIds.toSorted()], ['Crew 2', [H, K]]);
+  // One link for the group, without Hal's name on Gia's phone.
+  assert.deepEqual([await linkFrom(gia), await linkFrom(kai)], [[link.id, G], [link.id, H]]);
+
+  // Unblocked: there again, both ways.
+  await call('DELETE', `/api/blocks/${encodeURIComponent(H)}`, gia);
+  assert.deepEqual([(await lists(gia))[0], (await lists(hal))[0]], [[G, H, K], [G, H, K]]);
+
+  // Blocked again: when Gia goes, comes back by the link and brings someone in, Kai hears, Hal doesn't.
+  await call('POST', '/api/blocks', gia, { userId: H });
+  await pool.query(`DELETE FROM group_notices WHERE group_id = 'group-block-2'`);
+  await call('POST', '/api/groups/group-block-2/leave', gia);
+  await call('POST', `/api/invites/${link.id}/accept`, gia);
+  await pair('g-gia', 'g-lou');
+  await call('POST', '/api/groups/group-block-2/members', gia, { memberIds: ['google:g-lou'] });
+  assert.deepEqual(await told(K), ['left', 'joined_link', 'joined_by']);
+  assert.deepEqual(await told(H), []);
+});
+
 test('a waiting request goes when I block; asking someone I blocked takes the block back', async () => {
   const ada = await signIn('r-ada', 'Ada'); const bob = await signIn('r-bob', 'Bob');
   await call('POST', '/api/friend-requests', bob, { email: 'r-ada@example.com' });
