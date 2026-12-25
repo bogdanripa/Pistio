@@ -911,6 +911,7 @@ final class ScreenTourUITests: XCTestCase {
         done.doubleTap()
         XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15))
         sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].isHittable, "nothing opened over the map")
         shot("first-questions-done-twice")
     }
 
