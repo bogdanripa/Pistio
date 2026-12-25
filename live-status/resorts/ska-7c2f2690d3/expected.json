@@ -1,0 +1,809 @@
+{
+ "updatedAt": 1798187100,
+ "items": [
+  {
+   "id": "A1",
+   "name": "A1 Silvrettabahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "A2",
+   "name": "A2 Pardatschgratbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "A3",
+   "name": "A3 Fimbabahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B1",
+   "name": "B1 Velillbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B5",
+   "name": "B5 Sonnenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B6",
+   "name": "B6 Übungslift Velill",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B7",
+   "name": "B7 Übungslift Viderböden",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B8",
+   "name": "B8 Gratbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B9",
+   "name": "B9 Förderband Übungsareal",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B10",
+   "name": "B10 Förderband Viderböden",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "C1",
+   "name": "C1 Höllbodenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "C3",
+   "name": "C3 Sassgalunbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "C4",
+   "name": "C4 Nachtweidebahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "F1",
+   "name": "F1 Velilleckbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "F2",
+   "name": "F2 Pardoramabahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "G1",
+   "name": "G1 Übungslift Mathon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "G2",
+   "name": "G2 Schwarzwasserlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "L1",
+   "name": "L1 Double-decker aerial tramway",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "L2",
+   "name": "L2 Luftseilbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "N3",
+   "name": "N3 Milolift (Übungslift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "N6",
+   "name": "N6 Alp Trider Sattelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "N7",
+   "name": "N7 Alp Trida Förderband",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "P1",
+   "name": "P1 Musellalift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "P2",
+   "name": "P2 Förderband Musella 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "P3",
+   "name": "P3 Förderband Musella 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "B2",
+   "name": "B2 Flimjochbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "B3",
+   "name": "B3 Idjochbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "B4",
+   "name": "B4 Greitspitzlift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "C2",
+   "name": "C2 Höllkarbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "C5",
+   "name": "C5 Lange Wandbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "D1",
+   "name": "D1 Palinkopfbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "D2",
+   "name": "D2 Zeblasbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "E1",
+   "name": "E1 Paznauner Thayabahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "E2",
+   "name": "E2 Höllspitzbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "E3",
+   "name": "E3 Bodenalpbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "E4",
+   "name": "E4 Gampenbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "E5",
+   "name": "E5 Piz Val Grondabahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "M1",
+   "name": "M1 Grivaleabahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "M2",
+   "name": "M2 Mullerbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "N1",
+   "name": "N1 Flimsattelbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "N2",
+   "name": "N2 Visnitzbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "N4",
+   "name": "N4 Viderjochbahn 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "N5",
+   "name": "N5 Alp Trider Ecklift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "O1",
+   "name": "O1 Greitspitzbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "O2",
+   "name": "O2 Blais Grondalift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "O4",
+   "name": "O4 Viderjochbahn 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "R_32713 1",
+   "name": "1 Idalp - middle station Silvrettabahn A1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32714 1",
+   "name": "1 middle station Silvrettabahn A1 - Ischgl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32726 1a",
+   "name": "1a valley run - Pardatschgrat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32727 2",
+   "name": "2 Idalp - Höllboden",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32736 2a",
+   "name": "2a Idalp - Nachtweide valley",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32737 2b",
+   "name": "2b ideal for beginners",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32738 3",
+   "name": "3 Idalp - middle station Fimba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32750 4",
+   "name": "4 F1 mountain - middle station A2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32761 5",
+   "name": "5 Pardatschgrat Westabf. - middlestation A2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32760 4a",
+   "name": "4a Velilleckbahn mountain - Velilleckbahn valley",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32762 5a",
+   "name": "5a Pardatschgrat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32763 6",
+   "name": "6 Pardatschgrat - Idalp",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32781 6a",
+   "name": "6a Pardatschgrat - Velill",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32739 30",
+   "name": "30 Sassgalun - Paznauner Thaya",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32740 31",
+   "name": "31 Sassgalun - Paznauner Thaya",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32746 37",
+   "name": "37 Bodenalpbahn mountain - A3 middle station",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32764 60",
+   "name": "60 Alp Trida - Samnaun Compatsch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32778 69",
+   "name": "69 Alp Trida Eck - Alp Trida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32779 69a",
+   "name": "69a Alp Trida Eck - Alp Trida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32780 69b",
+   "name": "69b Alp Trida Eck - Alp Trida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32794 80a",
+   "name": "80a Samnaun valley – valley station Ravaisch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32795 80b",
+   "name": "80b Samnaun Dorf – Talstation Ravaisch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32900",
+   "name": "Mathon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32901",
+   "name": "Musella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "R_32749 3a",
+   "name": "3a Idalp - middle station A3",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32782 7",
+   "name": "7 Velilltal - Velilleckbahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32791 7a",
+   "name": "7a Velilleckbahn valley - Pardatschgrat valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32790 7a",
+   "name": "7a Velill valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32792 8",
+   "name": "8 Velillbahn mountain - Idalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32798 9",
+   "name": "9 Flimjoch Mountain - Idalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32715 10",
+   "name": "10 Flimjoch - Idalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32716 11",
+   "name": "11 Idjoch - Idalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32717 12",
+   "name": "12 Idjoch - Höllboden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32718 12a",
+   "name": "12a Idjoch - Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32719 13",
+   "name": "13 Greitspitze - Idalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32720 13",
+   "name": "13 start piste eleven",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32721 14",
+   "name": "14 Greitspitze - Idjoch",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32722 14a",
+   "name": "14a Greitspitz - Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32723 14b",
+   "name": "14b Greitspitze - Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32724 14c",
+   "name": "14c Greitspitze - Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32725 15",
+   "name": "15 Greitspitze - Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32728 20",
+   "name": "20 Palinkopf - Palinkopfbahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32721 21",
+   "name": "21 Zeblasbahn mountain- Zeblasbahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32730 22",
+   "name": "22 Palinkopf - Palinkopfbahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32731 23",
+   "name": "23 Palinkopf valley - Höllboden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32732 24",
+   "name": "24 Höllkarbahn mountain - Höllkarbahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32733 25",
+   "name": "25 Sassgalun - Höllboden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32734 26",
+   "name": "26 Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32735 26a",
+   "name": "26a Höllkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32741 32",
+   "name": "32 Höllspitz - Restaurant Schwarzwand",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32742 33",
+   "name": "33 Palinkopf - Paznauner Thaya",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_39464 34",
+   "name": "34 Bodenalpbahn Bergstation - Paznauner Thaya",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32743 34",
+   "name": "34 Höllspitz - Bodenalpbahn Bergstation",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32744 35",
+   "name": "35 Höllspitz - Paznauner Thaya",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32745 36",
+   "name": "36 Paznauner Thaya - Bodenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32747 38",
+   "name": "38 Höllspitzbahn mountain - Gampen",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32748 39",
+   "name": "39 Palinkopf - Gampenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32751 40",
+   "name": "40 Palinkopf - Gampenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32752 40a",
+   "name": "40a Palinkopf - Gampenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32753 40a",
+   "name": "40a Gampenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32754 40b",
+   "name": "40b Gampenbahn valley - Bodenalpe",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32755 40c",
+   "name": "40c Gampenalp",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32756 41",
+   "name": "41 Palinkopf - Piz Val Gronda Tal",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32757 41",
+   "name": "41 Palinkopf - Piz Val Gronda Tal",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32759 42",
+   "name": "42 Piz Val Gronda Bergstation - Piz Val Gronda Talstation",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32758 42",
+   "name": "42 Val Gronda mountain- Val Gronda valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32765 61",
+   "name": "61 Grivaleabahn valley - Samnaun Compatsch",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32766 62",
+   "name": "62 Viderjoch - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32768 62b",
+   "name": "62b",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32767 62a",
+   "name": "62a Viderjoch - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32769 63",
+   "name": "63 Idjoch - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32770 64",
+   "name": "64 Idjoch - Alp Trida Eck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32771 65",
+   "name": "65 Visnitzbahn mountain - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32772 65a",
+   "name": "65a Visnitzbahn mountain - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32773 66",
+   "name": "66 Visnitzbahn mountain - Mullerbahn mountain",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32774 67",
+   "name": "67 Mullerbahn mountain - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32775 68",
+   "name": "68 Muller mountain - Muller valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32776 68a",
+   "name": "68a Muller mountain - Muller valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32777 68b",
+   "name": "68b Muller mountain station - Alp Trida",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32783 70",
+   "name": "70 Greitspitze - Salaas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32784 70a",
+   "name": "70a Greitspitze - Alp Trida Eck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32785 71",
+   "name": "71 Viderjochbahn mountain - Alp Trida Eck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32787 72",
+   "name": "72 Greitspitze - 72a",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32788 72a",
+   "name": "72a Idjoch - Alp Trida Eck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32789 76",
+   "name": "76 Grivaleabahn mountain - Gravaleabahn valley",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32793 80",
+   "name": "80 piste to samnaun village",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32796 80c",
+   "name": "80c",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "R_32797 81",
+   "name": "81 Zeblasbahn mountain - Samnaun",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}
