@@ -57,23 +57,31 @@ final class AccountStore {
     /// Refreshes the Google session at launch (silently; no UI).
     func restore() async {
         guard isConfigured, GIDSignIn.sharedInstance.hasPreviousSignIn() else { return }
-        if let user = try? await GIDSignIn.sharedInstance.restorePreviousSignIn() { accept(user) }
+        do { accept(try await GIDSignIn.sharedInstance.restorePreviousSignIn()) } catch {
+            Diag.log("auth", "google_restore_failed", ["why": (error as NSError).domain, "code": (error as NSError).code], level: "warn")
+        }
     }
 
     func signIn() async {
         guard isConfigured else {
+            Diag.log("auth", "google_failed", ["why": "not_configured"], level: "error")
             error = texts.googleSignInIsntConfiguredFor; return
         }
         guard let root = UIApplication.shared.connectedScenes
-            .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else { return }
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else {
+            Diag.log("auth", "google_failed", ["why": "no_window"], level: "error"); return
+        }
         busy = true
         defer { busy = false }
         do {
             let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: root)
-            accept(result.user)
+            if accept(result.user) { Diag.log("auth", "google_ok") }
         } catch GIDSignInError.canceled {
             // User closed the sheet.
+            Diag.log("auth", "google_cancelled")
         } catch {
+            let e = error as NSError
+            Diag.log("auth", "google_failed", ["why": e.domain, "code": e.code], level: "error")
             self.error = texts.couldntSignInWithGoogle
         }
     }
@@ -86,6 +94,7 @@ final class AccountStore {
     var isApple: Bool { account?.id.hasPrefix("apple:") == true }
 
     func configure(_ request: ASAuthorizationAppleIDRequest) {
+        Analytics.tap("sign_in_apple")
         request.requestedScopes = [.fullName, .email]
     }
 
@@ -93,12 +102,15 @@ final class AccountStore {
     func signInWithApple(_ result: Result<ASAuthorization, Error>) {
         switch result {
         case .failure(let e):
-            if (e as? ASAuthorizationError)?.code != .canceled {
+            let cancelled = (e as? ASAuthorizationError)?.code == .canceled
+            if cancelled { Diag.log("auth", "apple_cancelled") } else {
+                Diag.log("auth", "apple_failed", ["why": (e as NSError).domain, "code": (e as NSError).code], level: "error")
                 error = texts.couldntSignInWithApple
             }
         case .success(let auth):
             guard let c = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = c.identityToken, let token = String(data: tokenData, encoding: .utf8) else {
+                Diag.log("auth", "apple_failed", ["why": "no_token"], level: "error")
                 error = texts.appleDidntReturnAnAccount; return
             }
             // Apple gives the name only the first time; keep the one we had otherwise.
@@ -108,6 +120,7 @@ final class AccountStore {
             error = nil
             save(Account(id: "apple:\(c.user)", email: c.email ?? account?.email, name: name,
                          pictureUrl: nil, signedInAt: Date().epoch))
+            Diag.log("auth", "apple_ok", ["name_given": !given.isEmpty])
         }
     }
 
@@ -184,6 +197,7 @@ final class AccountStore {
     #endif
 
     func signOut() {
+        Diag.log("account", "signed_out")
         if isConfigured { GIDSignIn.sharedInstance.signOut() }
         idToken = nil
         apple = nil
@@ -260,14 +274,16 @@ final class AccountStore {
         deleted = true
     }
 
-    private func accept(_ user: GIDGoogleUser) {
+    @discardableResult private func accept(_ user: GIDGoogleUser) -> Bool {
         guard let token = user.idToken?.tokenString,
               let a = PistioCore.shared.account(idToken: token, now: Date().epoch) else {
-            error = texts.googleDidntReturnAnAccount; return
+            Diag.log("auth", "google_failed", ["why": "no_token"], level: "error")
+            error = texts.googleDidntReturnAnAccount; return false
         }
         idToken = token
         error = nil
         save(a)
+        return true
     }
 
     private func save(_ a: Account) {

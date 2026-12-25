@@ -48,9 +48,9 @@ struct GuidanceBanner: View {
                 }
                 Spacer(minLength: 0)
                 VStack(spacing: 10) {
-                    Button { model.navigator.stop() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
+                    Button { Analytics.tap("route_end"); model.navigator.stop() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
                         .accessibilityLabel(texts.endRoute)
-                    Button { settings.voiceGuidance.toggle() } label: {
+                    Button { Analytics.tap("route_mute", ["on": !settings.voiceGuidance]); settings.voiceGuidance.toggle() } label: {
                         Image(systemName: settings.voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     }
                     .accessibilityLabel(settings.voiceGuidance ? texts.muteGuidance : texts.unmuteGuidance)
@@ -60,15 +60,15 @@ struct GuidanceBanner: View {
             }
             if nav.awaitingStart {
                 HStack(spacing: 10) {
-                    Button { model.navigator.start() } label: {
+                    Button { Analytics.tap("route_go"); model.navigator.start() } label: {
                         Label(texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.borderedProminent)
-                    Button { showSteps = true } label: { Text(texts.steps).frame(minHeight: 34) }
+                    Button { Analytics.tap("route_steps"); showSteps = true } label: { Text(texts.steps).frame(minHeight: 34) }
                         .buttonStyle(.bordered)
                 }
             } else {
-            Button { showSteps = true } label: {
+            Button { Analytics.tap("route_steps"); showSteps = true } label: {
                 HStack {
                     Text(sentence(nav.title ?? texts.route)).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
@@ -97,9 +97,9 @@ struct GuidanceBanner: View {
                     Image(systemName: "bolt.fill").foregroundStyle(Color.brandTeal)
                     Text(f.line).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
                     Spacer(minLength: 0)
-                    Button(model.speech.texts.takeIt) { model.navigator.takeFaster() }
+                    Button(model.speech.texts.takeIt) { Analytics.tap("faster_take"); model.navigator.takeFaster() }
                         .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
-                    Button { model.navigator.dismissFaster() } label: { Image(systemName: "xmark") }
+                    Button { Analytics.tap("faster_no_thanks"); model.navigator.dismissFaster() } label: { Image(systemName: "xmark") }
                         .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(model.speech.texts.noThanks)
                 }
                 .padding(12)
@@ -151,6 +151,7 @@ struct VoiceButton: View {
                     .frame(maxWidth: 260, alignment: .trailing)
             }
             Button {
+                Analytics.tap("microphone", ["listening": input.listening])
                 if input.listening { input.cancel(); return }
                 Task {
                     if await VoiceInput.requestPermission() { denied = false; nav.listen() } else { denied = true }
@@ -208,12 +209,12 @@ struct RideShareRow: View {
                 }
                 Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandNavy).fitLines(2)
                 Spacer(minLength: 0)
-                Button { shares.endMine() } label: { Image(systemName: "xmark") }
+                Button { Analytics.tap("share_ride_stop"); shares.endMine() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .accessibilityLabel(sp.texts.stopSharing)
             }
         } else if shares.canShare, nav.previewArea == nil, nav.state != .arrived {
-            Button { shares.share() } label: {
+            Button { Analytics.tap("share_ride"); shares.share() } label: {
                 Label(sp.texts.shareRide, systemImage: "square.and.arrow.up").font(.caption.bold())
             }
             .buttonStyle(.bordered)
@@ -235,9 +236,9 @@ struct RideShareOfferCard: View {
                 Text(RideShares.shared.followQuestion(sp: sp)).font(.caption).foregroundStyle(Color.brandTeal)
             }
             Spacer(minLength: 0)
-            Button(sp.texts.followTitle) { model.rideShares.follow(share) }
+            Button(sp.texts.followTitle) { Analytics.tap("share_ride_follow"); model.rideShares.follow(share) }
                 .font(.body(14, .heavy)).buttonStyle(.borderedProminent).tint(.white).foregroundStyle(Color.brandNavy)
-            Button { model.rideShares.dismiss(share) } label: { Image(systemName: "xmark") }
+            Button { Analytics.tap("share_ride_not_now"); model.rideShares.dismiss(share) } label: { Image(systemName: "xmark") }
                 .foregroundStyle(.white.opacity(0.7)).accessibilityLabel(sp.texts.notNow)
         }
         .padding(12)

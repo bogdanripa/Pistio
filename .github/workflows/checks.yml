@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Every control says in the logs that it was used
+        run: python3 tools/usage/check.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

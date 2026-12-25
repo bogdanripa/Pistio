@@ -168,7 +168,11 @@ test('deleting the account takes its logs, waits and name along; the group gets 
   assert.equal((await pool.query(`SELECT owner_id FROM ski_groups WHERE id = 'g3'`)).rows[0].owner_id, uid('stays'));
   // Something that arrived late goes with the daily cleanup.
   await pool.query(`INSERT INTO logs (ts, user_id, device_id) VALUES (now(), $1, 'late')`, [uid('gone')]);
+  // Logs stay 90 days, as the privacy page says.
+  await pool.query("INSERT INTO logs (ts, device_id, category, event) VALUES (now() - interval '89 days', 'days-89', 'app', 'x'), (now() - interval '91 days', 'days-91', 'app', 'x')");
   await purgeTelemetry((t, p) => pool.query(t, p));
+  assert.equal(await n(`SELECT count(*) n FROM logs WHERE device_id = 'days-89'`), 1);
+  assert.equal(await n(`SELECT count(*) n FROM logs WHERE device_id = 'days-91'`), 0);
   assert.equal(await n(`SELECT count(*) n FROM logs WHERE device_id = 'late'`), 0);
   assert.equal(await n(`SELECT count(*) n FROM logs WHERE device_id = 'other-dev'`), 1);
 });

@@ -25,6 +25,7 @@ struct LogbookView: View {
                         Text(words.emptyTitle(sp: sp).uppercased()).font(.display(28)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                         Text(words.emptyText(here: here, sp: sp)).font(.body(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         Button {
+                            Analytics.tap("go_to_start", ["here": here])
                             model.selectedTab = .ski
                             if !here { model.showExplore = true }
                         } label: {
@@ -33,7 +34,7 @@ struct LogbookView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("logbookGo")
-                        Button { showImport = true } label: {
+                        Button { Analytics.tap("import_past"); showImport = true } label: {
                             Text(words.importPast(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
                                 .frame(minHeight: 48).contentShape(Rectangle())
                         }
@@ -71,11 +72,13 @@ struct LogbookView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button(words.importTracks(sp: sp), systemImage: "square.and.arrow.down") { showImport = true }
+                        Button(words.importTracks(sp: sp), systemImage: "square.and.arrow.down") { Analytics.tap("import_tracks"); showImport = true }
                         Button(words.exportAll(sp: sp), systemImage: "square.and.arrow.up") {
+                            Analytics.tap("export_all")
                             Task { export = (try? await model.logbook.exportAll()).map(ExportItem.init) }
                         }
                         Button(words.recalculate(sp: sp), systemImage: "arrow.clockwise") {
+                            Analytics.tap("recalculate")
                             Task { await model.logbook.recomputeAll(map: model.map) }
                         }
                     } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(words.more(sp: sp)) }
@@ -212,7 +215,7 @@ struct DayDetailView: View {
                             // It never takes a touch, so a finger on it scrolls the page.
                             .allowsHitTesting(false)
                         // The small map only opens the big one.
-                        Color.clear.contentShape(Rectangle()).onTapGesture { fullscreen = true }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { Analytics.tap("day_map"); fullscreen = true }
                             .accessibilityElement().accessibilityLabel(sp.texts.fullScreenMap).accessibilityIdentifier("dayMap")
                         if let selected { SelectionChip(insights: ins, index: selected).padding(10) }
                     }
@@ -224,7 +227,7 @@ struct DayDetailView: View {
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {
-                        Button { fullscreen = true } label: {
+                        Button { Analytics.tap("day_map_full_screen"); fullscreen = true } label: {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
                                 .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
@@ -239,7 +242,7 @@ struct DayDetailView: View {
                 // The day's longest run, above the numbers: tapped, it lights up on the map.
                 if let best = ins.longestRun, let i = ins.entries.firstIndex(of: best) {
                     Section {
-                        Button { withAnimation { selected = i } } label: {
+                        Button { Analytics.tap("best_run"); withAnimation { selected = i } } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(LogbookWords.shared.bestRun(sp: sp).uppercased()).font(.body(12, .bold)).tracking(1.2).foregroundStyle(Color.brandTeal)
                                 Text(DayInsights.companion.title(e: best, sp: sp).uppercased()).font(.display(26)).foregroundStyle(.white).fitLines(3, scale: 0.6)
@@ -488,7 +491,7 @@ private struct FullScreenDayView: View {
         ZStack(alignment: .topLeading) {
             DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea()
             HStack(alignment: .top, spacing: 8) {
-                Button { dismiss() } label: {
+                Button { Analytics.tap("day_map_close"); dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
                         .frame(width: 48, height: 48).background(.white, in: Circle()).shadow(radius: 2)
                 }
@@ -562,7 +565,7 @@ private struct EntryRow: View {
         let e = insights.entries[index]
         let sp = model.speech
         VStack(alignment: .leading, spacing: 0) {
-            Button(action: onTap) {
+            Button(action: { Analytics.tap("day_entry"); onTap() }) {
                 HStack(spacing: 12) {
                     EntryBadge(entry: e)
                     VStack(alignment: .leading, spacing: 1) {
@@ -781,6 +784,7 @@ private struct DayHighlights: View {
 
     private func tile(_ value: String, _ title: String, _ name: String?, _ color: Color, _ label: Color, _ entry: DayEntry?) -> some View {
         Button {
+            Analytics.tap("day_highlight")
             if let entry, let i = insights.entries.firstIndex(of: entry) { onOpen(i) }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
@@ -810,8 +814,8 @@ struct ImportView: View {
         NavigationStack {
             List {
                 Section {
-                    Button(words.chooseFiles(sp: sp), systemImage: "doc.on.doc") { pickFiles = true }
-                    Button(words.chooseFolder(sp: sp), systemImage: "folder") { pickFolder = true }
+                    Button(words.chooseFiles(sp: sp), systemImage: "doc.on.doc") { Analytics.tap("import_choose_files"); pickFiles = true }
+                    Button(words.chooseFolder(sp: sp), systemImage: "folder") { Analytics.tap("import_choose_folder"); pickFolder = true }
                 } footer: {
                     Text(words.importHelp(sp: sp))
                 }
@@ -835,12 +839,12 @@ struct ImportView: View {
                     } header: {
                         Text(words.imported(days: Int32(s.imported), duplicates: Int32(s.duplicates), failed: Int32(s.failed), sp: sp))
                     } footer: {
-                        if s.failed > 0 { Button(words.retryFailed(sp: sp)) { importer.retryFailed() } }
+                        if s.failed > 0 { Button(words.retryFailed(sp: sp)) { Analytics.tap("import_retry_failed"); importer.retryFailed() } }
                     }
                 }
             }
             .navigationTitle(words.importTitle(sp: sp))
-            .toolbar { Button(words.done(sp: sp)) { dismiss() } }
+            .toolbar { Button(words.done(sp: sp)) { Analytics.tap("done"); dismiss() } }
             .fileImporter(isPresented: $pickFiles, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { importer.enqueue(urls: urls) }
             }

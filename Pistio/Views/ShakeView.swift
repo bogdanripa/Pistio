@@ -43,7 +43,7 @@ struct ShakeView: View {
                     case .found(let people):
                         VStack(spacing: 10) {
                             ForEach(people) { p in
-                                Button { confirm(p) } label: {
+                                Button { Analytics.tap("shake_pick_person"); confirm(p) } label: {
                                     HStack {
                                         Avatar(name: p.name, picture: p.picture, size: 42)
                                         Text(people.count == 1 ? sp.texts.addWithName(name: p.name) : p.name)
@@ -57,18 +57,18 @@ struct ShakeView: View {
                                     .foregroundStyle(Color.brandNavy)
                                 }
                             }
-                            Button(sp.texts.noneOfThemShakeAgain) { phase = .ready }
+                            Button(sp.texts.noneOfThemShakeAgain) { Analytics.tap("shake_none_of_them"); phase = .ready }
                                 .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85)).padding(.top, 4)
                         }
                     case .friends:
-                        Button(sp.texts.done) { dismiss() }
+                        Button(sp.texts.done) { Analytics.tap("shake_done"); dismiss() }
                             .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                     case .nobody, .declined, .failed:
-                        Button(sp.texts.shakeAgain) { phase = .ready }
+                        Button(sp.texts.shakeAgain) { Analytics.tap("shake_again"); phase = .ready }
                             .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                     case .ready:
                         // For anyone who can't shake (or a phone in a mitten): same as a shake.
-                        Button(sp.texts.tapInsteadOfShaking) { shook("tap") }
+                        Button(sp.texts.tapInsteadOfShaking) { Analytics.tap("shake_tap_instead"); shook("tap") }
                             .font(.body(15, .bold)).foregroundStyle(.white.opacity(0.85))
                     default:
                         ProgressView().tint(.white)
@@ -77,6 +77,7 @@ struct ShakeView: View {
                     if !isFriends {
                         // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
                         Button {
+                            Analytics.tap("shake_show_qr")
                             let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil,
                                                               resortId: model.map?.id)
                             qrLink = r.link
@@ -87,7 +88,7 @@ struct ShakeView: View {
                         .foregroundStyle(Color.brandTeal)
                     }
                     if !isFriends {
-                        Button { dismiss(); sendLink() } label: {
+                        Button { Analytics.tap("shake_send_link"); dismiss(); sendLink() } label: {
                             Label(sp.texts.notNextToYouSend, systemImage: "link")
                                 .font(.body(15, .bold))
                         }
@@ -102,7 +103,7 @@ struct ShakeView: View {
         .padding(.top, 58) // the close button's strip: nothing scrolls under it
         // The way out, in every state: a full-screen cover can't be swiped away.
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: {
+            Button { Analytics.tap("shake_close"); dismiss() } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(Circle().fill(Color.brandNight.opacity(0.6)))
                     .overlay(Circle().stroke(.white.opacity(0.25)))
@@ -246,7 +247,7 @@ private struct ShakeScreen: ViewModifier {
                 ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
             }
             .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+                if let message { ShareSheet(items: [message], what: "invite").presentationDetents([.medium, .large]) }
             }
     }
 
@@ -274,7 +275,7 @@ struct InviteQRView: View {
             }
             Text(sp.texts.yourFriendPointsTheirPhone)
                 .font(.body(15)).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button(sp.texts.done) { dismiss() }.buttonStyle(.borderedProminent).tint(.brandBlue)
+            Button(sp.texts.done) { Analytics.tap("qr_done"); dismiss() }.buttonStyle(.borderedProminent).tint(.brandBlue)
         }
         .padding(24)
     }

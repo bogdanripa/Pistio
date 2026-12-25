@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.community.Contribution
 import app.pistio.core.community.MissingWay
 import app.pistio.core.community.NewSlopes
@@ -95,16 +96,16 @@ internal fun SwipeAway(label: String, onAway: () -> Unit, modifier: Modifier = M
         x = 0f
         onAway()
     }
-    Box(modifier.fillMaxWidth().clipToBounds().semantics { customActions = listOf(CustomAccessibilityAction(label) { away(); true }) }) {
+    Box(modifier.fillMaxWidth().clipToBounds().semantics { customActions = listOf(CustomAccessibilityAction(label) { Usage.tap("not_here", mapOf("swiped" to false)); away(); true }) }) {
         if (x < 0f) Box(Modifier.matchParentSize().background(Brand.Signal), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.fillMaxHeight().width(with(density) { open.toDp() }).clickable(role = Role.Button, onClick = ::away).testTag("not_here")
+            Box(Modifier.fillMaxHeight().width(with(density) { open.toDp() }).clickable(role = Role.Button, onClick = { Usage.tap("not_here", mapOf("swiped" to true)); away() }).testTag("not_here")
                 .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 Text(label, color = Brand.Night, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, textAlign = TextAlign.Center)
             }
         }
         Box(Modifier.offset { IntOffset(x.toInt(), 0) }.draggable(rememberDraggableState { x = (x + it).coerceIn(-width, 0f) }, Orientation.Horizontal,
             onDragStopped = { v ->
-                if (x < -width * 0.6f) away()
+                if (x < -width * 0.6f) { Usage.tap("not_here", mapOf("swiped" to true, "whole" to true)); away() }
                 else { val to = if (x < -open / 2 || v < -1500f) -open else 0f; scope.launch { animate(x, to) { value, _ -> x = value } } }
             }).fillMaxWidth().onSizeChanged { width = it.width.toFloat() }) { content() }
     }
@@ -124,7 +125,7 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
                     val said = r.said
                     val line: @Composable () -> Unit = {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                            .then(if (r.ways.isNotEmpty()) Modifier.clickable { onPick(r.ways.first()) } else Modifier)
+                            .then(if (r.ways.isNotEmpty()) Modifier.clickable { Usage.tap("spot_row"); onPick(r.ways.first()) } else Modifier)
                             .heightIn(min = 56.dp).padding(start = 14.dp, end = if (said == null) 14.dp else 4.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.alpha(if (said != null && r.missing == null) 0.45f else 1f)) { badge(r.ways.firstOrNull() ?: r.missing!!.way("")) }
@@ -142,7 +143,7 @@ internal fun SpotRows(rows: List<SpotRow>, sp: Speech, badge: @Composable (MapWa
             }
         }
         if (rows.any { it.said == null }) FixHint(sp.texts.notHereHint)
-        MissingLink(sp.texts.somethingMissing, onMissing)
+        MissingLink("something_missing", sp.texts.somethingMissing, onMissing)
     }
 }
 
@@ -163,15 +164,15 @@ internal fun WithUndo(sp: Speech, onUndo: () -> Unit, row: @Composable (Modifier
 
 @Composable
 internal fun UndoLink(sp: Speech, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp).testTag("fix_undo"),
+    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = { Usage.tap("fix_undo"); onClick() }).padding(horizontal = 12.dp).testTag("fix_undo"),
         contentAlignment = Alignment.Center) {
         Text(sp.texts.undo, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
     }
 }
 
 @Composable
-internal fun MissingLink(text: String, onClick: () -> Unit) {
-    Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp).testTag("something_missing"),
+internal fun MissingLink(control: String, text: String, onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { Usage.tap(control); onClick() }.padding(horizontal = 4.dp).testTag("something_missing"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Filled.Add, null, tint = Brand.Blue, modifier = Modifier.size(20.dp))
         Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -182,6 +183,7 @@ internal fun MissingLink(text: String, onClick: () -> Unit) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun MissingSheet(sp: Speech, where: String?, onDismiss: () -> Unit, onSend: (MissingWay) -> Unit) {
+    TrackScreen("missing_sheet")
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -210,21 +212,21 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
             where?.let { Text(it, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pick(sp.texts.aSlopeChoice, !lift, Brand.Blue, Modifier.testTag("missing_slope")) { lift = false }
-            Pick(sp.texts.aLiftChoice, lift, Brand.Blue, Modifier.testTag("missing_lift")) { lift = true }
+            Pick("missing_slope", sp.texts.aSlopeChoice, !lift, Brand.Blue, Modifier.testTag("missing_slope")) { lift = false }
+            Pick("missing_lift", sp.texts.aLiftChoice, lift, Brand.Blue, Modifier.testTag("missing_lift")) { lift = true }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (lift) for (t in listOf(LiftType.CHAIR_LIFT, LiftType.GONDOLA, LiftType.DRAG_LIFT, LiftType.CABLE_CAR, LiftType.MAGIC_CARPET))
-                Pick(sp.liftKind(t).replaceFirstChar { it.uppercase() }, kind == t, Brand.Blue, Modifier.testTag("missing_kind_${t.name}")) { kind = t }
+                Pick("missing_kind_${t.name}", sp.liftKind(t).replaceFirstChar { it.uppercase() }, kind == t, Brand.Blue, Modifier.testTag("missing_kind_${t.name}")) { kind = t }
             else for (d in listOf(PisteDifficulty.NOVICE, PisteDifficulty.EASY, PisteDifficulty.INTERMEDIATE, PisteDifficulty.ADVANCED))
-                Pick(sp.colour(d).replaceFirstChar { it.uppercase() }, colour == d, Color(app.pistio.core.map.PisteMapStyle.pisteColor(d).toInt()), Modifier.testTag("missing_colour_${d.name}"), dot = true) { colour = d }
+                Pick("missing_colour_${d.name}", sp.colour(d).replaceFirstChar { it.uppercase() }, colour == d, Color(app.pistio.core.map.PisteMapStyle.pisteColor(d).toInt()), Modifier.testTag("missing_colour_${d.name}"), dot = true) { colour = d }
         }
         OutlinedTextField(label, { label = it.take(60) }, Modifier.fillMaxWidth().testTag("missing_label"), singleLine = true, shape = RoundedCornerShape(16.dp),
             placeholder = { Text(sp.texts.missingName) })
         if (where == null) OutlinedTextField(note, { note = it.take(300) }, Modifier.fillMaxWidth().testTag("missing_note"), minLines = 2, shape = RoundedCornerShape(16.dp),
             placeholder = { Text(sp.texts.missingWhere) })
         FixHint(if (where == null) sp.texts.missingFar else if (lift) sp.texts.missingDrawsLift else sp.texts.missingDraws)
-        Button(onClick = { onSend(MissingWay(lift, colour.takeIf { !lift }, kind.takeIf { lift }, label.trim(), note.trim(), placed = where != null)) },
+        Button(onClick = { Usage.tap("missing_send", mapOf("lift" to lift)); onSend(MissingWay(lift, colour.takeIf { !lift }, kind.takeIf { lift }, label.trim(), note.trim(), placed = where != null)) },
             enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("missing_send"),
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
             Text(sp.texts.addToMap, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
@@ -234,10 +236,10 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
 
 /** One choice as a chunky pill: its colour fills it once picked. */
 @Composable
-internal fun Pick(text: String, on: Boolean, color: Color, modifier: Modifier, dot: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+internal fun Pick(control: String, text: String, on: Boolean, color: Color, modifier: Modifier, dot: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(modifier.heightIn(min = 52.dp).clip(shape).background(if (on) color else MaterialTheme.colorScheme.surface)
-        .border(2.dp, if (on) color else MaterialTheme.colorScheme.outlineVariant, shape).selectable(on, role = Role.RadioButton, onClick = onClick)
+        .border(2.dp, if (on) color else MaterialTheme.colorScheme.outlineVariant, shape).selectable(on, role = Role.RadioButton) { Usage.tap(control, mapOf("on" to !on)); onClick() }
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (on) Icon(Icons.Filled.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
         else if (icon != null) Icon(icon, null, tint = Brand.Blue, modifier = Modifier.size(18.dp))
@@ -258,7 +260,7 @@ fun NewSlopesNote(vm: AppViewModel) {
         onDismissRequest = {},
         title = { Text(NewSlopes.title(sp)) },
         text = { Text(NewSlopes.text(sp), Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = { vm.container.newSlopes.answer(send = true) }, modifier = Modifier.testTag("new_slopes_ok")) { Text("OK") } },
-        dismissButton = { TextButton(onClick = { vm.container.newSlopes.answer(send = false) }) { Text(NewSlopes.dontSend(sp)) } },
+        confirmButton = { TextButton(onClick = { Usage.tap("new_slopes_ok"); vm.container.newSlopes.answer(send = true) }, modifier = Modifier.testTag("new_slopes_ok")) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { Usage.tap("new_slopes_dont_send"); vm.container.newSlopes.answer(send = false) }) { Text(NewSlopes.dontSend(sp)) } },
     )
 }

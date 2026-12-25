@@ -51,25 +51,26 @@ struct FriendNudgeActions: View {
         let sp = model.speech
         HStack(spacing: 8) {
             action(sp.texts.shake, "iphone.radiowaves.left.and.right", primary: true) {
-                model.friendNudge.tapped("shake", place); shaking = true
+                Analytics.tap("friend_nudge_shake"); model.friendNudge.tapped("shake", place); shaking = true
             }
             action(sp.texts.myQr, "qrcode") {
-                model.friendNudge.tapped("qr", place)
+                Analytics.tap("friend_nudge_qr"); model.friendNudge.tapped("qr", place)
                 qrLink = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id).link
             }
             action(sp.texts.sendLink, "square.and.arrow.up") {
-                model.friendNudge.tapped("link", place); shareLink()
+                Analytics.tap("friend_nudge_link"); model.friendNudge.tapped("link", place); shareLink()
             }
         }
         .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
         }
         .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+            if let message { ShareSheet(items: [message], what: "invite").presentationDetents([.medium, .large]) }
         }
     }
 
     private func action(_ title: String, _ icon: String, primary: Bool = false, _ run: @escaping () -> Void) -> some View {
+        // usage: logged by the caller
         Button { onAction(); run() } label: {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 19, weight: .bold))
@@ -122,6 +123,7 @@ struct FriendNudgeCard: View {
         }
         .overlay(alignment: .topTrailing) {
             Button {
+                Analytics.tap("friend_nudge_close")
                 withAnimation { model.friendNudge.dismissed(.home) }
             } label: {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
@@ -175,6 +177,7 @@ struct AfterDayFriendsSheet: View {
             Text(copy.text).font(.body(15)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
             FriendNudgeActions(place: .afterDay, onAction: { answered = true }, shaking: $shaking)
             Button(sp.texts.notNow) {
+                Analytics.tap("friend_nudge_not_now")
                 answered = true
                 model.friendNudge.dismissed(.afterDay)
                 dismiss()

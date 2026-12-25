@@ -50,7 +50,7 @@ struct NearbySheet: View {
                     .foregroundStyle(Color.brandInk)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Button { model.navigator.nearbyPanel = nil } label: {
+                Button { Analytics.tap("nearby_close"); model.navigator.nearbyPanel = nil } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 .accessibilityLabel(texts.close)
@@ -110,7 +110,7 @@ struct NearbySheet: View {
             if !large { Spacer(minLength: 8) }
             do {
                 // Away it shows the way from the middle of the area; guidance starts on arrival.
-                Button(panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere) { model.navigator.go(to: o) }
+                Button(panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere) { Analytics.tap("nearby_take_me", ["away": panel.away]); model.navigator.go(to: o) }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.brandBlue)
                     .font(.subheadline.weight(.semibold))

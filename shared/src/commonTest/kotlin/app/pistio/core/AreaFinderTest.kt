@@ -63,6 +63,7 @@ class AreaFinderTest {
         atHome()
         assertEquals(listOf("home"), phone.loads)
         assertEquals("HOME", finder.state.welcome)
+        assertTrue("area arrived" in phone.logs)
         assertFalse(finder.state.away)
         finder.onLocation(home.box.center)
         assertEquals(1, phone.loads.size, "already open")

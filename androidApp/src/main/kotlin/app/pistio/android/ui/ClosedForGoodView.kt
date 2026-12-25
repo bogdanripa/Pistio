@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.android.Usage
 import app.pistio.core.community.ClosedForGoodCard
 
 /** "Closed for good?" under "Report a problem", from anywhere, and on the slope card once someone said so: what's known, "It's closed" / "It still runs", and Undo. */
@@ -57,12 +58,12 @@ internal fun ClosedForGoodView(card: ClosedForGoodCard, onClosed: () -> Unit, on
             }
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            card.closed?.let { Choice(it, Brand.Blue, Color.White, null, Modifier.weight(1f).testTag("closed_for_good_yes"), onClosed) }
+            card.closed?.let { Choice("closed", it, Brand.Blue, Color.White, null, Modifier.weight(1f).testTag("closed_for_good_yes"), onClosed) }
             card.runs?.let {
-                Choice(it, Color.Transparent, ink, ink.copy(alpha = 0.35f), Modifier.weight(1f).testTag("closed_for_good_no"), onRuns)
+                Choice("runs", it, Color.Transparent, ink, ink.copy(alpha = 0.35f), Modifier.weight(1f).testTag("closed_for_good_no"), onRuns)
             }
             card.undo?.let {
-                Choice(it, Color.Transparent, if (card.off) Brand.Teal else ink, if (card.off) Brand.Teal else ink.copy(alpha = 0.35f),
+                Choice("undo", it, Color.Transparent, if (card.off) Brand.Teal else ink, if (card.off) Brand.Teal else ink.copy(alpha = 0.35f),
                     Modifier.weight(1f).testTag("closed_for_good_undo"), onUndo)
             }
         }
@@ -70,11 +71,11 @@ internal fun ClosedForGoodView(card: ClosedForGoodCard, onClosed: () -> Unit, on
 }
 
 @Composable
-private fun Choice(text: String, fill: Color, ink: Color, edge: Color?, modifier: Modifier, onClick: () -> Unit) {
+private fun Choice(control: String, text: String, fill: Color, ink: Color, edge: Color?, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Box(modifier.fillMaxHeight().heightIn(min = 48.dp).clip(shape).background(fill)
         .border(if (edge == null) 0.dp else 1.5.dp, edge ?: Color.Transparent, shape)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        .clickable(role = Role.Button) { Usage.tap("closed_for_good", mapOf("answer" to control)); onClick() }.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(text, color = ink, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }

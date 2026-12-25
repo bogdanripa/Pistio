@@ -42,7 +42,7 @@ struct BoardList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(.snappy) { open.toggle() } } label: {
+            Button { Analytics.tap("board_list"); withAnimation(.snappy) { open.toggle() } } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(sp.texts.boardEveryLiftAndSlope).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)

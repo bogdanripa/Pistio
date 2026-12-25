@@ -56,7 +56,12 @@ enum Diag {
                 signal(s, SIG_DFL); raise(s)
             }
         }
-        log("app", "start", ["device": UIDevice.current.model, "ios": UIDevice.current.systemVersion])
+        let known = UserDefaults.standard
+        let fresh = known.object(forKey: firstOpenKey) == nil && known.string(forKey: "account") == nil && known.string(forKey: "ability") == nil
+        if known.object(forKey: firstOpenKey) == nil { known.set(Date().epoch, forKey: firstOpenKey); known.set(fresh, forKey: freshKey) }
+        log("app", "start", ["device": UIDevice.current.model, "ios": UIDevice.current.systemVersion, "fresh": fresh,
+                             "signed_in": known.string(forKey: "account") != nil, "language": phoneLanguageTag,
+                             "low_power": ProcessInfo.processInfo.isLowPowerModeEnabled])
         Task.detached(priority: .background) {
             while true {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
@@ -65,7 +70,15 @@ enum Diag {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             log("app", "background")
-            Task { await flush() }
+            // iOS stops the app within seconds: this asks for the time to send, so someone who never comes back still reports.
+            Task { @MainActor in
+                var id = UIBackgroundTaskIdentifier.invalid
+                let end = { UIApplication.shared.endBackgroundTask(id); id = .invalid }
+                id = UIApplication.shared.beginBackgroundTask(withName: "logs") { end() }
+                try? await Task.sleep(for: .milliseconds(300)) // the visit's own summary is logged just after this
+                await flush()
+                if id != .invalid { end() }
+            }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             log("app", "foreground")
@@ -85,6 +98,7 @@ enum Diag {
             case let some?: return "\(some)"
             }
         }
+        if let step = FirstSteps.shared.of(category: category, event: event, data: clean) { first(step) }
         let e = Telemetry.shared.event(ts: Date().timeIntervalSince1970, level: level, category: category, event: event,
                                        area: area(), data: clean)
         queue.async {
@@ -92,13 +106,29 @@ enum Diag {
             // On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process.
             guard !saveScheduled else { return }
             saveScheduled = true
-            queue.asyncAfter(deadline: .now() + 5) {
+            queue.asyncAfter(deadline: .now() + Double(LogBuffer.companion.saveDelay(size: buffer.size))) {
                 saveScheduled = false
                 try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
             }
         }
     }
     private static var saveScheduled = false
+    private static let firstOpenKey = "firstOpenAt", freshKey = "firstOpenFresh", stepsKey = "firstSteps"
+
+    /// The first time this install gets this far (`FirstSteps`): once, with how long it took. `fresh`: installed with this,
+    /// not updated from a build that didn't count yet.
+    private static func first(_ step: String) {
+        queue.async {
+            let known = UserDefaults.standard
+            let done = known.stringArray(forKey: stepsKey) ?? []
+            guard !done.contains(step) else { return }
+            known.set(done + [step], forKey: stepsKey)
+            let since = Date().epoch - known.double(forKey: firstOpenKey)
+            DispatchQueue.main.async {
+                log(FirstSteps.shared.CATEGORY, "step", ["step": step, "since_open_s": Int(since), "fresh": known.bool(forKey: freshKey), "nth": done.count + 1])
+            }
+        }
+    }
 
     static func error(_ category: String, _ event: String, _ error: Error, _ data: [String: Any?] = [:]) {
         var d = data

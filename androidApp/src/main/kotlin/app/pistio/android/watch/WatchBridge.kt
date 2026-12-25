@@ -2,6 +2,7 @@ package app.pistio.android.watch
 
 import android.content.Context
 import android.os.SystemClock
+import app.pistio.android.Diag
 import app.pistio.core.guidance.ActiveRoute
 import app.pistio.android.Navigator
 import app.pistio.android.PistioApplication
@@ -115,6 +116,8 @@ class PhoneWearService : WearableListenerService() {
         val tracker = app.container.tracker
         val text = event.data.decodeToString()
         android.os.Handler(mainLooper).post {
+            if (event.path == WatchPaths.VOICE) Diag.log("watch", "voice")
+            if (event.path == WatchPaths.ACTION) Diag.log("watch", "action", mapOf("action" to text.take(40).lowercase()))
             when (event.path) {
                 WatchPaths.VOICE -> navigator.handleVoice(text)
                 WatchPaths.ACTION -> when (text) {

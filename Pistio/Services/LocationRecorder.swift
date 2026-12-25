@@ -551,6 +551,11 @@ final class LocationRecorder: NSObject {
     }
 
     fileprivate func updateAuthorization(_ status: CLAuthorizationStatus) {
+        // The answer to the question, or a change made in the phone's Settings.
+        if status != authorization, status != .notDetermined {
+            Diag.log("permission", "location_result", ["granted": status == .authorizedWhenInUse || status == .authorizedAlways, "always": status == .authorizedAlways,
+                                                       "precise": manager.accuracyAuthorization == .fullAccuracy, "from": authorization == .notDetermined ? "ask" : "settings"])
+        }
         authorization = status
         if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
             startMonitoring()

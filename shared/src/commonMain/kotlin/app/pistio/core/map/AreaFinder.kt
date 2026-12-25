@@ -197,7 +197,10 @@ class AreaFinder(private val phone: AreaFinderPhone) {
 
     /** [info]'s map is on screen now (each time one opens, from memory too). */
     fun opened(info: ResortInfo) {
-        if (arrivingId == info.id && !state.browsing) show(state.copy(welcome = info.name, nearest = null, away = false))
+        if (arrivingId == info.id && !state.browsing) {
+            show(state.copy(welcome = info.name, nearest = null, away = false))
+            log("arrived", "area" to info.id, category = "area")
+        }
         arrivingId = null
         lookAgain()
     }

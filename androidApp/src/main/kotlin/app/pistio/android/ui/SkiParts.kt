@@ -3,6 +3,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
@@ -120,7 +121,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
     // Shown on its own, "the top of Red 66" starts with a capital; route.title stays as it's said inside a sentence.
     val heading = route.title.replaceFirstChar { it.uppercase() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = { Usage.tap("route_steps"); onOpen() })) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.liftKind?.imageVector ?: route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
@@ -150,7 +151,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     else -> Text(heading, style = MaterialTheme.typography.titleMedium)
                 }
                 if (route.awaitingStart) {
-                    androidx.compose.material3.Button(onClick = { vm.startRoute() }, Modifier.padding(top = 6.dp),
+                    androidx.compose.material3.Button(onClick = { Usage.tap("route_go"); vm.startRoute() }, Modifier.padding(top = 6.dp),
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
                         Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.go)
                     }
@@ -159,11 +160,11 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            IconButton(onClick = { vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
+            IconButton(onClick = { Usage.tap("route_mute", mapOf("on" to !settings.voiceGuidance)); vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
                 Icon(if (settings.voiceGuidance) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                     if (settings.voiceGuidance) sp.texts.muteVoiceGuidance else sp.texts.turnVoiceGuidanceOn)
             }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.texts.endRoute) }
+            IconButton(onClick = { Usage.tap("route_end"); onClose() }) { Icon(Icons.Filled.Close, sp.texts.endRoute) }
         }
     }
     val reports by vm.contributions.all.collectAsStateWithLifecycle()
@@ -180,11 +181,11 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             Icon(Icons.Filled.Bolt, null, tint = Brand.Teal, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(10.dp))
             Text(line, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Button(onClick = { vm.navigator.takeFaster() },
+            androidx.compose.material3.Button(onClick = { Usage.tap("faster_take"); vm.navigator.takeFaster() },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
                 Text(sp.texts.takeIt, fontWeight = FontWeight.Bold)
             }
-            IconButton(onClick = { vm.navigator.dismissFaster() }) { Icon(Icons.Filled.Close, sp.texts.notNow, tint = Color.White) }
+            IconButton(onClick = { Usage.tap("faster_no_thanks"); vm.navigator.dismissFaster() }) { Icon(Icons.Filled.Close, sp.texts.notNow, tint = Color.White) }
         }
     }
     }
@@ -209,6 +210,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     val reply by vm.navigator.reply.collectAsStateWithLifecycle()
     var asked by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        app.pistio.android.Diag.log("permission", "voice_result", mapOf("granted" to granted))
         if (granted) vm.navigator.listen()
     }
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -223,6 +225,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
         }
         FloatingActionButton(
             onClick = {
+                Usage.tap("microphone", mapOf("listening" to listening))
                 asked = true
                 when {
                     listening -> vm.voiceInput.cancel()
@@ -261,7 +264,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.nameNumberOrColour) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SearchFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, { Text(f.label) }) }
+            SearchFilter.entries.forEach { f -> FilterChip(filter == f, { Usage.tap("search_filter", mapOf("filter" to f.name)); filter = f }, { Text(f.label) }) }
         }
         fun fits(w: MapWay) = when (filter) { SearchFilter.ALL -> true; SearchFilter.SLOPES -> !w.isLift; SearchFilter.LIFTS -> w.isLift }
         // As they were when the list opened: one swiped away stays where it was, grey, with Undo.
@@ -282,7 +285,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
             items(rows, key = { it.way.id }) { r ->
                 val undo: (() -> Unit)? = if (r.gone) ({ vm.closedForGood(r.way, ClosedAnswer.UNDO) }) else r.added?.let { { vm.undoFix(it) } }
                 val line: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxWidth().background(BottomSheetDefaults.ContainerColor).clickable { onShow(r.way) }) {
+                    Box(Modifier.fillMaxWidth().background(BottomSheetDefaults.ContainerColor).clickable { Usage.tap("way_show_on_map", mapOf("way" to r.way.id)); onShow(r.way) }) {
                         if (undo == null) WayRow(r.way, Modifier.fillMaxWidth())
                         else WithUndo(sp, undo) { WayRow(r.way, it, if (r.gone) sp.texts.offYourMapShort else null) }
                     }
@@ -298,7 +301,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
             }
             item {
                 if (rows.any { !it.gone && it.added == null }) FixHint(sp.texts.notHereListHint, Modifier.padding(top = 12.dp))
-                MissingLink(sp.texts.addMissing) { adding = true }
+                MissingLink("add_missing", sp.texts.addMissing) { adding = true }
             }
             item {
                 Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()) +
@@ -312,6 +315,7 @@ internal fun SlopeSearch(vm: AppViewModel, onShow: (MapWay) -> Unit) {
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {}) {
+    TrackScreen("settings")
     val s by vm.settings.state.collectAsStateWithLifecycle()
     val downloaded by vm.resorts.downloaded.collectAsStateWithLifecycle()
     val info by vm.resorts.info.collectAsStateWithLifecycle()
@@ -323,6 +327,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
         // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            // usage: logged as ui/setting
             Ability.entries.forEach { a -> FilterChip(s.ability == a, { vm.settings.update { it.withLevel(a) } }, { Text(SettingsWords.level(a.name, sp)) }) }
         }
         HomeCountryRow(vm)
@@ -339,7 +344,7 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         else {
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp)) }
             Text(SettingsWords.paceHelp(median, sp), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-            TextButton(onClick = { vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
+            TextButton(onClick = { Usage.tap("pace_reset"); vm.container.resetPace() }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.paceReset(sp)) }
         }
         ToggleRow(SettingsWords.paceCount(sp), s.sharePace) { v ->
             vm.settings.update { it.copy(sharePace = v) }
@@ -349,12 +354,13 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.area(sp))
         // The ski area follows where you are; nothing to pick.
         Text(info?.name ?: SettingsWords.notAtArea(sp), Modifier.padding(vertical = 6.dp))
-        info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
+        info?.let { current -> TextButton(onClick = { Usage.tap("refresh_map"); vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
         Text(SettingsWords.language(sp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf("system" to SettingsWords.phoneDefault(sp)) + app.pistio.core.i18n.Lang.entries.map { it.tag to it.label }).forEach { (tag, label) ->
+                // usage: logged as ui/setting
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
         }
@@ -397,16 +403,17 @@ private fun BetterVoiceRow(vm: AppViewModel) {
     val square = androidx.compose.ui.graphics.RectangleShape
     var open by remember { mutableStateOf(false) }
     val own by vm.container.voiceOutput.own.ready.collectAsStateWithLifecycle()
-    TextButton(onClick = { open = !open }, shape = square, contentPadding = PaddingValues(0.dp)) {
+    TextButton(onClick = { Usage.tap("own_voice"); open = !open }, shape = square, contentPadding = PaddingValues(0.dp)) {
         Text(if (own) SettingsWords.ownVoice(sp) else SettingsWords.betterVoice(sp))
         Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
     }
     if (!open) return
     Text(if (own) SettingsWords.ownVoiceAbout(sp) else SettingsWords.betterVoiceAndroid(sp), style = MaterialTheme.typography.bodySmall)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (!own) TextButton(onClick = { vm.container.voiceOutput.openPhoneVoices(context) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
-        TextButton(onClick = { vm.container.voiceOutput.speak(SettingsWords.voiceSample(sp)) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.hearVoice(sp)) }
+        if (!own) TextButton(onClick = { Usage.tap("voice_settings"); vm.container.voiceOutput.openPhoneVoices(context) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.voiceSettings(sp)) }
+        TextButton(onClick = { Usage.tap("hear_voice"); vm.container.voiceOutput.speak(SettingsWords.voiceSample(sp)) }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.hearVoice(sp)) }
         if (own) TextButton(onClick = {
+            Usage.tap("own_voice_terms")
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SettingsWords.VOICE_TERMS))) }
         }, shape = square, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.ownVoiceTerms(sp)) }
     }
@@ -416,6 +423,7 @@ private fun BetterVoiceRow(vm: AppViewModel) {
 fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        // usage: logged as ui/setting
         Switch(checked, onChange, Modifier.testTag("toggle:$label"))
     }
 }
@@ -427,7 +435,7 @@ private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
     var ask by remember { mutableStateOf(false) }
     val busy by vm.account.signingOut.collectAsStateWithLifecycle()
     val problem by vm.account.signOutProblem.collectAsStateWithLifecycle()
-    TextButton(onClick = { ask = true }, enabled = enabled && !busy, contentPadding = PaddingValues(0.dp)) {
+    TextButton(onClick = { Usage.tap("sign_out"); ask = true }, enabled = enabled && !busy, contentPadding = PaddingValues(0.dp)) {
         if (busy) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -441,14 +449,14 @@ private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
         text = { Text(SignOut.message(sp)) },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOut() } }) { Text(SignOut.here(sp)) }
+                TextButton(onClick = { Usage.tap("sign_out_here"); ask = false; vm.container.scope.launch { vm.account.signOut() } }) { Text(SignOut.here(sp)) }
                 // Store reviewers share one account.
                 if (!vm.account.isReview && !vm.account.isGuest) {
-                    TextButton(onClick = { ask = false; vm.container.scope.launch { vm.account.signOutEverywhere() } }) {
+                    TextButton(onClick = { Usage.tap("sign_out_everywhere"); ask = false; vm.container.scope.launch { vm.account.signOutEverywhere() } }) {
                         Text(SignOut.everywhere(sp), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton(onClick = { ask = false }) { Text(sp.texts.cancel) }
+                TextButton(onClick = { Usage.tap("sign_out_cancel"); ask = false }) { Text(sp.texts.cancel) }
             }
         },
     )
@@ -457,7 +465,7 @@ private fun SignOutButton(vm: AppViewModel, enabled: Boolean) {
             onDismissRequest = { vm.account.dismissSignOutProblem() },
             title = { Text(SignOut.failedTitle(sp)) },
             text = { Text(SignOut.failedMessage(status, sp)) },
-            confirmButton = { TextButton(onClick = { vm.account.dismissSignOutProblem() }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { Usage.tap("sign_out_failed_ok"); vm.account.dismissSignOutProblem() }) { Text("OK") } },
         )
     }
 }
@@ -478,7 +486,7 @@ fun DeleteAccountButton(vm: AppViewModel) {
             vm.account.deleteAccount(context, name)
         }
     }
-    TextButton(onClick = { confirm = true }, enabled = !deleting, contentPadding = PaddingValues(0.dp)) {
+    TextButton(onClick = { Usage.tap("delete_account"); confirm = true }, enabled = !deleting, contentPadding = PaddingValues(0.dp)) {
         if (deleting) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -493,11 +501,11 @@ fun DeleteAccountButton(vm: AppViewModel) {
             title = { Text(AccountDeletion.title(sp)) },
             text = { Text(AccountDeletion.message(p, sp)) },
             confirmButton = {
-                if (AccountDeletion.canRetry(p)) TextButton(onClick = { delete() }) { Text(AccountDeletion.retry(sp)) }
-                else TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text("OK") }
+                if (AccountDeletion.canRetry(p)) TextButton(onClick = { Usage.tap("delete_account_retry"); delete() }) { Text(AccountDeletion.retry(sp)) }
+                else TextButton(onClick = { Usage.tap("delete_account_failed_ok"); vm.account.dismissDeletionProblem() }) { Text("OK") }
             },
             dismissButton = {
-                if (AccountDeletion.canRetry(p)) TextButton(onClick = { vm.account.dismissDeletionProblem() }) { Text(sp.texts.cancel) }
+                if (AccountDeletion.canRetry(p)) TextButton(onClick = { Usage.tap("delete_account_not_now"); vm.account.dismissDeletionProblem() }) { Text(sp.texts.cancel) }
             },
         )
     }
@@ -508,14 +516,14 @@ fun DeleteAccountButton(vm: AppViewModel) {
             Text(sp.texts.thisSignsYouOutAnd)
             Text(sp.texts.dataYouSharedWithOthers,
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { uri.openUri(app.pistio.android.data.PRIVACY_URL) }, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = { Usage.tap("privacy_policy"); uri.openUri(app.pistio.android.data.PRIVACY_URL) }, contentPadding = PaddingValues(0.dp)) {
                 Text(sp.texts.privacyPolicy)
             }
         } },
-        confirmButton = { TextButton(onClick = { confirm = false; delete() }) {
+        confirmButton = { TextButton(onClick = { Usage.tap("delete_account_confirm"); confirm = false; delete() }) {
             Text(sp.texts.deleteLabel, color = MaterialTheme.colorScheme.error)
         } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.cancel) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("delete_account_cancel"); confirm = false }) { Text(sp.texts.cancel) } },
     )
 }
 
@@ -549,10 +557,11 @@ private fun MyPhotoRow(vm: AppViewModel) {
             if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp))
         }
         Column(Modifier.padding(start = 14.dp)) {
-            TextButton(onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = { Usage.tap("add_photo"); pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, contentPadding = PaddingValues(0.dp)) {
                 Text(if (picture == null) SettingsWords.addPhoto(sp) else SettingsWords.changePhoto(sp))
             }
             if (custom) TextButton(onClick = {
+                Usage.tap("google_photo")
                 busy = true
                 scope.launch {
                     picture = runCatching { vm.container.server.deletePhoto() }.getOrNull()
@@ -597,7 +606,7 @@ private fun FounderCard(vm: AppViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(SettingsWords.badges(sp).uppercase(), style = MaterialTheme.typography.labelMedium)
-            if (failed) TextButton(onClick = { attempt++ }) { Text(sp.texts.retryLoadingBadges) }
+            if (failed) TextButton(onClick = { Usage.tap("retry_loading_badges"); attempt++ }) { Text(sp.texts.retryLoadingBadges) }
             else if (item == null) Text(sp.texts.loading)
             item?.let { b ->
                 val earned = b.badge != null
@@ -623,6 +632,7 @@ private fun FounderCard(vm: AppViewModel) {
                                 sp.texts.skiWithMeOnPistioOpen + "\n" + r.link
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                            Usage.shareOpened("badge")
                             context.startActivity(android.content.Intent.createChooser(send, title))
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { shareError = true }
@@ -630,8 +640,8 @@ private fun FounderCard(vm: AppViewModel) {
                         app.pistio.android.Diag.log("badges", "share_sheet", mapOf("ok" to !shareError, "earned" to earned, "badge" to withBadge))
                     }
                 }
-                if (earned) TextButton(enabled = !sharing, onClick = { share(true) }) { Text(SettingsWords.shareBadge(sp)) }
-                if (earned || b.remaining > 0) TextButton(enabled = !sharing, onClick = { share(false) }) { Text(SettingsWords.inviteFriends(sp)) }
+                if (earned) TextButton(enabled = !sharing, onClick = { Usage.tap("share_badge"); share(true) }) { Text(SettingsWords.shareBadge(sp)) }
+                if (earned || b.remaining > 0) TextButton(enabled = !sharing, onClick = { Usage.tap("invite_friends"); share(false) }) { Text(SettingsWords.inviteFriends(sp)) }
             }
         }
     }

@@ -98,6 +98,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.android.Usage
 import app.pistio.core.Coordinate
 import app.pistio.core.events.EventLinks
 import app.pistio.core.i18n.Speech
@@ -185,14 +186,14 @@ fun FriendCardView(
                 if (s.messages.isEmpty()) FriendCardHeading(QuickMessages.sectionTitle(sp))
                 Tiles(s.suggestions, onSend)
                 if (writing) WriteBox(FriendCard.placeholder(s.name, sp), sp, onSendText) { setWriting(false) }
-                else Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own")) { if (canWrite()) setWriting(true) }
+                else Tile("write_your_own", Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own")) { if (canWrite()) setWriting(true) }
             }
             if (s.canShowOnMap) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FriendCardHeading(FriendCard.getTogether(sp))
                 val stack = LocalDensity.current.fontScale > BIG_TEXT
                 val buttons: @Composable (Modifier) -> Unit = { m ->
-                    if (s.canTakeMe) WayButton(Icons.Filled.Directions, FriendCard.takeMeThere(sp), s.way, true, m.testTag("take_me_there"), onTakeMe)
-                    WayButton(Icons.Filled.Map, FriendCard.showOnMap(sp), null, false, m.testTag("showOnMap"), onShowOnMap)
+                    if (s.canTakeMe) WayButton("friend_take_me", Icons.Filled.Directions, FriendCard.takeMeThere(sp), s.way, true, m.testTag("take_me_there"), onTakeMe)
+                    WayButton("friend_show_on_map", Icons.Filled.Map, FriendCard.showOnMap(sp), null, false, m.testTag("showOnMap"), onShowOnMap)
                 }
                 if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.fillMaxWidth()) }
                 else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
@@ -209,7 +210,7 @@ fun FriendCardView(
 @Composable
 private fun QuietButton(title: String, tag: String, onClick: () -> Unit) =
     Text(title, color = Muted, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-        textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick)
+        textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap(tag); onClick() }
             .testTag(tag).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
 
 /** Above this text size the pairs of tiles and buttons go one under the other, so no word gets squeezed. */
@@ -323,7 +324,7 @@ private fun Conversation(messages: List<QuickMessage>, meId: String, sp: Speech,
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("conversation")) {
         if (!all && messages.size > FriendCard.SHOWN) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(FriendCard.earlier(sp), color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+                modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap("earlier_messages"); all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
         }
         (if (all) messages else messages.takeLast(FriendCard.SHOWN)).forEach { m ->
             androidx.compose.runtime.key(m.id) { Bubble(m, m.fromId == meId, sp, time(m.at), onPin) }
@@ -360,8 +361,8 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
                 .widthIn(max = 290.dp)
                 .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 5.dp else 18.dp, if (mine) 18.dp else 5.dp))
                 .background(bg)
-                .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { onPin(m, p) }.heightIn(min = 48.dp) }
-                    ?: event?.let { Modifier.clickable(role = Role.Button) { openEvent(it.slug) }.heightIn(min = 48.dp).testTag("event_message") } ?: Modifier)
+                .then(m.pin?.let { p -> Modifier.clickable(role = Role.Button) { Usage.tap("message_place"); onPin(m, p) }.heightIn(min = 48.dp) }
+                    ?: event?.let { Modifier.clickable(role = Role.Button) { Usage.tap("event_message"); openEvent(it.slug) }.heightIn(min = 48.dp).testTag("event_message") } ?: Modifier)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
                 .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(said, event?.let { sp.texts.seeTheEvent }, time, receipt?.let { QuickMessages.receiptWord(it, sp) }).joinToString(", ") }, verticalAlignment = Alignment.CenterVertically) {
                 if (m.pin != null) { Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = fg); Spacer(Modifier.width(8.dp)) }
@@ -411,7 +412,7 @@ internal fun Tiles(list: List<QuickSuggestion>, onSend: (QuickSuggestion) -> Uni
 }
 
 @Composable
-internal fun QuickTile(q: QuickSuggestion, modifier: Modifier, onClick: () -> Unit) = Tile(icon(q.code), q.label, q.isReply, modifier, onClick)
+internal fun QuickTile(q: QuickSuggestion, modifier: Modifier, onClick: () -> Unit) = Tile(null, icon(q.code), q.label, q.isReply, modifier, onClick)
 
 private fun icon(c: QuickCode): ImageVector = when (c) {
     QuickCode.YOU_OK, QuickCode.IM_OK -> Icons.Filled.SentimentSatisfied
@@ -436,7 +437,7 @@ private fun AddFriend(bond: Bond, note: String?, sp: Speech, onClick: () -> Unit
     val label = when (bond) { Bond.ASKED -> FriendCard.requestSent(sp); Bond.THEY_ASKED -> FriendCard.acceptRequest(sp); else -> FriendCard.addFriend(sp) }
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (sent) SentNavy else Brand.Teal)
-            .then(if (sent) Modifier else Modifier.clickable(role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() })
+            .then(if (sent) Modifier else Modifier.clickable(role = Role.Button) { Usage.tap("friend_card_add"); haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() })
             .testTag("add_friend").heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(if (sent) Icons.Filled.Check else Icons.Filled.PersonAdd, null, Modifier.size(24.dp), tint = if (sent) Color.White else Brand.Night)
@@ -451,7 +452,7 @@ private val SentNavy = Color(0xFF22376B)
 
 /** One tap sends it: icon square and words. Replies to their question are teal. */
 @Composable
-internal fun Tile(icon: ImageVector, label: String, reply: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun Tile(control: String?, icon: ImageVector, label: String, reply: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val taps = remember { MutableInteractionSource() }
     val pressed by taps.collectIsPressedAsState()
@@ -460,7 +461,7 @@ internal fun Tile(icon: ImageVector, label: String, reply: Boolean, modifier: Mo
     Row(modifier.scale(scale).drawBehind {
         drawRoundRect(Line, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()))
     }.clip(RoundedCornerShape(20.dp)).background(if (reply) Brand.Teal else Color.White)
-        .clickable(taps, LocalIndication.current, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
+        .clickable(taps, LocalIndication.current, role = Role.Button) { control?.let { Usage.tap(it) }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
         .heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp).background(if (reply) Brand.Night else Brand.Ice, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(20.dp), tint = if (reply) Brand.Teal else Brand.Navy)
@@ -491,7 +492,7 @@ internal fun WriteBox(placeholder: String, sp: Speech, onSendText: (String) -> B
                 Box { if (draft.isEmpty()) Text(placeholder, style = style, color = Muted); field() }
             })
         Box(Modifier.padding(start = 8.dp).size(48.dp).clip(RoundedCornerShape(16.dp)).background(if (ready) Brand.Blue else Line)
-            .clickable(enabled = ready, role = Role.Button) { send() }.testTag("send_message").semantics { contentDescription = FriendCard.send(sp) },
+            .clickable(enabled = ready, role = Role.Button) { Usage.tap("typed_message_send"); send() }.testTag("send_message").semantics { contentDescription = FriendCard.send(sp) },
             contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(24.dp), tint = if (ready) Color.White else Muted)
         }
@@ -499,13 +500,13 @@ internal fun WriteBox(placeholder: String, sp: Speech, onSendText: (String) -> B
 }
 
 @Composable
-private fun WayButton(icon: ImageVector, label: String, detail: String?, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun WayButton(control: String, icon: ImageVector, label: String, detail: String?, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val taps = remember { MutableInteractionSource() }
     val pressed by taps.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "way")
     val fg = if (primary) Color.White else Brand.Blue
     Row(modifier.scale(scale).clip(RoundedCornerShape(20.dp)).background(if (primary) Brand.Blue else Color.White)
-        .border(2.dp, Brand.Blue, RoundedCornerShape(20.dp)).clickable(taps, LocalIndication.current, role = Role.Button, onClick = onClick)
+        .border(2.dp, Brand.Blue, RoundedCornerShape(20.dp)).clickable(taps, LocalIndication.current, role = Role.Button) { Usage.tap(control); onClick() }
         .heightIn(min = 72.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(24.dp), tint = fg)
         Column(Modifier.padding(start = 8.dp)) {
