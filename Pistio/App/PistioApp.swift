@@ -95,15 +95,10 @@ struct PistioApp: App {
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
                 if phase == .active { if left { left = false; Analytics.foreground() }; model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront(); model.presence.checkHere() }
-                if phase == .background { left = true; Analytics.background(); DayBackupStore.schedule() }
+                if phase == .background { left = true; Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState(); DayBackupStore.schedule() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
                 if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }
-            }
-            // From UIKit, not scenePhase: with a day recording, that change came too late (BackgroundLocationUITests test04).
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-                model.recorder.appLeftForeground()
-                model.logBackgroundState()
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.

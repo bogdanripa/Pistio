@@ -47,6 +47,8 @@ final class BackgroundLocationUITests: XCTestCase {
     func backgroundState() -> String {
         XCUIDevice.shared.press(.home)
         sleep(4)
+        // A system question keeps the app on screen: what the page then says is from an earlier time.
+        XCTAssertNotEqual(app.state, .runningForeground, "the app left the screen")
         app.activate()
         let probe = see("bgState")
         let p = expectation(for: NSPredicate(format: "label BEGINSWITH 'updating='"), evaluatedWith: probe)
@@ -77,9 +79,17 @@ final class BackgroundLocationUITests: XCTestCase {
         XCTAssertTrue(s.contains("recording=false"), s)
     }
 
+    /// The first START asks for location "always", and the Home button does nothing while that question is open.
+    /// Answered with the lesser permission: the day has to go on in the background with it too.
+    func answerAlways() {
+        let keep = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Keep Only While Using"]
+        if keep.waitForExistence(timeout: 6) { keep.tap() }
+    }
+
     func test04_recording_keepsLocation_andSurvivesKill() {
         launch(at: Self.sinaia, ["-discardDay", "YES"])
         see("startButton", 40).tap()
+        answerAlways()
         // A few fixes on the move, so the day has points to keep.
         for i in 1...4 {
             sleep(2)
@@ -105,6 +115,7 @@ final class BackgroundLocationUITests: XCTestCase {
     func test05_recording_exploreAnother_location_backToTheDay() {
         launch(at: Self.sinaia, ["-discardDay", "YES"])
         see("startButton", 40).tap()
+        answerAlways()
         for i in 1...3 {
             sleep(2)
             XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: Self.sinaia.coordinate.latitude + 0.0004 * Double(i),

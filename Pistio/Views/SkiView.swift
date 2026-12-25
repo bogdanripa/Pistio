@@ -365,8 +365,9 @@ struct SkiView: View {
             centredOnMe = true
             camera = .region(BoundingBox.companion.around(c: me, metres: 3_000).region)
         }
-        // A new day opens the drawer where it starts again.
-        .onChange(of: model.recorder.isRecording) { _, _ in drawer = firstStop }
+        // A new day opens the drawer where it starts again. So does a day that goes on after the app was closed: on a
+        // short phone the half-way drawer would hide the location button, the way back from another area.
+        .onChange(of: model.recorder.isRecording, initial: true) { _, _ in drawer = firstStop }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into, or your own again after moving the map away: the camera stays where you put it.
             guard model.map != nil, model.previews.state == nil else { return }
