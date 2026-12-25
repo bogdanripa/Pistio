@@ -5,10 +5,11 @@ import Shared
 /// Diagnostic logging: structured events kept on disk and sent in batches every minute and when the app goes
 /// to the background. Offline, or before the server knows /api/logs (404), they simply wait. No GPS tracks
 /// (positions only rounded to ~100 m), no tokens or emails (see `Telemetry`). A crash is written to disk as
-/// it happens and sent on the next launch.
+/// it happens and sent on the next launch. The main thread never waits for any of it.
 enum Diag {
     private static let buffer = LogBuffer(max: 5000)
-    private static let queue = DispatchQueue(label: "app.pistio.diag")
+    /// Little work, but never at a low priority: see `TaskPriority.sharedCode`.
+    private static let queue = DispatchQueue(label: "app.pistio.diag", qos: .userInitiated)
     private static var server: PistioServer?
     private static var deviceId = "unknown"
     /// The ski area the app is at, for every event.
@@ -34,7 +35,8 @@ enum Diag {
         self.server = server
         self.deviceId = deviceId
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        queue.sync { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
+        // Whatever is logged from here on waits its turn behind this.
+        queue.async { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
         if let crash = try? String(contentsOf: crashFile, encoding: .utf8) {
             log("crash", "previous_run", ["trace": crash], level: "error")
             try? FileManager.default.removeItem(at: crashFile)
@@ -65,7 +67,7 @@ enum Diag {
         Task.detached(priority: .sharedCode) {
             while true {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
-                if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush() }
+                if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush(slowly: foreground) }
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
@@ -99,17 +101,20 @@ enum Diag {
             }
         }
         if let step = FirstSteps.shared.of(category: category, event: event, data: clean) { first(step) }
-        let e = Telemetry.shared.event(ts: Date().timeIntervalSince1970, level: level, category: category, event: event,
-                                       area: area(), data: clean)
+        let ts = Date().timeIntervalSince1970, place = Diag.area()
         queue.async {
-            buffer.add(e: e)
-            // On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process.
-            guard !saveScheduled else { return }
-            saveScheduled = true
-            queue.asyncAfter(deadline: .now() + Double(LogBuffer.companion.saveDelay(size: buffer.size))) {
-                saveScheduled = false
-                try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
-            }
+            buffer.add(e: Telemetry.shared.event(ts: ts, level: level, category: category, event: event, area: place, data: clean))
+            saveSoon()
+        }
+    }
+
+    /// On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process. On `queue`.
+    private static func saveSoon() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        queue.asyncAfter(deadline: .now() + Double(LogBuffer.companion.saveDelay(size: buffer.size))) {
+            saveScheduled = false
+            try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
         }
     }
     private static var saveScheduled = false
@@ -142,19 +147,34 @@ enum Diag {
     }
 
     /// Sends what's waiting, one batch at a time. A batch leaves the buffer only after a 2xx, and the buffer is
-    /// saved right after each one, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
-    static func flush() async {
+    /// saved after it, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
+    /// [slowly], while the app is on screen: a few at a time, with a rest in between. In the background all at once, so
+    /// the phone can go back to sleep.
+    static func flush(slowly: Bool = false) async {
         guard let server else { return }
         lastFlush = Date()
+        var waited = 0
         while true {
+            // The app may leave the screen half way: the rest then goes without a pause.
+            let slow = slowly && foreground
             // Empty when nothing waits or another flush has a batch out: never two sends at once.
-            let batch = queue.sync { buffer.claim(n: 100) }
-            if batch.isEmpty { break }
+            let (batch, left) = queue.sync { (buffer.claim(n: slow ? LogBuffer.companion.SLOW_BATCH : 100), buffer.size) }
+            if batch.isEmpty {
+                // Leaving the app while a small batch is out: wait for it (at most 10 s), then send what's left.
+                guard !slowly, left > 0, waited < 20 else { break }
+                waited += 1
+                try? await Task.sleep(for: .milliseconds(500))
+                continue
+            }
             let body = Telemetry.shared.logsBody(events: batch, deviceId: deviceId, platform: "ios", appVersion: version, build: build)
             let ok = await server.postLogs(body)
-            queue.sync { ok ? buffer.sent(batch: batch) : buffer.failed(batch: batch) }
-            save()
+            queue.sync {
+                if ok { buffer.sent(batch: batch) } else { buffer.failed(batch: batch) }
+                if slow { saveSoon() }
+            }
+            if !slow { save() }
             if !ok { break }
+            if slow { try? await Task.sleep(for: .seconds(Int(LogBuffer.companion.SLOW_REST))) }
         }
     }
 }

@@ -11,19 +11,22 @@ import app.pistio.core.telemetry.FirstSteps
 import app.pistio.core.telemetry.LogBuffer
 import app.pistio.core.telemetry.Telemetry
 import app.pistio.core.telemetry.UsageTrail
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
  * Diagnostic logging: structured events kept on disk and sent in batches every minute and when the app goes
  * to the background. Offline, or before the server knows /api/logs (404), they simply wait. No GPS tracks
  * (positions only rounded to ~100 m), no tokens or emails (see [Telemetry]). A crash is written to disk as
- * it happens and sent on the next launch.
+ * it happens and sent on the next launch. The main thread never waits for any of it.
  */
 object Diag {
     private val buffer = LogBuffer()
@@ -45,7 +48,16 @@ object Diag {
             version = info.versionName ?: "?"
             build = (if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()).toString()
         }
-        file = File(app.filesDir, "diag-buffer.json").also { f -> synchronized(buffer) { buffer.load(runCatching { f.readText() }.getOrNull()) } }
+        val left = File(app.filesDir, "diag-buffer.json")
+        file = left
+        // Thousands of events after a day offline: read off the main thread, before what's logged meanwhile.
+        scope.launch(Dispatchers.IO) {
+            val text = runCatching { left.readText() }.getOrNull()
+            val before = LogBuffer().also { it.load(text) }.snapshot()
+            synchronized(buffer) { buffer.putBefore(before) }
+            loaded.complete(Unit)
+            saveSoon()
+        }
         crashFile = File(app.filesDir, "diag-crash.txt")
         // Last run's crash, if any.
         crashFile?.takeIf { it.exists() }?.let { f ->
@@ -55,6 +67,8 @@ object Diag {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashFile?.writeText("build $build ($version)\n" + CrashTrace.clean(e.stackTraceToString())) }
+            // A crash in the first moments: what the last run left is read first, or this run's events couldn't be kept.
+            runCatching { runBlocking { withTimeoutOrNull(2_000) { loaded.await() } } }
             save()
             previous?.uncaughtException(t, e)
         }
@@ -71,7 +85,7 @@ object Diag {
         runCatching { exitReasons(app) }
         scope.launch(Dispatchers.IO) {
             // In the pocket, logs go up every 15 minutes instead of every minute (battery).
-            while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush() }
+            while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush(slowly = foreground) }
         }
     }
 
@@ -88,30 +102,39 @@ object Diag {
         log(category, event, data + mapOf("error" to "${t.javaClass.simpleName}: ${t.message}", "at" to t.stackTrace.take(4).joinToString(" < ")), "error")
 
     /** On background, and every minute. */
-    fun flushSoon() { scope?.launch(Dispatchers.IO) { flush() } }
+    fun flushSoon() { scope?.launch(Dispatchers.IO) { flush(slowly = foreground) } }
 
-    /**
-     * Sends what's waiting, one batch at a time (the lock and [LogBuffer.claim] keep it to one send at once).
-     * A batch leaves the buffer only after a 2xx, and the buffer is saved right after each one, so neither a
-     * retry nor a restart sends it again (the server drops repeats by id too).
-     */
     /** The app is on screen. */
     @Volatile var foreground = true
     @Volatile private var lastFlush = 0.0
+    /** What the last run left is in [buffer]: before that nothing is sent, and its file isn't written over. */
+    private val loaded = CompletableDeferred<Unit>()
 
-    /** True when nothing is left waiting. */
-    suspend fun flush(): Boolean = lock.withLock {
-        val s = server ?: return@withLock false
+    /**
+     * Sends what's waiting, one batch at a time (the lock and [LogBuffer.claim] keep it to one send at once).
+     * A batch leaves the buffer only after a 2xx, and the buffer is saved after it, so neither a retry nor a
+     * restart sends it again (the server drops repeats by id too).
+     * [slowly], while the app is on screen: a few at a time, with a rest in between. In the background all at once, so
+     * the phone can go back to sleep. True when nothing is left waiting.
+     */
+    suspend fun flush(slowly: Boolean = false): Boolean {
+        val s = server ?: return false
+        loaded.await()
         lastFlush = Time.now()
         while (true) {
-            val batch = synchronized(buffer) { buffer.claim(100) }
-            if (batch.isEmpty()) break
-            val ok = runCatching { s.postLogs(Telemetry.logsBody(batch, deviceId, "android", version, build)) }.getOrDefault(false)
-            synchronized(buffer) { if (ok) buffer.sent(batch) else buffer.failed(batch) }
-            save()
-            if (!ok) return@withLock false
+            // The rest is outside the lock: leaving the app sends what's left without waiting for it.
+            val slow = slowly && foreground
+            val ok = lock.withLock {
+                val batch = synchronized(buffer) { buffer.claim(if (slow) LogBuffer.SLOW_BATCH else 100) }
+                if (batch.isEmpty()) return true
+                val sent = runCatching { s.postLogs(Telemetry.logsBody(batch, deviceId, "android", version, build)) }.getOrDefault(false)
+                synchronized(buffer) { if (sent) buffer.sent(batch) else buffer.failed(batch) }
+                if (slow) saveSoon() else save()
+                sent
+            }
+            if (!ok) return false
+            if (slow) delay(LogBuffer.SLOW_REST * 1000L)
         }
-        true
     }
 
     /**
@@ -190,6 +213,7 @@ object Diag {
 
     /** Taps log on the main thread: they never wait for the disk, only for the list to be copied. */
     private fun save() {
+        if (!loaded.isCompleted) return
         runCatching { synchronized(saving) { val events = synchronized(buffer) { buffer.snapshot() }; file?.writeText(LogBuffer.encode(events)) } }
     }
 }

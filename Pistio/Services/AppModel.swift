@@ -260,7 +260,7 @@ final class AppModel {
             let byHand = self?.finishedByHand ?? false
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
-            Task { await Diag.flush() }
+            Task { await Diag.flush(slowly: Diag.foreground) }
             let map = self?.map
             if let map, self?.recorder.isDemo == false { self?.newSlopes.learn(day, on: map) }
             if let map, self?.recorder.isDemo == false { Task { await self?.contributions.drawAdded(day.points, on: map) } }

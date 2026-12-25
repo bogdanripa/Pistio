@@ -36,6 +36,28 @@ class TelemetryTest {
     }
 
     @Test
+    fun writtenTheQuickWayItReadsTheSame() {
+        val events = listOf(
+            Telemetry.event(1766671385.123, "info", "ui", "tap", "ska-1", mapOf("open" to true, "n" to 3, "km" to 2.5, "none" to null,
+                "text" to "a \"quoted\"\n\\ line, é", "list" to listOf(1, "two"))),
+            Telemetry.event(2.0, "warn", "app", "bare", null, emptyMap()),
+        )
+        val serializer = kotlinx.serialization.builtins.ListSerializer(app.pistio.core.telemetry.LogEvent.serializer())
+        assertEquals(events, kotlinx.serialization.json.Json.decodeFromString(serializer, LogBuffer.encode(events)))
+        assertEquals(kotlinx.serialization.json.Json.encodeToString(serializer, events), LogBuffer.encode(events))
+        assertTrue(Telemetry.logsBody(events, "d", "ios", "1", "7").endsWith("\"events\":" + LogBuffer.encode(events) + "}"))
+    }
+
+    @Test
+    fun whatAnEarlierRunLeftGoesBeforeWhatWasLoggedMeanwhile() {
+        fun e(name: String) = Telemetry.event(0.0, "info", "app", name, null, emptyMap())
+        val b = LogBuffer(max = 4)
+        b.add(e("new1")); b.add(e("new2"))
+        b.load(LogBuffer.encode(listOf(e("old1"), e("old2"), e("old3"))))
+        assertEquals(listOf("old2", "old3", "new1", "new2"), b.batch().map { it.event })
+    }
+
+    @Test
     fun aBatchIsSentOnceAndOnlyItsEventsGo() {
         val b = LogBuffer(max = 3)
         repeat(3) { b.add(Telemetry.event(it.toDouble(), "info", "app", "e$it", null, emptyMap())) }
