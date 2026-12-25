@@ -46,9 +46,12 @@ final class VoiceInput {
         }
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playAndRecord, mode: .measurement,
-                                    options: [.allowBluetooth, .duckOthers, .defaultToSpeaker])
-            try session.setActive(true)
+            // After anything the spoken voice still has to do with the session (AudioTurn).
+            try AudioTurn.queue.sync {
+                try session.setCategory(.playAndRecord, mode: .measurement,
+                                        options: [.allowBluetooth, .duckOthers, .defaultToSpeaker])
+                try session.setActive(true)
+            }
         } catch {
             onError(texts.theMicrophoneIsBusy); return
         }
