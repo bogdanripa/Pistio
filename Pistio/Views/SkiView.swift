@@ -316,6 +316,7 @@ struct SkiView: View {
             camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: n[0], longitude: n[1]),
                                                 latitudinalMeters: n[2], longitudinalMeters: n[2]))
         }
+        .onReceive(NotificationCenter.default.publisher(for: ReelScene.pinned)) { _ in if let pin = Self.pinnedCamera { camera = .region(pin) } }
         // Replay reviews (tools/replay, -replayCamera <metres>): keep the skier framed, a little above the drawer.
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
             // -pinCamera "lat,lon,metres": the same view every time (before/after screenshots), whatever the skier does.
@@ -355,13 +356,15 @@ struct SkiView: View {
 
     #if DEBUG
     /// `-pinCamera "lat,lon,metres"` (debug builds): the map stays on that spot, that many metres across.
-    private static let pinnedCamera: MKCoordinateRegion? = {
-        guard let v = UserDefaults.standard.string(forKey: "pinCamera") else { return nil }
+    /// Ad pictures give several, "a|b", and switch between them (ReelScene.pin).
+    private static var pinnedCamera: MKCoordinateRegion? {
+        let all = UserDefaults.standard.string(forKey: "pinCamera")?.components(separatedBy: "|") ?? []
+        guard let v = all.indices.contains(ReelScene.pin) ? all[ReelScene.pin] : all.first else { return nil }
         let n = v.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
         guard n.count == 3 else { return nil }
         return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: n[0], longitude: n[1]),
                                   latitudinalMeters: n[2], longitudinalMeters: n[2])
-    }()
+    }
     #endif
 
     private var topBar: some View {

@@ -12,12 +12,29 @@ final class ReelUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
-    private func launch(_ extra: [String] = [], pinned: Bool = true, pin: String? = nil) {
+    /// `TEST_RUNNER_REEL_PLAN=<scenes.json>` (build/reel/plan.py): per place and picture, where the map looks ("pin": the way
+    /// with the steps open under it | the way alone), where the crew is, the lifts of the morning and where I ski.
+    private func plan(_ scene: String) -> [String: String] {
+        guard let f = env["REEL_PLAN"], let d = FileManager.default.contents(atPath: f),
+              let all = try? JSONDecoder().decode([String: [String: [String: String]]].self, from: d) else { return [:] }
+        return all[campiglio ? "campiglio" : "ischgl"]?[scene] ?? [:]
+    }
+    private var scene: [String: String] = [:]
+
+    private func at(_ s: String?) -> CLLocation? {
+        let n = (s ?? "").split(separator: ",").compactMap { Double($0) }
+        return n.count >= 2 ? CLLocation(latitude: n[0], longitude: n[1]) : nil
+    }
+
+    private func launch(_ which: String = "main", _ extra: [String] = [], pinned: Bool = true) {
+        scene = plan(which)
+        guard let top = at(scene["top"]) else { return XCTFail("no plan for \(which)") }
         app = XCUIApplication()
-        XCUIDevice.shared.location = XCUILocation(location: campiglio ? CLLocation(latitude: 46.2241, longitude: 10.8520) : CLLocation(latitude: 46.9804, longitude: 10.3245))
+        XCUIDevice.shared.location = XCUILocation(location: top)
         app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
-                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES", "-reelPlace", campiglio ? "campiglio" : "ischgl"]
-            + (pinned ? ["-pinCamera", pin ?? env["REEL_PIN"] ?? (campiglio ? "46.2231,10.8487,1700" : "46.9787,10.3225,1650")] : []) + extra
+                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES", "-reelPlace", campiglio ? "campiglio" : "ischgl",
+                               "-demoDay", "YES", "-demoKeep", "YES", "-reelMorning", scene["morning"] ?? "", "-reelPeople", scene["people"] ?? ""]
+            + (pinned ? ["-pinCamera", scene["pin"] ?? ""] : []) + extra
         app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
         app.launch()
         sleep(3)
@@ -26,7 +43,7 @@ final class ReelUITests: XCTestCase {
         tab(0)
         LocationForTests.allow(app)
         XCTAssertTrue(el("startButton").waitForExistence(timeout: 120), "START isn't there")
-        sleep(12) // the map's own tiles
+        sleep(6)
         turn("moving")
     }
 
@@ -79,55 +96,99 @@ final class ReelUITests: XCTestCase {
         sleep(6)
     }
 
-    private func start() {
+    /// START, with the morning so far; then down to where the picture is taken. [moving] false: standing still.
+    private func start(moving: Bool = true) {
         el("startButton").tap()
         let keep = springboard.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
         if keep.waitForExistence(timeout: 5) { keep.tap() }
-        ski()
-        // The drawer down, for more of the map.
-        let handle = el("drawerHandle")
-        if handle.exists {
-            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-            sleep(3)
+        XCTAssertTrue(el("drawerHandle").waitForExistence(timeout: 20), "the day isn't running")
+        if moving { ski([scene["top"], scene["me"]].compactMap { at($0) }) }
+        drawer(to: 0.95)
+        sleep(8) // the map's own tiles
+    }
+
+    /// The drawer's handle to that height of the screen: 0.95 closed, about 0.45 half open.
+    private func drawer(to y: CGFloat) {
+        el("drawerHandle").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)))
+        sleep(3)
+    }
+
+    private var height: Double?
+    /// A fix a second along the slope at 9.5 m/s: the panel says Skiing.
+    private func ski(_ way: [CLLocation]) {
+        guard way.count > 1 else { return }
+        for (a, b) in zip(way, way.dropFirst()) {
+            let d = b.distance(from: a), n = max(1, Int((d / 8.5).rounded()))
+            for i in 1...n {
+                let f = Double(i) / Double(n)
+                height = (height ?? (campiglio ? 2_090 : 2_430)) - 0.18 * d / Double(n)
+                let c = CLLocationCoordinate2D(latitude: a.coordinate.latitude + (b.coordinate.latitude - a.coordinate.latitude) * f,
+                                               longitude: a.coordinate.longitude + (b.coordinate.longitude - a.coordinate.longitude) * f)
+                XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: c, altitude: height ?? 0, horizontalAccuracy: 5, verticalAccuracy: 4,
+                                                                              course: -1, speed: 9.5, timestamp: Date()))
+                usleep(880_000)
+            }
         }
     }
 
-    /// A fix a second along the slope: the panel says Skiing, not Starting. `TEST_RUNNER_REEL_SKI`: the way, "lat,lon;lat,lon".
-    /// Ischgl: down blue 11 towards Idalp.
-    private func ski() {
-        let way = (skiWay ?? env["REEL_SKI"] ?? (campiglio ? "46.2241,10.8520;46.22463,10.85003;46.22548,10.84913;46.22645,10.84837;46.22727,10.84842" : "46.9804,10.3245;46.9810,10.3185")).split(separator: ";")
-            .map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count == 2 }
-        guard way.count > 1 else { return sleep8() }
-        let steps = 48
-        for i in 0...steps {
-            let at = Double(i) / Double(steps) * Double(way.count - 1), k = min(Int(at), way.count - 2), f = at - Double(k)
-            let fix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: way[k][0] + (way[k + 1][0] - way[k][0]) * f,
-                                                                    longitude: way[k][1] + (way[k + 1][1] - way[k][1]) * f),
-                                 altitude: (campiglio ? 2_050 : 2_420) - 90 * Double(i) / Double(steps), horizontalAccuracy: 5, verticalAccuracy: 4,
-                                 course: -1, speed: 9.5, timestamp: Date())
-            XCUIDevice.shared.location = XCUILocation(location: fix)
-            usleep(900_000)
-        }
+    private func stand() {
+        guard let me = at(scene["me"]) else { return }
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: me.coordinate, altitude: height ?? 0, horizontalAccuracy: 5, verticalAccuracy: 4,
+                                                                      course: -1, speed: 0, timestamp: Date()))
     }
 
-    private var skiWay: String?
-    private func sleep8() { sleep(8) }
+    /// 0: the way above its open steps; 1: the way alone.
+    private func pin(_ n: Int) { turn("reelpin\(n)"); sleep(7) }
 
-    /// The route's own Go, at the foot of its steps; the steps close and the turn banner stays.
+    /// The way just asked for: the map with its steps under it (the main picture), all the steps, the way alone, and on the way.
+    private func directions(_ no: Int, _ to: String) {
+        guard app.buttons["routeGo"].waitForExistence(timeout: 15) || el("routeGo").exists else { return XCTFail("the steps aren't open") }
+        pin(0)
+        shot("\(no)a-map-and-steps-to-\(to)")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.465))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+        sleep(2)
+        shot("\(no)b-all-steps-to-\(to)")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(2)
+        pin(1)
+        shot("\(no)c-route-to-\(to)")
+        go()
+        ski((scene["ski"] ?? "").split(separator: ";").compactMap { at(String($0)) })
+        shot("\(no)d-on-the-way-to-\(to)")
+        // On the way, the steps open again from the banner.
+        button("arrive").tap()
+        sleep(3)
+        turn("reelpin0")
+        ski((scene["ski"] ?? "").split(separator: ";").suffix(2).compactMap { at(String($0)) })
+        sleep(3)
+        shot("\(no)e-on-the-way-map-and-steps-to-\(to)")
+    }
+
+    /// The route's own Go; the turn banner stays.
     private func go() {
         let all = app.buttons.matching(NSPredicate(format: "label ==[c] 'Go'")).allElementsBoundByIndex
         guard let go = all.filter({ $0.isHittable }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return XCTFail("no Go") }
         go.tap()
-        sleep(3)
-        let done = app.buttons["Done"].firstMatch
-        if done.exists, done.isHittable { done.tap(); sleep(2) }
+        sleep(2)
     }
 
-    /// `-askNotifications YES`: the app asks to send notifications at the start.
-    func test1_map_and_notifications() {
-        launch(["-askNotifications", "YES"])
-        shot("01-friends-already-skiing")
+    /// The crew on the map, the day running; the day's numbers.
+    func test1_map() {
+        launch()
+        start()
+        shot("01-friends-on-the-map")
+        drawer(to: 0.45)
+        pin(1)
+        shot("04-my-day-so-far")
+    }
+
+    /// Message banners don't come while a day records: over the Friends tab, before it.
+    func test1b_notifications() {
+        launch("main", ["-askNotifications", "YES"])
+        tab(1)
+        sleep(2)
         turn("reelfriend")
         banner()
         shot("02-message-from-emma")
@@ -135,29 +196,34 @@ final class ReelUITests: XCTestCase {
         turn("reelgroup")
         banner()
         shot("03-message-from-the-crew")
-        sleep(8)
-        start()
-        shot("04-friends-on-the-map")
     }
 
+    /// "Emma and Jack are skiing at ...": only while I'm standing still.
     func test2_friends_started_skiing() {
-        launch(["-fakeFriendRequests", "YES", "-fakeFriendScene", "day"])
+        launch("main", ["-fakeFriendRequests", "YES", "-fakeFriendScene", "day"])
+        start()
+        let says = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Emma and Jack'")).firstMatch
+        // Standing still, a fix every other second, until the app sees that I stopped.
+        for _ in 0..<90 where !says.exists { stand(); sleep(2) }
+        XCTAssertTrue(says.exists, "no banner")
+        sleep(2)
         shot("05-friends-started-skiing")
     }
 
-    func test3_take_me_there() {
-        launch(["-openFriend", "demo-emma"])
-        sleep(2)
+    func test3_to_emma() {
+        launch("emma", ["-reelCard", "demo-emma"])
+        start()
+        turn("reelcard")
+        sleep(4)
         shot("06-friend-card")
-        guard el("takeMeThere").exists else { return XCTFail("no Take me there") }
+        for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
         el("takeMeThere").tap()
-        sleep(8)
-        go()
-        shot("08-route-to-emma")
+        directions(21, "emma")
     }
 
     func test4_crew_chat_and_meet_up() {
-        launch(pinned: false)
+        launch()
+        start()
         tab(1)
         sleep(2)
         shot("09-friends")
@@ -175,28 +241,14 @@ final class ReelUITests: XCTestCase {
         app.swipeUp()
         sleep(1)
         shot("12-meeting-points")
-        let spot = button("Everyone there in")
-        guard spot.waitForExistence(timeout: 10) else { return XCTFail("no meeting point") }
-        spot.tap()
-        sleep(4)
-        showMeetUpMap()
-        shot("13-everyones-route")
     }
 
     // MARK: the second set, directions
 
-    func test5_to_emma_step_by_step() {
-        launch(["-openFriend", "demo-emma"])
-        for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
-        el("takeMeThere").tap()
-        sleep(8)
-        shot("21-route-to-emma")
-        directions("22-steps-to-emma", "23-on-the-way-to-emma")
-    }
-
     /// `TEST_RUNNER_REEL_LIFT`: where to, as the search finds it.
     func test6_to_a_lift() {
-        launch(pin: env["REEL_LIFT_PIN"] ?? (campiglio ? "46.2123,10.8706,3900" : "46.9700,10.3268,2300"))
+        launch("lift")
+        start()
         el("topSearch").tap()
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
@@ -212,13 +264,12 @@ final class ReelUITests: XCTestCase {
         sleep(3)
         shot("25-lift-card")
         el("takeMeTop").tap()
-        sleep(8)
-        shot("26-route-to-the-lift")
-        directions("27-steps-to-the-lift", "28-on-the-way-to-the-lift")
+        directions(26, "the-lift")
     }
 
     func test7_group_directions() {
         launch()
+        start()
         tab(1)
         sleep(2)
         el("meetUp").tap()
@@ -231,7 +282,7 @@ final class ReelUITests: XCTestCase {
         spot.tap()
         sleep(4)
         showMeetUpMap()
-        shot("29-group-directions")
+        shot("29a-group-directions")
         for name in ["Emma", "Jack"] {
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'ETA'", name)).firstMatch
             for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
@@ -255,14 +306,19 @@ final class ReelUITests: XCTestCase {
         sleep(1)
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
         tab(0)
-        sleep(3)
-        start()
+        sleep(6)
         shot("31-my-way-to-the-meeting-point")
+        button("arrive").tap()
+        sleep(4)
+        shot("29b-map-and-steps-to-the-meeting-point")
     }
 
-    /// The resort's weather and snow, as they really are now.
-    func test8_weather() {
-        launch(pinned: false)
+    /// The resort's weather and snow, as they really are now: the server wants a session, so the build Mac's test account
+    /// (docs/test-accounts.md), its key in `TEST_RUNNER_PISTIO_TEST_KEY`.
+    func test8_weather() throws {
+        guard let key = env["PISTIO_TEST_KEY"], !key.isEmpty else { throw XCTSkip("no test key") }
+        launch("main", ["-testAccount", "reel", "-testKey", key])
+        start()
         el("conditionsLine").tap()
         sleep(8)
         shot("41-weather")
@@ -280,29 +336,44 @@ final class ReelUITests: XCTestCase {
     /// Madonna di Campiglio only: George is at Rifugio Graffer.
     func test0a_take_me_to_george() throws {
         guard campiglio else { throw XCTSkip("Campiglio only") }
-        launch(["-openFriend", "demo-george", "-reelOnly", "demo-george"], pin: env["REEL_GEORGE_PIN"] ?? "46.2171,10.8636,4700")
-        sleep(2)
+        launch("george", ["-reelCard", "demo-george"])
+        start()
+        turn("reelcard")
+        sleep(4)
         for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
         shot("51-george-card")
         el("takeMeThere").tap()
-        sleep(8)
-        directions("53-steps-to-george", "54-on-the-way-to-george")
+        directions(52, "george")
     }
 
+    /// Said out loud, it starts at once: no Go. The same way from the search has one.
     func test0b_take_me_to_folgarida() throws {
         guard campiglio else { throw XCTSkip("Campiglio only") }
-        launch(["-reelOnly", "none"], pin: env["REEL_FOLGARIDA_PIN"] ?? "46.2300,10.8500,11000")
+        launch("folgarida")
+        start()
+        turn("reelpin1")
         turn("reelsay")
         sleep(2)
         shot("55-saying-take-me-to-folgarida")
         turn("reelgo")
-        sleep(3)
-        shot("56-route-to-folgarida-answer")
-        // Without the app's answer in front of it.
-        let answer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Route to Folgarida'")).firstMatch
-        for _ in 0..<40 where answer.exists { sleep(1) }
-        shot("56-route-to-folgarida")
-        directions("57-steps-to-folgarida", "58-on-the-way-to-folgarida")
+        pin(1)
+        shot("56a-route-to-folgarida-with-the-answer")
+        turn("reelhush")
+        sleep(2)
+        shot("56c-route-to-folgarida")
+        button("arrive").tap()
+        sleep(2)
+        pin(0)
+        shot("56b-map-and-steps-to-folgarida")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.51))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+        sleep(2)
+        shot("57-all-steps-to-folgarida")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(2)
+        turn("reelpin1")
+        ski((scene["ski"] ?? "").split(separator: ";").compactMap { at(String($0)) })
+        shot("58-on-the-way-to-folgarida")
     }
 
     /// Looking at the resort from home: the route preview, with the cards of PR 257 (an X in the corner). The camera opens
@@ -353,29 +424,5 @@ final class ReelUITests: XCTestCase {
         el("previewShowSteps").tap()
         sleep(2)
         shot("64-preview-steps")
-    }
-
-    private func directions(_ steps: String, _ onTheWay: String) {
-        if app.buttons["Done"].firstMatch.exists { // the steps are open under the map: all the way up, then away
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
-            sleep(2)
-            shot(steps)
-            go()
-        } else if app.buttons["Steps"].firstMatch.exists { // on the way already: the banner's list
-            app.buttons["Steps"].firstMatch.tap()
-            sleep(2)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
-            sleep(2)
-            shot(steps)
-            app.buttons["Done"].firstMatch.tap()
-            sleep(2)
-        }
-        if el("startButton").exists {
-            shot(onTheWay.replacingOccurrences(of: "on-the-way", with: "whole-route"))
-            start()
-        }
-        shot(onTheWay)
     }
 }

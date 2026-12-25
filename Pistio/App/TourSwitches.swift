@@ -7,7 +7,7 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup", "reelsay", "reelgo"]
+    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup", "reelsay", "reelgo", "reelhush", "reelcard", "reelpin0", "reelpin1"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -40,6 +40,11 @@ enum TourSwitches {
         case "reelgo":
             AppModel.shared.navigator.voiceInput.pretendHearing("")
             AppModel.shared.navigator.handleVoice("Take me to Folgarida", speak: false)
+        // The answer's bubble away, for the whole route.
+        case "reelcard": AppModel.shared.openFriendSheet = UserDefaults.standard.string(forKey: "reelCard")
+        case "reelpin0": ReelScene.pin = 0
+        case "reelpin1": ReelScene.pin = 1
+        case "reelhush": AppModel.shared.navigator.hushed = true
         default: break
         }
     }

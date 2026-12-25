@@ -35,12 +35,31 @@ enum ReelScene {
     static func friends(on map: ResortMap) -> [Friend] {
         // `-reelOnly "demo-george"` (or "none"): a picture far out, where everyone together would be one heap.
         let only = UserDefaults.standard.string(forKey: "reelOnly")?.components(separatedBy: ",")
-        return people.filter { only?.contains($0.id) ?? true }.enumerated().map { i, p in
-            let at = Coordinate(latitude: p.lat, longitude: p.lon)
+        // `-reelPeople "demo-emma:46.1:10.2;..."`: where they are in this picture; whoever isn't named isn't there.
+        let spots = UserDefaults.standard.string(forKey: "reelPeople").map { all in
+            Dictionary(all.split(separator: ";").compactMap { one -> (String, Coordinate)? in
+                let n = one.split(separator: ":")
+                guard n.count == 3, let lat = Double(n[1]), let lon = Double(n[2]) else { return nil }
+                return (String(n[0]), Coordinate(latitude: lat, longitude: lon))
+            }, uniquingKeysWith: { a, _ in a })
+        }
+        return people.filter { (only?.contains($0.id) ?? true) && (spots == nil || spots?[$0.id] != nil) }.enumerated().map { i, p in
+            let at = spots?[p.id] ?? Coordinate(latitude: p.lat, longitude: p.lon)
             return Friend(id: p.id, name: p.name, ability: p.ability, position: at, updatedAt: Date().addingTimeInterval(-15), activity: p.activity,
                           currentWay: p.activity == .stopped ? nil : map.nearestWay(to: at, maxDistance: 60)?.displayName, battery: p.battery, charging: false,
                           skiing: true, stillSince: p.activity == .stopped ? Date().addingTimeInterval(-120) : nil)
         }
+    }
+
+    /// Which of `-pinCamera "a|b"` the map stays on.
+    static var pin = 0 { didSet { NotificationCenter.default.post(name: pinned, object: nil) } }
+    nonisolated static let pinned = Notification.Name("app.pistio.reel.pin")
+
+    /// `-reelMorning "Lift|Lift"`: the day so far, by those lifts, down to [here].
+    static func morning(on map: ResortMap, to here: Coordinate) -> [TrackPoint]? {
+        guard let lifts = UserDefaults.standard.string(forKey: "reelMorning")?.components(separatedBy: "|") else { return nil }
+        let day = DemoDay.shared.byLifts(map: map, names: lifts, to: here, end: Date().epoch, altitude: campiglio ? 2_090 : 2_430, queue: 270, coffee: 900)
+        return day.count > 10 ? day : nil
     }
 
     /// The same notification a friend's message brings, shown while Pistio is open.

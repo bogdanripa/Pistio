@@ -59,7 +59,10 @@ struct StartPanel: View {
                 let midLift = UserDefaults.standard.bool(forKey: "demoMidLift")
                 if UserDefaults.standard.bool(forKey: "demoDay") || midLift, let resort = model.map,
                    let here = model.recorder.lastPoint?.coordinate {
-                    let demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
+                    var demo = DemoDay.shared.track(map: resort, from: here, end: Date().epoch)
+                    #if DEBUG
+                    if ReelScene.on, let morning = ReelScene.morning(on: resort, to: here) { demo = morning }
+                    #endif
                     model.recorder.loadDemo(midLift
                                             ? DemoDay.shared.midLift(track: demo, end: Date().epoch, into: 45) : demo,
                                             demo: !UserDefaults.standard.bool(forKey: "demoKeep"))

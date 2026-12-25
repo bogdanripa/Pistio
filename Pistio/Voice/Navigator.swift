@@ -32,6 +32,10 @@ final class Navigator {
     private(set) var spokenId: Int64 = 0
     /// Reply to the last voice request or tap, shown next to the mic button.
     private(set) var lastReply: String?
+    #if DEBUG
+    /// Ad pictures (ReelScene): the answer's bubble off the map from now on.
+    var hushed = false { didSet { if hushed { lastReply = nil } } }
+    #endif
 
     /// "There's no route there that avoids green slopes. Go there anyway?", waiting for a yes or no on screen or by voice.
     struct Anyway: Identifiable {
@@ -101,7 +105,12 @@ final class Navigator {
             spokenId = s.spokenNumber
             forWatch = true
         }
-        if lastReply != shared.lastReply { lastReply = shared.lastReply }
+        #if DEBUG
+        let said = hushed ? nil : shared.lastReply
+        #else
+        let said = shared.lastReply
+        #endif
+        if lastReply != said { lastReply = said }
         if anyway?.of !== shared.anyway { anyway = shared.anyway.map { Anyway(question: $0.question, of: $0) } }
         if panel?.list !== shared.nearbyList { panel = shared.nearbyList.map { NearbyPanel(list: $0) } }
         if forWatch { model.watchIfReady?.push() }
