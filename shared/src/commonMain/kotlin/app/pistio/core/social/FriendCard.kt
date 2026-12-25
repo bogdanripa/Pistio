@@ -186,7 +186,6 @@ object FriendCard {
     fun blockedTitle(sp: Speech) = sp.texts.blocked
     fun unblock(sp: Speech) = sp.texts.unblock
     fun unblockNote(sp: Speech) = sp.texts.unblockingDoesntMakeYouFriends
-    fun offline(sp: Speech) = sp.texts.couldntReachPistioTryAgain
 
     /** Is there something typed by [fromId], to me or in a group, that could be reported? */
     fun canReport(messages: List<QuickMessage>, fromId: String): Boolean = messages.any { it.isTyped && it.fromId == fromId }

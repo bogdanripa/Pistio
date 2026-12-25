@@ -188,7 +188,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
                 site = { did("site"); if (it.startsWith("https://") || it.startsWith("http://")) runCatching { uri.openUri(it) } },
                 map = { did("map"); openMap(context, it, e.venue ?: words.title(e)) },
                 resort = { did("resort"); vm.resortPage.value = resort },
-                report = { id -> scope.launch { if (store.report(id)) reported = reported + id else Toast.makeText(context, sp.texts.couldntSendItTryAgain, Toast.LENGTH_LONG).show() } },
+                report = { id -> store.report(id); reported = reported + id },
                 friends = { did("friends"); showFriends = true }))
         }
         NightStatusBar(scroll)

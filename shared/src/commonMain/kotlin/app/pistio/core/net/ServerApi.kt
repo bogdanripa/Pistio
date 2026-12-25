@@ -1,6 +1,7 @@
 package app.pistio.core.net
 
 import app.pistio.core.Coordinate
+import app.pistio.core.TrackPoint
 import app.pistio.core.community.WayVote
 import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.conditions.ReportKind
@@ -188,8 +189,17 @@ object ServerApi {
     /** Asked only when a panel or page opens, or the app comes to the front at a ski area. */
     fun conditions(q: ConditionsAsk) = get(q.path)
 
-    /** "How is it?": 403 not_on_the_slopes unless I'm recording at a ski area. */
-    fun reportCondition(kind: ReportKind) = post("/api/conditions/reports") { put("kind", kind.wire) }
+    /**
+     * "How is it?" [from] where I stood when I tapped, since it may wait for a signal. 403 not_on_the_slopes unless the
+     * server knows I'm recording around there.
+     */
+    fun reportCondition(kind: ReportKind, from: TrackPoint) = post("/api/conditions/reports") {
+        put("kind", kind.wire)
+        put("lat", from.coordinate.latitude)
+        put("lon", from.coordinate.longitude)
+        from.altitude?.let { put("alt", it) }
+        put("at", from.time)
+    }
 
     fun suggestWebcam(name: String, at: Coordinate, url: String, isImage: Boolean) = post("/api/webcams") {
         put("name", name)

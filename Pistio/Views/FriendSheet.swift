@@ -111,22 +111,15 @@ struct FriendSheet: View {
             if model.messages.canReport(friendId) {
                 Button(FriendCard.shared.report(sp: sp)) {
                     Analytics.tap("report_messages")
-                    Task {
-                        let ok = await model.social.reportMessages(friendId)
-                        notice = ok ? FriendCard.shared.reported(sp: sp) : FriendCard.shared.offline(sp: sp)
-                    }
+                    model.social.reportMessages(friendId)
+                    notice = FriendCard.shared.reported(sp: sp)
                 }
             }
             Button(FriendCard.shared.block(name: name, sp: sp), role: .destructive) {
                 Analytics.tap("block_person")
-                Task {
-                    guard await model.social.block(RequestPerson(id: friendId, name: name, picture: picture)) else {
-                        notice = FriendCard.shared.offline(sp: sp)
-                        return
-                    }
-                    model.messages.forget(friendId)
-                    dismiss()
-                }
+                model.social.block(RequestPerson(id: friendId, name: name, picture: picture))
+                model.messages.forget(friendId)
+                dismiss()
             }
             Button(FriendCard.shared.cancel(sp: sp), role: .cancel) { Analytics.tap("report_or_block_cancel") }
         } message: {

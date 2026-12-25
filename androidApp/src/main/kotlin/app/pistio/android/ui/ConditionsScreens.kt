@@ -1,5 +1,7 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.Connectivity
+import app.pistio.core.net.ServerApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
 import app.pistio.android.Usage
@@ -112,7 +114,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.data.FreshSnow
-import app.pistio.android.data.PistioServer
 import app.pistio.android.data.Photos
 import app.pistio.android.data.SkiAreas
 import app.pistio.core.Coordinate
@@ -302,17 +303,17 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
         Spacer(Modifier.width(10.dp))
         Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
     }
-    if (asking) HowIsItDialog(vm, info, sp) { asking = false }
+    if (asking) HowIsItDialog(vm, sp) { asking = false }
 }
 
 /** "How is it?": one tap. The server takes it only from someone recording at a ski area. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone: () -> Unit) {
+private fun HowIsItDialog(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
     TrackScreen("how_is_it")
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDone,
         title = { Text(sp.texts.howIsIt) },
         text = {
@@ -320,22 +321,12 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 Text(sp.texts.tellOtherSkiersWhatIts, color = Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportKind.entries.forEach { k ->
-                        OutlinedButton(enabled = !sending, onClick = {
+                        OutlinedButton(enabled = !sent, onClick = {
                             Usage.tap("how_is_it_send", mapOf("kind" to k.name))
-                            sending = true
-                            scope.launch {
-                                try {
-                                    vm.container.friends.locateForReport()
-                                    vm.container.server.reportCondition(k)
-                                    message = sp.texts.thanksOthersSeeItNow
-                                    vm.container.weather.load(vm.conditionsQuery(info), force = true)
-                                    delay(1200); onDone()
-                                } catch (e: Exception) {
-                                    message = if (PistioServer.status(e) == 403)
-                                        sp.texts.reportsComeFromSkiersOn
-                                    else sp.texts.couldntSendItTryAgain
-                                } finally { sending = false }
-                            }
+                            sent = vm.container.reportHowItIs(k)
+                            message = if (!sent) sp.texts.reportsComeFromSkiersOn
+                                else if (Connectivity.isOnline) sp.texts.thanks else sp.texts.savedOfflineWellSendIt
+                            if (sent) scope.launch { delay(1200); onDone() }
                         }) { Text(k.label(sp.lang).replaceFirstChar { it.uppercase() }) }
                     }
                 }
@@ -393,7 +384,6 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     var open by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<Webcam?>(null) }
     var reported by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         c.webcams.forEach { w ->
             Box(Modifier.size(220.dp, 132.dp).clip(RoundedCornerShape(14.dp)).background(Brand.hero)
@@ -421,7 +411,7 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                         TextButton(onClick = {
                             Usage.tap("webcam_problem", mapOf("id" to w.id, "problem" to p.name))
                             reporting = null
-                            scope.launch { runCatching { vm.container.server.reportWebcam(w.id, p) }; reported = true }
+                            vm.container.actions.add(ServerApi.reportWebcam(w.id, p)); reported = true
                         }) { Text(p.label(sp)) }
                     }
                 }
@@ -789,8 +779,6 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val sp = vm.container.speech()
     val store = vm.container.notificationSettings
     val prefs by store.current.collectAsStateWithLifecycle()
-    val failed by store.failed.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val askNotifications = rememberNotificationsAsk("settings")
     LaunchedEffect(Unit) { store.refresh() }
     androidx.activity.compose.BackHandler(onBack = onBack)
@@ -810,15 +798,13 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Usage.tap("setting_notify_" + k.name.lowercase(), mapOf("value" to on))
                         if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
                         if (on) askNotifications()
-                        scope.launch { store.set(k, on) }
+                        store.set(k, on)
                     }, enabled = vm.container.server.hasSession)
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(NotifyType.needHelpNote(sp.lang),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (failed) Text(sp.texts.couldntSaveThatTryAgain,
-                style = MaterialTheme.typography.bodySmall, color = Brand.Signal)
             Spacer(Modifier.height(24.dp))
         }
     }

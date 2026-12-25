@@ -154,7 +154,7 @@ fun FriendsScreen(vm: AppViewModel) {
                         Text(s.text, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             Usage.tap("start_crew")
-                            if (crew != null) vm.social.addMembers(crew, s.friendIds, sp.lang)
+                            if (crew != null) vm.social.addMembers(crew, s.friendIds)
                             else vm.social.createGroup(s.groupName, s.friendIds, vm.userId, vm.settings.current.displayName, activate = true)
                         }) {
                             Text(if (crew == null) sp.texts.startACrew else sp.texts.addToTheCrew)

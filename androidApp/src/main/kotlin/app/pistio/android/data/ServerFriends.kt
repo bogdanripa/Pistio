@@ -137,6 +137,9 @@ class ServerFriendsService(
         live.reported(server.post("/api/location", LiveChannel.body(liveFix(p, live.lastActivity, area)), "PUT"))
     }
 
+    /** Where I am, for "How is it?". Null when the server wouldn't take it: not skiing now, or not sharing my place. */
+    fun reportFrom(): TrackPoint? = live.reportFrom(now())
+
     /** Sends what's due, one after the other. */
     private suspend fun flush() {
         while (true) {

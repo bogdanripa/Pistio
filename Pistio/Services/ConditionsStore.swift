@@ -76,27 +76,27 @@ final class ConditionsStore {
 @Observable
 final class NotificationSettings {
     private(set) var prefs: NotifyPrefs
-    private(set) var failed = false
     @ObservationIgnored private let server: PistioServer
+    /// The switches I flipped, until the server has heard.
+    @ObservationIgnored private let actions: UploadStore
     private static let key = "notificationPrefs"
 
-    init(server: PistioServer) {
+    init(server: PistioServer, actions: UploadStore) {
         self.server = server
+        self.actions = actions
         prefs = UserDefaults.standard.string(forKey: Self.key).flatMap { PistioJson.shared.decodeNotificationPrefs(s: $0) }
             ?? NotifyPrefs(requests: true, friendDays: true, messages: true, groups: true, arrival: true, season: true, snow: true, updates: true, briefing: true, events: true, eventsNew: true, eventReminders: true, eventMessages: true)
     }
 
     func refresh() async {
         guard server.hasSession, let p = try? await server.notificationPrefs() else { return }
-        keep(p)
+        keep(p.withWaiting(bodies: actions.bodies(UploadQueue.companion.KIND_SWITCH)))
     }
 
-    func set(_ type: NotifyType, _ on: Bool) async {
-        let before = prefs
+    func set(_ type: NotifyType, _ on: Bool) {
         Diag.log("ui", "setting", ["name": "notify_" + type.key, "on": on])
         keep(prefs.with(t: type, on: on))
-        do { keep(try await server.setNotificationPref(type.key, on)); failed = false }
-        catch { keep(before); failed = true }
+        actions.add(kind: UploadQueue.companion.KIND_SWITCH, body: ServerApi.shared.setNotificationPref(key: type.key, on: on).body ?? "{}", urgent: true)
     }
 
     private func keep(_ p: NotifyPrefs) {

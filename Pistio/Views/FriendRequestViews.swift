@@ -275,8 +275,6 @@ struct FindFriendSheet: View {
 /// Friends tab, at the end: people I blocked, to unblock them. Not there when I blocked nobody.
 struct BlockedSection: View {
     @Environment(AppModel.self) private var model
-    @State private var failed = false
-
     var body: some View {
         let sp = model.speech
         let blocked = model.social.blocked
@@ -287,7 +285,7 @@ struct BlockedSection: View {
                         Avatar(name: p.name, picture: p.picture, size: 38, ring: .gray, ringWidth: 2)
                         Text(p.name).font(.body(16, .bold)).foregroundStyle(CardColor.ink).fitLines(2)
                         Spacer(minLength: 8)
-                        Button { Analytics.tap("unblock"); Task { failed = !(await model.social.unblock(p)) } } label: {
+                        Button { Analytics.tap("unblock"); model.social.unblock(p) } label: {
                             Text(FriendCard.shared.unblock(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
                                 .frame(minHeight: 48).contentShape(Rectangle())
                         }
@@ -298,7 +296,7 @@ struct BlockedSection: View {
             } header: {
                 FriendCardHeading(text: FriendCard.shared.blockedTitle(sp: sp)).textCase(nil)
             } footer: {
-                Text(failed ? FriendCard.shared.offline(sp: sp) : FriendCard.shared.unblockNote(sp: sp))
+                Text(FriendCard.shared.unblockNote(sp: sp))
             }
         }
     }

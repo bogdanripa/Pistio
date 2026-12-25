@@ -79,6 +79,16 @@ test('skier reports only from someone skiing there now; counted, never named', a
   assert.equal((await call('POST', '/api/conditions/reports', skier, { kind: 'sunny' })).status, 200);
   await call('POST', '/api/conditions/reports', skier, { kind: 'sunny' }); // again within 20 min: still one
   await call('POST', '/api/conditions/reports', skier, { kind: 'icy' });
+  // One that waited for a signal: from where and when it was made, never from elsewhere or before the day.
+  const late = { kind: 'fog', lat: 45.36, lon: 25.49, alt: 1900, at: nowS() - 500 };
+  assert.equal((await call('POST', '/api/conditions/reports', skier, { ...late, lat: 46.53, lon: 10.17 })).status, 403);
+  assert.equal((await call('POST', '/api/conditions/reports', skier, { ...late, at: nowS() - 3600 })).status, 403);
+  assert.equal((await call('POST', '/api/conditions/reports', skier, { ...late, lat: 'x' })).status, 400);
+  assert.equal((await call('POST', '/api/conditions/reports', skier, late)).status, 200);
+  assert.equal((await call('POST', '/api/conditions/reports', skier, late)).status, 200); // sent twice: still one
+  const fog = (await pool.query("SELECT lat, alt, at FROM condition_reports WHERE kind = 'fog'")).rows;
+  assert.deepEqual([fog.length, fog[0].lat, fog[0].alt, Math.round(fog[0].at)], [1, 45.36, 1900, Math.round(late.at)]);
+  await pool.query("DELETE FROM condition_reports WHERE kind = 'fog'");
   const r = (await call('GET', `/api/conditions?${SINAIA}`, home)).body;
   assert.equal(r.reports.count, 2);
   assert.deepEqual(r.reports.kinds.map((k) => k.kind).sort(), ['icy', 'sunny']);
