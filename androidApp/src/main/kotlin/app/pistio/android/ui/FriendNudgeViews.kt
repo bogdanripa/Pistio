@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.FriendNudgePlace
 
@@ -97,14 +98,14 @@ fun FriendNudgeActions(vm: AppViewModel, sp: Speech, place: FriendNudgePlace, on
     var qrLink by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NudgeAction(sp.texts.shake, Icons.Filled.Vibration, primary = true, onDark, Modifier.weight(1f)) {
-            nudge.tapped("shake", place); onTap(); onShake()
+            Usage.tap("friend_nudge_shake"); nudge.tapped("shake", place); onTap(); onShake()
         }
         NudgeAction(sp.texts.myQr, Icons.Filled.QrCode, primary = false, onDark, Modifier.weight(1f)) {
-            nudge.tapped("qr", place); onTap()
+            Usage.tap("friend_nudge_qr"); nudge.tapped("qr", place); onTap()
             qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link
         }
         NudgeAction(sp.texts.sendLink, Icons.Filled.Share, primary = false, onDark, Modifier.weight(1f)) {
-            nudge.tapped("link", place); onTap(); shareInvite(context, vm, sp, null)
+            Usage.tap("friend_nudge_link"); nudge.tapped("link", place); onTap(); shareInvite(context, vm, sp, null)
         }
     }
     qrLink?.let { InviteQrDialog(it, sp) { qrLink = null } }
@@ -117,6 +118,7 @@ private fun NudgeAction(label: String, icon: ImageVector, primary: Boolean, onDa
     val shape = RoundedCornerShape(14.dp)
     Column(modifier.heightIn(min = 56.dp).clip(shape).background(fill, shape)
         .then(if (onDark && !primary) Modifier.border(1.dp, Color.White.copy(alpha = 0.28f), shape) else Modifier)
+        // usage: logged by the caller
         .clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(icon, null, Modifier.size(20.dp), tint = ink)
@@ -145,7 +147,7 @@ fun FriendNudgeCard(vm: AppViewModel, sp: Speech, friends: Int, onShake: () -> U
             }
             FriendNudgeActions(vm, sp, FriendNudgePlace.HOME, onShake = onShake)
         }
-        IconButton(onClick = { nudge.dismissed(FriendNudgePlace.HOME) },
+        IconButton(onClick = { Usage.tap("friend_nudge_close"); nudge.dismissed(FriendNudgePlace.HOME) },
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
             Box(Modifier.size(28.dp).background(Color.White.copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Close, sp.texts.notNow, Modifier.size(16.dp), tint = Color.White)
@@ -175,6 +177,7 @@ fun FriendsEmptyState(vm: AppViewModel, sp: Speech, onShake: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AfterDayFriendsSheet(vm: AppViewModel) {
+    TrackScreen("after_day_friends")
     val nudge = vm.container.friendNudge
     val open by nudge.afterDay.collectAsStateWithLifecycle()
     if (!open) return
@@ -197,7 +200,7 @@ fun AfterDayFriendsSheet(vm: AppViewModel) {
             Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 34.sp, color = Color.White, textAlign = TextAlign.Center)
             Text(copy.text, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
             FriendNudgeActions(vm, sp, FriendNudgePlace.AFTER_DAY, onTap = { answered = true }, onShake = { shaking = true })
-            TextButton(onClick = { close(true) }) {
+            TextButton(onClick = { Usage.tap("friend_nudge_not_now"); close(true) }) {
                 Text(sp.texts.notNow, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
             }
         }

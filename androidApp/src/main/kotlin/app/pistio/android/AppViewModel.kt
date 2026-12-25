@@ -144,6 +144,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val userId: String get() = container.userId
 
     init {
+        viewModelScope.launch { selectedWay.collect { w -> if (w != null) Diag.log("ui", "way_opened", mapOf("way" to w.id, "lift" to w.isLift)) } }
         tracker.resumeIfNeeded()
         // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }

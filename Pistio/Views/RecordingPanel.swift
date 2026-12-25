@@ -55,7 +55,7 @@ struct RecordingPanel: View {
             Capsule().fill(.white.opacity(0.4)).frame(width: 44, height: 5)
                 .frame(maxWidth: .infinity).padding(.top, -8).padding(.bottom, -2)
                 .contentShape(Rectangle().inset(by: -14))
-                .onTapGesture { withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
+                .onTapGesture { Analytics.tap("drawer_handle"); withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
                 .accessibilityLabel(sp.texts.showMoreOrLess)
                 .accessibilityIdentifier("drawerHandle").accessibilityAddTraits(.isButton)
             // One status line: pulsing dot, "Recording · Skiing" / "· On Chairlift 56" / "· Paused"; altitude on the right.
@@ -154,7 +154,7 @@ struct RecordingPanel: View {
                 HStack(spacing: 10) {
                     // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
                     if !recorder.isDemo {
-                        Button { recorder.isPaused ? recorder.resumeRecording() : recorder.pause() } label: {
+                        Button { Analytics.tap(recorder.isPaused ? "resume" : "pause"); recorder.isPaused ? recorder.resumeRecording() : recorder.pause() } label: {
                             Label(recorder.isPaused ? sp.texts.resume : sp.texts.pause,
                                   systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
                                 .font(.body(16, .bold)).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
@@ -163,7 +163,7 @@ struct RecordingPanel: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Button { confirm = true } label: {
+                    Button { Analytics.tap("finish"); confirm = true } label: {
                         // Once a day, and never by accident: plain words beside Pause, not a second loud button.
                         Text(sp.texts.finishSkiDay).font(.body(16, .bold)).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity).contentShape(Rectangle())
@@ -188,13 +188,13 @@ struct RecordingPanel: View {
                 }
             })
         .confirmationDialog(sp.texts.finishYourSkiDay, isPresented: $confirm, titleVisibility: .visible) {
-            Button(sp.texts.finishAndSave) { model.finishByHand() }
-            Button(sp.texts.keepRecording, role: .cancel) {}
+            Button(sp.texts.finishAndSave) { Analytics.tap("finish_confirm"); model.finishByHand() }
+            Button(sp.texts.keepRecording, role: .cancel) { Analytics.tap("finish_keep_recording") }
         }
         // An alert, not a bubble on the drawer: both answers are always there to read.
         .alert(sp.texts.dropThisRecording, isPresented: $confirmUndo) {
-            Button(sp.texts.dropIt, role: .destructive) { model.presence.undoAutoStart(from: "app") }
-            Button(sp.texts.keepRecording, role: .cancel) {}
+            Button(sp.texts.dropIt, role: .destructive) { Analytics.tap("undo_day_confirm"); model.presence.undoAutoStart(from: "app") }
+            Button(sp.texts.keepRecording, role: .cancel) { Analytics.tap("undo_day_keep_recording") }
         } message: { Text(sp.texts.whatsRecordedSoFarIsnt) }
         .task {
             while !Task.isCancelled {
@@ -228,6 +228,7 @@ struct RecordingPanel: View {
 
     private var undoButton: some View {
         Button {
+            Analytics.tap("undo_day")
             undo = model.presence.undo // five minutes may have passed since the last look
             switch undo {
             case .atOnce: model.presence.undoAutoStart(from: "app")

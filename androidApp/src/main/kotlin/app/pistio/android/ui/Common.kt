@@ -1,6 +1,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.material.icons.filled.Landscape
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.background
@@ -301,7 +302,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                 Modifier.fillMaxWidth()
                     .then(if (onAway != null) Modifier.background(androidx.compose.material3.BottomSheetDefaults.ContainerColor) else Modifier)
                     .background(if (selected) Brand.Blue.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
-                    .then(if (onFocus != null) Modifier.clickable { onFocus(if (selected) null else i) } else Modifier)
+                    .then(if (onFocus != null) Modifier.clickable { Usage.tap("day_entry"); onFocus(if (selected) null else i) } else Modifier)
                     .padding(horizontal = 6.dp, vertical = if (walk) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

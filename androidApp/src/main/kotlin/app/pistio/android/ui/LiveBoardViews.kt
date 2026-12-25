@@ -128,7 +128,7 @@ private fun WayLine(name: String, words: String, dot: Color?, sp: Speech, go: ((
     val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
         .then(if (go == null) Modifier.semantics(mergeDescendants = true) {}
-            else Modifier.clickable(onClickLabel = sp.texts.showOnMap, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }.testTag("way_line"))
+            else Modifier.clickable(onClickLabel = sp.texts.showOnMap, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }.testTag("way_line")) // usage: resort_way, by the resort page
         .heightIn(min = 48.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (dot != null) {
             Box(Modifier.size(10.dp).background(dot, CircleShape))

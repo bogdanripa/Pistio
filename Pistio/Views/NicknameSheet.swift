@@ -43,9 +43,9 @@ struct NicknameSheet: View {
                 if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("nickname_cancel"); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.texts.save) { save(); dismiss() }
+                    Button(sp.texts.save) { Analytics.tap("nickname_save"); save(); dismiss() }
                         .disabled(phrase.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -59,6 +59,7 @@ struct NicknameSheet: View {
         let mine = a.ownerId == model.userId
         return HStack(spacing: 8) {
             Button {
+                Analytics.tap("nickname_edit")
                 editing = a
                 phrase = a.phrase
                 groupId = a.groupId
@@ -72,6 +73,7 @@ struct NicknameSheet: View {
             .buttonStyle(.plain).disabled(!mine)
             if mine {
                 Button {
+                    Analytics.tap("nickname_remove")
                     model.social.removeAlias(a.id)
                     if editing?.id == a.id { editing = nil; phrase = "" }
                 } label: {

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.FriendCard
 import app.pistio.core.social.FriendRequestPrompt
@@ -73,21 +74,21 @@ fun FriendRequestDialog(vm: AppViewModel) {
             title = { Text(FriendRequestPrompt.title(name, lang)) },
             text = { Text(FriendRequestPrompt.message(name, lang)) },
             confirmButton = {
-                Button(onClick = { vm.social.answer(ask, true, lang) },
+                Button(onClick = { Usage.tap("request_accept", mapOf("from" to "prompt")); vm.social.answer(ask, true, lang) },
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                     Text(FriendRequestPrompt.accept(lang), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { vm.social.putOff.value = putOff + ask.id }) { Text(FriendRequestPrompt.later(lang)) }
-                    TextButton(onClick = { vm.social.answer(ask, false, lang) }) { Text(FriendRequestPrompt.decline(lang)) }
+                    TextButton(onClick = { Usage.tap("request_later", mapOf("from" to "prompt")); vm.social.putOff.value = putOff + ask.id }) { Text(FriendRequestPrompt.later(lang)) }
+                    TextButton(onClick = { Usage.tap("request_decline", mapOf("from" to "prompt")); vm.social.answer(ask, false, lang) }) { Text(FriendRequestPrompt.decline(lang)) }
                 }
             },
         )
     } else if (note != null) {
         AlertDialog(onDismissRequest = { vm.social.requestNote.value = null }, text = { Text(note.orEmpty()) },
-            confirmButton = { TextButton(onClick = { vm.social.requestNote.value = null }) { Text("OK") } })
+            confirmButton = { TextButton(onClick = { Usage.tap("request_note_ok"); vm.social.requestNote.value = null }) { Text("OK") } })
     }
 }
 
@@ -114,7 +115,7 @@ fun AcceptedBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
             if (app.pistio.android.data.FakeRequests.on()) return@LaunchedEffect
             delay(8000); vm.social.acceptedSeen(shown)
         }
-        Card(onClick = { vm.tab.value = app.pistio.android.Tab.FRIENDS; vm.social.acceptedSeen(shown) },
+        Card(onClick = { Usage.tap("accepted_banner"); vm.tab.value = app.pistio.android.Tab.FRIENDS; vm.social.acceptedSeen(shown) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             colors = CardDefaults.cardColors(containerColor = Brand.Navy)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,7 +125,7 @@ fun AcceptedBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
                     Text(FriendRequestPrompt.acceptedMessage(lang), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 }
-                IconButton(onClick = { vm.social.acceptedSeen(shown) }) {
+                IconButton(onClick = { Usage.tap("accepted_banner_close"); vm.social.acceptedSeen(shown) }) {
                     Icon(Icons.Filled.Close, "OK", tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
                 }
             }
@@ -154,7 +155,7 @@ fun FriendDayBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
             if (app.pistio.android.data.FakeRequests.on()) return@LaunchedEffect
             delay(8000); vm.social.friendDaysSeen(starts)
         }
-        Card(onClick = { vm.tab.value = app.pistio.android.Tab.SKI; vm.social.friendDaysSeen(starts) },
+        Card(onClick = { Usage.tap("friend_day_banner"); vm.tab.value = app.pistio.android.Tab.SKI; vm.social.friendDaysSeen(starts) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             colors = CardDefaults.cardColors(containerColor = Brand.Navy)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -167,7 +168,7 @@ fun FriendDayBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
                     Text(app.pistio.core.social.FriendDayStart.message(lang), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = { vm.social.friendDaysSeen(starts) }) {
+                IconButton(onClick = { Usage.tap("friend_day_banner_close"); vm.social.friendDaysSeen(starts) }) {
                     Icon(Icons.Filled.Close, "OK", tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
                 }
             }
@@ -188,9 +189,9 @@ fun FriendRequestsSection(vm: AppViewModel, sp: Speech) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PersonAvatar(name, r.from?.picture, 40)
                 Text(FriendRequestPrompt.title(name, lang), Modifier.weight(1f), fontWeight = FontWeight.Medium, color = Brand.Navy)
-                Button(onClick = { vm.social.answer(r, true, lang) },
+                Button(onClick = { Usage.tap("request_accept", mapOf("from" to "list")); vm.social.answer(r, true, lang) },
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(FriendRequestPrompt.accept(lang)) }
-                IconButton(onClick = { vm.social.answer(r, false, lang) }) { Icon(Icons.Filled.Close, FriendRequestPrompt.decline(lang)) }
+                IconButton(onClick = { Usage.tap("request_decline", mapOf("from" to "list")); vm.social.answer(r, false, lang) }) { Icon(Icons.Filled.Close, FriendRequestPrompt.decline(lang)) }
             }
         }
     }
@@ -203,7 +204,7 @@ fun FriendRequestsSection(vm: AppViewModel, sp: Speech) {
                 Text(FriendRequestPrompt.waiting(name, lang), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { vm.social.cancel(r) }) { Text(FriendRequestPrompt.cancel(lang)) }
+            TextButton(onClick = { Usage.tap("request_cancel"); vm.social.cancel(r) }) { Text(FriendRequestPrompt.cancel(lang)) }
         }
     }
 }
@@ -215,6 +216,7 @@ fun FriendRequestsSection(vm: AppViewModel, sp: Speech) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: () -> Unit) {
+    TrackScreen("find_friend")
     var query by remember { mutableStateOf("") }
     var people by remember { mutableStateOf<List<NearbyPerson>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -245,7 +247,7 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
     FullScreenDialog(onDismissRequest = onDismiss) {
         Scaffold(topBar = {
             TopAppBar(title = { Text(sp.texts.findAFriend) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, sp.texts.close) } })
+                navigationIcon = { IconButton(onClick = { Usage.tap("find_friend_close"); onDismiss() }) { Icon(Icons.Filled.Close, sp.texts.close) } })
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -258,7 +260,7 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
                     }
                 }
                 if (email) {
-                    Button(onClick = { send(null, query.trim(), query.trim()) }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { Usage.tap("find_friend_by_email"); send(null, query.trim(), query.trim()) }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
                         Text(sp.texts.sendAFriendRequestTo(query.trim()))
                     }
                     Text(sp.texts.onlyAnExactMatchWith,
@@ -272,13 +274,13 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
                         PersonAvatar(p.name, p.picture, 40)
                         Text(p.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                         if (p.requested || p.id in sentTo) Text(sp.texts.requested, style = MaterialTheme.typography.bodySmall)
-                        else Button(onClick = { send(p.id, null, p.name) }, enabled = !sending,
+                        else Button(onClick = { Usage.tap("find_friend_add"); send(p.id, null, p.name) }, enabled = !sending,
                             colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.add) }
                     }
                 }
                 Text(sp.texts.fromTheLastTwoWeeks,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { onDismiss(); sendLink() }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                OutlinedButton(onClick = { Usage.tap("find_friend_send_link"); onDismiss(); sendLink() }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                     Text(sp.texts.sendAnInviteLinkInstead)
                 }
             }
@@ -298,7 +300,7 @@ fun BlockedSection(vm: AppViewModel, sp: Speech) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("blocked_person"), verticalAlignment = Alignment.CenterVertically) {
             PersonAvatar(p.name, p.picture, 40, androidx.compose.ui.graphics.Color.Gray, 2)
             Text(p.name, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
-            TextButton(onClick = { scope.launch { failed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
+            TextButton(onClick = { Usage.tap("unblock"); scope.launch { failed = !vm.social.unblock(p) } }) { Text(FriendCard.unblock(sp)) }
         }
     }
     Text(if (failed) FriendCard.offline(sp) else FriendCard.unblockNote(sp), style = MaterialTheme.typography.bodySmall)

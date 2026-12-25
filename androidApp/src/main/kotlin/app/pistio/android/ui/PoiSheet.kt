@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.pistio.android.Usage
 import app.pistio.core.map.PisteMapStyle
 import app.pistio.android.data.AppLanguage
 import app.pistio.android.data.texts
@@ -47,7 +48,7 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.
-        onGo?.let { go -> Button(onClick = go, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
+        onGo?.let { go -> Button(onClick = { Usage.tap("poi_take_me"); go() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
         // Only on my map so far: there's nobody to correct, but I can take it back.
         if (onUndo != null) {
             WithUndo(AppLanguage.speech, onUndo) { FixHint(texts.placeByYou, it) }
@@ -55,10 +56,10 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
         }
         Text(texts.beenToTheToiletsHere, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(texts.slopeLevel) }
-            OutlinedButton(onClick = { onReport(ToiletLevel.STAIRS) }) { Text(texts.toiletStairs) }
-            OutlinedButton(onClick = { onReport(null) }) { Text(texts.toiletNone) }
+            OutlinedButton(onClick = { Usage.tap("toilets_slope_level"); onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(texts.slopeLevel) }
+            OutlinedButton(onClick = { Usage.tap("toilets_stairs"); onReport(ToiletLevel.STAIRS) }) { Text(texts.toiletStairs) }
+            OutlinedButton(onClick = { Usage.tap("toilets_none"); onReport(null) }) { Text(texts.toiletNone) }
         }
-        androidx.compose.material3.TextButton(onClick = onProblem) { Text(texts.reportAProblem) }
+        androidx.compose.material3.TextButton(onClick = { Usage.tap("report_problem"); onProblem() }) { Text(texts.reportAProblem) }
     }
 }

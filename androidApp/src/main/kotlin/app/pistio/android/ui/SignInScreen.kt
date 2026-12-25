@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.nativeCanvas
@@ -152,6 +153,7 @@ fun SignInScreen(vm: AppViewModel) {
                 // Google's guidelines: white button, Google "G", "Sign in with Google".
                 androidx.compose.material3.Button(
                     onClick = {
+                        Usage.tap("sign_in_google")
                         error = null
                         busy = true
                         scope.launch {
@@ -175,12 +177,12 @@ fun SignInScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
             // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
             var reviewOpen by remember { mutableStateOf(false) }
-            TextButton(onClick = { reviewOpen = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton(onClick = { Usage.tap("reviewer_sign_in"); reviewOpen = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(texts.appReviewerSignInWith,
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f))
             }
             if (reviewOpen) ReviewerSignInDialog(vm) { reviewOpen = false }
-            if (BuildConfig.DEBUG || BuildConfig.TEST_HOOKS) TextButton(onClick = { vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
+            if (BuildConfig.DEBUG || BuildConfig.TEST_HOOKS) TextButton(onClick = { Usage.tap("developer_sign_in"); vm.account.signInDeveloper() }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Developer sign-in (debug builds only)", color = Color.White.copy(alpha = 0.7f))
             }
             Text(texts.whileYouSkiFriendsAtTheSame,
@@ -194,6 +196,7 @@ fun SignInScreen(vm: AppViewModel) {
 /** Email and password for the store reviewer account; errors show under the fields. */
 @Composable
 private fun ReviewerSignInDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    TrackScreen("reviewer_sign_in")
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -235,12 +238,12 @@ private fun ReviewerSignInDialog(vm: AppViewModel, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotEmpty()) {
+            TextButton(onClick = { Usage.tap("reviewer_submit"); submit() }, enabled = !busy && email.isNotBlank() && password.isNotEmpty()) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Text(texts.signIn)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(texts.cancel) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("reviewer_cancel"); onDismiss() }, enabled = !busy) { Text(texts.cancel) } },
     )
 }
 

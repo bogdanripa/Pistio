@@ -539,7 +539,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     }, { first: 0 });
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     daily('testflight cleanup', () => query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`));
-    // Diagnostic logs 14 days, raw lift-queue samples 120 days, a last shared position 2 days.
+    // Diagnostic logs 90 days, raw lift-queue samples 120 days, a last shared position 2 days.
     daily('telemetry cleanup', async () => {
       await purgeTelemetry(query);
       await query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL

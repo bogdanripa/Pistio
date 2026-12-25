@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.BoundingBox
 import app.pistio.core.activity.DayEntry
 import app.pistio.core.activity.SpeedBands
@@ -146,7 +147,7 @@ fun LogbookScreen(vm: AppViewModel) {
         onDispose { justFinished = false; vm.container.friendNudge.dayFinished() }
     }
     openDay?.let { summary ->
-        BackHandler { openDay = null }
+        BackHandler { Usage.tap("system_back", mapOf("from" to "day")); openDay = null }
         DayDetail(vm, summary, onBack = { openDay = null })
         return
     }
@@ -155,11 +156,11 @@ fun LogbookScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         HeroHeader(if (days.isEmpty()) "Pistio" else LogbookWords.daysOnSnow(days.size, sp), LogbookWords.title(sp), trailing = {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, LogbookWords.more(sp), tint = Color.White) }
+                IconButton(onClick = { Usage.tap("logbook_more"); menu = true }) { Icon(Icons.Filled.MoreVert, LogbookWords.more(sp), tint = Color.White) }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text(LogbookWords.importTracks(sp)) }, { menu = false; showImport = true })
-                    DropdownMenuItem({ Text(LogbookWords.exportAll(sp)) }, { menu = false; exportFolder.launch(null) })
-                    DropdownMenuItem({ Text(LogbookWords.recalculate(sp)) }, { menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
+                    DropdownMenuItem({ Text(LogbookWords.importTracks(sp)) }, { Usage.tap("import_tracks"); menu = false; showImport = true })
+                    DropdownMenuItem({ Text(LogbookWords.exportAll(sp)) }, { Usage.tap("export_all"); menu = false; exportFolder.launch(null) })
+                    DropdownMenuItem({ Text(LogbookWords.recalculate(sp)) }, { Usage.tap("recalculate"); menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
                 }
             }
         }) {
@@ -180,7 +181,7 @@ fun LogbookScreen(vm: AppViewModel) {
                     item(key = season.label) {
                         SectionTitle(LogbookWords.season(season.label, season.days.size, season.totals.verticalDescent, sp))
                     }
-                    items(season.days, key = { it.id }) { d -> DayRow(d, sp, Modifier.testTag("logbook_day").clickable { openDay = d }) }
+                    items(season.days, key = { it.id }) { d -> DayRow(d, sp, Modifier.testTag("logbook_day").clickable { Usage.tap("logbook_day"); openDay = d }) }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
@@ -245,8 +246,8 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {},
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) } },
-            actions = { IconButton(onClick = { vm.logbook.delete(summary.id); onBack() }) { Icon(Icons.Filled.Delete, sp.texts.deleteDay) } },
+            navigationIcon = { IconButton(onClick = { Usage.tap("day_back"); onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) } },
+            actions = { IconButton(onClick = { Usage.tap("day_delete"); vm.logbook.delete(summary.id); onBack() }) { Icon(Icons.Filled.Delete, sp.texts.deleteDay) } },
         )
         val d = day ?: return@Column
         val ins = insights
@@ -263,9 +264,9 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
             // The day's map: tap anywhere on it (or the expand button) for the full-screen map.
             Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(22.dp))) {
                 DayMap(resort, ins, selected, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().clickable { fullscreen = true })
+                Box(Modifier.fillMaxSize().clickable { Usage.tap("day_map"); fullscreen = true })
                 selected?.let { i -> SelectionChip(ins, i, sp, Modifier.align(Alignment.TopStart).padding(10.dp)) }
-                FilledTonalIconButton(onClick = { fullscreen = true }, Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                FilledTonalIconButton(onClick = { Usage.tap("day_map_full_screen"); fullscreen = true }, Modifier.align(Alignment.BottomEnd).padding(10.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {
                     Icon(Icons.Filled.Fullscreen, sp.texts.fullScreenMap)
                 }
@@ -296,7 +297,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
 @Composable
 private fun BestRun(e: DayEntry, sp: Speech, onClick: () -> Unit) {
     Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brand.hero)
-        .clickable(onClickLabel = LogbookWords.bestRunHint(sp), onClick = onClick).testTag("best_run").padding(18.dp)) {
+        .clickable(onClickLabel = LogbookWords.bestRunHint(sp), onClick = { Usage.tap("best_run"); onClick() }).testTag("best_run").padding(18.dp)) {
         Text(LogbookWords.bestRun(sp).uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal)
         FitText(DayInsights.title(e, sp).uppercase(), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 3, minScale = 0.6f)
         Text(DayInsights.subtitle(e, sp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
@@ -315,12 +316,13 @@ private fun EmptyLogbook(vm: AppViewModel, sp: Speech, onImport: () -> Unit) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(LogbookWords.emptyText(here, sp), style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Button(onClick = {
+            Usage.tap("go_to_start", mapOf("here" to here))
             vm.tab.value = app.pistio.android.Tab.SKI
             if (!here) vm.showExplore.value = true
         }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logbook_go")) {
             Text(if (here) LogbookWords.goToStart(sp) else LogbookWords.explore(sp), fontWeight = FontWeight.Bold)
         }
-        TextButton(onClick = onImport, Modifier.heightIn(min = 48.dp)) { Text(LogbookWords.importPast(sp)) }
+        TextButton(onClick = { Usage.tap("import_past"); onImport() }, Modifier.heightIn(min = 48.dp)) { Text(LogbookWords.importPast(sp)) }
     }
 }
 
@@ -429,7 +431,7 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
             Box(Modifier.fillMaxSize()) {
                 DayMap(resort, ins, selected, Modifier.fillMaxSize())
                 Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    FilledTonalIconButton(onClick = onClose,
+                    FilledTonalIconButton(onClick = { Usage.tap("day_map_close"); onClose() },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {
                         Icon(Icons.Filled.Close, sp.texts.closeMap)
                     }
@@ -458,7 +460,7 @@ private fun EntryBadge(e: DayEntry, size: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun EntryRow(ins: DayInsights, i: Int, e: DayEntry, sp: Speech, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag(if (e.isLift) "timeline_lift" else "timeline_entry")
-        .background(if (selected) Brand.Blue.copy(alpha = 0.08f) else Color.Transparent).clickable(onClick = onClick)
+        .background(if (selected) Brand.Blue.copy(alpha = 0.08f) else Color.Transparent).clickable(onClick = { Usage.tap("day_entry"); onClick() })
         .padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EntryBadge(e, 34.dp)
@@ -636,7 +638,7 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
 
 @Composable
 private fun HighlightTile(value: String, label: String, name: String?, color: Color, labelColor: Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clickable(onClick = onClick)) {
+    Column(modifier.clickable(onClick = { Usage.tap("day_highlight"); onClick() })) {
         Text(value, fontFamily = PistioType.Display, style = MaterialTheme.typography.headlineSmall, color = color, maxLines = 1)
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 2)
         name?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White) }
@@ -645,6 +647,7 @@ private fun HighlightTile(value: String, label: String, name: String?, color: Co
 
 @Composable
 private fun ImportSheet(vm: AppViewModel, sp: Speech) {
+    TrackScreen("import")
     val s by vm.importer.state.collectAsStateWithLifecycle()
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importer.importUris(uris)
@@ -655,8 +658,8 @@ private fun ImportSheet(vm: AppViewModel, sp: Speech) {
     Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding()) {
         Text(LogbookWords.importTitle(sp), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
-            Button(onClick = { pickFiles.launch(arrayOf("*/*")) }) { Text(LogbookWords.chooseFiles(sp)) }
-            OutlinedButton(onClick = { pickFolder.launch(null) }) { Text(LogbookWords.chooseFolder(sp)) }
+            Button(onClick = { Usage.tap("import_choose_files"); pickFiles.launch(arrayOf("*/*")) }) { Text(LogbookWords.chooseFiles(sp)) }
+            OutlinedButton(onClick = { Usage.tap("import_choose_folder"); pickFolder.launch(null) }) { Text(LogbookWords.chooseFolder(sp)) }
         }
         Text(LogbookWords.importHelp(sp),
             style = MaterialTheme.typography.bodySmall)
@@ -680,7 +683,7 @@ private fun ImportSheet(vm: AppViewModel, sp: Speech) {
                     }
                 }
             }
-            if (s.failed > 0) TextButton(onClick = { vm.importer.retryFailed() }) { Text(LogbookWords.retryFailed(sp)) }
+            if (s.failed > 0) TextButton(onClick = { Usage.tap("import_retry_failed"); vm.importer.retryFailed() }) { Text(LogbookWords.retryFailed(sp)) }
         }
         Spacer(Modifier.height(16.dp))
     }

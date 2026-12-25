@@ -45,7 +45,7 @@ struct SlopeSearchView: View {
                         }
                     }
                     Section {
-                        MissingLink(text: sp.texts.addMissing) { adding = true }
+                        MissingLink(text: sp.texts.addMissing) { Analytics.tap("add_missing"); adding = true }
                     } header: {
                         if rows.contains(where: { !$0.gone && $0.added == nil }) { FixHint(text: sp.texts.notHereListHint).textCase(nil) }
                     } footer: {
@@ -82,7 +82,7 @@ struct SlopeSearchView: View {
         } else {
             NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
                 .swipeActions(edge: .trailing) {
-                    Button(sp.texts.notHere) { model.closedForGood(way, .closed) }.tint(.red)
+                    Button(sp.texts.notHere) { Analytics.tap("not_here", ["from": "search", "way": way.id]); model.closedForGood(way, .closed) }.tint(.red)
                 }
         }
     }
@@ -147,7 +147,7 @@ struct SlopeDetailView: View {
                 }
             }
             Section {
-                Button(texts.showOnMap) { onShow(way) }
+                Button(texts.showOnMap) { Analytics.tap("way_show_on_map", ["way": way.id]); onShow(way) }
                 EndChoice(way: way) { end in
                     model.takeMe(to: way, end: end)
                     onShow(way)

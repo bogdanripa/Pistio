@@ -82,9 +82,11 @@ final class WatchBridge: NSObject {
 
     fileprivate func received(_ message: [String: Any]) {
         if let text = message[WatchSnapshot.voiceKey] as? String {
+            Diag.log("watch", "voice")
             model.navigator.handleVoice(text)
         }
         if let raw = message[WatchSnapshot.actionKey] as? String, let action = WatchAction(rawValue: raw) {
+            Diag.log("watch", "action", ["action": UsageTrail.companion.snake(s: raw)])
             switch action {
             case .stopNavigation: model.navigator.stop()
             case .startRecording: if !model.recorder.isRecording { model.recorder.startRecording() }

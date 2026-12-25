@@ -38,7 +38,7 @@ struct MeetUpView: View {
             }
             .font(.body(16))
             .navigationTitle(texts.meetUp)
-            .toolbar { Button(texts.done) { dismiss() } }
+            .toolbar { Button(texts.done) { Analytics.tap("meet_up_done"); dismiss() } }
             .task(id: plan?.meetingNode) { await liveUpdates() }
             // Whoever is out here with me is picked already; tap someone to leave them out.
             .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
@@ -60,7 +60,7 @@ struct MeetUpView: View {
             }
             // Sharing turned off: no place to route from.
             ForEach(model.friends.friends.filter { !$0.sharingPaused }) { f in
-                Button { toggle(f.id) } label: {
+                Button { Analytics.tap("meet_up_friend", ["on": !selected.contains(f.id)]); toggle(f.id) } label: {
                     HStack {
                         Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 22)).foregroundStyle(selected.contains(f.id) ? Color.brandBlue : .secondary)
@@ -88,7 +88,7 @@ struct MeetUpView: View {
             .pickerStyle(.navigationLink)
         }
         Section {
-            Button { makePlan() } label: {
+            Button { Analytics.tap("meet_up_plan"); makePlan() } label: {
                 Text(texts.planMeetUp).font(.body(17, .bold)).frame(maxWidth: .infinity, minHeight: 40)
             }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
@@ -100,7 +100,7 @@ struct MeetUpView: View {
         if !options.isEmpty {
             Section(texts.suggestedMeetingPoints) {
                 ForEach(options, id: \.meetingNode) { o in
-                    Button { adopt(o) } label: {
+                    Button { Analytics.tap("meet_up_option"); adopt(o) } label: {
                         VStack(alignment: .leading) {
                             Text(o.meetingName).font(.body(16, .bold))
                             Text(texts.everyoneThereIn + " \(Format.duration(o.latestArrival))")
@@ -170,12 +170,13 @@ struct MeetUpView: View {
         Section {
             if let mine = plan.routes[Self.meID] {
                 Button(texts.takeMeThere) {
+                    Analytics.tap("meet_up_go")
                     model.navigator.follow(mine, title: plan.meetingName)
                     model.selectedTab = .ski
                 }
             }
-            Button(texts.suggestADifferentMeetingPoint) { proposeNewPoint() }
-            Button(texts.endMeetUp, role: .destructive) { self.plan = nil; alerts = [] }
+            Button(texts.suggestADifferentMeetingPoint) { Analytics.tap("meet_up_other_place"); proposeNewPoint() }
+            Button(texts.endMeetUp, role: .destructive) { Analytics.tap("meet_up_end"); self.plan = nil; alerts = [] }
         }
     }
 

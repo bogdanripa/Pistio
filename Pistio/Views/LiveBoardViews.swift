@@ -114,7 +114,7 @@ private struct WayLine: View {
 
     var body: some View {
         if let go {
-            Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); go() } label: { line }
+            Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); go() } label: { line } // usage: resort_way, by the resort page
                 .buttonStyle(TilePress())
                 .accessibilityHint(sp.texts.showOnMap)
                 .accessibilityIdentifier("wayLine")

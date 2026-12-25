@@ -23,7 +23,7 @@ struct SettingsView: View {
                             Text(SettingsWords.shared.title(sp: sp).uppercased()).font(.display(34)).foregroundStyle(.white)
                         }
                         Spacer()
-                        Button { dismiss() } label: {
+                        Button { Analytics.tap("settings_done"); dismiss() } label: {
                             Text(SettingsWords.shared.done(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandNavy)
                                 .padding(.horizontal, 18).frame(minHeight: 48).background(Capsule().fill(.white))
                         }
@@ -56,7 +56,7 @@ struct SettingsView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         ForEach(lines, id: \.self) { Text($0) }
-                        Button(SettingsWords.shared.paceReset(sp: sp), role: .destructive) { model.resetPace() }
+                        Button(SettingsWords.shared.paceReset(sp: sp), role: .destructive) { Analytics.tap("pace_reset"); model.resetPace() }
                     }
                     Toggle(SettingsWords.shared.paceCount(sp: sp), isOn: $settings.sharePace)
                         .onChange(of: settings.sharePace) { _, _ in Task { await model.syncPace() } }
@@ -69,7 +69,7 @@ struct SettingsView: View {
                     // The ski area follows where you are; nothing to pick.
                     LabeledContent(SettingsWords.shared.here(sp: sp), value: model.resorts.currentInfo?.name ?? SettingsWords.shared.notAtArea(sp: sp))
                     if let info = model.resorts.currentInfo {
-                        Button(SettingsWords.shared.refreshMap(sp: sp)) { Task { await model.resorts.select(info, forceRefresh: true) } }
+                        Button(SettingsWords.shared.refreshMap(sp: sp)) { Analytics.tap("refresh_map"); Task { await model.resorts.select(info, forceRefresh: true) } }
                     }
                 } header: {
                     Text(SettingsWords.shared.area(sp: sp))
@@ -109,7 +109,7 @@ struct SettingsView: View {
                     }
                     Section {
                         LabeledContent(SettingsWords.shared.signedInAs(sp: sp), value: a.email ?? a.name ?? SettingsWords.shared.you(sp: sp))
-                        Button(role: .destructive) { confirmSignOut = true } label: {
+                        Button(role: .destructive) { Analytics.tap("sign_out"); confirmSignOut = true } label: {
                             HStack(spacing: 8) {
                                 if model.account.signingOut { ProgressView() }
                                 Text(SettingsWords.shared.signOut(sp: sp))
@@ -118,6 +118,7 @@ struct SettingsView: View {
                         .disabled(model.account.deleting || model.account.signingOut)
                         .confirmationDialog(SignOut.shared.title(sp: model.speech), isPresented: $confirmSignOut, titleVisibility: .visible) {
                             Button(SignOut.shared.here(sp: model.speech), role: .destructive) {
+                                Analytics.tap("sign_out_here")
                                 model.navigator.stop()
                                 model.account.signOut()
                                 dismiss()
@@ -125,6 +126,7 @@ struct SettingsView: View {
                             // Store reviewers share one account.
                             if !a.id.hasPrefix("review:") && !model.isGuest {
                                 Button(SignOut.shared.everywhere(sp: model.speech), role: .destructive) {
+                                    Analytics.tap("sign_out_everywhere")
                                     Task {
                                         guard await model.account.signOutEverywhere() else { return }
                                         model.navigator.stop()
@@ -132,11 +134,11 @@ struct SettingsView: View {
                                     }
                                 }
                             }
-                            Button(model.speech.texts.cancel, role: .cancel) {}
+                            Button(model.speech.texts.cancel, role: .cancel) { Analytics.tap("sign_out_cancel") }
                         } message: {
                             Text(SignOut.shared.message(sp: model.speech))
                         }
-                        Button(role: .destructive) { confirmDelete = true } label: {
+                        Button(role: .destructive) { Analytics.tap("delete_account"); confirmDelete = true } label: {
                             if model.account.deleting {
                                 HStack(spacing: 8) {
                                     ProgressView()
@@ -168,13 +170,14 @@ struct SettingsView: View {
             // On the form, not on the badge's section: a section hands its modifiers to every row, and each row then
             // opened a share sheet of its own and closed the one before.
             .sheet(isPresented: Binding(get: { invitation != nil }, set: { if !$0 { invitation = nil } })) {
-                if let invitation { ShareSheet(items: [invitation]).presentationDetents([.medium, .large]) }
+                if let invitation { ShareSheet(items: [invitation], what: "badge").presentationDetents([.medium, .large]) }
             }
             .alert(SettingsWords.shared.deleteTitle(sp: sp), isPresented: $confirmDelete) {
                 Button(SettingsWords.shared.delete(sp: sp), role: .destructive) {
+                    Analytics.tap("delete_account_confirm")
                     Task { await model.deleteAccount() }
                 }
-                Button(SettingsWords.shared.cancel(sp: sp), role: .cancel) {}
+                Button(SettingsWords.shared.cancel(sp: sp), role: .cancel) { Analytics.tap("delete_account_cancel") }
             } message: {
                 Text(SettingsWords.shared.deleteText(sp: sp))
             }
@@ -182,7 +185,7 @@ struct SettingsView: View {
                    isPresented: Binding(get: { model.account.signOutProblem != nil },
                                         set: { if !$0 { model.account.signOutProblem = nil } }),
                    presenting: model.account.signOutProblem) { _ in
-                Button("OK", role: .cancel) {}
+                Button("OK", role: .cancel) { Analytics.tap("sign_out_failed_ok") }
             } message: { status in
                 Text(SignOut.shared.failedMessage(status: Int32(status), sp: model.speech))
             }
@@ -191,10 +194,10 @@ struct SettingsView: View {
                                         set: { if !$0 { model.account.deletionProblem = nil } }),
                    presenting: model.account.deletionProblem) { problem in
                 if AccountDeletion.shared.canRetry(r: problem) {
-                    Button(AccountDeletion.shared.retry(sp: model.speech)) { Task { await model.deleteAccount() } }
-                    Button(model.speech.texts.cancel, role: .cancel) {}
+                    Button(AccountDeletion.shared.retry(sp: model.speech)) { Analytics.tap("delete_account_retry"); Task { await model.deleteAccount() } }
+                    Button(model.speech.texts.cancel, role: .cancel) { Analytics.tap("delete_account_not_now") }
                 } else {
-                    Button("OK", role: .cancel) {}
+                    Button("OK", role: .cancel) { Analytics.tap("delete_account_failed_ok") }
                 }
             } message: { problem in
                 Text(AccountDeletion.shared.message(r: problem, sp: model.speech))
@@ -207,7 +210,9 @@ struct SettingsView: View {
 struct AccountDeletedView: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View {
+    var body: some View { trackedBody.tracked("AccountDeletedView") }
+
+    @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle").font(.system(size: 56)).foregroundStyle(.secondary)
@@ -247,14 +252,14 @@ private struct FounderCard: View {
                 }
                 // Showing the badge off and inviting someone are two things: a button each.
                 if b.badge != nil {
-                    Button(SettingsWords.shared.shareBadge(sp: sp)) { sharing = true; Task { await share(b, badge: title) } }.disabled(sharing)
+                    Button(SettingsWords.shared.shareBadge(sp: sp)) { Analytics.tap("share_badge"); sharing = true; Task { await share(b, badge: title) } }.disabled(sharing)
                 }
                 if b.badge != nil || b.remaining > 0 {
-                    Button(SettingsWords.shared.inviteFriends(sp: sp)) { sharing = true; Task { await share(b, badge: nil) } }.disabled(sharing)
+                    Button(SettingsWords.shared.inviteFriends(sp: sp)) { Analytics.tap("invite_friends"); sharing = true; Task { await share(b, badge: nil) } }.disabled(sharing)
                 }
                 if shareError { Text(texts.couldntCreateTheLinkTry) }
             } else if failed {
-                Button(texts.retryLoadingBadges) { attempt += 1 }
+                Button(texts.retryLoadingBadges) { Analytics.tap("retry_loading_badges"); attempt += 1 }
             } else { ProgressView() }
         } header: {
             // On the title, the one view that is always there: on the section it ran once for every row.
@@ -311,7 +316,7 @@ private struct BetterVoiceRow: View {
             }
             .font(.subheadline).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            Button { model.navigator.playVoiceSample() } label: {
+            Button { Analytics.tap("hear_voice"); model.navigator.playVoiceSample() } label: {
                 // Not a Label: at the largest text its second line starts under the icon.
                 HStack(spacing: 12) {
                     Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)

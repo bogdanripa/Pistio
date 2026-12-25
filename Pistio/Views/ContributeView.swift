@@ -56,7 +56,7 @@ struct ContributeView: View {
                 }
             }
             Spacer(minLength: 8)
-            Button { dismiss() } label: {
+            Button { Analytics.tap("close"); dismiss() } label: {
                 Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandNavy)
                     .frame(width: 34, height: 34).background(Circle().fill(.white))
             }
@@ -82,9 +82,9 @@ struct ContributeView: View {
                         Text(c.value.isEmpty ? sp.texts.reportedTitle : "“\(c.value)”").font(.body(17, .bold)).foregroundStyle(Color.brandNavy)
                         if let way = c.wayId.flatMap({ map.ways[$0] }) { WayBadge(way: way) }
                         HStack(spacing: 8) {
-                            Button(sp.texts.looksRight) { model.contributions.confirm(c.id, by: me) }
+                            Button(sp.texts.looksRight) { Analytics.tap("looks_right", ["kind": c.kind.name]); model.contributions.confirm(c.id, by: me) }
                                 .buttonStyle(.borderedProminent).disabled(c.confirmations.contains(me))
-                            Button(sp.texts.wrong) { model.contributions.dispute(c.id, by: me) }
+                            Button(sp.texts.wrong) { Analytics.tap("wrong", ["kind": c.kind.name]); model.contributions.dispute(c.id, by: me) }
                                 .buttonStyle(.bordered).disabled(c.disputes.contains(me))
                         }
                         .font(.body(14, .bold)).controlSize(.regular)
@@ -136,6 +136,7 @@ struct NamePrompt: View {
                         .font(.body(16)).padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white)).foregroundStyle(Color.brandNavy)
                     Button {
+                        Analytics.tap("name_unnamed_way")
                         onSubmit(value.trimmingCharacters(in: .whitespaces)); value = ""
                         withAnimation(.spring) { sent = true }
                     } label: {
@@ -192,9 +193,10 @@ struct CorrectionForm: View {
             }
             .navigationTitle(kind == .landmark ? texts.landmark : texts.correction)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(texts.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(texts.cancel) { Analytics.tap("correction_cancel"); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(texts.send) {
+                        Analytics.tap("correction_send")
                         onSubmit(kind, kind == .difficulty ? difficulty.osmValue : value)
                         dismiss()
                     }

@@ -5,6 +5,7 @@ package app.pistio.android.ui
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.platform.LocalDensity
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,7 +73,7 @@ internal fun StartPanel(
     val welcome = welcomeRaw
     var denied by remember { mutableStateOf(false) }
     val start = {
-        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "start", "area" to vm.mapState.value?.first?.id))
+        Usage.tap("start", mapOf("area" to vm.mapState.value?.first?.id))
         vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
         // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
         val here = vm.tracker.state.value.lastPoint?.coordinate
@@ -115,6 +116,7 @@ internal fun StartPanel(
     val button: @Composable () -> Unit = {
             Box(Modifier.size(112.dp).background(Brand.Teal.copy(alpha = 0.16f), CircleShape).padding(8.dp)) {
                 Box(Modifier.fillMaxSize().background(Brand.glow, CircleShape).clickable {
+                    Usage.tap("start_day", mapOf("location" to vm.tracker.hasPermission))
                     if (vm.tracker.hasPermission) start()
                     else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, contentAlignment = Alignment.Center) {
@@ -141,7 +143,7 @@ internal fun StartPanel(
 @Composable
 private fun FriendsSkiingRow(skiing: List<app.pistio.android.data.Friend>, sp: Speech, pictureOf: (String) -> String?, onTap: () -> Unit) {
     val line = app.pistio.core.social.FriendsSkiing.line(skiing.map { it.name }, sp)
-    Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onTap).semantics(mergeDescendants = true) {},
+    Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = { Usage.tap("friends_skiing"); onTap() }).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically) {
         Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
             skiing.take(3).forEach { f -> PersonAvatar(f.name, pictureOf(f.id), size = 30, ring = Brand.Navy, ringWidth = 2) }

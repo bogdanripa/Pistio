@@ -267,7 +267,10 @@ final class PresenceMonitor: NSObject {
 
     /// From More > Reminders: ask for notifications, then "Always" location (iOS shows its own prompt).
     func enable() {
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            Task { @MainActor in Diag.log("permission", "notifications_result", ["granted": granted, "from": "ski_day"]) }
+        }
+        Diag.log("permission", "always_ask", ["status": "\(manager.authorizationStatus.rawValue)"])
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         manager.requestAlwaysAuthorization()
         refresh()

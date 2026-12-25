@@ -3,6 +3,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import kotlinx.coroutines.tasks.await
 import androidx.compose.material.icons.filled.Close
@@ -88,12 +89,12 @@ internal fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: 
             }
             Spacer(Modifier.width(10.dp))
             ExploringRoundButton(Icons.Filled.Terrain, sp.texts.showTheSlopes, "exploring_slopes") {
-                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_slopes", "area" to info?.id))
+                Usage.tap("explore_slopes", mapOf("area" to info?.id))
                 toSlopes()
             }
             Spacer(Modifier.width(8.dp))
             ExploringRoundButton(Icons.Filled.Info, sp.texts.conditions, "exploring_info") {
-                app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "exploring_info", "area" to info?.id))
+                Usage.tap("explore_info", mapOf("area" to info?.id))
                 vm.resorts.info.value?.let { vm.resortPage.value = it }
             }
         }
@@ -102,6 +103,7 @@ internal fun ExploringBar(vm: AppViewModel, sp: Speech, name: String, toSlopes: 
 
 @Composable
 private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, tag: String, onClick: () -> Unit) {
+    // usage: logged by the caller
     Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).testTag(tag)
         .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button },
         contentAlignment = Alignment.Center) {
@@ -116,7 +118,7 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
-            IconButton(onClick = close, Modifier.align(Alignment.TopEnd)) {
+            IconButton(onClick = { Usage.tap("away_card_close"); close() }, Modifier.align(Alignment.TopEnd)) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.texts.close, tint = Color(0xFF5B6475))
             }
         }
@@ -138,7 +140,7 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
             if (!location.granted) {
                 if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
                 OutlinedButton(onClick = {
-                    app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "find_me", "blocked" to location.blocked))
+                    Usage.tap("find_me", mapOf("blocked" to location.blocked))
                     location.ask {}
                 }, Modifier.heightIn(min = 52.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(2.dp, Brand.Blue)) {
@@ -186,7 +188,7 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
                 Text(if (slow) sp.texts.stillLoadingFirstTimeCan(name) else sp.texts.loadingWithN(name), style = words, color = MaterialTheme.colorScheme.onSurface)
             } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
         }
-        if (slow || failed != null) Button(onClick = { vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        if (slow || failed != null) Button(onClick = { Usage.tap("area_try_again"); vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
             modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 32.dp)) { Text(sp.texts.tryAgain) }
     }
 }
