@@ -7,7 +7,6 @@ extension AppModel {
     var friendsSkiing: [Friend] {
         #if DEBUG
         // Screenshots: launch with -demoFriendsSkiing YES for two made-up friends on the open map.
-        if ReelScene.on { return recorder.isRecording ? [] : Array(friends.friends.prefix(2)) }
         if UserDefaults.standard.bool(forKey: "demoFriendsSkiing"), !recorder.isRecording, let c = map?.boundingBox?.center {
             return (UserDefaults.standard.bool(forKey: "longNames")
                     ? [("demo-sergiu", "Alexandru-Constantin Popescu-Ionescu", 0.004), ("demo-daniel", "Maria-Magdalena Constantinescu-Dumitrescu", -0.006)]

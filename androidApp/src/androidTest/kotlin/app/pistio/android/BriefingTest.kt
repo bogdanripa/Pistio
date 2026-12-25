@@ -38,6 +38,7 @@ class BriefingTest {
     @Test fun todayNextToYesterday_ro() = page("ro", "1.0")
     @Test fun todayNextToYesterday_largestText_en() = page("en", "2.0")
     @Test fun todayNextToYesterday_largestText_ro() = page("ro", "2.0")
+    @Test fun todayNextToYesterday_largestText_de() = page("de", "2.0")
 
     private fun page(lang: String, scale: String) {
         T.shell("settings put system font_scale $scale")

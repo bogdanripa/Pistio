@@ -688,9 +688,6 @@ final class AppModel {
         if UserDefaults.standard.bool(forKey: "demoGroup") { social.debugGroup(meId: userId, meName: settings.displayName); messages.seedDemoGroup(); selectedTab = .friends }
         #endif
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "askNotifications") {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-        }
         // Screenshots: -fakeFriendRequests YES -fakeFriendScene friends|day (see SocialStore.load).
         if UserDefaults.standard.string(forKey: "fakeFriendScene") == "friends" { selectedTab = .friends }
         #endif
@@ -774,9 +771,6 @@ final class AppModel {
     /// While recording: measure lift queues as they happen and share each wait once, after the ride up has ended.
     private func checkQueues() {
         // A demo morning is made up: nothing from it is measured or shared.
-        #if DEBUG
-        if ReelScene.on { return }  // the ad pictures' morning too, though it's kept like a real one (-demoKeep)
-        #endif
         guard recorder.isRecording, !recorder.isDemo, let map, queueCheck == nil, Date().timeIntervalSince(lastQueueCheck) > 10 else { return }
         lastQueueCheck = Date()
         let points = recorder.points

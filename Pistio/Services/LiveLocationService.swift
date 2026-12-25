@@ -77,9 +77,6 @@ final class DemoFriendsService: LiveLocationService {
 
     private func place(_ map: ResortMap?, me: Coordinate?) {
         guard enabled(), let map, !map.catalog.isEmpty else { demoFriends = []; return }
-        #if DEBUG
-        if ReelScene.on { demoFriends = ReelScene.friends(on: map); return }
-        #endif
         let catalog = map.catalog
         let spots = DemoFriendSpots.shared.around(map: map, me: me)
         if spots != nil { placedAt = me }

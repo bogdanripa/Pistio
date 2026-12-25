@@ -1,0 +1,65 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "lift-11",
+   "name": "11 CAROSELLO 3000 I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-12",
+   "name": "12 CAROSELLO 3000 II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-13",
+   "name": "13 BABY",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-14",
+   "name": "14 FEDERIA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-15",
+   "name": "15 BLESACCIA I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-16",
+   "name": "16 ALTAVISTA",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-25",
+   "name": "25 LIVIGNO CENTRO-TAGLIEDE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-27",
+   "name": "27 TAGLIEDE-COSTACCIA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-28",
+   "name": "28 VALANDREA VETTA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-19",
+   "name": "19 FONTANE VETTA",
+   "kind": "lift",
+   "status": "closed"
+  }
+ ]
+}

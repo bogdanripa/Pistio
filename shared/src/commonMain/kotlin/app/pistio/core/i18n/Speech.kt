@@ -12,18 +12,33 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Languages Pistio speaks. Follows the phone's language unless the skier picks one. */
-enum class Lang(val tag: String) {
-    EN("en"), RO("ro");
+enum class Lang(
+    val tag: String,
+    /** The language's own name, for the list in Settings. */
+    val label: String,
+    /** With a country, for the phone's voices and speech recognition. */
+    val locale: String,
+) {
+    EN("en", "English", "en-US"),
+    DE("de", "Deutsch", "de-DE"),
+    FR("fr", "Français", "fr-FR"),
+    IT("it", "Italiano", "it-IT"),
+    PL("pl", "Polski", "pl-PL"),
+    RO("ro", "Română", "ro-RO");
 
     /** Every text, in this language (`shared/strings/<language>.json`). */
     val texts: Texts get() = when (this) {
         EN -> TextsEn
+        DE -> TextsDe
+        FR -> TextsFr
+        IT -> TextsIt
+        PL -> TextsPl
         RO -> TextsRo
     }
 
     companion object {
-        /** "ro", "ro-RO", "ro_RO" → RO; anything else → EN. */
-        fun fromTag(tag: String?): Lang = if (tag?.lowercase()?.startsWith("ro") == true) RO else EN
+        /** "ro", "ro-RO", "ro_RO" → RO; a language we don't have → EN. */
+        fun fromTag(tag: String?): Lang = tag?.lowercase()?.split('-', '_')?.first().let { t -> entries.firstOrNull { it.tag == t } ?: EN }
     }
 }
 
@@ -160,6 +175,9 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
         else -> list.dropLast(1).joinToString(", ") + texts.listAnd + list.last()
     }
 
+    /** On screen, from 1,000 m: "2.5 km" / "2,5 km". */
+    fun km(m: Double): String = "${((m / 100).roundToInt() / 10.0).toString().replace(".", texts.decimalSeparator)} km"
+
     /** "150 metres", "1.5 kilometres" / "150 de metri", "1,5 kilometri". */
     fun distance(m: Double): String = when {
         m >= 950 -> {
@@ -175,7 +193,8 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
     companion object {
         val EN = Speech(Lang.EN, null)
         val RO = Speech(Lang.RO, null)
+        private val plain = Lang.entries.associateWith { Speech(it, null) }
 
-        fun of(lang: Lang): Speech = if (lang == Lang.RO) RO else EN
+        fun of(lang: Lang): Speech = plain.getValue(lang)
     }
 }

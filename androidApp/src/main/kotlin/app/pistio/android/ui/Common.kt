@@ -182,7 +182,9 @@ fun BigStat(value: String, label: String, modifier: Modifier = Modifier, color: 
 }
 
 object Format {
-    fun distance(m: Double) = if (m >= 1000) "%.1f km".format(m / 1000) else "${m.roundToInt()} m"
+    /** With the decimal point of the app's language, which can differ from the phone's. */
+    private fun kilometres(m: Double) = "%.1f".format(java.util.Locale.ROOT, m / 1000).replace(".", AppLanguage.lang.texts.decimalSeparator)
+    fun distance(m: Double) = if (m >= 1000) "${kilometres(m)} km" else "${m.roundToInt()} m"
     fun speed(mps: Double) = "${(mps * 3.6).roundToInt()} km/h"
     /** Elapsed time as a stopwatch: 0:42, 1:05:09. */
     fun clock(seconds: Double): String {
@@ -202,7 +204,7 @@ object Format {
         .withLocale(java.util.Locale.forLanguageTag(AppLanguage.lang.tag))
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
     fun speedNumber(mps: Double): String = "%.0f".format(mps * 3.6)
-    fun distanceNumber(m: Double): String = if (m >= 1000) "%.1f".format(m / 1000) else "${m.roundToInt()}"
+    fun distanceNumber(m: Double): String = if (m >= 1000) kilometres(m) else "${m.roundToInt()}"
     fun distanceUnit(m: Double): String = if (m >= 1000) "km" else "m"
     fun time(epoch: Double): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))

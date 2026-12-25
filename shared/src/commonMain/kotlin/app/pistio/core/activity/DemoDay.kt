@@ -17,47 +17,13 @@ import kotlin.math.sin
  */
 object DemoDay {
     fun track(map: ResortMap, from: Coordinate, end: Double): List<TrackPoint> {
+        val router = Router(map)
+        val conditions = RoutingConditions(now = end)
         val lifts = map.ways.values.filter { it.type == WayType.LIFT && it.geometry.size > 1 }
             .sortedBy { it.geometry.first().distanceTo(from) }
         if (lifts.isEmpty()) return emptyList()
         // Three stops a few lifts apart, then home.
         val stops = listOfNotNull(lifts.getOrNull(3), lifts.getOrNull(8), lifts.getOrNull(1)).map { it.geometry.last() } + from
-        return through(map, from, stops, end)
-    }
-
-    /**
-     * The same by the tops of the lifts called [names], in that order, down to [to] at [end] ([altitude] m): a morning
-     * that keeps out of an ad picture's way, with [queue] seconds at every lift and one coffee of [coffee] seconds.
-     */
-    fun byLifts(map: ResortMap, names: List<String>, to: Coordinate, end: Double, altitude: Double, queue: Double, coffee: Double): List<TrackPoint> {
-        val tops = names.mapNotNull { n -> map.ways.values.firstOrNull { it.type == WayType.LIFT && it.name?.contains(n, ignoreCase = true) == true }?.geometry?.lastOrNull() }
-        if (tops.isEmpty()) return emptyList()
-        val day = through(map, tops.first(), tops.drop(1) + to, end)
-        fun lift(p: TrackPoint) = p.speed == 5.0
-        val rides = (1 until day.size).filter { lift(day[it]) && !lift(day[it - 1]) }
-        val out = mutableListOf<TrackPoint>()
-        var late = 0.0
-        for (i in day.indices) {
-            if (i in rides) {
-                val wait = if (i == rides[rides.size / 2]) queue + coffee else queue
-                var w = 10.0
-                while (w < wait) { out += day[i - 1].copy(time = day[i - 1].time + late + w, speed = 0.0); w += 10.0 }
-                late += wait
-            }
-            out += day[i].copy(time = day[i].time + late)
-        }
-        // Down to where it ends: the climbs and drops counted back from there.
-        var alt = altitude
-        for (i in out.indices.reversed()) {
-            out[i] = out[i].copy(time = out[i].time - late, altitude = alt)
-            if (i > 0) { val d = out[i - 1].coordinate.distanceTo(out[i].coordinate); val v = out[i].speed ?: 0.0; alt += if (v == 5.0) -0.25 * d else if (v > 5.0) 0.18 * d else 0.0 }
-        }
-        return out
-    }
-
-    private fun through(map: ResortMap, from: Coordinate, stops: List<Coordinate>, end: Double): List<TrackPoint> {
-        val router = Router(map)
-        val conditions = RoutingConditions(now = end)
         val coords = mutableListOf<Pair<Coordinate, Double>>() // point, speed (m/s; <3 lift-ish handled below)
         val kinds = mutableListOf<WayType>()
         var at = from

@@ -1,0 +1,839 @@
+{
+ "updatedAt": 1798185600,
+ "items": [
+  {
+   "id": "slope:AIGUILLETTE",
+   "name": "AIGUILLETTE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:Arthur BAUCHET",
+   "name": "Arthur BAUCHET",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:BOIS DES COQS",
+   "name": "BOIS DES COQS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:EDUITS",
+   "name": "EDUITS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:MYRTILLES",
+   "name": "MYRTILLES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:PETIT ALPE",
+   "name": "PETIT ALPE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:SALUDES",
+   "name": "SALUDES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:AILEFROIDE",
+   "name": "AILEFROIDE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:BARRES",
+   "name": "BARRES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:BEZ",
+   "name": "BEZ",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CABANE",
+   "name": "CABANE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CHAMEANT",
+   "name": "CHAMEANT",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CLOT GAUTHIER",
+   "name": "CLOT GAUTHIER",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CREUX DU LOUP",
+   "name": "CREUX DU LOUP",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CUCUMELLE",
+   "name": "CUCUMELLE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:GLAIZE",
+   "name": "GLAIZE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:GOULET",
+   "name": "GOULET",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:LA VERTE",
+   "name": "LA VERTE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:LAC",
+   "name": "LAC",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:LACETS",
+   "name": "LACETS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:PRE DE JEANNE",
+   "name": "PRE DE JEANNE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:SELLETTES",
+   "name": "SELLETTES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:SUPER DRAYE",
+   "name": "SUPER DRAYE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:TRAVERSE",
+   "name": "TRAVERSE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:ALPAGE",
+   "name": "ALPAGE",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:CASSE DU BOEUF",
+   "name": "CASSE DU BOEUF",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:ECHAILLON",
+   "name": "ECHAILLON",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:FANGEAS",
+   "name": "FANGEAS",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:FORET",
+   "name": "FORET",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:GENEPI",
+   "name": "GENEPI",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:MARTEAU",
+   "name": "MARTEAU",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:ROCHER DE L ENFER",
+   "name": "ROCHER DE L ENFER",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:TRAFLECHE",
+   "name": "TRAFLECHE",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:AYA",
+   "name": "AYA",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:CHAUME",
+   "name": "CHAUME",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:CORVARIA",
+   "name": "CORVARIA",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:JARDIN",
+   "name": "JARDIN",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope:ROCHAMOUT",
+   "name": "ROCHAMOUT",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:BERGERS",
+   "name": "BERGERS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CHAUVET",
+   "name": "CHAUVET",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:CONDAMINE",
+   "name": "CONDAMINE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:PELVOUX",
+   "name": "PELVOUX",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:COMBES",
+   "name": "COMBES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:EFTANIS",
+   "name": "EFTANIS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:GRAND ALPE",
+   "name": "GRAND ALPE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:GRAND SERRE",
+   "name": "GRAND SERRE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:MUR CHEVALIER",
+   "name": "MUR CHEVALIER",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:VALLONS",
+   "name": "VALLONS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:DRAYE",
+   "name": "DRAYE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:LIEVRE BLANC",
+   "name": "LIEVRE BLANC",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:MELEZES",
+   "name": "MELEZES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:PYLONES",
+   "name": "PYLONES",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:TROIS CROIX",
+   "name": "TROIS CROIX",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:EYCHAUDA",
+   "name": "EYCHAUDA",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:NOIRE CIBOUIT",
+   "name": "NOIRE CIBOUIT",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:PAS DE L ANE",
+   "name": "PAS DE L ANE",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:ROUGE CIBOUIT",
+   "name": "ROUGE CIBOUIT",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:ROUGE YRET",
+   "name": "ROUGE YRET",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:TETRAS",
+   "name": "TETRAS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:REMPARTS",
+   "name": "REMPARTS",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Tapis ARAVET 1",
+   "name": "Tapis ARAVET 1",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Tapis ARAVET 2",
+   "name": "Tapis ARAVET 2",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télécabine ARAVET",
+   "name": "Télécabine ARAVET",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège CASSE DU BOEUF",
+   "name": "Télésiège CASSE DU BOEUF",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège COTE CHEVALIER",
+   "name": "Télésiège COTE CHEVALIER",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télésiège FORET",
+   "name": "Télésiège FORET",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski AICHE",
+   "name": "Téléski AICHE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski ALPAGE",
+   "name": "Téléski ALPAGE",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski BEZ",
+   "name": "Téléski BEZ",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski CHAZELAY",
+   "name": "Téléski CHAZELAY",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski MICKEY",
+   "name": "Téléski MICKEY",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Tapis CHARMETTES",
+   "name": "Tapis CHARMETTES",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège AYA",
+   "name": "Télésiège AYA",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège BACHAS",
+   "name": "Télésiège BACHAS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège LAUZIERES",
+   "name": "Télésiège LAUZIERES",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski CHANTELOUBE",
+   "name": "Téléski CHANTELOUBE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski ECOLE",
+   "name": "Téléski ECOLE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski ETOILE",
+   "name": "Téléski ETOILE",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski PRE CHABERT",
+   "name": "Téléski PRE CHABERT",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Tapis MEA",
+   "name": "Tapis MEA",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télécabine PONTILLAS",
+   "name": "Télécabine PONTILLAS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège VALLONS",
+   "name": "Télésiège VALLONS",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski BARRES",
+   "name": "Téléski BARRES",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski CLOT",
+   "name": "Téléski CLOT",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski EYCHAUDA",
+   "name": "Téléski EYCHAUDA",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski MEA",
+   "name": "Téléski MEA",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski PRE DE JEANNE",
+   "name": "Téléski PRE DE JEANNE",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Tapis RATIER",
+   "name": "Tapis RATIER",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télécabine RATIER",
+   "name": "Télécabine RATIER",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège BLETONET",
+   "name": "Télésiège BLETONET",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Télésiège COMBES",
+   "name": "Télésiège COMBES",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télésiège OREE DU BOIS",
+   "name": "Télésiège OREE DU BOIS",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski PRE RATIER 1",
+   "name": "Téléski PRE RATIER 1",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télécabine PROREL 1",
+   "name": "Télécabine PROREL 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift:Téléski PITCHOUNETS",
+   "name": "Téléski PITCHOUNETS",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télésiège AIGUILLETTE",
+   "name": "Télésiège AIGUILLETTE",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télésiège PROREL",
+   "name": "Télésiège PROREL",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Télésiège CIBOUIT",
+   "name": "Télésiège CIBOUIT",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski GRAND ALPE",
+   "name": "Téléski GRAND ALPE",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift:Téléski REPLAT",
+   "name": "Téléski REPLAT",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope:BRETELLE CORVARIA",
+   "name": "BRETELLE CORVARIA",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CLOT GAILLARD",
+   "name": "CLOT GAILLARD",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:ROUTE DES ESPAGNOLS",
+   "name": "ROUTE DES ESPAGNOLS",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:BRIANCE",
+   "name": "BRIANCE",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CHENE",
+   "name": "CHENE",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:LUC ALPHAND",
+   "name": "LUC ALPHAND",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CELVAN",
+   "name": "CELVAN",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CHEMIN",
+   "name": "CHEMIN",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:COULOIRS",
+   "name": "COULOIRS",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CHEMIN DE RONDE",
+   "name": "CHEMIN DE RONDE",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CROCUS",
+   "name": "CROCUS",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:CROIX MICHEL",
+   "name": "CROIX MICHEL",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:GRANDE GARGOUILLE",
+   "name": "GRANDE GARGOUILLE",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:VAUBAN",
+   "name": "VAUBAN",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:YETI",
+   "name": "YETI",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:COL DU VENT",
+   "name": "COL DU VENT",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:COMBE RATEAU",
+   "name": "COMBE RATEAU",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:TABUC",
+   "name": "TABUC",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:ISOLEE",
+   "name": "ISOLEE",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:PRAIRIES",
+   "name": "PRAIRIES",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:ROUTE FREJUS",
+   "name": "ROUTE FREJUS",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope:ROUTE ARAVET",
+   "name": "ROUTE ARAVET",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télécabine PROREL 2",
+   "name": "Télécabine PROREL 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège CROIX LA NORE",
+   "name": "Télésiège CROIX LA NORE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège ROCHER BLANC",
+   "name": "Télésiège ROCHER BLANC",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télécorde PRA LONG",
+   "name": "Télécorde PRA LONG",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski STADE",
+   "name": "Téléski STADE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski TOURON",
+   "name": "Téléski TOURON",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télécorde VILLENEUVE",
+   "name": "Télécorde VILLENEUVE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléphérique SERRE CHEVALIER",
+   "name": "Téléphérique SERRE CHEVALIER",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski CHAMPCELLA",
+   "name": "Téléski CHAMPCELLA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski PRE RATIER 2",
+   "name": "Téléski PRE RATIER 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège CLOT GAUTHIER",
+   "name": "Télésiège CLOT GAUTHIER",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège CUCUMELLE",
+   "name": "Télésiège CUCUMELLE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège EYCHAUDA",
+   "name": "Télésiège EYCHAUDA",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège YRET",
+   "name": "Télésiège YRET",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Télésiège GRAND SERRE",
+   "name": "Télésiège GRAND SERRE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski BOIS DES COQS 1",
+   "name": "Téléski BOIS DES COQS 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift:Téléski BOIS DES COQS 2",
+   "name": "Téléski BOIS DES COQS 2",
+   "kind": "lift",
+   "status": "closed"
+  }
+ ]
+}

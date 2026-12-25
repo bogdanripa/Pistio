@@ -88,7 +88,7 @@ data class PreviewState(
     private fun line(s: PreviewStart?, sp: Speech): String {
         if (s == null) return sp.texts.previewPickStart
         val near = s.name?.let { sp.texts.previewNear(it(sp)) } ?: sp.texts.previewSpotOnMap
-        return if (s.walk < 1) near else sp.texts.previewOnFoot(near, metres(s.walk))
+        return if (s.walk < 1) near else sp.texts.previewOnFoot(near, if (s.walk >= 1000) sp.km(s.walk) else metres(s.walk))
     }
 
     /** "This preview uses 2 temporarily closed lifts or slopes." */

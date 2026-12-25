@@ -28,9 +28,9 @@ class DemoGroup(router: Router, meetingPoint: Coordinate, private val start: Dou
             .sortedBy { it.duration }
             .let { all -> all.filter { it.duration in 90.0..480.0 }.ifEmpty { all.filter { it.duration > 30 } } }
         val people = listOf(
-            Triple("demo-emma", "Emma", SkierProfile.ADVANCED),
-            Triple("demo-jack", "Jack", SkierProfile.INTERMEDIATE),
-            Triple("demo-olivia", "Olivia", SkierProfile.INTERMEDIATE),
+            Triple("demo-0", "Ana", SkierProfile.ADVANCED),
+            Triple("demo-1", "Mihai", SkierProfile.INTERMEDIATE),
+            Triple("demo-2", "Ioana", SkierProfile.INTERMEDIATE),
         )
         skiers = if (candidates.isEmpty()) emptyList() else people.mapIndexed { i, (id, name, profile) ->
             val route = candidates[(i * candidates.size / people.size).coerceAtMost(candidates.size - 1)]

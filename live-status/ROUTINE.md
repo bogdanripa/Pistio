@@ -55,7 +55,8 @@ says what's open *now*. In this order:
    - give a status for each slope or lift by name, not only totals;
    - be from today. Best is a date and time on the page or in its data (`updatedAt`); else a response's `modified`, if you see that
      it changes with the data and not with every request. The time of our own request isn't one. If it gives no time at all, use it only when
-     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known;
+     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known, and the server shows its lifts
+     as not known each morning until one of them changes;
    - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
    - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
      that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
@@ -232,3 +233,15 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
   of totals, let `read()` compare the page's totals with it every time and throw when they differ.
 - `match.mjs` can be SURE of a short leftover piece when the board has no numbers: compare lengths when two of ours share a name.
+  It can also join a chairlift, a drag lift and a carpet that share a name: keep only the type the board says.
+- When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
+  gives the update's time: it can have the same list, slope by slope, in plain HTML.
+- A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
+- When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
+  time it gives can be when it looked, not when the operator last changed anything.
+- Look with the server's own client (`createLiveFetch`, or a first `try.mjs`) before you build on a site: one that answers curl or the browser can refuse our server.
+- A resort's shared board can lag behind the boards of its lift companies. Where there are several operators, compare them at the same minute, and read each one's own.
+- When a page often stalls, repeat the very same request before you blame our headers or name. The site may just be slow. A WordPress page names its
+  JSON version in its `Link` header: with `?_fields=content` it can hold the same table in a fraction of the size.
+- A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
+  even after the browser's refresh, its own list isn't kept up there.

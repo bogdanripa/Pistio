@@ -225,9 +225,6 @@ final class QuickMessageStore {
             QuickMessage(id: "demo-g\(n)", fromId: from, toId: "", code: code, place: place, placeKind: kind, lat: nil, lon: nil, etaMin: nil,
                          replyTo: nil, at: now - ago, state: state, text: text, groupId: "demo-group", createdAt: KotlinDouble(value: now - ago))
         }
-        #if DEBUG
-        if ReelScene.on { seedReel(me: me, now: now); return }
-        #endif
         inbox.merge(raw: "{\"messages\":[],\"unreadFrom\":\(now - 500)}", friendIds: friendIds(), groupIds: ["demo-group"], meId: me, now: now)
         for message in [m(1, me, "where", 900, state: QuickMessage.companion.READ), m(2, "demo-mihai", "here", 840, place: "Fortini"),
                         m(3, "demo-george", "wait_for_me", 300, place: "Fortini", kind: QuickPlaceKind.shared.LIFT_BOTTOM),
@@ -236,30 +233,6 @@ final class QuickMessageStore {
         if UserDefaults.standard.bool(forKey: "demoMine") { seedMine(me: me, now: now) }
         changed()
     }
-
-    #if DEBUG
-    /// `-reel YES`: the crew's chat, and one with Emma.
-    private func seedReel(me: String, now: Double) {
-        for p in ReelScene.people { inbox.forget(friendId: p.id, meId: me) }
-        func say(_ n: Int, _ from: String, _ text: String, _ ago: Double, private friend: String? = nil) {
-            let m = QuickMessage(id: "demo-r\(n)", fromId: from, toId: friend == nil ? "" : (from == me ? friend! : me), code: "text", place: nil, placeKind: nil,
-                                 lat: nil, lon: nil, etaMin: nil, replyTo: nil, at: now - ago, state: from == me ? QuickMessage.companion.READ : nil, text: text,
-                                 groupId: friend == nil ? "demo-group" : nil, createdAt: KotlinDouble(value: now - ago))
-            if from == me { inbox.add(m: m) } else { _ = inbox.received(m: m) }
-        }
-        say(1, "demo-jack", "Fresh snow up here! ❄️", 900)
-        say(2, "demo-olivia", "On my way up", 780)
-        say(3, me, "Where is everyone?", 420)
-        say(4, "demo-ryan", "At \(ReelScene.spot), getting a table 🍻", 360)
-        say(5, "demo-chloe", "Two more minutes!", 200)
-        say(6, "demo-emma", "Let's meet up at \(ReelScene.spot)!", 60)
-        say(7, me, "One more run together?", 240, private: "demo-emma")
-        say(8, "demo-emma", "Yes! Come find me 🎿", 90, private: "demo-emma")
-        _ = inbox.read(chat: ChatKey.shared.group(id: "demo-group"), meId: me)
-        for p in ReelScene.people { _ = inbox.read(chat: ChatKey.shared.person(id: p.id), meId: me) }
-        changed()
-    }
-    #endif
 
     /// `-demoMine YES`, with the demo group: it and the chat with Ana end with messages of mine, one per checkmark: sent,
     /// delivered, read, "Need help" both ways, and one still waiting for signal.

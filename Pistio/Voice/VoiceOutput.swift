@@ -1,6 +1,12 @@
 import AVFoundation
 import Shared
 
+/// The phone's one audio session. Changing it can take a tenth of a second or more, so talking does that here, off the
+/// main thread. Everything goes through this queue: giving the music back late must not switch off a mic opened since.
+enum AudioTurn {
+    static let queue = DispatchQueue(label: "app.pistio.audio", qos: .userInitiated)
+}
+
 /// Spoken guidance. Ducks music/podcasts while talking (like a car satnav) and plays through
 /// the headset when one is connected; the phone can stay in a pocket.
 @MainActor
@@ -35,10 +41,10 @@ final class VoiceOutput: NSObject {
         now = nil
         waiting = []
         turn += 1
-        utterance = nil
-        synthesizer.stopSpeaking(at: .immediate)
         player?.stop()
         player = nil
+        // Only when it's in use: its first stop starts iOS's speech engine, a tenth of a second or more.
+        if utterance != nil { utterance = nil; synthesizer.stopSpeaking(at: .immediate) }
         guard !dropped.isEmpty else { return }
         giveMusicBack()
         dropped.forEach { $0.then?() }
@@ -50,42 +56,64 @@ final class VoiceOutput: NSObject {
         now = s
         turn += 1
         let mine = turn
-        guard OwnVoice.shared.ready else { return sayWithPhone(s) }
         Task {
-            let sound = await OwnVoice.shared.sound(s.text, languageTag: s.languageTag)
+            if OwnVoice.shared.ready {
+                let sound = await OwnVoice.shared.sound(s.text, languageTag: s.languageTag)
+                guard mine == turn else { return }
+                if let sound, let p = try? AVAudioPlayer(data: sound) {
+                    await takeOver()
+                    guard mine == turn else { return }
+                    if play(p) { return }
+                }
+            }
+            let voice = await PhoneVoiceFinder.shared.voice(s.languageTag)
+            // Stopped meanwhile: the music is already back, don't take it again.
             guard mine == turn else { return }
-            if let sound, play(sound) { return }
-            sayWithPhone(s)
+            await takeOver()
+            guard mine == turn else { return }
+            sayWithPhone(s, voice)
         }
     }
 
-    private func takeOver() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .voicePrompt,
-                                 options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-        try? session.setActive(true)
+    private func takeOver() async {
+        await withCheckedContinuation { done in
+            AudioTurn.queue.async {
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, mode: .voicePrompt,
+                                         options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+                try? session.setActive(true)
+                done.resume()
+            }
+        }
     }
 
     private func giveMusicBack() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioTurn.queue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
-    private func play(_ sound: Data) -> Bool {
-        guard let p = try? AVAudioPlayer(data: sound) else { return false }
-        takeOver()
+    private func play(_ p: AVAudioPlayer) -> Bool {
         p.delegate = self
         player = p
         guard p.play() else { player = nil; return false }
         return true
     }
 
-    private func sayWithPhone(_ s: Sentence) {
-        takeOver()
+    private func sayWithPhone(_ s: Sentence, _ voice: AVSpeechSynthesisVoice?) {
         let u = AVSpeechUtterance(string: s.text)
-        u.voice = PhoneVoiceFinder.shared.voice(s.languageTag)
+        u.voice = voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.02
         utterance = u
         synthesizer.speak(u)
+    }
+
+    /// iOS misses a stop that comes between handing it a sentence and its first sound, and says the sentence anyway.
+    fileprivate func started(utterance u: AVSpeechUtterance) {
+        guard u !== utterance else { return }
+        synthesizer.stopSpeaking(at: .immediate)
+        // That also drops the sentence asked for since, which was waiting behind it.
+        if let s = now, let dropped = utterance { sayWithPhone(s, dropped.voice) }
     }
 
     private func finished() {
@@ -104,6 +132,10 @@ final class VoiceOutput: NSObject {
 }
 
 extension VoiceOutput: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        Task { @MainActor in self.started(utterance: u) }
+    }
+
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         Task { @MainActor in self.finished(utterance: u) }
     }
@@ -118,9 +150,8 @@ extension VoiceOutput: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
 }
 
 /// The best voice on this phone for a language. Asked for a language only, iOS answers with its smallest, most robotic
-/// voice even when the skier has downloaded a better one.
-@MainActor
-final class PhoneVoiceFinder {
+/// voice even when the skier has downloaded a better one. An actor: the first look takes over a tenth of a second.
+actor PhoneVoiceFinder {
     static let shared = PhoneVoiceFinder()
     /// Per language; empty again when a voice is downloaded or removed.
     private var found: [String: AVSpeechSynthesisVoice] = [:]
@@ -128,18 +159,19 @@ final class PhoneVoiceFinder {
     private init() {
         NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
                                                object: nil, queue: .main) { _ in
-            Task { @MainActor in PhoneVoiceFinder.shared.found = [:] }
+            Task { await PhoneVoiceFinder.shared.forget() }
         }
     }
+
+    fileprivate func forget() { found = [:] }
 
     func voice(_ languageTag: String) -> AVSpeechSynthesisVoice? {
         let lang = Lang.companion.fromTag(tag: languageTag)
         if let known = found[lang.tag] { return known }
         let region = Locale.current.region?.identifier
-        // The accent of an English phone, else American.
-        let english = Locale.preferredLanguages.first { $0.hasPrefix("en-") }
-        let usual = lang == .ro ? AVSpeechSynthesisVoice(language: "ro-RO")
-            : english.flatMap { AVSpeechSynthesisVoice(language: $0) } ?? AVSpeechSynthesisVoice(language: "en-US")
+        // The accent of the phone's own language (British, Swiss…), else the usual one.
+        let own = Locale.preferredLanguages.first { $0.hasPrefix(lang.tag + "-") }
+        let usual = own.flatMap { AVSpeechSynthesisVoice(language: $0) } ?? AVSpeechSynthesisVoice(language: lang.locale)
         let all = AVSpeechSynthesisVoice.speechVoices().filter(Self.speaksWell)
         let best = PhoneVoices.shared.best(
             voices: all.map {

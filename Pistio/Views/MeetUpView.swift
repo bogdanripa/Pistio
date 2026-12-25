@@ -74,7 +74,7 @@ struct MeetUpView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if model.friends.isDemo, !UserDefaults.standard.bool(forKey: "reel") {
+            if model.friends.isDemo {
                 Text(texts.demoFriendsLiveSharingNeeds).font(.body(13)).foregroundStyle(.secondary)
             }
         }
