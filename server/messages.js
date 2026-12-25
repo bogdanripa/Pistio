@@ -18,7 +18,7 @@ import { distanceM } from './shake.js';
 import { allows } from './notifyprefs.js';
 import { refused } from './moderation.js';
 import { badgeCount } from './groupchat.js';
-import { logPushes } from './push.js';
+import { logPushes, sendEach } from './push.js';
 import { texts } from './texts.js';
 
 export const MESSAGE_SCHEMA = `
@@ -155,21 +155,13 @@ export function messageRoutes(ctx) {
         .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]));
       // The app icon's number, for phones that can clear it (groupchat.js).
       const badge = tokens.some((x) => x.chat) ? await badgeCount(q, row.to_id, now()) : undefined;
-      let gone = [];
+      // Android apps from before typed messages drop a code they don't know: they get it as a plain notice instead.
+      const old = row.code === TEXT ? tokens.filter((x) => x.platform === 'android' && !x.texts) : [];
       const outs = [];
-      for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-        const mine = tokens.filter((x) => (x.lang || 'en') === lang);
-        // Android apps from before typed messages drop a code they don't know: they get it as a plain notice instead.
-        const old = row.code === TEXT ? mine.filter((x) => x.platform === 'android' && !x.texts) : [];
-        for (const [to, d] of [[mine.filter((x) => !old.includes(x)), data], [old, { kind: 'friend_day', name: fromName }]]) {
-          if (!to.length) continue;
-          const out = await push.send(to, { title: fromName, body: messageText(row, lang), quiet, data: d, badge, wake: true });
-          gone = gone.concat(out.gone);
-          outs.push(out);
-        }
+      for (const [to, d] of [[tokens.filter((x) => !old.includes(x)), data], [old, { kind: 'friend_day', name: fromName }]]) {
+        outs.push(await sendEach(q, push, to, (lang) => ({ title: fromName, body: messageText(row, lang), quiet, data: d, badge, wake: true })));
       }
       logPushes(log, 'message', tokens.length, outs, quiet);
-      if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
     } catch (e) {
       log.error('message push:', e.message);
     }

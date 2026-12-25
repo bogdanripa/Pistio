@@ -16,6 +16,7 @@ import { RECORDING_WINDOW_S } from './versions.js';
 import { texts } from './texts.js';
 import { NOT_BLOCKED } from './moderation.js';
 import { addDays, dateRange, discoverableUntil, isCountry, isMultiDay, isQuiet, isZone, localParts, matches, placeOf, reminder } from './eventrules.js';
+import { sendEach } from './push.js';
 
 export const EVENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS events (
@@ -249,15 +250,10 @@ export function eventRoutes({ q, HttpError, readJson, now, push, RAW, limit = ()
 
   /** One notice to all of someone's phones, each in its language. */
   async function send(p, kind, events, t, ttlS, { occurrence = null, quiet = false } = {}) {
-    let sent = 0; const gone = [];
-    for (const lang of new Set(p.tokens.map((x) => x.lang || 'en'))) {
-      const out = await push.send(p.tokens.filter((x) => (x.lang || 'en') === lang), {
-        ...noticeText(kind, events, lang, t, p.tz), ttlS: Math.max(60, Math.round(ttlS)), ...(quiet ? { quiet } : {}),
-        data: { kind: 'event', what: kind, ...(events.length === 1 ? { slug: events[0].slug } : {}) },
-      });
-      sent += out.sent; gone.push(...out.gone);
-    }
-    if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
+    const { sent, gone } = await sendEach(q, push, p.tokens, (lang) => ({
+      ...noticeText(kind, events, lang, t, p.tz), ttlS: Math.max(60, Math.round(ttlS)), ...(quiet ? { quiet } : {}),
+      data: { kind: 'event', what: kind, ...(events.length === 1 ? { slug: events[0].slug } : {}) },
+    }));
     // Nothing got through though there was a phone to send to: it stays claimed but not done, and is tried again.
     const failed = !sent && gone.length < p.tokens.length;
     if (!failed) await settle(p.id, kind, events.map((e) => e.id), sent > 0, occurrence);

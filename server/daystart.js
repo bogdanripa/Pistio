@@ -10,6 +10,7 @@
 import { sameArea, sameWorld } from './rideshare.js';
 import { isSkiing } from './friendrequests.js';
 import { texts } from './texts.js';
+import { sendEach } from './push.js';
 
 export const DAY_START_SCHEMA = `
 ALTER TABLE locations ADD COLUMN IF NOT EXISTS day_start double precision;
@@ -117,15 +118,9 @@ export function dayStartRoutes(ctx) {
       const quiet = isSkiing(loc, t);
       const who = [...new Set(pending.map((p) => p.name || 'Skier'))];
       const areaName = pending.find((p) => p.area_name)?.area_name || null;
-      let ok = 0, gone = [];
-      for (const lang of [...new Set(tokens.map((x) => x.lang || 'en'))]) {
-        const out = await push.send(tokens.filter((x) => (x.lang || 'en') === lang),
-          { ...dayStartText(who, areaName, lang), quiet, data: { kind: 'friend_day', name: who.join(', ') } });
-        ok += out.sent || 0;
-        gone = gone.concat(out.gone);
-      }
-      if (gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [gone]);
-      return ok > 0;
+      const out = await sendEach(q, push, tokens,
+        (lang) => ({ ...dayStartText(who, areaName, lang), quiet, data: { kind: 'friend_day', name: who.join(', ') } }));
+      return out.sent > 0;
     } catch (e) {
       log.error('day start push:', e.message);
       return false;

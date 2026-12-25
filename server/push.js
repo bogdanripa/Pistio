@@ -183,6 +183,21 @@ export function createPush({ env = process.env, fetchImpl = fetch, apnsRequest =
 }
 
 /**
+ * One notice to someone's phones, each in its own language: [message] gives it for a language. A phone Apple or Google
+ * says is gone is forgotten. Returns [send]'s counts for all of them together.
+ */
+export async function sendEach(q, push, phones, message) {
+  const all = { sent: 0, gone: [], skipped: 0, failed: 0 };
+  for (const lang of new Set(phones.map((x) => x.lang || 'en'))) {
+    const out = await push.send(phones.filter((x) => (x.lang || 'en') === lang), message(lang));
+    all.sent += out.sent || 0; all.skipped += out.skipped || 0; all.failed += out.failed || 0;
+    all.gone.push(...(out.gone || []));
+  }
+  if (all.gone.length) await q('DELETE FROM push_tokens WHERE token = ANY($1)', [all.gone]);
+  return all;
+}
+
+/**
  * One log line for a message's pushes: how many phones it was for, and how many Apple and Google took ("sent" is what
  * they accepted, not what a phone showed); [quiet] is whether, or on how many, it was silent because they ski. No people, no words. 0 phones: nobody to reach, or they turned messages off.
  */
