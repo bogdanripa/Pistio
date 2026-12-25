@@ -69,6 +69,7 @@
     "GroupCard.kt": "03",
     "GroupChatView.kt": "05 06 13",
     "GroupScreens.kt": {"*": "05", "SkiModeChip": "03", "FriendPickerDialog": ""},
+    "LeftoverTap.kt": "",
     "LevelScreen.kt": {"*": "15", "RoutePrefsRows": "09 11 15", "ConfirmNameScreen": ""},
     "LiftIcons.kt": "03",
     "LiftQueueInfo.kt": "03",

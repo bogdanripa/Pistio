@@ -38,6 +38,7 @@ class OnboardingTest {
         rule.tapText("Skip")
         rule.waitText("Where are you skiing?")
         T.shot("away-find-me")
+        Thread.sleep(600) // touches right after the first questions are ignored
         rule.tapText("Find me")
         assertTrue("location prompt", T.tapSystem(*T.ALLOW))
         rule.waitGone(hasText("Find me"))
@@ -53,6 +54,7 @@ class OnboardingTest {
         rule.tapText("Skip")
         // No location: the Ski tab still opens, and says what location is for.
         rule.waitText("Where are you skiing?")
+        Thread.sleep(600) // touches right after the first questions are ignored
         rule.tapText("Find me")
         assertTrue("location prompt", T.tapSystem(*T.DENY))
         assertFalse(granted(Manifest.permission.ACCESS_FINE_LOCATION))
