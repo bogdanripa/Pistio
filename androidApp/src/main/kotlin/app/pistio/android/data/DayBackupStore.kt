@@ -172,6 +172,7 @@ class DayBackupWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         runCatching { (applicationContext as PistioApplication).container.backup.syncIfDue("background") }
             .onFailure { Diag.error("backup", "worker_failed", it) }
+        Diag.flush()
         return Result.success()
     }
 }

@@ -59,7 +59,7 @@ extension AppModel {
             guard s.authorizationStatus == .notDetermined || s.authorizationStatus == .provisional else { return }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                 Task { @MainActor in
-                    Diag.log("push", "permission", ["granted": granted])
+                    Diag.log("permission", "notifications_result", ["granted": granted, "from": "friends"])
                     if granted { UIApplication.shared.registerForRemoteNotifications() }
                 }
             }

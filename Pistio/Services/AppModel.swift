@@ -32,7 +32,9 @@ final class AppModel {
     /// The chat on screen (`ChatKey`): its messages need no banner.
     @ObservationIgnored var visibleChat: String?
     /// The slope or lift whose details are open on the Ski tab.
-    var selectedWay: MapWay?
+    var selectedWay: MapWay? {
+        didSet { if let w = selectedWay, w.id != oldValue?.id { Diag.log("ui", "way_opened", ["way": w.id, "lift": w.isLift]) } }
+    }
 
     let settings = AppSettings()
     let recorder = LocationRecorder()
@@ -397,12 +399,16 @@ final class AppModel {
         if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
             if account.isApple {
-                guard let ap = account.apple,
-                      await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
-                                               fullName: ap.fullName ?? name) else { return }
+                guard let ap = account.apple else { return }
+                let ok = await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
+                                                  fullName: ap.fullName ?? name)
+                Diag.log("auth", "server_session", ["ok": ok, "with": "apple"], level: ok ? "info" : "warn")
+                guard ok else { return }
             } else {
                 guard let token = account.idToken else { return }
-                guard await server.signIn(idToken: token, name: name) else { return }
+                let ok = await server.signIn(idToken: token, name: name)
+                Diag.log("auth", "server_session", ["ok": ok, "with": "google"], level: ok ? "info" : "warn")
+                guard ok else { return }
             }
         }
         // Just signed in: this account's ski days come back (not waited for).

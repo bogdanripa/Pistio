@@ -17,7 +17,7 @@ struct ResortPickerPrompt: View {
         .overlay(alignment: .topTrailing) {
             // Look around the map anyway: zoom into any ski area to see its slopes.
             if let onClose {
-                Button(action: onClose) {
+                Button(action: { Analytics.tap("exploring_close"); onClose() }) {
                     Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                 }
                 .padding(10)
@@ -46,7 +46,7 @@ struct ResortPickerPrompt: View {
                         .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
                 // Any ski area in the world: weather, slopes, lifts and webcams (a read-only visit).
-                Button { model.showExplore = true } label: {
+                Button { Analytics.tap("explore_open"); model.showExplore = true } label: {
                     VStack(spacing: 2) {
                         Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
                         Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
@@ -185,7 +185,7 @@ struct AreaLoadingChip: View {
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
                 }
                 if slow || state.failed != nil {
-                    Button(sp.texts.tryAgain) { model.resorts.retry() }
+                    Button(sp.texts.tryAgain) { Analytics.tap("area_try_again"); model.resorts.retry() }
                         .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).controlSize(.small)
                 }
             }

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.Coordinate
 import app.pistio.core.Time
 import app.pistio.core.TrackPoint
@@ -82,7 +83,7 @@ internal fun AddPlaceRow(vm: AppViewModel, sp: Speech, text: String, kind: Point
                 }
             }
         }
-        MissingLink(text) { adding = true }
+        MissingLink("place_missing", text) { adding = true }
     }
     if (adding) PlaceSheet(vm, sp, kind) { adding = false }
 }
@@ -133,7 +134,7 @@ private fun PlaceForm(vm: AppViewModel, sp: Speech, first: PointOfInterest.Kind?
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((k, label, icon) in listOf(Triple(PointOfInterest.Kind.RESTAURANT, sp.texts.placeRestaurant, Icons.Filled.Restaurant),
                 Triple(PointOfInterest.Kind.TOILETS, sp.texts.toilets, Icons.Filled.Wc), Triple(PointOfInterest.Kind.BAR, sp.texts.barCaf, Icons.Filled.LocalCafe)))
-                Pick(label, kind == k, Brand.Blue, Modifier.heightIn(min = 64.dp).testTag("place_${k.name}"), icon = icon) {
+                Pick("place_${k.name}", label, kind == k, Brand.Blue, Modifier.heightIn(min = 64.dp).testTag("place_${k.name}"), icon = icon) {
                     if (kind != k && toilets == ToiletAnswer.NO_TOILETS) toilets = null
                     kind = k
                 }
@@ -148,14 +149,14 @@ private fun PlaceForm(vm: AppViewModel, sp: Speech, first: PointOfInterest.Kind?
                     val answers = listOf(ToiletAnswer.SLOPE_LEVEL to if (food) sp.texts.slopeLevel else sp.texts.placeNoStairs, ToiletAnswer.STAIRS to sp.texts.toiletStairs) +
                         if (food) listOf(ToiletAnswer.NO_TOILETS to sp.texts.toiletNone) else emptyList()
                     // Not needed, so a second tap takes it back.
-                    for ((a, label) in answers) Pick(label, toilets == a, Brand.Blue, Modifier.testTag("place_wc_${a.name}")) { toilets = a.takeIf { toilets != a } }
+                    for ((a, label) in answers) Pick("place_wc_${a.name}", label, toilets == a, Brand.Blue, Modifier.testTag("place_wc_${a.name}")) { toilets = a.takeIf { toilets != a } }
                 }
             }
         }
         if (known != null && map != null) Text(MapPlaces.knownText(known, map, sp), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(14.dp).testTag("place_known"),
             fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
         else FixHint(sp.texts.placeShared)
-        Button(onClick = { if (retry) tries++ else if (m != null && at != null) onSend(m, at) }, enabled = retry || m != null && at != null && known == null,
+        Button(onClick = { Usage.tap("add_place", mapOf("retry" to retry)); if (retry) tries++ else if (m != null && at != null) onSend(m, at) }, enabled = retry || m != null && at != null && known == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("place_send"), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
             Text(if (retry) sp.texts.tryAgain else sp.texts.addToMap, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (retry || m != null && at != null && known == null) Color.White else muted)
         }

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
+import app.pistio.android.Usage
 import app.pistio.android.data.EventsRepository
 import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.rememberPhoto
@@ -201,7 +202,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(sp.texts.sendToAGroup, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
             mine.forEach { g ->
-                Text(g.name, Modifier.fillMaxWidth().clickable(role = Role.Button) { groups = false; send(g.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+                Text(g.name, Modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap("event_to_group"); groups = false; send(g.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 14.dp),
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Brand.Navy)
             }
         }
@@ -251,7 +252,7 @@ internal fun HomeCountryRow(vm: AppViewModel) {
     var choosing by remember { mutableStateOf(false) }
     ListItem(headlineContent = { Text("${sp.texts.homeCountry}: ${s.book.home?.let { EventsRepository.countryName(it, sp.lang) } ?: sp.texts.homeCountryNotSet}") },
         supportingContent = { Text(sp.texts.homeCountryDetail) }, trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable(role = Role.Button) { choosing = true }.testTag("home_country"))
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable(role = Role.Button) { Usage.tap("home_country"); choosing = true }.testTag("home_country"))
     if (choosing) CountrySheet(sp, s.book.home, clear = s.book.home != null, { choosing = false }) { vm.container.events.liveIn(it, "settings") }
 }
 
@@ -264,7 +265,7 @@ internal fun WhereDoYouLive(vm: AppViewModel, country: String?, set: (String?) -
     Text(sp.texts.whereDoYouLive, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
     ListItem(headlineContent = { Text(country?.let { EventsRepository.countryName(it, sp.lang) } ?: sp.texts.chooseCountry, color = Brand.Navy) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Brand.Navy) }, colors = ListItemDefaults.colors(containerColor = Brand.Powder),
-        modifier = Modifier.background(Brand.Powder, RoundedCornerShape(16.dp)).clickable(role = Role.Button) { choosing = true }.testTag("where_do_you_live"))
+        modifier = Modifier.background(Brand.Powder, RoundedCornerShape(16.dp)).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
     Text(sp.texts.doYouLiveInWhy, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
     if (choosing) CountrySheet(sp, country, clear = false, { choosing = false }, set)
 }

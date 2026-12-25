@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
+import app.pistio.android.Usage
 import app.pistio.android.data.PistioServer
 import app.pistio.core.i18n.Speech
 import app.pistio.core.net.ShakePerson
@@ -86,6 +87,7 @@ private sealed interface ShakePhase {
  */
 @Composable
 fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: () -> Unit) {
+    TrackScreen("shake")
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -169,7 +171,7 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 when (val p = phase) {
                     is ShakePhase.Found -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         p.people.forEach { person ->
-                            Button(onClick = { confirm(person) }, modifier = Modifier.fillMaxWidth(),
+                            Button(onClick = { Usage.tap("shake_pick_person"); confirm(person) }, modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     PersonAvatar(person.name, person.picture, 38)
@@ -179,17 +181,17 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                                 }
                             }
                         }
-                        TextButton(onClick = { phase = ShakePhase.Ready }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        TextButton(onClick = { Usage.tap("shake_none_of_them"); phase = ShakePhase.Ready }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                             Text(sp.texts.noneOfThemShakeAgain, color = Color.White)
                         }
                     }
-                    is ShakePhase.Friends -> Button(onClick = onDismiss,
+                    is ShakePhase.Friends -> Button(onClick = { Usage.tap("shake_done"); onDismiss() },
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(sp.texts.done) }
-                    ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> Button(onClick = { phase = ShakePhase.Ready },
+                    ShakePhase.Nobody, ShakePhase.Failed, is ShakePhase.Declined -> Button(onClick = { Usage.tap("shake_again"); phase = ShakePhase.Ready },
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                         Text(sp.texts.shakeAgain)
                     }
-                    ShakePhase.Ready -> TextButton(onClick = { shook("tap") }) {
+                    ShakePhase.Ready -> TextButton(onClick = { Usage.tap("shake_tap_instead"); shook("tap") }) {
                         Text(sp.texts.tapInsteadOfShaking, color = Color.White.copy(alpha = 0.85f))
                     }
                     else -> CircularProgressIndicator(color = Color.White)
@@ -197,18 +199,18 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 Spacer(Modifier.weight(1f))
                 if (phase !is ShakePhase.Friends) {
                     // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
-                    TextButton(onClick = { qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
+                    TextButton(onClick = { Usage.tap("shake_show_qr"); qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
                         Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
                         Text("  " + sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { onDismiss(); sendLink() }) {
+                    TextButton(onClick = { Usage.tap("shake_send_link"); onDismiss(); sendLink() }) {
                         Icon(Icons.Filled.Link, null, tint = Color.White)
                         Text("  " + sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             // The way out, in every state.
-            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("shake_close")) {
+            IconButton(onClick = { Usage.tap("shake_close"); onDismiss() }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("shake_close")) {
                 Box(Modifier.size(36.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape)
                     .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -240,6 +242,7 @@ internal fun shareInvite(context: Context, vm: AppViewModel, sp: Speech, group: 
 
 @Composable
 internal fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
+    TrackScreen("invite_qr")
     val bitmap = remember(link) { qrBitmap(link) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
         title = { Text(sp.texts.scanWithTheCamera) },
@@ -251,7 +254,7 @@ internal fun InviteQrDialog(link: String, sp: Speech, onDismiss: () -> Unit) {
                 Text(sp.texts.yourFriendPointsTheirPhone)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(sp.texts.done) } })
+        confirmButton = { TextButton(onClick = { Usage.tap("qr_done"); onDismiss() }) { Text(sp.texts.done) } })
 }
 
 private fun qrBitmap(text: String): android.graphics.Bitmap {

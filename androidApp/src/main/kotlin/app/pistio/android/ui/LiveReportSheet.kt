@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
+import app.pistio.android.Usage
 import app.pistio.core.map.MapWay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -197,6 +198,7 @@ internal fun ReportTiles(vm: AppViewModel, way: MapWay?, sp: Speech) {
                 row.forEach { k ->
                     val on = LiveReports.mine(all, vm.userId, vm.map?.id, way?.id, k, Time.now()) != null
                     ReportTile(k, sp, on, Modifier.weight(1f).fillMaxHeight()) {
+                        Usage.tap("live_report", mapOf("kind" to k.name, "way" to way?.id))
                         val r = vm.report(k, way)
                         haptics.performHapticFeedback(if (r.sent) androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
                             else androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -229,6 +231,7 @@ internal fun SentReport(vm: AppViewModel, way: MapWay?, sp: Speech) {
                 fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp)
                     .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
             androidx.compose.material3.TextButton(onClick = {
+                Usage.tap("live_report_undo", mapOf("kind" to shown.kind.name))
                 app.pistio.android.Diag.log("report", "undo", mapOf("kind" to shown.kind.name, "way" to shown.wayId))
                 vm.contributions.dispute(shown.id, vm.userId)
             }, Modifier.heightIn(min = 48.dp).testTag("report_undo")) {
@@ -278,16 +281,16 @@ internal fun NearbyReports(vm: AppViewModel, sp: Speech, title: String, wayId: S
                         if (mine) {
                             Text(sp.texts.yourReport, style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { Usage.tap("report_gone", mapOf("kind" to c.kind.name, "mine" to true)); vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp)) {
                                 Text(sp.texts.remove)
                             }
                         } else {
                             Text(sp.texts.stillTrue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
+                            FilledTonalButton(onClick = { Usage.tap("report_still_true", mapOf("kind" to c.kind.name)); vm.contributions.confirm(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
                                 enabled = vm.userId !in c.confirmations) { Text(sp.texts.yesLabel) }
                             Spacer(Modifier.width(8.dp))
-                            OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
+                            OutlinedButton(onClick = { Usage.tap("report_gone", mapOf("kind" to c.kind.name, "mine" to false)); vm.contributions.dispute(c.id, vm.userId) }, Modifier.heightIn(min = 48.dp),
                                 enabled = vm.userId !in c.disputes) { Text(sp.texts.gone) }
                         }
                     }

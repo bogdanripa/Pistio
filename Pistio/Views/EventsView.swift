@@ -35,7 +35,7 @@ struct EventsView: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 40)
                         case .failed:
                             empty("wifi.slash", sp.texts.eventsNotLoaded)
-                            BigButton(title: sp.texts.tryAgain, busy: store.loading) { Task { await store.load(force: true) } }
+                            BigButton(control: "events_try_again", title: sp.texts.tryAgain, busy: store.loading) { Task { await store.load(force: true) } }
                                 .accessibilityIdentifier("eventsTryAgain")
                         case .nothing:
                             empty("calendar", sp.texts.eventsNone)
@@ -46,17 +46,17 @@ struct EventsView: View {
                         if page.nearbyHint, !model.recorder.allowed {
                             VStack(alignment: .leading, spacing: 10) {
                                 note(sp.texts.eventsNearby, "location")
-                                BigButton(title: sp.texts.findMe, busy: false) {
+                                BigButton(control: "find_me", title: sp.texts.findMe, busy: false) {
                                     model.recorder.askForLocation(then: { model.recorder.locateOnce() })
                                 }
                             }
                         }
                         RowCard {
-                            row("plus", sp.texts.addCommunityEvent) { openURL(URL(string: EventLinks.shared.ADD_YOURS)!) }
+                            row("add_community_event", "plus", sp.texts.addCommunityEvent) { openURL(URL(string: EventLinks.shared.ADD_YOURS)!) }
                                 .accessibilityIdentifier("addCommunityEvent")
                             if !page.askCountry, store.book.home == nil { // set, it's changed in Settings
                                 Divider().padding(.leading, 66)
-                                row("house.fill", sp.texts.chooseCountry) { picking = true }
+                                row("home_country", "house.fill", sp.texts.chooseCountry) { picking = true }
                                     .accessibilityIdentifier("chooseHomeCountry")
                             }
                         }
@@ -89,7 +89,7 @@ struct EventsView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel(text: title)
             ForEach(events, id: \.id) { e in
-                Button { path = [e.slug] } label: { EventRow(event: e, words: words) }
+                Button { Analytics.tap("event_row", ["event": e.slug]); path = [e.slug] } label: { EventRow(event: e, words: words) }
                     .buttonStyle(TilePress()).accessibilityIdentifier("eventRow")
             }
         }
@@ -108,8 +108,8 @@ struct EventsView: View {
             .font(.body(14, .semibold)).foregroundStyle(CardColor.muted)
     }
 
-    private func row(_ symbol: String, _ title: String, detail: String? = nil, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { CardRow(symbol: symbol, title: title, detail: detail) }.buttonStyle(TilePress())
+    private func row(_ control: String, _ symbol: String, _ title: String, detail: String? = nil, _ go: @escaping () -> Void) -> some View {
+        Button { Analytics.tap(control); go() } label: { CardRow(symbol: symbol, title: title, detail: detail) }.buttonStyle(TilePress())
     }
 }
 
@@ -142,12 +142,13 @@ private struct CardRow: View {
 }
 
 private struct BigButton: View {
+    let control: String
     let title: String
     let busy: Bool
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button { Analytics.tap(control); action() } label: {
             HStack(spacing: 8) {
                 if busy { ProgressView().tint(.white) }
                 Text(title).font(.body(17, .heavy)).foregroundStyle(.white).multilineTextAlignment(.center).fitLines(nil)
@@ -230,7 +231,7 @@ private struct WhoIsGoing: View {
                 .frame(minHeight: 48)
             }
             .navigationTitle(model.speech.texts.eventFriendsGoingTitle).navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(model.speech.texts.done) { dismiss() } }
+            .toolbar { Button(model.speech.texts.done) { Analytics.tap("done"); dismiss() } }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Color(.systemGroupedBackground)) // else the page's buttons shine through the glass
     }
@@ -244,7 +245,7 @@ private struct NextEvent: View {
     let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
+        Button { Analytics.tap("next_event", ["event": event.slug]); open() } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Cover(event: event, height: 150)
                 VStack(alignment: .leading, spacing: 6) {
@@ -303,11 +304,11 @@ private struct CountryQuestion: View {
             Text(likely.map { sp.texts.doYouLiveIn(country: model.events.countryName($0)) } ?? sp.texts.whereDoYouLive)
                 .font(.body(19, .heavy)).foregroundStyle(CardColor.ink).fitLines(nil)
             Text(sp.texts.doYouLiveInWhy).font(.body(15)).foregroundStyle(CardColor.muted).fitLines(nil)
-            if let likely { BigButton(title: sp.texts.yesILiveThere, busy: false) { model.events.live(in: likely, from: "question") }.accessibilityIdentifier("yesILiveThere") }
-            else { BigButton(title: sp.texts.chooseCountry, busy: false) { picking = true } }
+            if let likely { BigButton(control: "live_there_yes", title: sp.texts.yesILiveThere, busy: false) { model.events.live(in: likely, from: "question") }.accessibilityIdentifier("yesILiveThere") }
+            else { BigButton(control: "home_country", title: sp.texts.chooseCountry, busy: false) { picking = true } }
             HStack(spacing: 8) {
-                if likely != nil { small(sp.texts.anotherCountry) { picking = true } }
-                small(sp.texts.notNow) { model.events.live(in: nil, from: "not_now") }
+                if likely != nil { small("live_there_another", sp.texts.anotherCountry) { picking = true } }
+                small("live_there_not_now", sp.texts.notNow) { model.events.live(in: nil, from: "not_now") }
             }
         }
         .padding(18).background(CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
@@ -315,8 +316,8 @@ private struct CountryQuestion: View {
         .task { likely = await model.events.likelyHome() }
     }
 
-    private func small(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func small(_ control: String, _ title: String, _ action: @escaping () -> Void) -> some View {
+        Button { Analytics.tap(control); action() } label: {
             Text(title).font(.body(15, .bold)).foregroundStyle(Color.brandLink).multilineTextAlignment(.center).fitLines(nil)
                 .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }
@@ -344,10 +345,10 @@ struct CountryPicker: View {
         NavigationStack {
             List {
                 if canClear, search.isEmpty {
-                    Button(sp.texts.clearCountry) { pick(nil); dismiss() }.foregroundStyle(CardColor.failed).frame(minHeight: 40)
+                    Button(sp.texts.clearCountry) { Analytics.tap("clear_country"); pick(nil); dismiss() }.foregroundStyle(CardColor.failed).frame(minHeight: 40)
                 }
                 ForEach(found, id: \.code) { c in
-                    Button { pick(c.code); dismiss() } label: {
+                    Button { Analytics.tap("country_pick"); pick(c.code); dismiss() } label: {
                         HStack {
                             Text(c.name).foregroundStyle(CardColor.ink).fitLines(nil)
                             Spacer()
@@ -361,7 +362,7 @@ struct CountryPicker: View {
             .font(.body(17))
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: sp.texts.searchCountries)
             .navigationTitle(sp.texts.homeCountry).navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.texts.cancel) { dismiss() } }
+            .toolbar { Button(sp.texts.cancel) { Analytics.tap("country_cancel"); dismiss() } }
         }
         .tracked("CountryPicker")
     }
@@ -374,7 +375,7 @@ struct HomeCountryRow: View {
 
     var body: some View {
         let sp = model.speech, home = model.events.book.home
-        Button { picking = true } label: {
+        Button { Analytics.tap("home_country"); picking = true } label: {
             LabeledContent {
                 Text(home.map { model.events.countryName($0) } ?? sp.texts.homeCountryNotSet).foregroundStyle(Color.secondary)
             } label: {
@@ -420,7 +421,7 @@ struct EventDetailView: View {
                         VStack(spacing: 18) {
                             Text(problem == .gone ? sp.texts.eventNotFound : sp.texts.eventsNotLoaded).font(.body(19, .bold)).foregroundStyle(CardColor.ink)
                                 .multilineTextAlignment(.center).fitLines(nil)
-                            if problem == .notLoaded { BigButton(title: sp.texts.tryAgain, busy: false) { Task { await load() } } }
+                            if problem == .notLoaded { BigButton(control: "events_try_again", title: sp.texts.tryAgain, busy: false) { Task { await load() } } }
                         }
                         .padding(24)
                     } else { ProgressView() }
@@ -451,7 +452,7 @@ struct EventDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Button { dismiss() } label: {
+                        Button { Analytics.tap("event_back"); dismiss() } label: {
                             Image(systemName: "chevron.backward").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).frame(width: 48, height: 48).contentShape(Rectangle())
                         }
                         .buttonStyle(TilePress()).accessibilityLabel(sp.texts.back).accessibilityIdentifier("back")
@@ -463,7 +464,7 @@ struct EventDetailView: View {
                         Text(words.whenLine(e: e)).font(.body(18, .heavy)).foregroundStyle(Color.brandTeal).fitLines(nil)
                         // The resort itself, in one tap: its weather, webcams and lifts.
                         if let resort {
-                            Button { model.resortPage = resort } label: {
+                            Button { Analytics.tap("event_place"); model.resortPage = resort } label: {
                                 HStack(spacing: 8) {
                                     Text(words.place(e: e)).font(.body(16, .heavy)).foregroundStyle(.white).multilineTextAlignment(.leading).fitLines(nil)
                                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandTeal).accessibilityHidden(true)
@@ -484,7 +485,7 @@ struct EventDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if !friends.isEmpty {
                         RowCard {
-                            Button { who = true } label: {
+                            Button { Analytics.tap("event_friends"); who = true } label: {
                                 HStack(spacing: 12) {
                                     FriendsGoing(friends: friends, words: words, color: CardColor.ink, big: true).frame(maxWidth: .infinity, alignment: .leading)
                                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(CardColor.muted).accessibilityHidden(true)
@@ -496,7 +497,7 @@ struct EventDetailView: View {
                     }
                     let canGo = model.events.book.canGo(e: e, now: Date().epoch)
                     if canGo {
-                        Button { model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
+                        Button { Analytics.tap("event_going", ["on": !going]); model.events.toggle(e); if !going { model.askForNotificationsIfNeeded() } } label: {
                             Label(going ? sp.texts.eventGoing : sp.texts.eventImGoing, systemImage: going ? "checkmark.circle.fill" : "figure.skiing.downhill")
                                 .font(.body(17, .heavy)).foregroundStyle(going ? Color.brandNight : .white)
                                 .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56).background(going ? AnyShapeStyle(Color.brandTeal) : AnyShapeStyle(Color.brandBlue), in: Capsule())
@@ -519,15 +520,15 @@ struct EventDetailView: View {
                     if e.url != nil || e.pin != nil || resort != nil {
                         RowCard {
                             if let url = e.url.flatMap(URL.init(string:)) {
-                                Button { site = url } label: { CardRow(symbol: "safari.fill", title: sp.texts.eventWebsite, detail: sp.texts.eventWebsiteOutside) }.buttonStyle(TilePress())
+                                Button { Analytics.tap("event_website"); site = url } label: { CardRow(symbol: "safari.fill", title: sp.texts.eventWebsite, detail: sp.texts.eventWebsiteOutside) }.buttonStyle(TilePress())
                             }
                             if let pin = e.pin {
                                 if e.url != nil { Divider().padding(.leading, 66) }
-                                Button { maps(pin, e.venue ?? words.title(e: e)) } label: { CardRow(symbol: "mappin.and.ellipse", title: sp.texts.openInMaps, detail: words.place(e: e)) }.buttonStyle(TilePress())
+                                Button { Analytics.tap("open_in_maps"); maps(pin, e.venue ?? words.title(e: e)) } label: { CardRow(symbol: "mappin.and.ellipse", title: sp.texts.openInMaps, detail: words.place(e: e)) }.buttonStyle(TilePress())
                             }
                             if let resort {
                                 if e.url != nil || e.pin != nil { Divider().padding(.leading, 66) }
-                                Button { model.resortPage = resort } label: { CardRow(symbol: "map.fill", title: sp.texts.exploreResortAt(name: resort.name), detail: sp.texts.slopeMapWeatherWebcams) }
+                                Button { Analytics.tap("event_explore_resort"); model.resortPage = resort } label: { CardRow(symbol: "map.fill", title: sp.texts.exploreResortAt(name: resort.name), detail: sp.texts.slopeMapWeatherWebcams) }
                                     .buttonStyle(TilePress()).accessibilityIdentifier("eventResort")
                             }
                         }
@@ -550,13 +551,13 @@ struct EventDetailView: View {
             }
         }
         .sheet(isPresented: Binding(get: { site != nil }, set: { if !$0 { site = nil } })) { if let site { SafariView(url: site).ignoresSafeArea() } }
-        .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)]).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $sharing) { ShareSheet(items: [words.share(e: e)], what: "event").presentationDetents([.medium, .large]) }
         .sheet(isPresented: $calendar) { AddToCalendar(entry: words.calendar(e: e)) { calendar = false }.ignoresSafeArea() }
         .sheet(isPresented: $who) { WhoIsGoing(friends: friends) }
-        .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) {} }
+        .alert(sp.texts.couldntSendItTryAgain, isPresented: $notReported) { Button(sp.texts.done, role: .cancel) { Analytics.tap("event_not_sent_ok") } }
         .confirmationDialog(sp.texts.sendToAGroup, isPresented: $groups, titleVisibility: .visible) {
-            ForEach(myGroups, id: \.id) { g in Button(g.name) { send(e, g, words) } }
-            Button(sp.texts.cancel, role: .cancel) {}
+            ForEach(myGroups, id: \.id) { g in Button(g.name) { Analytics.tap("event_to_group"); send(e, g, words) } }
+            Button(sp.texts.cancel, role: .cancel) { Analytics.tap("event_to_group_cancel") }
         }
     }
 
@@ -569,6 +570,7 @@ struct EventDetailView: View {
         TileRows(labels: labels.map(text)) { i in
             let k = labels[i]
             Button {
+                Analytics.tap("event_" + k)
                 Diag.log("events", "action", ["what": k])
                 if k == "calendar" { calendar = true } else if k == "share" { sharing = true }
                 else if list.count == 1 { send(e, list[0], words) } else { groups = true }
@@ -597,7 +599,7 @@ struct EventDetailView: View {
                 } else {
                     // Hardly ever used, so it's behind the dots.
                     Menu {
-                        Button { report(m.id) } label: { Label(sp.texts.reportMessage, systemImage: "flag") }
+                        Button { Analytics.tap("event_report_message"); report(m.id) } label: { Label(sp.texts.reportMessage, systemImage: "flag") }
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(CardColor.muted)
                             .frame(width: 48, height: 48).contentShape(Rectangle())

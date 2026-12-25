@@ -77,6 +77,7 @@ struct FriendSheet: View {
                             }
                         } else {
                             Button {
+                                Analytics.tap("write_your_own")
                                 if model.settings.messageRulesAgreed { writing = true } else { askRules = true }
                             } label: { TileLabel(symbol: "pencil", label: FriendCard.shared.writeYourOwn(sp: sp), reply: false) }
                                 .buttonStyle(TilePress())
@@ -92,10 +93,11 @@ struct FriendSheet: View {
                     .frame(maxWidth: .infinity)
                     .confirmationDialog(sp.texts.removeQuestion(name: name), isPresented: $removing, titleVisibility: .visible) {
                         Button(sp.texts.removeFriend, role: .destructive) {
+                            Analytics.tap("remove_friend_confirm")
                             model.social.removeFriend(friendId)
                             dismiss()
                         }
-                        Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+                        Button(FriendCard.shared.cancel(sp: sp), role: .cancel) { Analytics.tap("remove_friend_cancel") }
                     } message: {
                         Text(sp.texts.youllStopSeeingEachOther)
                     }
@@ -108,6 +110,7 @@ struct FriendSheet: View {
         .confirmationDialog(FriendCard.shared.reportOrBlock(sp: sp), isPresented: $reporting, titleVisibility: .visible) {
             if model.messages.canReport(friendId) {
                 Button(FriendCard.shared.report(sp: sp)) {
+                    Analytics.tap("report_messages")
                     Task {
                         let ok = await model.social.reportMessages(friendId)
                         notice = ok ? FriendCard.shared.reported(sp: sp) : FriendCard.shared.offline(sp: sp)
@@ -115,6 +118,7 @@ struct FriendSheet: View {
                 }
             }
             Button(FriendCard.shared.block(name: name, sp: sp), role: .destructive) {
+                Analytics.tap("block_person")
                 Task {
                     guard await model.social.block(RequestPerson(id: friendId, name: name, picture: picture)) else {
                         notice = FriendCard.shared.offline(sp: sp)
@@ -124,13 +128,13 @@ struct FriendSheet: View {
                     dismiss()
                 }
             }
-            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) { Analytics.tap("report_or_block_cancel") }
         } message: {
             Text(model.messages.canReport(friendId)
                  ? FriendCard.shared.reportText(sp: sp) + "\n" + FriendCard.shared.blockText(sp: sp) : FriendCard.shared.blockText(sp: sp))
         }
         .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) { Analytics.tap("friend_notice_ok") }
         }
     }
 
@@ -141,7 +145,7 @@ struct FriendSheet: View {
     }
 
     private func quietButton(_ title: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button { Analytics.tap(id); action() } label: {
             Text(title).font(.body(13, .bold)).foregroundStyle(CardColor.muted)
                 .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
         }
@@ -159,7 +163,7 @@ struct FriendSheet: View {
     private func tiles(_ list: [QuickSuggestion], name: String, sp: Speech) -> some View {
         TileRows(labels: list.map(\.label)) { i in
             let s = list[i]
-            Button { model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
+            Button { Analytics.tap("friend_quick_message", ["code": s.code.name]); model.messages.send(s, to: friendId) } label: { TileLabel(symbol: s.code.symbol, label: s.label, reply: s.isReply) }
                 .buttonStyle(TilePress())
                 .accessibilityHint(sp.texts.sendsItTo(name: name))
                 .accessibilityIdentifier("quickSuggestion")
@@ -175,6 +179,7 @@ struct FriendSheet: View {
                 // Directions only when I'm at the ski area (not exploring it from afar, not at home).
                 if model.onLocation {
                     Button {
+                        Analytics.tap("friend_take_me")
                         model.selectedTab = .ski
                         dismiss()
                         model.navigator.navigate(to: f.position, name: name, overview: true)
@@ -186,6 +191,7 @@ struct FriendSheet: View {
                     .accessibilityIdentifier("takeMeThere")
                 }
                 Button {
+                    Analytics.tap("friend_show_on_map")
                     model.selectedTab = .ski
                     dismiss()
                     // After the sheet has gone, so the map is the one in front.
@@ -270,11 +276,12 @@ private struct MessageRules: ViewModifier {
         let sp = model.speech
         content.alert(FriendCard.shared.rulesTitle(sp: sp), isPresented: $shown) {
             Button(FriendCard.shared.rulesAgree(sp: sp)) {
+                Analytics.tap("message_rules_agree")
                 model.settings.messageRulesAgreed = true
                 agreed()
             }
-            Button(FriendCard.shared.rulesRead(sp: sp)) { openURL(AppModel.termsURL) }
-            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) {}
+            Button(FriendCard.shared.rulesRead(sp: sp)) { Analytics.tap("message_rules_read"); openURL(AppModel.termsURL) }
+            Button(FriendCard.shared.cancel(sp: sp), role: .cancel) { Analytics.tap("message_rules_cancel") }
         } message: { Text(FriendCard.shared.rulesText(sp: sp)) }
     }
 }
@@ -481,7 +488,7 @@ private struct FriendCardHeader: View {
         let label = sent ? FriendCard.shared.requestSent(sp: sp)
             : bond == .theyAsked ? FriendCard.shared.acceptRequest(sp: sp) : FriendCard.shared.addFriend(sp: sp)
         VStack(alignment: .leading, spacing: 6) {
-            Button(action: onAddFriend) {
+            Button(action: { Analytics.tap("friend_card_add"); onAddFriend() }) {
                 HStack(spacing: 10) {
                     Image(systemName: sent ? "checkmark" : "person.badge.plus").font(.system(size: 19, weight: .bold))
                     Text(label).font(.body(17, .heavy)).fitLines(2, scale: 0.8)
@@ -556,7 +563,7 @@ private struct FriendConversation: View {
         let shown = Int(FriendCard.shared.SHOWN)
         VStack(spacing: 8) {
             if !all, messages.count > shown {
-                Button { all = true } label: {
+                Button { Analytics.tap("earlier_messages"); all = true } label: {
                     Text(FriendCard.shared.earlier(sp: model.speech)).font(.body(13, .bold)).foregroundStyle(Color.brandLink)
                         .padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle())
                 }
@@ -631,9 +638,9 @@ struct MessageBubble: View {
                     in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 5, bottomTrailingRadius: mine ? 5 : 18, topTrailingRadius: 18))
         .frame(maxWidth: 290, alignment: mine ? .trailing : .leading)
         if let pin = message.pin {
-            Button { go(message, pin) } label: { look }.buttonStyle(TilePress())
+            Button { Analytics.tap("message_place"); go(message, pin) } label: { look }.buttonStyle(TilePress())
         } else if let event {
-            Button { model.openEvent(slug: event.slug) } label: { look }.buttonStyle(TilePress()).accessibilityIdentifier("eventMessage")
+            Button { Analytics.tap("event_message"); model.openEvent(slug: event.slug) } label: { look }.buttonStyle(TilePress()).accessibilityIdentifier("eventMessage")
         } else {
             look
         }
@@ -788,7 +795,7 @@ struct WriteBox: View {
                     if enter, !fits.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { send(fits) }
                 }
                 .accessibilityIdentifier("messageBox")
-            Button { send(draft) } label: {
+            Button { Analytics.tap("typed_message_send"); send(draft) } label: {
                 Image(systemName: "arrow.up").font(.system(size: 20, weight: .bold)).foregroundStyle(ready ? Color.white : CardColor.muted)
                     .frame(width: 48, height: 48).background(ready ? Color.brandBlue : CardColor.line, in: RoundedRectangle(cornerRadius: 16))
             }

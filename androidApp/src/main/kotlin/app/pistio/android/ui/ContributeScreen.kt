@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.border
@@ -85,7 +86,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 if (map != null) NearLine(p != null, pinned, sp)
             }
             onBack?.let { b ->
-                androidx.compose.material3.IconButton(onClick = b, Modifier.background(Color.White, CircleShape)) {
+                androidx.compose.material3.IconButton(onClick = { Usage.tap("contribute_close"); b() }, Modifier.background(Color.White, CircleShape)) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.close, tint = ink)
                 }
             }
@@ -109,7 +110,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text(if (way.isLift) sp.texts.eGFortini else sp.texts.eG53OrCanalone) },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
-                Button(onClick = { submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
+                Button(onClick = { Usage.tap("name_unnamed_way"); submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
                     Text(sp.texts.send, fontWeight = FontWeight.Bold)
                 }
@@ -137,10 +138,10 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         way?.let { WayBadge(it, sp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) {
+                        FilledTonalButton(onClick = { Usage.tap("looks_right", mapOf("kind" to c.kind.name)); vm.contributions.confirm(c.id, vm.userId) }, enabled = vm.userId !in c.confirmations) {
                             Text(sp.texts.right)
                         }
-                        OutlinedButton(onClick = { vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) {
+                        OutlinedButton(onClick = { Usage.tap("wrong", mapOf("kind" to c.kind.name)); vm.contributions.dispute(c.id, vm.userId) }, enabled = vm.userId !in c.disputes) {
                             Text(sp.texts.wrong)
                         }
                     }
@@ -187,7 +188,7 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
                 } else null)
         }
         Button(
-            onClick = { onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
+            onClick = { Usage.tap("correction_send"); onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
             enabled = kind == ContributionKind.DIFFICULTY || value.isNotBlank(),
         ) { Text(texts.send) }
     }

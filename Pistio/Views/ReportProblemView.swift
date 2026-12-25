@@ -47,7 +47,7 @@ struct ReportProblemSheet: View {
                         }
                     }
                     Spacer()
-                    Button { dismiss() } label: {
+                    Button { Analytics.tap("problem_close"); dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandInk)
                             .frame(width: 36, height: 36).background(Circle().fill(Color(.secondarySystemGroupedBackground)))
                     }
@@ -73,11 +73,11 @@ struct ReportProblemSheet: View {
                     doneButton(sp)
                 } else {
                     ForEach(kinds, id: \.self) { k in
-                        ProblemChoice(kind: k, selected: kind == k, sp: sp) { kind = k; closed = false }
+                        ProblemChoice(kind: k, selected: kind == k, sp: sp) { Analytics.tap("problem_kind", ["kind": k.name]); kind = k; closed = false }
                         if k == .mapWrong, let way {
                             if ClosedForGood.shared.about(way: way, all: said) == nil {
                                 ProblemChoice(symbol: "nosign", label: sp.texts.closedForGood, hint: sp.texts.closedForGoodInvite,
-                                              selected: closed) { kind = nil; closed = true }
+                                              selected: closed) { Analytics.tap("problem_kind", ["kind": "closed_for_good"]); kind = nil; closed = true }
                                     .accessibilityIdentifier("closedForGood")
                             } else {
                                 closedForGood(way, sp) // someone said so already: what's known, and my answer
@@ -100,7 +100,7 @@ struct ReportProblemSheet: View {
         // Send stays above the keyboard while typing (build 41: the keyboard hid it).
         .safeAreaInset(edge: .bottom) {
             if !sent {
-                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
+                Button { Analytics.tap("problem_send", ["kind": kind?.name, "closed": closed]); withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { send() } } label: {
                     Text(sp.texts.sendReport).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
@@ -128,7 +128,7 @@ struct ReportProblemSheet: View {
     }
 
     private func doneButton(_ sp: Speech) -> some View {
-        Button { dismiss() } label: {
+        Button { Analytics.tap("problem_done"); dismiss() } label: {
             Text(sp.texts.done).font(.body(17, .bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)

@@ -2,6 +2,7 @@ package app.pistio.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -189,7 +190,7 @@ fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
             if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(5, c.forecast.size), sp)) { ForecastStrip(c, 5, sp) }
             WebcamCarousel(vm, c, sp)
         } else ConditionsPlaceholder(vm, q.key in loading, sp)
-        Surface(onClick = { onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
+        Surface(onClick = { Usage.tap("all_conditions"); onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(sp.texts.allConditionsForecastAndWebcams, color = Brand.Blue,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -288,7 +289,7 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
             Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
-        Button(onClick = { asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
+        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
     }
     if (asking) HowIsItDialog(vm, info, sp) { asking = false }
 }
@@ -297,6 +298,7 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone: () -> Unit) {
+    TrackScreen("how_is_it")
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
@@ -308,6 +310,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportKind.entries.forEach { k ->
                         OutlinedButton(enabled = !sending, onClick = {
+                            Usage.tap("how_is_it_send")
                             sending = true
                             scope.launch {
                                 try {
@@ -328,7 +331,7 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 message?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink) }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text(sp.texts.close) } })
+        confirmButton = { TextButton(onClick = { Usage.tap("how_is_it_close"); onDone() }) { Text(sp.texts.close) } })
 }
 
 /** The forecast at the top: a strip of [days] (the panel). */
@@ -405,16 +408,17 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                 Column {
                     WebcamProblem.entries.forEach { p ->
                         TextButton(onClick = {
+                            Usage.tap("webcam_problem")
                             reporting = null
                             scope.launch { runCatching { vm.container.server.reportWebcam(w.id, p) }; reported = true }
                         }) { Text(p.label(sp)) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { reporting = null }) { Text(sp.texts.cancel) } })
+            confirmButton = { TextButton(onClick = { Usage.tap("webcam_problem_cancel"); reporting = null }) { Text(sp.texts.cancel) } })
     }
     if (reported) AlertDialog(onDismissRequest = { reported = false }, title = { Text(sp.texts.thanksWellLookAtIt) },
-        confirmButton = { TextButton(onClick = { reported = false }) { Text("OK") } })
+        confirmButton = { TextButton(onClick = { Usage.tap("webcam_reported_ok"); reported = false }) { Text("OK") } })
 }
 
 /** Webcam pages, inside the app, without the ads that push the camera off the screen ([WebcamAds]). */
@@ -427,7 +431,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
+                    IconButton(onClick = { Usage.tap("webcam_close"); onClose() }) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
                     Text(android.net.Uri.parse(url).host.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     if (loading) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(22.dp), strokeWidth = 2.dp)
@@ -436,7 +440,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.CloudOff, null, Modifier.size(36.dp), tint = Muted)
                     Text(texts.checkYourInternetAndTry, fontWeight = FontWeight.Bold, color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    TextButton(onClick = { loading = true; failed = false }) { Text(texts.tryAgain, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { Usage.tap("webcam_try_again"); loading = true; failed = false }) { Text(texts.tryAgain, fontWeight = FontWeight.Bold) }
                 } else AndroidView<android.view.View>(factory = { ctx ->
                     // In a frame, at full size: on its own it draws over the header while it loads, and pages measure
                     // their height as 0 (cookie questions collapse to their buttons, without the text).
@@ -469,6 +473,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
 /** "Suggest a webcam": a name and a link (page or picture). Shows to me at once, to others once approved. */
 @Composable
 private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone: () -> Unit) {
+    TrackScreen("suggest_webcam")
     var name by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -502,7 +507,7 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
                 }
             }) { Text(sp.texts.send) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(sp.texts.cancel) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("suggest_webcam_cancel"); onDone() }) { Text(sp.texts.cancel) } })
 }
 
 /** A ski area's page: open its slope map (a read-only visit), counts, weather now, what skiers say, 7 days, webcams. */
@@ -539,7 +544,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                 HeroHeader(
                     if (atIt) sp.texts.youreHere else km?.let { sp.texts.youreKmAway(it) } ?: sp.texts.exploring,
                     info.name,
-                    trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
+                    trailing = { IconButton(onClick = { Usage.tap("resort_page_close"); onClose() }) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
                 ) {
                     if (!atIt) Button(onClick = { app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "open_slope_map", "area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
@@ -575,7 +580,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                             WebcamCarousel(vm, c, sp)
                         }
                     } else ConditionsPlaceholder(vm, q.key in loading, sp)
-                    TextButton(onClick = { suggesting = true }, enabled = vm.container.server.hasSession) {
+                    TextButton(onClick = { Usage.tap("suggest_webcam"); suggesting = true }, enabled = vm.container.server.hasSession) {
                         Icon(Icons.Filled.AddCircleOutline, null); Spacer(Modifier.width(6.dp))
                         Text(sp.texts.suggestAWebcam, fontWeight = FontWeight.Bold)
                     }
@@ -631,7 +636,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
+                    IconButton(onClick = { Usage.tap("explore_back"); onClose() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
                     Text(sp.texts.explore, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 // Opened from the top "Search ski areas" pill: straight into typing.
@@ -691,7 +696,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
 /** "FRESH SNOW NEAR YOU · Sinaia · 12 cm overnight" on the away card, from the last fresh-snow push (two days). */
 @Composable
 fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
-    Surface(onClick = { vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.08f)) {
+    Surface(onClick = { Usage.tap("fresh_snow_near_you"); vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.08f)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.AcUnit, null, tint = Brand.Blue)
             Spacer(Modifier.width(12.dp))
@@ -729,7 +734,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.texts.moreTab, sp.texts.notifications,
-            trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.texts.back, tint = Color.White) } })
+            trailing = { IconButton(onClick = { Usage.tap("virtual_visit_back"); onBack() }) { Icon(Icons.Filled.Close, sp.texts.back, tint = Color.White) } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             AutoStartSetting(vm, sp)
             SectionTitle(sp.texts.tellMeAbout)

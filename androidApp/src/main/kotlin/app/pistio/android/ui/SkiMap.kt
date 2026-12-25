@@ -187,6 +187,8 @@ fun SkiMap(
     onWayTap: (app.pistio.core.map.MapWay) -> Unit = {},
     onFriendTap: (String) -> Unit = {},
     onAreaTap: (String) -> Unit = {},
+    /** The map was moved by a finger; how many metres it shows from top to bottom now. */
+    onMoved: (Double) -> Unit = {},
     /** The camera has been still for a second on this view. */
     onCameraSettled: (BoundingBox) -> Unit = {},
     /** Your track is drawn: fade the slopes and lifts under it. */
@@ -204,6 +206,7 @@ fun SkiMap(
     val friendTap = rememberUpdatedState(onFriendTap)
     val areaTap = rememberUpdatedState(onAreaTap)
     val settled = rememberUpdatedState(onCameraSettled)
+    val movedByHand = rememberUpdatedState(onMoved)
     val mapView = remember {
         MapView(context).apply {
             // Relief and contours, desaturated and washed towards white like a printed map.
@@ -215,9 +218,13 @@ fun SkiMap(
             isTilesScaledToDpi = true
             zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
             controller.setZoom(14.0)
+            // A finger down since the last rest: the next one is the skier's doing, not the camera following something.
+            var touched = false
+            setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) touched = true; false }
             // Report where the map came to rest, a second after the last scroll or zoom.
             val report = Runnable {
                 val b = boundingBox
+                if (touched) { touched = false; movedByHand.value((b.latNorth - b.latSouth) * 111_320) }
                 if (b.latNorth > b.latSouth) settled.value(BoundingBox(b.latSouth, b.lonWest, b.latNorth, b.lonEast))
             }
             addMapListener(object : org.osmdroid.events.MapListener {

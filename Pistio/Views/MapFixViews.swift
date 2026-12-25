@@ -18,13 +18,13 @@ struct SwipeAway<Content: View>: View {
         let x = min(0, (open ? -reach : 0) + drag)
         content()
             .contentShape(Rectangle())
-            .onTapGesture { if open { withAnimation(.snappy) { open = false } } else { tap() } }
+            .onTapGesture { if open { withAnimation(.snappy) { open = false } } else { Analytics.tap("spot_row"); tap() } }
             .offset(x: x)
             .background(alignment: .trailing) {
                 if x < 0 {
                     ZStack(alignment: .trailing) {
                         Color.brandSignal
-                        Button(action: go) {
+                        Button(action: { Analytics.tap("not_here", ["swiped": true]); go() }) {
                             Text(label).font(.body(15, .heavy)).foregroundStyle(Color.brandNight).multilineTextAlignment(.center)
                                 .minimumScaleFactor(0.7).padding(.horizontal, 8)
                                 .frame(width: reach).frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -37,13 +37,13 @@ struct SwipeAway<Content: View>: View {
             .clipped()
             .background(SidewaysPan(moved: { drag = $0 }, ended: { moved, width in
                 let end = (open ? -reach : 0) + moved
-                if end < -width * 0.6 { go() } else { withAnimation(.snappy) { drag = 0; open = end < -reach / 2 } }
+                if end < -width * 0.6 { Analytics.tap("not_here", ["swiped": true, "whole": true]); go() } else { withAnimation(.snappy) { drag = 0; open = end < -reach / 2 } }
             }))
             .sensoryFeedback(.success, trigger: done)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { tap() }
-            .accessibilityAction(named: Text(label)) { away() }
+            .accessibilityAction(named: Text(label)) { Analytics.tap("not_here", ["swiped": false]); away() }
     }
 
     private func go() {
@@ -138,7 +138,7 @@ struct SpotRows: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18))
             }
             if rows.contains(where: { $0.said == nil }) { FixHint(text: sp.texts.notHereHint).padding(.horizontal, 4) }
-            MissingLink(text: sp.texts.somethingMissing, action: missing).padding(.horizontal, 4)
+            MissingLink(text: sp.texts.somethingMissing, action: { Analytics.tap("something_missing"); missing() }).padding(.horizontal, 4)
         }
     }
 
@@ -179,7 +179,7 @@ struct UndoRow<Content: View>: View {
         layout {
             content()
             if let undo {
-                Button { withAnimation(.snappy) { undo() } } label: {
+                Button { Analytics.tap("fix_undo"); withAnimation(.snappy) { undo() } } label: {
                     Text(sp.texts.undo).font(.body(14, .heavy)).foregroundStyle(Color.brandLink)
                         .padding(.horizontal, 4).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
                 }
@@ -257,6 +257,7 @@ struct MissingSheet: View {
                     if place == nil { field(sp.texts.missingWhere, $note, limit: 300, lines: 2...5).accessibilityIdentifier("missingNote") }
                     FixHint(text: place == nil ? sp.texts.missingFar : lift ? sp.texts.missingDrawsLift : sp.texts.missingDraws)
                     Button {
+                        Analytics.tap("missing_send")
                         send(MissingWay(lift: lift, difficulty: lift ? nil : colour, liftType: lift ? kind : nil,
                                         label: label.trimmingCharacters(in: .whitespacesAndNewlines),
                                         note: note.trimmingCharacters(in: .whitespacesAndNewlines), placed: place != nil, line: []))
@@ -271,7 +272,7 @@ struct MissingSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color(uiColor: .systemGroupedBackground))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("missing_cancel"); dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -283,7 +284,7 @@ struct MissingSheet: View {
     }
 
     private func pick(_ text: String, on: Bool, _ color: Color, dot: Bool = false, id: String, action: @escaping () -> Void) -> some View {
-        FixPick(text: text, on: on, color: color, dot: dot, action: action).accessibilityIdentifier(id)
+        FixPick(control: id, text: text, on: on, color: color, dot: dot, action: action).accessibilityIdentifier(id)
     }
 }
 
@@ -318,6 +319,7 @@ struct FixField: View {
 
 /// One choice as a chunky pill: its colour fills it once picked.
 struct FixPick: View {
+    let control: String
     let text: String
     let on: Bool
     let color: Color
@@ -327,7 +329,7 @@ struct FixPick: View {
     let action: () -> Void
 
     var body: some View {
-        Button { withAnimation(.snappy) { action() } } label: {
+        Button { Analytics.tap(control, ["on": !on]); withAnimation(.snappy) { action() } } label: {
             HStack(spacing: 8) {
                 if on { Image(systemName: "checkmark.circle.fill") } else if let symbol { Image(systemName: symbol).foregroundStyle(Color.brandLink) } else if dot {
                     Circle().fill(color).overlay(Circle().stroke(Color.brandInk.opacity(0.3), lineWidth: 1)).frame(width: 18, height: 18)
@@ -353,8 +355,8 @@ struct NewSlopesNote: View {
         let sp = model.speech
         Color.clear
             .alert(NewSlopes.shared.title(sp: sp), isPresented: Binding(get: { model.newSlopes.waiting != nil && !model.recorder.isRecording }, set: { _ in })) {
-                Button("OK") { model.newSlopes.answer(send: true) }.keyboardShortcut(.defaultAction)
-                Button(NewSlopes.shared.dontSend(sp: sp), role: .cancel) { model.newSlopes.answer(send: false) }
+                Button("OK") { Analytics.tap("new_slopes_ok"); model.newSlopes.answer(send: true) }.keyboardShortcut(.defaultAction)
+                Button(NewSlopes.shared.dontSend(sp: sp), role: .cancel) { Analytics.tap("new_slopes_dont_send"); model.newSlopes.answer(send: false) }
             } message: {
                 Text(NewSlopes.shared.text(sp: sp))
             }

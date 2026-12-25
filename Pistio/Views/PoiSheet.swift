@@ -40,6 +40,7 @@ struct PoiSheet: View {
             Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
             // From afar this previews the way, from a start picked on the map.
             Button {
+                Analytics.tap("poi_take_me")
                 model.takeMe(to: poi)
                 dismiss()
             } label: {
@@ -55,12 +56,12 @@ struct PoiSheet: View {
             } else {
                 Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
                 HStack {
-                    Button(texts.slopeLevel) { model.reportToilets(at: poi, level: .slopeLevel) }
-                    Button(texts.toiletStairs) { model.reportToilets(at: poi, level: .stairs) }
-                    Button(texts.toiletNone) { model.reportToilets(at: poi, level: nil) }
+                    Button(texts.slopeLevel) { Analytics.tap("toilets_slope_level"); model.reportToilets(at: poi, level: .slopeLevel) }
+                    Button(texts.toiletStairs) { Analytics.tap("toilets_stairs"); model.reportToilets(at: poi, level: .stairs) }
+                    Button(texts.toiletNone) { Analytics.tap("toilets_none"); model.reportToilets(at: poi, level: nil) }
                 }
                 .buttonStyle(.bordered)
-                Button { problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
+                Button { Analytics.tap("report_problem"); problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
             }
             Spacer()
         }

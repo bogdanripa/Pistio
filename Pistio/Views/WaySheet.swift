@@ -148,7 +148,7 @@ struct WaySheet: View {
         .background(Color.brandNight)
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28))
         .overlay(alignment: .topTrailing) {
-            Button { model.selectedWay = nil } label: {
+            Button { Analytics.tap("way_close"); model.selectedWay = nil } label: {
                 Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32).background(Circle().fill(Color.brandNight.opacity(0.6)))
                     .frame(width: 48, height: 48)
@@ -256,6 +256,7 @@ struct WaySheet: View {
         let on = LiveReports.shared.mine(contributions: model.contributions.all, user: model.userId, resortId: map.id,
                                          wayId: way.id, kind: k, now: Date().epoch) != nil
         return Button {
+            Analytics.tap("way_fact", ["kind": k.name, "value": value])
             guard !on else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 model.submit(k, way: way, value: "")
@@ -299,7 +300,7 @@ struct WaySheet: View {
                 ChipFlow(spacing: 8) {
                     ForEach(names, id: \.self) { name in
                         let same = groups[name] ?? []
-                        Button { model.selectedWay = same.first } label: {
+                        Button { Analytics.tap("way_other", ["way": same.first?.id]); model.selectedWay = same.first } label: {
                             HStack(spacing: 8) {
                                 if let w = same.first { MiniBadge(way: w) }
                                 Text(same.count > 1 ? "\(name) ×\(same.count)" : name).font(.body(14, .bold))
@@ -324,7 +325,7 @@ struct WaySheet: View {
                 VStack(spacing: 0) {
                     ForEach(Array(d.huts.prefix(5).enumerated()), id: \.element.id) { i, p in
                         if i > 0 { Divider().padding(.leading, 14) }
-                        Button { onPoi(p) } label: {
+                        Button { Analytics.tap("way_place", ["poi": p.id]); onPoi(p) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(sp.poiName(poi: p, map: model.map)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitName().multilineTextAlignment(.leading)
@@ -350,9 +351,9 @@ struct WaySheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Divider()
             ChipFlow(spacing: 8) {
-                footerButton(SlopeCard.shared.nickname(sp: sp)) { naming = true }
-                footerButton(SlopeCard.shared.fixMap(sp: sp)) { correcting = true }
-                footerButton(SlopeCard.shared.problem(sp: sp)) { problem = true }
+                footerButton("way_nickname", SlopeCard.shared.nickname(sp: sp)) { naming = true }
+                footerButton("way_fix_map", SlopeCard.shared.fixMap(sp: sp)) { correcting = true }
+                footerButton("report_problem", SlopeCard.shared.problem(sp: sp)) { problem = true }
             }
             if let thanks {
                 Text(thanks).font(.caption).foregroundStyle(Color.brandLink)
@@ -361,8 +362,8 @@ struct WaySheet: View {
         }
     }
 
-    private func footerButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func footerButton(_ control: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button { Analytics.tap(control); action() } label: {
             Text(title).font(.body(14, .bold)).foregroundStyle(Color.brandLink)
                 .padding(.vertical, 10).padding(.horizontal, 4).frame(minHeight: 48)
         }
@@ -421,7 +422,7 @@ struct ClosedForGoodView: View {
     }
 
     private func choice(_ title: String, _ answer: ClosedAnswer, fill: Color, ink: Color, edge: Color?) -> some View {
-        Button { say(answer) } label: {
+        Button { Analytics.tap("closed_for_good", ["answer": answer.name]); say(answer) } label: {
             Text(title).font(.body(15, .heavy)).foregroundStyle(ink).fitLines(nil).multilineTextAlignment(.center)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
@@ -538,7 +539,7 @@ struct EndChoice: View {
             ForEach([WayEnd.top, WayEnd.bottom], id: \.self) { end in
                 let o = options.first { $0.end == end }
                 let primary = way.isLift ? end == .bottom : end == .top
-                Button { go(end) } label: {
+                Button { Analytics.tap("way_take_me", ["end": end.name]); go(end) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Image(systemName: end == .top ? "mountain.2.fill" : "arrow.down.right")
                             .font(.system(size: 22, weight: .bold))

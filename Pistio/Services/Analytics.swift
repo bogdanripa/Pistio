@@ -6,41 +6,51 @@ import Shared
 /// long, the controls they use, one summary per visit, and crash/hang reports from MetricKit.
 @MainActor
 enum Analytics {
-    private static var current: String?
-    private static var sessionStart = Date()
-    private static var screens = 0
+    /// Which screens are open and what is used on them: the same names and fields as on Android.
+    private static let trail = UsageTrail()
+    private static var lastMove = Date.distantPast
 
-    static func opened(_ name: String) {
-        Diag.log("ui", "screen", ["name": name, "from": current ?? ""])
-        current = name
-        screens += 1
+    static func opened(_ name: String) { Diag.log("ui", "screen", trail.opened(name: name, now: Date().epoch, from: nil)) }
+
+    static func closed(_ name: String) {
+        if let d = trail.closed(name: name, now: Date().epoch) { Diag.log("ui", "screen_close", d) }
     }
 
-    static func closed(_ name: String, after seconds: TimeInterval) {
-        Diag.log("ui", "screen_close", ["name": name, "duration_s": Int(seconds)])
-    }
-
+    /// A control used, with the screen it's on. Every button, row and tap area says so (tools/usage/check.py).
     static func tap(_ control: String, _ data: [String: Any?] = [:]) {
-        var d = data
-        d["control"] = control
-        Diag.log("ui", "tap", d)
+        Diag.log("ui", "tap", data.merging(trail.tap(control: control)) { _, new in new })
     }
 
-    static func foreground() { sessionStart = Date(); screens = 0 }
+    /// The same in a route preview: under its own name, which never carries the ski area.
+    static func previewTap(_ control: String, _ data: [String: Any?] = [:]) {
+        Diag.log(RoutePreview.companion.LOG, "tap", data.merging(trail.tap(control: control)) { _, new in new })
+    }
+
+    /// A setting changed: what it is now, never a name or another text of theirs.
+    static func setting(_ name: String, _ value: Any?) { Diag.log("ui", "setting", ["name": UsageTrail.companion.snake(s: name), "value": value]) }
+
+    /// The map moved by hand: at most every 20 seconds, and how far in, not where.
+    static func mapMoved(metresAcross: Double) {
+        guard Date().timeIntervalSince(lastMove) > 20 else { return }
+        lastMove = Date()
+        Diag.log("ui", "map_moved", ["across_km": metresAcross / 1000])
+    }
+
+    static func foreground() { trail.sessionStarted(now: Date().epoch) }
 
     static func background() {
-        Diag.log("ui", "session", ["duration_s": Int(Date().timeIntervalSince(sessionStart)), "screens": screens, "last": current ?? ""])
+        if let d = trail.sessionEnded(now: Date().epoch) { Diag.log("app", "session", d) }
     }
 }
 
 private struct Tracked: ViewModifier {
     let name: String
-    @State private var since: Date?
+    @State private var on = false
 
     func body(content: Content) -> some View {
         content
-            .onAppear { since = Date(); Analytics.opened(name) }
-            .onDisappear { if let s = since { Analytics.closed(name, after: Date().timeIntervalSince(s)) }; since = nil }
+            .onAppear { if !on { on = true; Analytics.opened(name) } }
+            .onDisappear { if on { on = false; Analytics.closed(name) } }
     }
 }
 

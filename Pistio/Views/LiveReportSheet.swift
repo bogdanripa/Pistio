@@ -82,6 +82,7 @@ struct ReportTiles: View {
         let on = LiveReports.shared.mine(contributions: model.contributions.all, user: model.userId, resortId: model.map?.id,
                                          wayId: way?.id, kind: k, now: Date().epoch) != nil
         return Button {
+            Analytics.tap("live_report", ["kind": k.name, "way": way?.id])
             var problem: String?
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 let r = model.report(k, way: way)
@@ -211,7 +212,7 @@ struct NearbyReports: View {
                     .font(.body(13, .bold)).foregroundStyle(.secondary)
                 if !large { Spacer(minLength: 0) }
                 if !mine {
-                    Button { model.contributions.confirm(c.id, by: model.userId) } label: {
+                    Button { Analytics.tap("report_still_true", ["kind": c.kind.name]); model.contributions.confirm(c.id, by: model.userId) } label: {
                         Label(sp.texts.yesLabel, systemImage: "hand.thumbsup.fill").font(.body(14, .bold))
                             .padding(.horizontal, 14).frame(minHeight: 48)
                             .background(Capsule().fill(Color.brandBlue)).foregroundStyle(.white)
@@ -219,7 +220,7 @@ struct NearbyReports: View {
                     .buttonStyle(.plain)
                     .disabled(c.confirmations.contains(model.userId))
                 }
-                Button { model.contributions.dispute(c.id, by: model.userId) } label: {
+                Button { Analytics.tap("report_gone", ["kind": c.kind.name, "mine": mine]); model.contributions.dispute(c.id, by: model.userId) } label: {
                     Label(mine ? sp.texts.remove : sp.texts.gone, systemImage: "xmark")
                         .font(.body(14, .bold)).padding(.horizontal, 14).frame(minHeight: 48)
                         .background(Capsule().stroke(Color.brandNavy.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandNavy)

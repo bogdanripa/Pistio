@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         Diag.log("app", "background")
         Usage.sessionEnded()
-        Diag.flushSoon()
+        Diag.flushOnLeaving()
         vm.friends.foreground = false
         vm.container.friendNudge.refresh()
         // The recording service keeps its own updates; this one only feeds the visible map.
@@ -186,11 +186,14 @@ class MainActivity : ComponentActivity() {
             .addOnFailureListener { e -> Diag.log("location", "coarse_fix_failed", mapOf("error" to e.javaClass.simpleName), "error") }
     }
 
+    private fun linkOpened(kind: String) = Diag.log("ui", "link_opened", mapOf("kind" to kind, "signed_in" to (vm.account.account.value != null)))
+
     /** .gpx / .skiz opened or shared from another app go straight to import. */
     private fun handleIntent(intent: Intent?) {
         // From the "skiing is better with friends" notification: to Friends, where the empty list has the buttons.
         if (intent?.getBooleanExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN, false) == true) {
             intent.removeExtra(app.pistio.android.data.FriendNudgeManager.EXTRA_OPEN)
+            Diag.log("ui", "notification_opened", mapOf("type" to "friend_nudge"))
             vm.container.friendNudge.opened()
             vm.tab.value = Tab.FRIENDS
             return
@@ -198,6 +201,7 @@ class MainActivity : ComponentActivity() {
         // A message from a friend: their sheet, with the conversation.
         intent?.getStringExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIEND_ID)?.let { id ->
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIEND_ID)
+            Diag.log("ui", "notification_opened", mapOf("type" to "friend_message"))
             vm.tab.value = Tab.SKI
             vm.openFriendSheet.value = id
             return
@@ -205,6 +209,7 @@ class MainActivity : ComponentActivity() {
         // A message in a group: its chat.
         intent?.getStringExtra(app.pistio.android.data.PushRegistrar.EXTRA_GROUP_ID)?.let { id ->
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_GROUP_ID)
+            Diag.log("ui", "notification_opened", mapOf("type" to "group_message"))
             vm.groupChat.value = id
             vm.tab.value = Tab.FRIENDS
             return
@@ -219,6 +224,7 @@ class MainActivity : ComponentActivity() {
         // A friend-request notification: Friends, where the prompt and the requests are.
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
+            Diag.log("ui", "notification_opened", mapOf("type" to "friend_request"))
             vm.tab.value = Tab.FRIENDS
             return
         }
@@ -243,7 +249,7 @@ class MainActivity : ComponentActivity() {
             if (intent.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_BRIEFING, false)) {
                 intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_BRIEFING)
                 Diag.log("ui", "notification_opened", mapOf("type" to "briefing"))
-            }
+            } else Diag.log("ui", "notification_opened", mapOf("type" to "resort"))
             vm.tab.value = Tab.SKI
             vm.openResortAt(intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LAT, Double.NaN),
                 intent.getDoubleExtra(app.pistio.android.data.FreshSnow.EXTRA_LON, Double.NaN),
@@ -278,8 +284,8 @@ class MainActivity : ComponentActivity() {
         val link = intent?.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme in setOf("https", "pistio") }
         if (link != null) {
             // pistioapp.com/events/… or pistio://events/…: that event. It waits for the sign-in, like an invite.
-            app.pistio.core.events.EventLinks.slug(link.toString())?.let { vm.showEvent(it); return }
-            vm.openInvite(link.toString()); return
+            app.pistio.core.events.EventLinks.slug(link.toString())?.let { linkOpened("event"); vm.showEvent(it); return }
+            linkOpened(if (vm.openInvite(link.toString())) "invite" else "other"); return
         }
         val uris: List<Uri> = when (intent?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
@@ -287,6 +293,7 @@ class MainActivity : ComponentActivity() {
             else -> emptyList()
         }
         if (uris.isNotEmpty()) {
+            linkOpened("file")
             vm.importer.importUris(uris)
             vm.tab.value = Tab.LOGBOOK
         }

@@ -640,13 +640,13 @@ struct RouteStepsView: View {
         ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
             let selected = focus?.wrappedValue == i
             if let focus {
-                Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
+                Button { Analytics.tap("route_leg", ["leg": i, "open": !selected]); withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
                     .accessibilityIdentifier(leg.kind == .walk ? "stepWalk" : "step")
                     .swipeActions(edge: .trailing) {
-                        if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { away(leg) }.tint(.red) }
+                        if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { Analytics.tap("not_here", ["from": "route"]); away(leg) }.tint(.red) }
                     }
             } else {
                 LegRow(leg: leg, selected: false)

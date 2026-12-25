@@ -34,6 +34,7 @@ final class VoiceInput {
             SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) }
         }
         let mic = await AVAudioApplication.requestRecordPermission()
+        Diag.log("permission", "voice_result", ["granted": speech && mic, "speech": speech, "microphone": mic])
         return speech && mic
     }
 

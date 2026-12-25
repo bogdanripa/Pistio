@@ -130,6 +130,7 @@ struct SignInView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 26))
                 .disabled(account.busy)
                 Button {
+                    Analytics.tap("sign_in_google")
                     Task { await account.signIn() }
                 } label: {
                     HStack(spacing: 10) {
@@ -147,12 +148,13 @@ struct SignInView: View {
                 }
                 // Store reviewers can't use Google sign-in: a quiet email/password way in for them.
                 Button(model.speech.texts.appReviewerSignInWith) {
+                    Analytics.tap("reviewer_sign_in")
                     reviewOpen = true
                 }
                 .font(.caption).foregroundStyle(.white.opacity(0.55))
                 .disabled(account.busy)
                 #if DEBUG || PISTIO_REPLAY
-                Button("Developer sign-in (test builds only)") { account.continueAsDeveloper() }
+                Button("Developer sign-in (test builds only)") { Analytics.tap("developer_sign_in"); account.continueAsDeveloper() }
                     .font(.caption).foregroundStyle(.white.opacity(0.7))
                 #endif
                 Text(texts.whileYouSkiFriendsAtTheSame)
@@ -196,7 +198,7 @@ struct ReviewerSignInSheet: View {
                 }
                 .disabled(busy)
                 Section {
-                    Button { submit() } label: {
+                    Button { Analytics.tap("reviewer_submit"); submit() } label: {
                         HStack {
                             Text(sp.texts.signIn)
                             if busy { Spacer(); ProgressView() }
@@ -209,7 +211,7 @@ struct ReviewerSignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(sp.texts.cancel) { dismiss() }.disabled(busy)
+                    Button(sp.texts.cancel) { Analytics.tap("reviewer_cancel"); dismiss() }.disabled(busy)
                 }
             }
             .onChange(of: email) { error = nil }

@@ -50,6 +50,7 @@ struct FriendsView: View {
                             Text(s.title).font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                             Text(s.text).font(.body(13)).foregroundStyle(.secondary)
                             Button(crew == nil ? sp.texts.startACrew : sp.texts.addToTheCrew) {
+                                Analytics.tap("start_crew")
                                 if let crew { model.social.addMembers(crew, friendIds: s.friendIds, lang: sp.lang) }
                                 else { model.social.createGroup(name: s.groupName, friendIds: s.friendIds, meId: model.userId,
                                                                 meName: model.settings.displayName, activate: true) }
@@ -68,14 +69,14 @@ struct FriendsView: View {
                             .font(.body(14)).foregroundStyle(CardColor.muted)
                     }
                     ForEach(groups, id: \.id) { g in
-                        Button { openGroup = GroupRef(id: g.id) } label: { GroupRow(group: g) }.buttonStyle(.plain).accessibilityIdentifier("groupRow")
+                        Button { Analytics.tap("group_row"); openGroup = GroupRef(id: g.id) } label: { GroupRow(group: g) }.buttonStyle(.plain).accessibilityIdentifier("groupRow")
                     }
                     .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
                     HStack {
                         FriendCardHeading(text: sp.texts.groups)
                         Spacer()
-                        Button { newGroup = true } label: {
+                        Button { Analytics.tap("new_group"); newGroup = true } label: {
                             Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
                                 .frame(minHeight: 48).contentShape(Rectangle())
                         }
@@ -92,7 +93,7 @@ struct FriendsView: View {
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(friendsInOrder, id: \.id) { f in
-                        Button { friendSheet = FriendID(id: f.id) } label: {
+                        Button { Analytics.tap("friend_row"); friendSheet = FriendID(id: f.id) } label: {
                             FriendRow(friend: f, live: model.friends.friends.first { $0.id == f.id })
                         }
                         .buttonStyle(.plain)
@@ -198,7 +199,7 @@ private struct FriendsHero: View {
 
     @ViewBuilder private func buttons(_ sp: Speech) -> some View {
         InviteButton(group: nil, shaking: $shaking)
-        Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse") }
+        Button(action: { Analytics.tap("meet_up"); meetUp() }) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse") }
             .buttonStyle(HeroButton(fill: CardColor.sent, ink: .white))
             .accessibilityIdentifier("meetUp")
     }
@@ -217,6 +218,7 @@ struct InviteButton: View {
     var body: some View {
         let sp = model.speech
         Button {
+            Analytics.tap("add_friend")
             // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
             if group == nil { askNearby = true } else { shareLink() }
         } label: {
@@ -225,16 +227,16 @@ struct InviteButton: View {
         .buttonStyle(HeroButton(fill: .brandTeal, ink: .brandNavy))
         .confirmationDialog(sp.texts.itIsYourFriendNextTo,
                             isPresented: $askNearby, titleVisibility: .visible) {
-            Button(sp.texts.yesShakePhonesTogether) { shaking = true }
-            Button(sp.texts.noFindThemOnPistio) { finding = true }
-            Button(sp.texts.noSendALink) { shareLink() }
-            Button(sp.texts.cancel, role: .cancel) {}
+            Button(sp.texts.yesShakePhonesTogether) { Analytics.tap("add_friend_shake"); shaking = true }
+            Button(sp.texts.noFindThemOnPistio) { Analytics.tap("add_friend_find"); finding = true }
+            Button(sp.texts.noSendALink) { Analytics.tap("add_friend_link"); shareLink() }
+            Button(sp.texts.cancel, role: .cancel) { Analytics.tap("add_friend_cancel") }
         }
         .sheet(isPresented: $finding) {
             FindFriendSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
         }
         .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+            if let message { ShareSheet(items: [message], what: group == nil ? "invite" : "group").presentationDetents([.medium, .large]) }
         }
     }
 
@@ -247,8 +249,15 @@ struct InviteButton: View {
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
+    /// What is shared, for the log: "invite", "group", "event" or "badge".
+    let what: String
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let c = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        c.completionWithItemsHandler = { to, done, _, _ in
+            // Shared with WhatsApp, Messages...: that app's id, never the person.
+            Diag.log("share_sheet", done ? what : "cancelled", ["what": what, "to": to?.rawValue ?? ""])
+        }
+        return c
     }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
@@ -373,10 +382,10 @@ struct InviteWelcomeModifier: ViewModifier {
                                         : sp.texts.inviteTitle } ?? "",
                       isPresented: Binding(get: { model.social.welcome != nil }, set: { if !$0 { model.social.welcome = nil } })) {
             if ask {
-                Button(sp.texts.shareMyLocation) { model.settings.shareLiveLocation = true }
-                Button(sp.texts.notNow, role: .cancel) {}
+                Button(sp.texts.shareMyLocation) { Analytics.tap("invite_share_location"); model.settings.shareLiveLocation = true }
+                Button(sp.texts.notNow, role: .cancel) { Analytics.tap("invite_not_now") }
             } else {
-                Button("OK", role: .cancel) {}
+                Button("OK", role: .cancel) { Analytics.tap("invite_ok") }
             }
         } message: {
             if let w {

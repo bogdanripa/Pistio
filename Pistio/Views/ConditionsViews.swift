@@ -15,7 +15,7 @@ struct ConditionsLine: View {
         let sp = model.speech
         let q = model.conditionsQuery(info)
         let c = model.weather.cached(q)
-        Button(action: { Analytics.tap("conditions_line"); onTap() }) {
+        Button(action: { Analytics.tap("conditions_expand", ["area": info.id]); onTap() }) {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .symbolRenderingMode(.multicolor)
@@ -79,6 +79,7 @@ struct ConditionsPanel: View {
                         ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
                     }
                     Button {
+                        Analytics.tap("all_conditions")
                         dismiss()
                         Task { try? await Task.sleep(for: .milliseconds(350)); model.resortPage = info }
                     } label: {
@@ -95,7 +96,7 @@ struct ConditionsPanel: View {
             }
             .navigationTitle(info.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.texts.done) { dismiss() } }
+            .toolbar { Button(sp.texts.done) { Analytics.tap("done"); dismiss() } }
             .refreshable { await model.weather.load(q, force: true) }
         }
         .task(id: q.key) { await model.weather.load(q) }
@@ -250,7 +251,7 @@ struct HowIsItSheet: View {
                     .font(.body(14)).foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
                     ForEach(ReportKind.entries, id: \.wire) { k in
-                        Button { send(k) } label: {
+                        Button { Analytics.tap("how_is_it_send", ["kind": k.name]); send(k) } label: {
                             Text(k.label(lang: sp.lang).capitalized).font(.body(14, .semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered).disabled(sending)
@@ -262,7 +263,7 @@ struct HowIsItSheet: View {
             .padding()
             .navigationTitle(sp.texts.howIsIt)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(sp.texts.close) { dismiss() } }
+            .toolbar { Button(sp.texts.close) { Analytics.tap("close"); dismiss() } }
         }
     }
 
@@ -361,7 +362,7 @@ struct WebcamCarousel: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("webcam_\(w.id)")
                             .contextMenu {
-                                Button(sp.texts.reportAProblem, systemImage: "exclamationmark.bubble") { reporting = w }
+                                Button(sp.texts.reportAProblem, systemImage: "exclamationmark.bubble") { Analytics.tap("webcam_report"); reporting = w }
                             }
                     }
                 }
@@ -371,12 +372,13 @@ struct WebcamCarousel: View {
                                 isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach(WebcamProblem.entries, id: \.key) { p in
                     Button(p.label(s: sp)) {
+                        Analytics.tap("webcam_problem", ["id": reporting?.id, "problem": p.name])
                         guard let w = reporting else { return }
                         Task { try? await model.server.reportWebcam(w.id, p); reported = true }
                     }
                 }
             }
-            .alert(sp.texts.thanksWellLookAtIt, isPresented: $reported) { Button("OK") {} }
+            .alert(sp.texts.thanksWellLookAtIt, isPresented: $reported) { Button("OK") { Analytics.tap("webcam_reported_ok") } }
         }
     }
 
@@ -426,7 +428,7 @@ struct WebcamPage: View {
         let sp = model.speech
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Button { dismiss() } label: {
+                Button { Analytics.tap("webcam_close"); dismiss() } label: {
                     Image(systemName: "xmark").font(.body(17, .bold)).frame(width: 48, height: 48).contentShape(Rectangle())
                 }
                 .accessibilityLabel(sp.texts.close)
@@ -440,7 +442,7 @@ struct WebcamPage: View {
                 VStack(spacing: 14) {
                     Image(systemName: "wifi.slash").font(.largeTitle).foregroundStyle(.secondary)
                     Text(sp.texts.checkYourInternetAndTry).font(.body(16, .bold)).multilineTextAlignment(.center)
-                    Button(sp.texts.tryAgain) { failed = false; loading = true; attempt += 1 }.font(.body(16, .bold)).frame(minHeight: 48)
+                    Button(sp.texts.tryAgain) { Analytics.tap("webcam_try_again"); failed = false; loading = true; attempt += 1 }.font(.body(16, .bold)).frame(minHeight: 48)
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -530,9 +532,9 @@ struct SuggestWebcamSheet: View {
             .navigationTitle(sp.texts.suggestAWebcam)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("suggest_webcam_cancel"); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(sp.texts.send) { send() }
+                    Button(sp.texts.send) { Analytics.tap("suggest_webcam_send"); send() }
                         .disabled(sending || name.trimmingCharacters(in: .whitespaces).isEmpty || !link.lowercased().hasPrefix("https://"))
                 }
             }
@@ -609,7 +611,7 @@ struct ResortPageView: View {
                 } else {
                     ConditionsPlaceholder(loading: model.weather.loading.contains(q.key))
                 }
-                Button { suggesting = true } label: {
+                Button { Analytics.tap("suggest_webcam"); suggesting = true } label: {
                     Label(sp.texts.suggestAWebcam, systemImage: "plus.circle").font(.body(15, .bold))
                 }
                 .disabled(!model.server.hasSession)
@@ -623,7 +625,7 @@ struct ResortPageView: View {
         .sheet(isPresented: $suggesting) { SuggestWebcamSheet(info: info) }
         // No navigation bar: it was a white strip above the dark header. The button stays while the page scrolls.
         .overlay(alignment: close == nil ? .topLeading : .topTrailing) {
-            Button { if let close { close() } else { dismiss() } } label: {
+            Button { Analytics.tap("back"); if let close { close() } else { dismiss() } } label: {
                 Image(systemName: close == nil ? "chevron.backward" : "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 36, height: 36).background(Circle().fill(Color.brandNight.opacity(0.6)))
                     .overlay(Circle().stroke(.white.opacity(0.25)))
@@ -717,7 +719,7 @@ struct ExploreView: View {
                 Task { try? await Task.sleep(for: .milliseconds(400)); searching = true }
             }
             .navigationTitle(sp.texts.explore)
-            .toolbar { Button(sp.texts.done) { dismiss() } }
+            .toolbar { Button(sp.texts.done) { Analytics.tap("done"); dismiss() } }
         }
     }
 
@@ -756,6 +758,7 @@ struct FreshSnowRow: View {
     var body: some View {
         let sp = model.speech
         Button {
+            Analytics.tap("fresh_snow_near_you")
             let c = Coordinate(latitude: snow.lat, longitude: snow.lon)
             if let a = SkiAreas.catalog.near(c: c, radius: 15_000).first { model.resortPage = a }
         } label: {

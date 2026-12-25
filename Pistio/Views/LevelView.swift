@@ -50,7 +50,7 @@ struct LevelView: View {
                 Text(texts.pistioPicksRoutesYoullEnjoy)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                 ForEach(AppSettings.Ability.allCases) { a in
-                    Button { settings.setLevel(a) } label: {
+                    Button { Analytics.tap("level", ["level": a.rawValue]); settings.setLevel(a) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(a.label).font(.headline)
@@ -69,7 +69,7 @@ struct LevelView: View {
                 NameField(name: $name).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(texts.whereDoYouLive).font(.headline).foregroundStyle(Color.brandInk)
-                    Button { choosing = true } label: {
+                    Button { Analytics.tap("where_do_you_live"); choosing = true } label: {
                         HStack {
                             Text(country.map { model.events.countryName($0) } ?? texts.chooseCountry).foregroundStyle(Color.brandInk)
                                 .multilineTextAlignment(.leading).fitLines(nil)
@@ -87,6 +87,7 @@ struct LevelView: View {
                 Text(texts.slopesOnMyRoutesTitle).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
                 RoutePrefsRows()
                 Button {
+                    Analytics.tap("onboarding_done", ["country": country != nil])
                     model.confirmName(name)
                     if let country { model.events.live(in: country, from: "onboarding") }
                     settings.askedLevel = true
@@ -97,7 +98,7 @@ struct LevelView: View {
                 .tint(Color.brandBlue)
                 .disabled(model.checkingName)
                 .padding(.top, 8)
-                Button(texts.skip) { model.confirmName(name); settings.askedLevel = true }
+                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                     .disabled(model.checkingName)
@@ -162,7 +163,7 @@ struct NameConfirmView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text(sp.texts.itIsThisYourName).font(.title.bold()).foregroundStyle(Color.brandInk)
             NameField(name: $name)
-            Button { model.confirmName(name) } label: {
+            Button { Analytics.tap("confirm_name_done"); model.confirmName(name) } label: {
                 Text(sp.texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.borderedProminent).tint(Color.brandBlue)

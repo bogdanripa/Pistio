@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
@@ -94,7 +95,7 @@ fun PistioRoot(vm: AppViewModel) {
                 val labelSize = tabLabelSize(tabs.map { it.second }, labelStyle, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
                 tabs.forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
-                    NavigationBarItem(selected = tab == t, onClick = { vm.tab.value = t },
+                    NavigationBarItem(selected = tab == t, onClick = { Usage.tap("tab", mapOf("tab" to t.name.lowercase())); vm.tab.value = t },
                         icon = {
                             if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
                             else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
@@ -161,12 +162,13 @@ fun UpdateBanner(vm: AppViewModel, modifier: Modifier = Modifier) {
             color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         androidx.compose.material3.Button(onClick = {
+            Usage.tap("update_open")
             app.pistio.android.Diag.log("update", "open", mapOf("build" to a.build))
             val url = if (app.pistio.android.data.AppUpdate.channel(context) == "play") "https://play.google.com/store/apps/details?id=app.pistio.android" else a.url
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
         }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
             Text(sp.texts.update)
         }
-        IconButton(onClick = { vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.notNow, tint = Color.White.copy(alpha = 0.7f)) }
+        IconButton(onClick = { Usage.tap("update_not_now"); vm.container.update.dismiss() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.notNow, tint = Color.White.copy(alpha = 0.7f)) }
     }
 }
