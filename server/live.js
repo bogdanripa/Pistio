@@ -122,6 +122,7 @@ const EARLY_MIN = 15;
  * - A real ride ([ridden]: item id -> when) opens a lift again, until a newer word from the board.
  * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time. A slope has no hours of its own:
  *   its "open" from the day just isn't known any more.
+ * - From a third party that gives no time, lifts that said open yesterday are only believed once one of them changed today (carriedOver).
  * - An open from well before today's opening isn't today's. Read in the last quarter of an hour before, it counts: the next read is
  *   as far away, and a lift would be "not known" just when people get on it.
  * - A board read outside opening hours with not one lift (or slope) open says it's night, not that anything is closed today.
@@ -135,7 +136,8 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
     const rode = i.kind === 'lift' && ridden[i.id] > (snapshot.updatedAt ?? snapshot.checkedAt - RIDE_S) && t - ridden[i.id] < CLOSURE_S ? ridden[i.id] : null;
     const h = known && span((i.kind === 'lift' && known.lifts?.[i.id]) || known.area);
     const out = { ...i };
-    if (rode && i.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
+    if (snapshot.carried && i.kind === 'lift' && i.status === 'open') out.status = 'unknown';
+    if (rode && out.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
     else if (asleep[i.kind]) { if (i.status !== 'unknown') out.status = 'unknown'; }
     else if (closures[i.id] > t) out.closedUntil = closures[i.id];
     const extended = h && said && said.localDate === now.localDate && said.localTime >= h.closes;
@@ -145,6 +147,17 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
     } else if (out.status === 'open' && !rode && (checked.localDate !== now.localDate || (h && minutesOf(checked.localTime) < minutesOf(h.opens) - EARLY_MIN))) out.status = 'unknown';
     return out;
   });
+}
+
+/**
+ * Whether a list without a time may still be yesterday's. Lifts start anew each morning, so when not one of them says anything else
+ * than on the day before, nobody may have looked at them yet. The first change of the day shows that someone has.
+ */
+export function carriedOver(before, items, t, tz) {
+  if (!before) return false;
+  const was = new Map(before.items.filter((i) => i.kind === 'lift').map((i) => [i.id, i.status]));
+  if (items.some((i) => i.kind === 'lift' && was.has(i.id) && was.get(i.id) !== i.status)) return false;
+  return contextAt(before.checkedAt, tz).localDate !== contextAt(t, tz).localDate || !!before.carried;
 }
 
 /** The call to the routine's own address. Answers its session's address; throws with .status when it said no. */
@@ -272,9 +285,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const placed = new Map(items.map((i) => [i.id, (spec.items[i.id] || []).filter((w) => !wrong.has(`${i.id} ${w}`))]));
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
       const thirdParty = spec.thirdParty ?? null;
-      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
+      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
-      record('refreshed', { area, version, ms: Date.now() - started, stale, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
+      record('refreshed', { area, version, ms: Date.now() - started, stale, carried: !!snapshot.carried, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
         const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
         if (fresh) await finish(open, 'failed', t, { note: why }); else await want(area, 'area_not_working', why, row, there.mountain + there.town, t);

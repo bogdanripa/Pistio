@@ -9,7 +9,7 @@ import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
-import { checkAnswer, checkSpec, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { checkAnswer, checkSpec, contextAt, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
@@ -281,6 +281,56 @@ test('a third party: named, with its age, and it counts for routing like the res
   assert.equal(row.snapshot.items[1].status, 'closed');
   answer = board(); await at(11, 15);
   assert.equal((await area()).snapshot.updatedAt, null); assert.equal((await area()).closures.b, t + CLOSURE_S);
+});
+
+test('a third party without a time: yesterday\'s open lifts are not known until one of them changes today', async () => {
+  connectors.set('ska-x', { ...connector('v2'), spec: { ...SPEC, thirdParty: 'Ski Portal' } });
+  await skiing(); await at(16, 0);
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const now = async () => { const { status } = await (await fetch(`${base}/api/live?area=ska-x`, { headers: { authorization: `Bearer ${token}` } })).json(); return [status.items.map((i) => i.status).join(), status.lifts.open]; };
+  assert.deepEqual(await now(), ['open,closed,open', 1]);
+  await at(24 + 8, 0); assert.deepEqual(await now(), ['unknown,closed,open', 0]);
+  await at(24 + 8, 15); assert.deepEqual(await now(), ['unknown,closed,open', 0]);
+  await app.live.ridden('ska-x', [{ liftId: 'osm-way-1', measuredAt: t, alone: true }]); assert.deepEqual(await now(), ['open,closed,open', 1]);
+  await pool.query(`UPDATE live_areas SET ridden = '{}'`);
+  answer = board('open', 'open'); await at(24 + 8, 30); assert.deepEqual(await now(), ['open,open,open', 2]);
+  await at(24 + 8, 45); assert.deepEqual(await now(), ['open,open,open', 2]);
+  // The resort's own board needs no such proof.
+  connectors.set('ska-x', connector('v3')); await at(48 + 8, 0); assert.deepEqual(await now(), ['open,open,open', 2]);
+});
+
+test('a thousand skiers there: one request', async () => {
+  connectors.set('ska-x', connector());
+  await pool.query(`INSERT INTO users (id, name) SELECT 'google:k' || n, 'k' FROM generate_series(1, 1000) n`);
+  await pool.query(`INSERT INTO locations (user_id, lat, lon, paused, updated_at, area, day_start) SELECT 'google:k' || n, 45.05, 7.1, false, $1, 'ska-x', $1 FROM generate_series(1, 1000) n`, [t]);
+  await Promise.all([app.live.tick(), app.live.tick(), app.live.tick()]);
+  assert.equal(fetched, 1);
+  await pool.query(`DELETE FROM locations; DELETE FROM users WHERE id LIKE 'google:k%'`);
+});
+
+test('only guests in the village: checks from 7:00 to 9:15, one after closing, none at night, no job at 22:00', async () => {
+  const at = async (h, m) => { t = rome(h, m); await pool.query('UPDATE resort_stays SET seen_at = $1', [t]); const n = fetched; await app.live.tick(); return fetched - n; };
+  await staying(); assert.equal(await at(22, 0), 0); assert.equal(await job(), undefined);
+  connectors.set('ska-x', connector());
+  const day = []; for (let m = 24 * 60; m < 48 * 60; m++) if (await at(0, m)) day.push(`${Math.floor(m / 60) - 24}:${String(m % 60).padStart(2, '0')}`);
+  assert.deepEqual(day, ['7:00', '7:15', '7:30', '7:45', '8:00', '8:15', '8:30', '8:45', '9:00', '9:15', '17:00']);
+  // Arriving at 8:07: at once. Someone last heard from two days ago isn't there.
+  await pool.query('DELETE FROM live_areas'); assert.equal(await at(48 + 8, 7), 1);
+  await pool.query('UPDATE resort_stays SET seen_at = $1', [t - 48 * 3600]); const n = fetched; t = rome(48 + 8, 30); await app.live.tick(); assert.equal(fetched, n);
+});
+
+test('a skier at 19:10 with an old answer: at once, again at 19:40, and nothing once they left', async () => {
+  connectors.set('ska-x', connector()); await skiing(); await at(16, 0);
+  const n = () => fetched; let before = n();
+  await at(19, 10); assert.equal(n() - before, 1); await at(19, 39); assert.equal(n() - before, 1); await at(19, 40); assert.equal(n() - before, 2);
+  await at(23, 59); await at(24, 29); assert.equal(n() - before, 4);
+  before = n(); await at(26, 0, false); assert.equal(n(), before);
+});
+
+test('the clock is the resort\'s: summer time and other zones', () => {
+  const at = (iso, tz) => contextAt(Date.parse(iso) / 1000, tz);
+  assert.equal(at('2027-03-27T06:00:00Z', 'Europe/Rome').localTime, '07:00'); assert.equal(at('2027-03-28T05:00:00Z', 'Europe/Rome').localTime, '07:00');
+  assert.deepEqual([at('2027-01-01T23:30:00Z', 'Europe/Bucharest').localDate, at('2027-01-01T23:30:00Z', 'America/Denver').localDate], ['2027-01-02', '2027-01-01']);
 });
 
 test('closed for good but still on the board: known, left out, and told to the routine', async () => {
