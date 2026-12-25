@@ -301,3 +301,17 @@ a.dl-tile{text-decoration:none;color:#fff}
 }
 @media (max-width:359px){.stat-row{grid-template-columns:1fr}.dl-tile{padding:22px 14px 16px}.dl-tile .display{font-size:27px}}
 @media (max-width:359px){.nav nav a.hide-xxs{display:none}}
+
+/* The question about ad cookies (pixel.js): both answers weigh the same, and the page stays usable behind it. */
+.ads-ask{position:fixed;z-index:40;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;display:flex;align-items:center;gap:14px 22px;
+  padding:16px 18px;border-radius:var(--radius);background:var(--navy);color:#c9d6f5;border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 50px rgba(2,11,34,.5);font-size:15px;line-height:1.45}
+.ads-ask[hidden]{display:none}
+.ads-ask p{margin:0;flex:1}.ads-ask b{color:#fff}.ads-ask a{color:var(--teal)}
+.ads-ask div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ads-ask button{min-height:48px;padding:0 20px;border-radius:999px;border:2px solid rgba(255,255,255,.3);background:none;color:#fff;font:800 15px Manrope,sans-serif;white-space:nowrap;cursor:pointer}
+.ads-ask button:hover{border-color:var(--teal)}
+.ads-ask button:focus-visible,footer button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+footer button{border:0;background:none;padding:0;margin-left:20px;color:#c9d6f5;font:inherit;cursor:pointer}
+footer button:hover{color:#fff}
+@media (max-width:900px){footer button{margin:0 16px 0 0}}
+@media (max-width:560px){.ads-ask{flex-direction:column;align-items:stretch}}
