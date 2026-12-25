@@ -657,6 +657,7 @@ struct ResortPageView: View {
             // A count only, and only when someone is there ("0 skiers" helps nobody).
             if let c, c.skiersToday > 0 { stat("\(c.skiersToday)", c.skiersToday == 1 ? sp.texts.pistioSkierToday : sp.texts.pistioSkiersToday) }
         }
+        .fixedSize(horizontal: false, vertical: true) // as tall as each other, also when one label takes two lines
         let hours = LiftHours.companion.today(areaId: info.id, map: map, now: now, board: board)
         hoursTile(hours.resortLine(sp: sp), hours.rows(now: now, sp: sp))
         if let board, listed {
@@ -725,9 +726,9 @@ struct ResortPageView: View {
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.display(28)).foregroundStyle(Color.brandInk)
-            Text(label).font(.body(12)).foregroundStyle(.secondary).lineLimit(2)
+            Text(label).font(.body(12)).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 
