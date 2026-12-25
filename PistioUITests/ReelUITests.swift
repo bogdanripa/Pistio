@@ -306,7 +306,8 @@ final class ReelUITests: XCTestCase {
                 sleep(1)
             }
         }
-        let go = button("Navigate me there")
+        // Not the friend card's button, which says the same.
+        let go = app.buttons.matching(NSPredicate(format: "label ==[c] 'Take me there' AND identifier != 'takeMeThere'")).firstMatch
         for _ in 0..<5 where !go.isHittable { app.swipeUp() }
         guard go.exists else { return XCTFail("no way for me") }
         go.tap()

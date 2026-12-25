@@ -163,7 +163,7 @@ class ReelTest {
         Thread.sleep(1_000)
     }
 
-    /** Which of the scene's cameras: 0 the way above its open steps, 1 the way alone. The map's own tiles need a while. */
+    /** Which of the scene's cameras: 0 the way above its open steps, 1 the way alone, 2 (Folgarida) before there is a way. The map's own tiles need a while. */
     private fun pin(n: Int, wait: Long = 9_000) {
         val p = scene.getString("pin").split("|")[n].split(",").map { it.toDouble() }
         val c = Coordinate(p[0], p[1])
@@ -378,7 +378,9 @@ class ReelTest {
             row().performScrollTo(); row().performClickSafe()
             Thread.sleep(500)
         }
-        rule.tapText("Navigate me there")
+        val go = hasText("Take me there") and !hasTestTag("take_me_there") // not the friend card's button, which says the same
+        rule.waitFor(go)
+        rule.onAllNodes(go)[0].performClickSafe()
         Thread.sleep(2_000)
         closeSheet()
         stop = 1; drawer(0) // back on the map it is half open again
@@ -423,7 +425,7 @@ class ReelTest {
     @Test fun p0b_toFolgarida() {
         assumeTrue(campiglio)
         launch("folgarida"); start()
-        pin(1)
+        pin(if (scene.getString("pin").split("|").size > 2) 2 else 1) // no card yet: more room for the map than with the way
         vm { it.voiceInput.pretendHearing("Take me to Folgarida") }
         shot("55-saying-take-me-to-folgarida")
         vm { it.voiceInput.pretendHearing(null); it.navigator.handleVoice("Take me to Folgarida") }
