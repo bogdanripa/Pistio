@@ -324,11 +324,12 @@ class ScreenTourTest {
 
     /** Opened from "Add your first friend", which leaves the page once there is one: the shake screen stays to say so. */
     @Test fun t05c_firstFriendWhileShaking() {
-        start(T.AWAY)
+        start(T.AWAY, "friendnudge")
         step("first friend while shaking") {
             vm { it.tab.value = Tab.FRIENDS }
             rule.tapText(texts.shake)
             rule.waitFor(hasTestTag("shake_close"), 10_000)
+            T.shell("setprop debug.pistio.friendnudge 0") // from here the card goes by the friends there are
             vm { it.social.debugGroup(it.userId, "Tester") }
             Thread.sleep(2_000)
             rule.waitForIdle()
