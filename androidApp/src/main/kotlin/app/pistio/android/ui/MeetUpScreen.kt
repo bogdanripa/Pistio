@@ -238,7 +238,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                     current.routes[ME]?.let { mine ->
                         Button(onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
-                            Text(texts.navigateMeThere)
+                            Text(texts.takeMeThere)
                         }
                     }
                     OutlinedButton(onClick = {

@@ -56,7 +56,28 @@ img{max-width:100%;display:block}
 /* a real screen of the app; the pictures are 660 px wide */
 .phone{position:relative;justify-self:center;width:300px;margin-bottom:50px;z-index:3;
   border-radius:46px;background:#0b1430;padding:12px;box-shadow:0 40px 80px rgba(0,0,0,.5),inset 0 0 0 2px #26345e}
+.phone{display:block;transition:transform .2s}
+.phone:hover{transform:translateY(-6px)}
+.phone:focus-visible{outline:3px solid var(--teal);outline-offset:6px}
 .phone img{width:100%;height:auto;border-radius:36px}
+.phone-more{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);white-space:nowrap;padding:12px 22px;border-radius:999px;background:#fff;color:var(--navy);font-weight:800;font-size:16px;line-height:1.3;box-shadow:0 12px 30px rgba(2,11,34,.45)}
+
+/* the gallery it opens: one screen at a time, as tall as the window allows */
+.shots{width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border:0;margin:0;padding:0;overflow:hidden;color:#fff;background:linear-gradient(170deg,rgba(2,11,34,.97),rgba(5,24,64,.97) 60%,rgba(10,42,138,.97))}
+.shots[open]{display:flex;flex-direction:column}
+.shots .dl-x{z-index:1;width:48px;height:48px}
+.shots-row{flex:1;min-height:0;list-style:none;margin:0;padding:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
+.shots-row::-webkit-scrollbar{display:none}
+.shots-row li{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px 20px 0}
+.shots-row img{flex:0 1 auto;min-height:0;width:auto;max-width:min(100%,430px);height:auto;object-fit:contain;border-radius:clamp(22px,4vh,40px)}
+.shots-row h3{flex:none;font:400 28px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;margin:16px 0 4px}
+.shots-row p{flex:none;margin:0;font-size:16px;line-height:1.4;color:#c9d6f5}
+.shots-nav{flex:none;display:flex;justify-content:center;align-items:center;gap:20px;padding:12px 20px 18px;font-weight:800}
+.shots-nav span{min-width:64px;text-align:center}
+.shots-nav button{width:52px;height:52px;border:0;border-radius:50%;background:var(--glow);color:#fff;font:800 22px/1 Manrope,sans-serif;cursor:pointer}
+.shots-nav button:disabled{background:rgba(255,255,255,.1);color:#8fa3d6;cursor:default}
+.shots button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:560px){.shots-row li{padding-top:72px}} /* the X above the picture, not on it */
 
 /* ---------- ticker ---------- */
 .ticker{background:var(--glow);color:#fff;overflow:hidden;white-space:nowrap;transform:skewY(-2deg);margin:50px 0 0;box-shadow:0 10px 30px rgba(0,69,251,.25)}
@@ -80,16 +101,6 @@ section{padding:110px 0}
 .card.wide{grid-column:span 2}
 .quote{margin-top:18px;padding:14px 16px;border-left:4px solid var(--teal);background:rgba(0,216,204,.08);border-radius:0 12px 12px 0;font-weight:700;font-size:15px;color:var(--navy)}
 .card.dark .quote{color:#fff;background:rgba(255,255,255,.08)}
-
-/* A row to swipe: it starts in line with the page and runs off its right edge, so there is more to see. */
-.shots{padding-bottom:0}
-.shots-row{list-style:none;margin:0;display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x proximity;
-  padding:0 max(20px,calc((100% - 1120px)/2)) 26px;scroll-padding-inline:max(20px,calc((100% - 1120px)/2))}
-.shots-row:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
-.shots-row li{flex:0 0 min(252px,68vw);scroll-snap-align:start}
-.shots-row img{width:100%;height:auto;border-radius:30px;border:6px solid var(--night)}
-.shots-row h3{font:400 25px/1.1 Anton,Impact,sans-serif;text-transform:uppercase;margin:18px 0 6px;color:var(--navy)}
-.shots-row p{margin:0;font-size:16px;line-height:1.45;color:var(--muted)}
 
 .photo{position:relative;padding:0;background:var(--night)}
 .photo img{width:100%;height:clamp(320px,48vw,620px);object-fit:cover;object-position:50% 50%}
@@ -219,7 +230,7 @@ footer a:hover{color:#fff}
 
 @media (max-width:900px){
   .hero-grid,.split{grid-template-columns:1fr}
-  .phone{margin:0 auto 40px}
+  .phone{margin:0 auto 60px}
   .features{grid-template-columns:1fr}
   .card.wide{grid-column:auto}
   .nav nav a.hide-sm{display:none}

@@ -169,7 +169,7 @@ struct MeetUpView: View {
         }
         Section {
             if let mine = plan.routes[Self.meID] {
-                Button(texts.navigateMeThere) {
+                Button(texts.takeMeThere) {
                     Analytics.tap("meet_up_go")
                     model.navigator.follow(mine, title: plan.meetingName)
                     model.selectedTab = .ski
