@@ -1,8 +1,8 @@
 #!/bin/bash
-# The screen tour on iPhone: every tab, main sheet, dialog and empty state, on a small and a regular iPhone, in
-# English and German, the longest (one walk per phone: every screen is photographed in all of LANGS), one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
+# The screen tour on iPhone: every tab, main sheet, dialog and empty state, on a small and a regular iPhone, in both
+# languages (one walk per phone: every screen is photographed in both), one page of pictures each. Every run writes to a new folder (or to OUT, which must be empty).
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
-#   PHONES="iPhone SE (3rd generation)" LANGS="en ro" tools/screens/ios.sh
+#   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # both phones together: half the time, on a Mac with memory to spare
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number
 #   PART=1 tools/screens/ios.sh                   # the first half of the stops; PART=2 the rest (two machines per phone)
@@ -11,7 +11,7 @@ set -u
 cd "$(dirname "$0")/../.." || exit 2
 OUT=${OUT:-$PWD/build/screens/ios-$(date +%m%d-%H%M%S)}
 DERIVED=${DERIVED:-$PWD/build/screens/derived}
-LANGS=${LANGS:-en de}
+LANGS=${LANGS:-en ro}
 IFS=',' read -ra PHONE_LIST <<< "${PHONES:-iPhone SE (3rd generation),iPhone 17}"
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT isn't empty"; exit 2; }
