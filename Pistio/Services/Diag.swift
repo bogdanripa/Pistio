@@ -62,7 +62,7 @@ enum Diag {
         log("app", "start", ["device": UIDevice.current.model, "ios": UIDevice.current.systemVersion, "fresh": fresh,
                              "signed_in": known.string(forKey: "account") != nil, "language": phoneLanguageTag,
                              "low_power": ProcessInfo.processInfo.isLowPowerModeEnabled])
-        Task.detached(priority: .background) {
+        Task.detached(priority: .sharedCode) {
             while true {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush() }

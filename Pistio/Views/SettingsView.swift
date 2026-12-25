@@ -322,7 +322,7 @@ private struct BetterVoiceRow: View {
                 HStack(spacing: 12) {
                     Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
                     Text(SettingsWords.shared.hearVoice(sp: sp))
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Posłuch-aj"
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // bigger, an iPhone SE splits "Posłuch-aj"
                 }
                 .frame(minHeight: 44)
             }

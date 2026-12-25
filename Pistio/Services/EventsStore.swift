@@ -183,7 +183,7 @@ final class EventsStore {
     private func relocate() {
         // The outlines are read once, off the main thread, and only when some event asks for a country.
         if book.needsCountry, outlines == nil, fix != nil {
-            Task.detached(priority: .utility) {
+            Task.detached(priority: .sharedCode) {
                 guard let url = Bundle.main.url(forResource: "countries", withExtension: "tsv"), let tsv = try? String(contentsOf: url, encoding: .utf8) else { return }
                 let map = Countries.companion.parse(tsv: tsv)
                 await MainActor.run { if self.outlines == nil { self.outlines = map; self.relocate() } }
