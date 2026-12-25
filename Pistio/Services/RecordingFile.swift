@@ -6,7 +6,8 @@ import Shared
 final class RecordingFile: @unchecked Sendable {
     private let url: URL
     private let log = TrackLog()
-    private let queue = DispatchQueue(label: "app.pistio.recording", qos: .utility)
+    /// Not lower: the shared code runs on it (`TaskPriority.sharedCode`).
+    private let queue = DispatchQueue(label: "app.pistio.recording", qos: .userInitiated)
 
     init(_ url: URL) { self.url = url }
 

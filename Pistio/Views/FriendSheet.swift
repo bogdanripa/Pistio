@@ -392,6 +392,7 @@ private struct FriendCardHeader: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kicker).font(.body(13, .heavy)).foregroundStyle(Color.brandTeal).fitLines(nil)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "udostępni-a"
                     Text(name.uppercased()).font(.display(32)).foregroundStyle(.white).fitLines(4, scale: 0.6)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)

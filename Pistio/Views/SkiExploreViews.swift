@@ -147,8 +147,10 @@ struct AreaName: View {
     let name: String
     var body: some View {
         Label(name, systemImage: "mountain.2.fill")
-            .font(.body(12, .bold)).foregroundStyle(.white).multilineTextAlignment(.center).fitLines(2, scale: 0.8)
-            // Bigger, "Madonna di Campiglio" didn't fit and lost its end; Explore has the same names at every size.
+            .font(.body(12, .bold)).foregroundStyle(.white).multilineTextAlignment(.center).fitLines(3, scale: 0.8)
+            // As tall as its lines: the map offers one line's height, and "Madonna di Campiglio" lost its end.
+            .fixedSize(horizontal: false, vertical: true)
+            // Bigger, it covers too much of the map; Explore has the same names at every size.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(maxWidth: 150)
             .padding(.horizontal, 8).padding(.vertical, 5)

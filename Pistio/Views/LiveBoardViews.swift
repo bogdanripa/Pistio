@@ -140,6 +140,7 @@ private struct WayLine: View {
             Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 .opacity(go == nil ? 0 : 1).accessibilityHidden(true)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Neurautabfah-rt"
         .padding(.vertical, 6).frame(minHeight: 48).contentShape(Rectangle())
     }
 }

@@ -81,7 +81,8 @@ private fun LiveStat(value: String, unit: String, label: String, modifier: Modif
             if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 color = color.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
         }
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
+        // The gap keeps "PRZEWYŻSZENIE" off its neighbour.
+        FitText(label.uppercase(), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
             color = Color.White.copy(alpha = 0.6f), maxLines = 1)
     }
 }

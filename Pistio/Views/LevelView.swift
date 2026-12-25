@@ -54,6 +54,7 @@ struct LevelView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(a.label).font(.headline)
+                                    .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Interme-diate"
                                 Text(blurb(a)).font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
                             }
                             Spacer()

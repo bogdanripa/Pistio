@@ -201,10 +201,13 @@ private struct FriendsGoing: View {
     let words: EventWords
     let color: Color
     var big = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let text = words.friendsGoing(who: friends) {
-            HStack(spacing: 8) {
+            // Large text: the words go under the faces. Beside them an iPhone SE split "znajomyc-h".
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+            row {
                 HStack(spacing: big ? -9 : -7) {
                     ForEach(friends.prefix(3), id: \.id) { Avatar(name: $0.name, picture: $0.picture, size: big ? 36 : 26, ring: .white, ringWidth: 2) }
                 }

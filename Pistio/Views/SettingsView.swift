@@ -93,6 +93,7 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(SettingsWords.shared.guidance(sp: sp), isOn: $settings.voiceGuidance)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Wskazów-ki"
                     Picker(SettingsWords.shared.language(sp: sp), selection: $settings.language) {
                         Text(SettingsWords.shared.phoneDefault(sp: sp)).tag("system")
                         ForEach(Lang.entries, id: \.tag) { Text($0.label).tag($0.tag) }
@@ -293,6 +294,7 @@ private struct FounderCard: View {
 /// open that page or download one).
 private struct BetterVoiceRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open = false
 
     var body: some View {
@@ -319,7 +321,8 @@ private struct BetterVoiceRow: View {
             Button { Analytics.tap("hear_voice"); model.navigator.playVoiceSample() } label: {
                 // Not a Label: at the largest text its second line starts under the icon.
                 HStack(spacing: 12) {
-                    Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true)
+                    // At the large sizes the words need its room: an iPhone SE split "Posłuch-aj".
+                    if !typeSize.isAccessibilitySize { Image(systemName: "speaker.wave.2.fill").accessibilityHidden(true) }
                     Text(SettingsWords.shared.hearVoice(sp: sp))
                 }
                 .frame(minHeight: 44)

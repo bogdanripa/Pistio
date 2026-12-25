@@ -968,10 +968,11 @@ data class RoutePreferences(
     fun with(changes: Map<String, SlopeChoice>) = RoutePreferences(
         green = changes["green"] ?: green, blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
 
-    /** "Avoid black slopes · Rather not red". Empty when everything is fine. */
-    fun summary(s: app.pistio.core.i18n.Speech): String = listOfNotNull(
-        line(green, s.texts.green, s), line(blue, s.texts.blue, s), line(red, s.texts.red, s), line(black, s.texts.black, s),
-    ).joinToString(" · ")
+    /** "Avoid black · Rather not green, red". Empty when everything is fine. */
+    fun summary(s: app.pistio.core.i18n.Speech): String =
+        listOf(green to s.texts.green, blue to s.texts.blue, red to s.texts.red, black to s.texts.black)
+            .groupBy({ it.first }, { it.second })
+            .mapNotNull { (choice, colours) -> line(choice, colours.joinToString(", "), s) }.joinToString(" · ")
 
     private fun line(c: SlopeChoice, colour: String, s: app.pistio.core.i18n.Speech) = when (c) {
         SlopeChoice.ALLOW -> null

@@ -424,6 +424,12 @@ fun EmptyPage(title: String, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** A space with no width: a line may end there. */
+private const val HYPHEN_BREAK = '\u200B'
+
+/** Android doesn't end a line at a hyphen inside a word, so "Alexandru-Constantin" broke as "Alexandru-Const/antin". */
+fun String.breaksAtHyphens(): String = replace(Regex("(?<=\\p{L})-(?=\\p{L})"), "-$HYPHEN_BREAK")
+
 /**
  * A name that must be read whole (resorts, slopes, lifts, people): up to [maxLines] lines, shrinking step by step
  * down to [minScale] of its size before it would be cut; only then an ellipsis. Use it instead of `maxLines = 1`
@@ -461,7 +467,7 @@ fun FitText(
             // A word that doesn't fit its line would be split ("Constanti/n"): smaller first. After a space or a hyphen is fine.
             val split = (0 until r.lineCount - 1).any { i ->
                 val e = r.getLineEnd(i)
-                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-'
+                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-' && text[e - 1] != HYPHEN_BREAK
             }
             if ((r.hasVisualOverflow || split) && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
         },

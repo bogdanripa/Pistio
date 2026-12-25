@@ -86,7 +86,7 @@ final class AppModel {
     func learnPace(_ day: SkiDay) {
         guard let map, day.resortId == nil || day.resortId == map.id else { return }
         let before = pace, base = settings.profile
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .sharedCode) { [weak self] in
             let after = before.learn(day: day, map: map, base: base)
             await MainActor.run {
                 guard let self, after != before else { return }
@@ -263,12 +263,12 @@ final class AppModel {
             let byHand = self?.finishedByHand ?? false
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
-            Task { await Diag.flush() }
+            Task { await Diag.flush(slowly: Diag.foreground) }
             let map = self?.map
             if let map, self?.recorder.isDemo == false { self?.newSlopes.learn(day, on: map) }
             if let map, self?.recorder.isDemo == false { Task { await self?.contributions.drawAdded(day.points, on: map) } }
             // Measure the day's lift queues on the resort map off the main thread, then file it.
-            Task.detached(priority: .utility) {
+            Task.detached(priority: .sharedCode) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
                 await MainActor.run {
                     // The recorder's copy goes only once the Logbook has the day on disk.
@@ -773,7 +773,7 @@ final class AppModel {
     /// Days that were finished but never reached the Logbook (the app was ended, or the disk was full): filed now.
     private func fileUnfiledDays() {
         for (file, points) in recorder.unfiledDays() {
-            Task.detached(priority: .utility) { [weak self] in
+            Task.detached(priority: .sharedCode) { [weak self] in
                 let day = PistioCore.shared.recordedDay(points: points)
                 await MainActor.run {
                     let filed = self?.logbook.add([day]) ?? false
@@ -838,7 +838,7 @@ final class AppModel {
         }
         let watcher = queueWatcher
         let accuracy = recorder.lastPoint?.horizontalAccuracy
-        queueCheck = Task.detached(priority: .utility) { [weak self] in
+        queueCheck = Task.detached(priority: .sharedCode) { [weak self] in
             let fresh = watcher.update(points: points, map: map)
             await MainActor.run {
                 guard let self else { return }

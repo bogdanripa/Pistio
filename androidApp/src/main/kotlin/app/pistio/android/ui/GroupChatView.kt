@@ -402,12 +402,12 @@ fun RowCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
 fun RowLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 
 @Composable
-private fun RowTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Brand.Navy, fontFamily = PistioType.Body,
-    fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 20.sp)
+private fun RowTitle(text: String, modifier: Modifier = Modifier) = FitText(text.breaksAtHyphens(), modifier, color = Brand.Navy, fontFamily = PistioType.Body,
+    fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, style = TextStyle(lineHeight = 20.sp), maxLines = 6)
 
 /** Under the name; bold while it's a message I haven't seen. A long message ends in "…": the whole one is a tap away. */
 @Composable
-private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text, color = if (unread) Brand.Navy else Soft, fontFamily = PistioType.Body,
+private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text.breaksAtHyphens(), color = if (unread) Brand.Navy else Soft, fontFamily = PistioType.Body,
     fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = lines, overflow = TextOverflow.Ellipsis,
     modifier = Modifier.padding(top = 2.dp))
 

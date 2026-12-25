@@ -203,11 +203,12 @@ private val Turn?.icon get() = when (this) {
 
 /** "Let's go to slope 32": tap, speak, done. Shows what was heard. */
 @Composable
-internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
+internal fun VoiceButton(vm: AppViewModel, modifier: Modifier, small: Boolean = false) {
     val listening by vm.voiceInput.listening.collectAsStateWithLifecycle()
     val heard by vm.voiceInput.heard.collectAsStateWithLifecycle()
     val spoken by vm.navigator.spoken.collectAsStateWithLifecycle()
     val reply by vm.navigator.reply.collectAsStateWithLifecycle()
+    val nearby by vm.navigator.nearbyPanel.collectAsStateWithLifecycle()
     var asked by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         app.pistio.android.Diag.log("permission", "voice_result", mapOf("granted" to granted))
@@ -216,6 +217,8 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val bubble = when {
             listening -> heard ?: texts.listeningTryLetsGoTo
+            // The list that opened with it says the same, and more: the map keeps the room.
+            nearby?.options?.isNotEmpty() == true -> null
             reply != null -> reply
             asked -> spoken?.announcement?.text
             else -> null
@@ -233,7 +236,7 @@ internal fun VoiceButton(vm: AppViewModel, modifier: Modifier) {
                     else -> permission.launch(Manifest.permission.RECORD_AUDIO)
                 }
             },
-            modifier = Modifier.testTag("voice_button"),
+            modifier = Modifier.testTag("voice_button").then(if (small) Modifier.size(48.dp) else Modifier),
             containerColor = if (listening) Brand.Teal else Brand.Blue,
             contentColor = Color.White,
         ) { Icon(Icons.Filled.Mic, if (listening) texts.stopListening else texts.voiceCommand) }

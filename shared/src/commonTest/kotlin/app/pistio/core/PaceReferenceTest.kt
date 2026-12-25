@@ -25,6 +25,8 @@ class PaceReferenceTest {
         assertEquals("1.00× on blues (from 10 runs)", line(4.0))
         assertEquals("1.25× on blues (from 10 runs)", line(5.0))
         assertEquals("0.50× on blues (from 10 runs)", line(2.0))
+        // The comma where the language writes one.
+        assertTrue("1,25×" in PaceBook(mapOf("easy" to at(5.0))).summary(Speech.RO, base, ref).single())
     }
 
     /** The multiple is about real speed: two skiers equally fast read the same, whatever level each picked. */

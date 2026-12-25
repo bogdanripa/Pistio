@@ -166,11 +166,11 @@ data class PaceBook(
             val runs = slopes.getValue(k).runs
             val median = ref.speeds[k]
             out += if (median == null) sp.texts.paceNothingToCompare(plural(k, sp))
-                else sp.texts.onFromRuns(times = times(speed / median), plural = plural(k, sp), runs = runs)
+                else sp.texts.onFromRuns(times = times(speed / median, sp), plural = plural(k, sp), runs = runs)
         }
         val flat = mine[FLAT]
         val flatMedian = ref.speeds[FLAT]
-        if (flat != null && flatMedian != null) out += sp.texts.onTheFlat(times(flat / flatMedian))
+        if (flat != null && flatMedian != null) out += sp.texts.onTheFlat(times(flat / flatMedian, sp))
         val lifts = liftWaits.values.sumOf { it.size }
         if (lifts >= MIN_RUNS_SHOWN) {
             val m = median(liftWaits.values.flatten())
@@ -247,9 +247,9 @@ data class PaceBook(
 
         private fun median(v: List<Double>): Double = app.pistio.core.Median.of(v) ?: 0.0
 
-        private fun times(f: Double): String {
+        private fun times(f: Double, sp: Speech): String {
             val r = (f * 100).roundToInt()
-            return "${r / 100}.${(r % 100).toString().padStart(2, '0')}×"
+            return "${r / 100}${sp.texts.decimalSeparator}${(r % 100).toString().padStart(2, '0')}×"
         }
 
         private fun plural(k: String, sp: Speech): String = when (k) {

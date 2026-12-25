@@ -220,9 +220,9 @@ final class ResortStore {
         (try? Data(text.utf8).write(to: file, options: .atomic)) != nil
     }
 
-    private static func build(_ text: String, _ info: ResortInfo, priority: TaskPriority = .userInitiated) async throws -> ResortMap {
+    private static func build(_ text: String, _ info: ResortInfo) async throws -> ResortMap {
         let (id, name) = (info.id, info.name)
-        return try await Task.detached(priority: priority) {
+        return try await Task.detached(priority: .sharedCode) {
             try Perf.time("area.parse") { try PistioCore.shared.buildMap(id: id, name: name, overpassJson: text, skiAreas: SkiAreas.catalog) }
         }.value
     }
@@ -332,7 +332,7 @@ final class ResortStore {
             }
             guard let found else { log("failed", "warn"); return }
             // Only a map that opens and has slopes or lifts replaces the saved one.
-            guard let map = try? await Self.build(found.text, info, priority: .utility), !map.ways.isEmpty,
+            guard let map = try? await Self.build(found.text, info), !map.ways.isEmpty,
                   Self.write(found.text, to: file) else { log("unusable", "warn"); return }
             _ = maps.refreshed(info: info, map: map, etag: found.etag, inUse: inUse(), now: Date().epoch)
             sync()

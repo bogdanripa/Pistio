@@ -1230,7 +1230,8 @@ final class ScreenTourUITests: XCTestCase {
         let window = root.frame
         var buttons: [(says: String, frame: CGRect)] = []
         func walk(_ e: XCUIElementSnapshot) {
-            let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
+            // Without a place or a size (0, 0, 0, 0) it isn't on the screen: a leftover of the page under a sheet, with no words.
+            let seen = e.frame != .zero && window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
             if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)” (\(e.identifier), \(e.elementType.rawValue), at \(e.frame.integral))") }
             // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
             if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }

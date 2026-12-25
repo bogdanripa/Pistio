@@ -497,7 +497,7 @@ final class LocationRecorder: NSObject {
         let map = currentMap()
         let previous = stateHold.raw
         let now = Date().epoch
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .sharedCode) { [weak self] in
             let analysis = PistioCore.shared.analyseLive(points: snapshot, map: map, previous: previous, now: now)
             await MainActor.run {
                 guard let self else { return }

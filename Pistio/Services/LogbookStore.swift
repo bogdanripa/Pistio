@@ -106,7 +106,7 @@ final class LogbookStore {
     func recomputeAll(map: ResortMap? = nil) async {
         for before in days {
             let u = url(for: before.id)
-            let fresh: (json: String, summary: DaySummary)? = await Task.detached(priority: .utility) {
+            let fresh: (json: String, summary: DaySummary)? = await Task.detached(priority: .sharedCode) {
                 guard let day = FileStore.read(u, { try PistioJson.shared.decodeDay(s: $0) }) else { return nil }
                 let d = PistioCore.shared.withLiftQueues(day: day.recomputed(), map: map)
                 return (PistioJson.shared.encodeDay(day: d), DaySummary.companion.of(day: d))
