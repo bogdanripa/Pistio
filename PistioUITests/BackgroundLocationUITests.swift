@@ -45,10 +45,12 @@ final class BackgroundLocationUITests: XCTestCase {
 
     /// Home, a few seconds in the background, back: the state the app logged when it left.
     func backgroundState() -> String {
+        // An open system question keeps the app on screen: what the page then says is from an earlier time.
+        // (app.state can't tell: it stays "foreground" on the Home screen while a day records in the background.)
+        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertFalse(question.exists, "a system question is open: \(question.label)")
         XCUIDevice.shared.press(.home)
         sleep(4)
-        // A system question keeps the app on screen: what the page then says is from an earlier time.
-        XCTAssertNotEqual(app.state, .runningForeground, "the app left the screen")
         app.activate()
         let probe = see("bgState")
         let p = expectation(for: NSPredicate(format: "label BEGINSWITH 'updating='"), evaluatedWith: probe)
