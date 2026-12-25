@@ -509,6 +509,9 @@ class ReelTest {
         tapTag("preview_directions")
         rule.waitFor(hasTestTag("preview_time"), 40_000)
         check(rule.exists(hasTestTag("preview_close"))) { "still the old card, without the X" }
+        Thread.sleep(2_000)
+        // The card is taller here and would hide half the flag: both ends of the way above it.
+        if (!campiglio) T.panMap(scenario, Coordinate(46.9738, 10.3278), zoom() - 0.2, T.device.displayHeight * 0.25f)
         Thread.sleep(8_000)
         shot("63-preview-route")
         tapTag("preview_show_steps")
