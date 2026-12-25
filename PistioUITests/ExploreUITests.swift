@@ -304,9 +304,10 @@ enum LocationForTests {
     static var done = false
     static func allow(_ app: XCUIApplication) {
         if done { return }
-        done = true
         let find = app.buttons["findMe"]
+        // Not on this screen (the briefing's page covers the map): the next start asks.
         guard find.waitForExistence(timeout: 12) else { return }
+        done = true
         find.tap()
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for title in ["Allow While Using App", "Permite cât timp folosești aplicația"] {

@@ -11,7 +11,7 @@ Cut-off names are the bug skiers notice first ("Top of Red 66 Rastk…"). Check 
   group "Mayrhofen Hippach Freeride Crew 2026".
 - **Text size**: iOS Dynamic Type Accessibility XL and XXXL; Android font scale 1.3 and 2.0.
 - **Language**: one, picked at random (Bogdan, 25 Dec 2026). The tests pick it themselves and name it in their pictures and failures.
-  To repeat a finding: `TEST_RUNNER_TOUR_LANG=ro` (iPhone), `GRADLE_EXTRA=-Pandroid.testInstrumentationRunnerArguments.tourLang=ro` (Android).
+  To repeat a finding: `TEST_RUNNER_TOUR_LANG=ro` (iPhone), `TOUR_LANG=ro` (Android).
 - **Screens**: ski map top bar, conditions line and chips; Start card (welcome / today at, friends skiing);
   exploring card; away card; recording drawer (status line, last queue, today's rides); slope / lift sheet
   (title, TAKE ME TO buttons, leads to / reached from, huts); hut / POI sheet; Explore list and resort page

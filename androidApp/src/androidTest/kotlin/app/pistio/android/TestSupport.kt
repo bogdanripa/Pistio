@@ -42,7 +42,7 @@ object T {
     val ctx: Context get() = inst.targetContext
     val app get() = ctx.applicationContext as PistioApplication
     val c get() = app.container
-    /** The one language this run is in, picked at random so a new one never makes it longer. `tourLang=ro` picks it, to repeat a finding. */
+    /** The run's one language: run_android_tests.sh draws it. Without the script each test draws its own. */
     val lang: String by lazy { InstrumentationRegistry.getArguments().getString("tourLang") ?: Lang.entries.random().tag }
     val device: UiDevice get() = UiDevice.getInstance(inst)
 
