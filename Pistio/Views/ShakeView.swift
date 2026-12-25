@@ -229,6 +229,33 @@ struct ShakeView: View {
     }
 }
 
+extension View {
+    /// The shake screen over this page. On the page itself, never on a card or a list's row: "Add your first friend"
+    /// leaves the page the moment there is a friend, and took the shake screen with it, or closed and opened it again.
+    func shakeScreen(_ shaking: Binding<Bool>) -> some View { modifier(ShakeScreen(shaking: shaking)) }
+}
+
+private struct ShakeScreen: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var shaking: Bool
+    @State private var message: String?
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: $shaking) {
+                ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
+            }
+            .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }
+            }
+    }
+
+    private func shareLink() {
+        let r = model.social.createInvite(meId: model.userId, meName: model.settings.displayName, group: nil, resortId: model.map?.id)
+        message = Invites.shared.message(invite: r.invite, link: r.link, lang: model.speech.lang)
+    }
+}
+
 /// A fresh invite as a QR code, for a friend standing next to you without the app.
 struct InviteQRView: View {
     @Environment(AppModel.self) private var model

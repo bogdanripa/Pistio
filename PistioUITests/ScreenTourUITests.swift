@@ -295,6 +295,9 @@ final class ScreenTourUITests: XCTestCase {
         }
         if tap("addAFriend"), tap("yesShakePhonesTogether") {
             shot("shake")
+            // The other language swaps the button under it for a taller one: the shake screen stays.
+            for other in Self.langs { speak(other); XCTAssertTrue(el("shakeClose").exists, "the shake screen went away (\(other))") }
+            speak(Self.lang)
             if tap("tapInsteadOfShaking") { // the tour's phone isn't signed in to the server: "No connection", laid out like "Nobody found"
                 _ = here(app.buttons.matching(NSPredicate(format: "label ==[c] %@", Self.texts["shakeAgain"] as? String ?? "")).firstMatch, 20)
                 shot("shake-again")

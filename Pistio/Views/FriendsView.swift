@@ -11,6 +11,7 @@ struct FriendsView: View {
     private var sp: Speech { model.speech }
 
     @State private var meetUp = false
+    @State private var shaking = false
 
     private var crew: SkiGroup? { model.social.skiGroup }
     @State private var openGroup: GroupRef?
@@ -33,12 +34,12 @@ struct FriendsView: View {
     @ViewBuilder private var trackedBody: some View {
         NavigationStack {
             List {
-                Section { FriendsHero { meetUp = true } }
+                Section { FriendsHero(shaking: $shaking) { meetUp = true } }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
                 // No friends yet: the friendly empty state comes first, with the three ways to add someone.
                 if model.friendNudge.shows(.friends) {
-                    Section { FriendsEmptyState() }
+                    Section { FriendsEmptyState(shaking: $shaking) }
                 }
 
                 FriendRequestsSection()
@@ -120,6 +121,7 @@ struct FriendsView: View {
             .onChange(of: reachable) { _, now in if now, model.selectedTab == .friends { model.askForNotificationsIfNeeded() } }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $meetUp) { MeetUpView() }
+            .shakeScreen($shaking)
             .sheet(item: $friendSheet) { f in FriendSheet(friendId: f.id) }
             .sheet(isPresented: $newGroup) { NewGroupSheet { id in openGroup = GroupRef(id: id) } }
             .navigationDestination(item: $openGroup) { GroupChatView(groupId: $0.id).id($0.id) }
@@ -178,6 +180,7 @@ private struct HeroButton: ButtonStyle {
 /// Night-sky header: add a friend, or pick where to meet.
 private struct FriendsHero: View {
     @Environment(AppModel.self) private var model
+    @Binding var shaking: Bool
     let meetUp: () -> Void
 
     var body: some View {
@@ -194,7 +197,7 @@ private struct FriendsHero: View {
     }
 
     @ViewBuilder private func buttons(_ sp: Speech) -> some View {
-        InviteButton(group: nil)
+        InviteButton(group: nil, shaking: $shaking)
         Button(action: meetUp) { Label(GroupChat.shared.meetUp(sp: sp), systemImage: "mappin.and.ellipse") }
             .buttonStyle(HeroButton(fill: CardColor.sent, ink: .white))
             .accessibilityIdentifier("meetUp")
@@ -205,9 +208,10 @@ private struct FriendsHero: View {
 struct InviteButton: View {
     @Environment(AppModel.self) private var model
     let group: SkiGroup?
+    /// Opens the page's shake screen (shakeScreen).
+    @Binding var shaking: Bool
     @State private var message: String?
     @State private var askNearby = false
-    @State private var shaking = false
     @State private var finding = false
 
     var body: some View {
@@ -228,9 +232,6 @@ struct InviteButton: View {
         }
         .sheet(isPresented: $finding) {
             FindFriendSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
-        }
-        .fullScreenCover(isPresented: $shaking) {
-            ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
         }
         .sheet(isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             if let message { ShareSheet(items: [message]).presentationDetents([.medium, .large]) }

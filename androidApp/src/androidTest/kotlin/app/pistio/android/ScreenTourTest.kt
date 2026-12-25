@@ -322,6 +322,22 @@ class ScreenTourTest {
         }
     }
 
+    /** Opened from "Add your first friend", which leaves the page once there is one: the shake screen stays to say so. */
+    @Test fun t05c_firstFriendWhileShaking() {
+        start(T.AWAY)
+        step("first friend while shaking") {
+            vm { it.tab.value = Tab.FRIENDS }
+            rule.tapText(texts.shake)
+            rule.waitFor(hasTestTag("shake_close"), 10_000)
+            vm { it.social.debugGroup(it.userId, "Tester") }
+            Thread.sleep(2_000)
+            rule.waitForIdle()
+            check(rule.exists(hasTestTag("shake_close"))) { "the shake screen went away with the card" }
+            tapTag("shake_close")
+            rule.waitFor(hasTestTag("group_row"), 10_000) // the friend really was there
+        }
+    }
+
     @Test fun t05_friends() {
         start(T.AWAY, "demogroup")
         step("friends") { friends(); shot("05-friends", rowsMayCut = true); down(); shot("05-friends-below", rowsMayCut = true); down(); shot("05-friends-end", rowsMayCut = true); up(); up() }

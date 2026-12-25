@@ -2,6 +2,7 @@ package app.pistio.android.ui
 
 import androidx.compose.foundation.layout.systemBarsPadding
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -10,6 +11,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,7 +63,9 @@ import app.pistio.android.Diag
 import app.pistio.android.data.PistioServer
 import app.pistio.core.i18n.Speech
 import app.pistio.core.net.ShakePerson
+import app.pistio.core.social.Invites
 import app.pistio.core.social.ShakeCounter
+import app.pistio.core.social.SkiGroup
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
@@ -205,7 +209,8 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
             }
             // The way out, in every state.
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("shake_close")) {
-                Box(Modifier.size(36.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
@@ -213,6 +218,24 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
     }
     // On top of the shake screen.
     qrLink?.let { InviteQrDialog(it, sp) { qrLink = null } }
+}
+
+/**
+ * The shake screen of a page. Called by the page itself, never by a card on it: "Add your first friend" leaves the page
+ * the moment there is a friend, and took the shake screen with it before it could say so.
+ */
+@Composable
+fun ShakeHost(vm: AppViewModel, sp: Speech, shaking: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    if (shaking) ShakeDialog(vm, sp, onDismiss) { shareInvite(context, vm, sp, null) }
+}
+
+/** Makes a fresh invite and opens the share sheet with a ready-to-send message. */
+internal fun shareInvite(context: Context, vm: AppViewModel, sp: Speech, group: SkiGroup?) {
+    val r = vm.social.createInvite(vm.userId, vm.settings.current.displayName, group, vm.map?.id)
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invites.message(r.invite, r.link, sp.lang))
+        .putExtra(Intent.EXTRA_SUBJECT, sp.texts.skiWithMeOnPistio)
+    context.startActivity(Intent.createChooser(send, sp.texts.inviteWith))
 }
 
 @Composable

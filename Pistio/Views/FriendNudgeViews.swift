@@ -42,7 +42,8 @@ struct FriendNudgeActions: View {
     var onDark = true
     /// Any of the three was tapped (the after-day sheet then counts it as answered).
     var onAction: () -> Void = {}
-    @State private var shaking = false
+    /// Opens the page's shake screen (shakeScreen).
+    @Binding var shaking: Bool
     @State private var qrLink: String?
     @State private var message: String?
 
@@ -59,9 +60,6 @@ struct FriendNudgeActions: View {
             action(sp.texts.sendLink, "square.and.arrow.up") {
                 model.friendNudge.tapped("link", place); shareLink()
             }
-        }
-        .fullScreenCover(isPresented: $shaking) {
-            ShakeView { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shareLink() } }
         }
         .sheet(isPresented: Binding(get: { qrLink != nil }, set: { if !$0 { qrLink = nil } })) {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
@@ -96,6 +94,7 @@ struct FriendNudgeActions: View {
 /// comes back after a few days.
 struct FriendNudgeCard: View {
     @Environment(AppModel.self) private var model
+    @Binding var shaking: Bool
 
     var body: some View {
         let copy = model.friendNudge.copy(.home)
@@ -110,7 +109,7 @@ struct FriendNudgeCard: View {
                 }
                 Spacer(minLength: 18)
             }
-            FriendNudgeActions(place: .home)
+            FriendNudgeActions(place: .home, shaking: $shaking)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,6 +138,7 @@ struct FriendNudgeCard: View {
 /// The empty Friends list: a picture, why, and the three ways to add someone.
 struct FriendsEmptyState: View {
     @Environment(AppModel.self) private var model
+    @Binding var shaking: Bool
 
     var body: some View {
         let sp = model.speech
@@ -147,7 +147,7 @@ struct FriendsEmptyState: View {
             FriendsIllustration(size: 116).padding(.top, 6)
             Text(copy.title.uppercased()).font(.display(28)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
             Text(copy.text).font(.body(15)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
-            FriendNudgeActions(place: .friends, onDark: false)
+            FriendNudgeActions(place: .friends, onDark: false, shaking: $shaking)
             Text(sp.texts.nextToYouShakeNo)
                 .font(.body(12)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
         }
@@ -162,6 +162,7 @@ struct AfterDayFriendsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var answered = false
+    @State private var shaking = false
 
     var body: some View { trackedBody.tracked("AfterDayFriendsSheet") }
 
@@ -172,7 +173,7 @@ struct AfterDayFriendsSheet: View {
             FriendsIllustration(size: 110).padding(.top, 8)
             Text(copy.title.uppercased()).font(.display(30)).foregroundStyle(.white).multilineTextAlignment(.center)
             Text(copy.text).font(.body(15)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
-            FriendNudgeActions(place: .afterDay, onAction: { answered = true })
+            FriendNudgeActions(place: .afterDay, onAction: { answered = true }, shaking: $shaking)
             Button(sp.texts.notNow) {
                 answered = true
                 model.friendNudge.dismissed(.afterDay)
@@ -183,6 +184,7 @@ struct AfterDayFriendsSheet: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.hero.ignoresSafeArea())
+        .shakeScreen($shaking)
         .onAppear { model.friendNudge.shown(.afterDay) }
         .onDisappear {
             // Swiped away without choosing: a dismissal too.

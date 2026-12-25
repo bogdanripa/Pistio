@@ -61,6 +61,7 @@ struct SkiView: View {
     @State private var meKm = -1
     @State private var selectedPoi: PointOfInterest?
     @State private var reporting = false
+    @State private var shaking = false
     @State private var friendSheet: FriendID?
     @State private var settle: Task<Void, Never>?
     @State private var awayDismissed = false
@@ -128,7 +129,7 @@ struct SkiView: View {
                     // A short screen with the Start card leaves no room for it: it waits for another open.
                     if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
                        model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
-                        FriendNudgeCard().transition(.move(edge: .bottom).combined(with: .opacity))
+                        FriendNudgeCard(shaking: $shaking).transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .padding(.horizontal) }
@@ -178,6 +179,7 @@ struct SkiView: View {
             }
         }
         .sheet(isPresented: $showRoute) { routeSheet }
+        .shakeScreen($shaking)
         .modifier(RoutePicked(showSearch: $showSearch, showRoute: $showRoute))
         .modifier(PreviewLayer(camera: $camera, poi: $selectedPoi, focus: $previewStep))
         // A tapped itinerary line: show that part above the sheet; tapped again, the whole way.
