@@ -9,7 +9,7 @@ import { TEST_PREFIX } from '../testaccounts.js';
 const KEY = 'k'.repeat(40);
 const ENV = { WA_GATEWAY_URL: 'https://gateway.test/api', WA_GATEWAY_TOKEN: 'secret', SIGNUP_WHATSAPP_TO: '40700000000', PISTIO_TEST_KEY: KEY,
   PISTIO_REVIEW_EMAIL: 'review@pistio.app', PISTIO_REVIEW_PASSWORD: 'test-only' };
-const verify = async (t, provider) => ({ id: `${provider}:${t}`, name: 'Secret Name' });
+const verify = async (t, provider) => ({ id: `${provider}:${t}`, name: provider === 'apple' ? 'Skier' : `Ana ${t}` });
 let pool;
 
 before(async () => {
@@ -30,27 +30,41 @@ async function withApp(fn, { env = ENV, answers = [200] } = {}) {
     return new Response('', { status });
   };
   const server = http.createServer(createApp({ pool, env, verify, overpass: {}, latestApk: async () => null,
-    signupOptions: { fetchImpl, retryMs: [1, 1], log: { error: (...a) => errors.push(a.join(' ')) } } }));
+    signupOptions: { fetchImpl, retryMs: [1, 1], nameWait: { every: 20, named: 40, unnamed: 80 }, log: { error: (...a) => errors.push(a.join(' ')) } } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const post = async (path, body, token) => {
-    const r = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: 'POST',
+  const post = async (path, body, token, method = 'POST') => {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method,
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     return { status: r.status, body: await r.json() };
   };
   try { await fn({ post, sent, errors }); } finally { server.close(); }
 }
-const settle = () => new Promise((r) => setTimeout(r, 150));
+const settle = () => new Promise((r) => setTimeout(r, 250));
 
-test('one message per new account, not per sign-in, and never a name', async () => {
+test('one message per new account, not per sign-in, with the name', async () => {
   await withApp(async ({ post, sent }) => {
     assert.equal((await post('/api/session', { idToken: '1' })).status, 200);
     await settle();
-    assert.deepEqual(sent, [{ url: 'https://gateway.test/api/gepetel/messages', auth: 'Bearer secret', to: '40700000000', text: '🎿 New Pistio account (Google, in the app).\n1 skier so far.' }]);
+    assert.deepEqual(sent, [{ url: 'https://gateway.test/api/gepetel/messages', auth: 'Bearer secret', to: '40700000000', text: '🎿 New Pistio account: Ana 1 (Google, in the app).\n1 skier so far.' }]);
 
     await post('/api/session', { idToken: '1' });
     await post('/api/session', { idToken: '2', provider: 'apple' });
     await settle();
-    assert.deepEqual(sent.slice(1).map((s) => s.text), ['🎿 New Pistio account (Apple, in the app).\n2 skiers so far.']);
+    assert.deepEqual(sent.slice(1).map((s) => s.text), ['🎿 New Pistio account, no name yet (Apple, in the app).\n2 skiers so far.']);
+  });
+});
+
+test('waits for the name they pick on the first screen', async () => {
+  await withApp(async ({ post, sent }) => {
+    for (const [idToken, provider, name] of [['8', 'apple', 'Gabriel'], ['9', 'google', 'Annie\nB.']]) {
+      const { token } = (await post('/api/session', { idToken, provider })).body;
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal((await post('/api/me', { name }, token, 'PUT')).status, 200);
+      await settle();
+    }
+    assert.deepEqual(sent.map((s) => s.text.split('\n')[0]),
+      ['🎿 New Pistio account: Gabriel (Apple, in the app).', '🎿 New Pistio account: Annie B. (Google, in the app).']);
+    await pool.query(`DELETE FROM users WHERE id IN ('apple:8', 'google:9')`);
   });
 });
 
@@ -60,7 +74,7 @@ test('an account made on an invite page counts too', async () => {
     await post('/api/invites', { id: 'inv-signup', expiresAt: Date.now() / 1000 + 86400 }, token);
     assert.equal((await post('/api/invites/inv-signup/web', { credential: '3' })).status, 200);
     await settle();
-    assert.deepEqual(sent.map((s) => s.text), ['🎿 New Pistio account (Google, on an invite page).\n3 skiers so far.']);
+    assert.deepEqual(sent.map((s) => s.text), ['🎿 New Pistio account: Ana 3 (Google, on an invite page).\n3 skiers so far.']);
   });
 });
 
