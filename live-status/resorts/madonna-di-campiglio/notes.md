@@ -18,6 +18,12 @@ second row (`tr-note`) with the same number. The slope or lift number is in a co
 | Aperto, with a remark about a part ("aperto solo il tratto finale", "tratto finale chiuso", "aperta solo parte alta") | unknown: we can't say which part of ours is open |
 | Anything else | unknown |
 
+A remark can be about another day: on 2026-12-25 "26/12 08.30-11.30 PARTE BASSA CHIUSA PER ALLENAMENTO" made 89 Nambino unknown a
+day early. That's on the careful side, so it's left as it is. The other way round, a closure for training that's only in a remark
+("26/12 13.30-16.30 CHIUSA PER ALLENAMENTO") isn't read: we go by the board's own word.
+
+The saved example is from 2026-12-25 and keeps the page's line breaks and indentation. No lift was stopped by wind then, so it has no `hold`.
+
 `closes` is 16:30, the end of the hours the board gives for most lifts (they go from 15:45 to 16:50).
 
 `hours` are each lift's from the same board, read on 2026-12-24.
@@ -30,6 +36,8 @@ Dolomitica Star and DoloMitica Tour (tours made of several slopes).
 | --- | --- | --- | --- |
 | 2026-12-24 | The two ski.it pages | Work with plain requests. Every status was the same as in the browser: 40 of 59 lifts and 91 of 110 slopes open | in use |
 | 2026-12-24 | https://www.campigliodolomiti.it/en/live-info/lift-and-slopes (tourist board) | Answers. Not read further, as the operator's own board has everything | if ski.it stops working |
+| 2026-12-25 | The connector wanted each row's first cell right at the start of the next line, a fault put in on purpose to test repairs | "no lift rows (tr-data) on the page": the live page indents its cells. The saved example had no indentation, so the check passed | never: don't let `read()` depend on the spaces between tags |
+| 2026-12-25 | Repaired, both pages compared with the browser at about 17:20 | All 165 statuses agree: 56 of 58 lifts and 92 of 107 slopes open, 2 slopes unknown because of their remarks | in use |
 
 ## Matched by hand
 Places and lengths are from openstreetmap.org. Where only a sponsor-like "Express" differs, the number, the type and the name agree.

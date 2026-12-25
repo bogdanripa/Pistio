@@ -2,8 +2,50 @@
  "updatedAt": null,
  "items": [
   {
+   "id": "2236",
+   "name": "45 Groste' 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2237",
+   "name": "46 Groste' 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2238",
+   "name": "47 Groste'",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2239",
+   "name": "48 Rododendro",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2241",
+   "name": "37 Spinale",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
    "id": "2231",
    "name": "39 Nube d'Argento",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2233",
+   "name": "40 Nube d'Oro",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2235",
+   "name": "41 Boch",
    "kind": "lift",
    "status": "open"
   },
@@ -20,8 +62,26 @@
    "status": "open"
   },
   {
+   "id": "2225",
+   "name": "34 Zeledria",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2227",
+   "name": "35 Genziana",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
    "id": "2211",
    "name": "55 5 Laghi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2216",
+   "name": "57 Patascoss",
    "kind": "lift",
    "status": "open"
   },
@@ -44,86 +104,26 @@
    "status": "open"
   },
   {
+   "id": "2242",
+   "name": "49 Vagliana",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
    "id": "2240",
    "name": "58 Pancugolo",
    "kind": "lift",
    "status": "open"
   },
   {
-   "id": "2236",
-   "name": "45 Groste' 1",
+   "id": "2229",
+   "name": "38 Fevri",
    "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2237",
-   "name": "46 Groste' 2",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2238",
-   "name": "47 Groste'",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2239",
-   "name": "48 Rododendro",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2241",
-   "name": "37 Spinale",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2233",
-   "name": "40 Nube d'Oro",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2235",
-   "name": "41 Boch",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2225",
-   "name": "34 Zeledria",
-   "kind": "lift",
-   "status": "closed"
-  },
-  {
-   "id": "2227",
-   "name": "35 Genziana",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2216",
-   "name": "57 Patascoss",
-   "kind": "lift",
-   "status": "hold"
+   "status": "open"
   },
   {
    "id": "2214",
    "name": "56 Miramonti",
-   "kind": "lift",
-   "status": "closed"
-  },
-  {
-   "id": "2242",
-   "name": "49 Vagliana",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2229",
-   "name": "38 Fevri",
    "kind": "lift",
    "status": "closed"
   },
@@ -236,6 +236,24 @@
    "status": "open"
   },
   {
+   "id": "2393",
+   "name": "5 Vigo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2394",
+   "name": "6 Malghette",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2395",
+   "name": "7 Orso Bruno",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
    "id": "2396",
    "name": "8 Bamby",
    "kind": "lift",
@@ -256,6 +274,12 @@
   {
    "id": "2360",
    "name": "12 Marilleva 900",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2361",
+   "name": "13 Ometto",
    "kind": "lift",
    "status": "open"
   },
@@ -318,30 +342,6 @@
    "name": "15 Biancaneve",
    "kind": "lift",
    "status": "open"
-  },
-  {
-   "id": "2393",
-   "name": "5 Vigo",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2394",
-   "name": "6 Malghette",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2395",
-   "name": "7 Orso Bruno",
-   "kind": "lift",
-   "status": "hold"
-  },
-  {
-   "id": "2361",
-   "name": "13 Ometto",
-   "kind": "lift",
-   "status": "hold"
   },
   {
    "id": "2366",
@@ -560,32 +560,32 @@
    "status": "open"
   },
   {
-   "id": "2276",
-   "name": "52 Pradalago provetti",
-   "kind": "slope",
-   "status": "unknown"
-  },
-  {
    "id": "2281",
    "name": "70 Spinale direttissima",
    "kind": "slope",
-   "status": "closed"
+   "status": "open"
   },
   {
    "id": "2306",
    "name": "90 Pancugolo",
    "kind": "slope",
-   "status": "closed"
-  },
-  {
-   "id": "2270",
-   "name": "91 Miramonti",
-   "kind": "slope",
-   "status": "closed"
+   "status": "open"
   },
   {
    "id": "2349",
    "name": "Mini Ursus Snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2276",
+   "name": "52 Pradalago provetti",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2270",
+   "name": "91 Miramonti",
    "kind": "slope",
    "status": "closed"
   },
@@ -959,7 +959,7 @@
    "id": "2342",
    "name": "12 Busa del Vigo",
    "kind": "slope",
-   "status": "closed"
+   "status": "open"
   },
   {
    "id": "2357",

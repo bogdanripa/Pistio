@@ -10,7 +10,7 @@ function requests(responses, ctx) {
 /** The rows of one page: a "tr-data" row per lift or slope, sometimes followed by a "tr-note" row with the same number. */
 function rows(html, kind) {
   const data = [], notes = {};
-  for (const [, what, id, inner] of html.matchAll(/<tr class="[^"]*\btr-(data|note)\b[^"]*" data-index="(\d+)">(?=\n<td)([\s\S]*?)<\/tr>/g)) {
+  for (const [, what, id, inner] of html.matchAll(/<tr class="[^"]*\btr-(data|note)\b[^"]*" data-index="(\d+)">([\s\S]*?)<\/tr>/g)) {
     if (what === 'note') { notes[id] = `${notes[id] || ''} ${text(inner)}`.trim(); continue; }
     const cells = [...inner.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => text(c[1]).trim());
     const state = /<td[^>]*\btd-state\b[^>]*>([\s\S]*?)<\/td>/.exec(inner);

@@ -139,8 +139,8 @@ node live-status/try.mjs <area id> --save   # keeps the answers as fixtures
 node live-status/check.mjs <area id>        # what the merge workflow runs
 ```
 
-Compare every status with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, and
-take out anything personal; then `check.mjs <area id> --expect`. For a repair, make sure the new fixture shows the case
+Compare every status with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, but
+keep its line breaks and some of its indentation (without them the check can pass where the live page fails), and take out anything personal; then `check.mjs <area id> --expect`. For a repair, make sure the new fixture shows the case
 that broke it.
 
 ### Match the names
