@@ -199,6 +199,8 @@ reach the server. It knows only the home country, and uses it for "new event" pu
   add theirs at `/partners/` (`site/partners`, `server/partners.js`), and staff approve them or send them back. `/add-event` leads there.
 - **Staff tabs:** the bar is drawn by `site/admin/staff.js` (`TABS`); a new tab is a line there, a page, and a part in `server/server.js`
   (`staffRoutes`). Pages that are a list and a decision share `site/admin/desk.js` and `desk` in `server/staff.js`.
+- **Map of skiers**, `/admin/map/` (`server/usermap.js`): live and last seen, as numbers per ski area, never who or where exactly, as the privacy page says. Drawn with Leaflet over our
+  own country outlines (`world.json`, Natural Earth), so no map service learns where our skiers are.
 - **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
   `EVENTS_APPROVAL=off` (what partners send in goes live without staff).
 - **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.
