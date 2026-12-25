@@ -5,6 +5,8 @@ import CoreLocation
 /// `TEST_RUNNER_REEL_SHOTS=<folder>` is where they go; `TEST_RUNNER_REEL_PIN` moves the map ("lat,lon,metres").
 final class ReelUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
+    /// `TEST_RUNNER_REEL_PLACE=campiglio`: Madonna di Campiglio instead of Ischgl.
+    private var campiglio: Bool { env["REEL_PLACE"] == "campiglio" }
     private var app: XCUIApplication!
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -12,10 +14,10 @@ final class ReelUITests: XCTestCase {
 
     private func launch(_ extra: [String] = [], pinned: Bool = true, pin: String? = nil) {
         app = XCUIApplication()
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 46.9804, longitude: 10.3245))
+        XCUIDevice.shared.location = XCUILocation(location: campiglio ? CLLocation(latitude: 46.2241, longitude: 10.8520) : CLLocation(latitude: 46.9804, longitude: 10.3245))
         app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
-                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES"]
-            + (pinned ? ["-pinCamera", pin ?? env["REEL_PIN"] ?? "46.9787,10.3225,1650"] : []) + extra
+                               "-messageRulesAgreed", "YES", "-tourLang", "en", "-reel", "YES", "-demoGroup", "YES", "-reelPlace", campiglio ? "campiglio" : "ischgl"]
+            + (pinned ? ["-pinCamera", pin ?? env["REEL_PIN"] ?? (campiglio ? "46.2231,10.8487,1700" : "46.9787,10.3225,1650")] : []) + extra
         app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
         app.launch()
         sleep(3)
@@ -177,7 +179,7 @@ final class ReelUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         _ = field.waitForExistence(timeout: 10)
         field.tap()
-        let lift = env["REEL_LIFT"] ?? "Greitspitzbahn"
+        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro" : "Greitspitzbahn")
         field.typeText(lift)
         sleep(2)
         shot("24-search")
@@ -234,6 +236,23 @@ final class ReelUITests: XCTestCase {
         sleep(3)
         start()
         shot("31-my-way-to-the-meeting-point")
+    }
+
+    /// The resort's weather and snow, as they really are now.
+    func test8_weather() {
+        launch(pinned: false)
+        el("conditionsLine").tap()
+        sleep(8)
+        shot("41-weather")
+        let all = button("forecast and webcams")
+        for _ in 0..<4 where !all.isHittable { app.swipeUp() }
+        guard all.exists else { return XCTFail("no way to the resort's page") }
+        all.tap()
+        sleep(8)
+        shot("42-resort-weather")
+        app.swipeUp()
+        sleep(2)
+        shot("43-forecast")
     }
 
     private func directions(_ steps: String, _ onTheWay: String) {

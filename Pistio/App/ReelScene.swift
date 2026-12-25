@@ -9,7 +9,20 @@ enum ReelScene {
 
     struct Person { let id, name: String; let ability: AppSettings.Ability; let lat, lon: Double; let activity: ActivityKind; let battery: Int }
 
-    static let people = [
+    /// `-reelPlace campiglio`: Spinale in Madonna di Campiglio instead of Idalp in Ischgl.
+    nonisolated static var campiglio: Bool { UserDefaults.standard.string(forKey: "reelPlace") == "campiglio" }
+    nonisolated static var town: String { campiglio ? "Madonna di Campiglio" : "Ischgl" }
+    nonisolated static var crew: String { campiglio ? "Campiglio crew" : "Ischgl crew" }
+    /// Where they meet.
+    nonisolated static var spot: String { campiglio ? "Chalet Fiat" : "Idalp" }
+
+    static let people = campiglio ? [
+        Person(id: "demo-emma", name: "Emma", ability: .advanced, lat: 46.2242, lon: 10.8572, activity: .skiing, battery: 82),
+        Person(id: "demo-jack", name: "Jack", ability: .advanced, lat: 46.2244, lon: 10.8437, activity: .lift, battery: 64),
+        Person(id: "demo-olivia", name: "Olivia", ability: .intermediate, lat: 46.2299, lon: 10.8502, activity: .skiing, battery: 71),
+        Person(id: "demo-ryan", name: "Ryan", ability: .intermediate, lat: 46.2226, lon: 10.8483, activity: .stopped, battery: 57),
+        Person(id: "demo-chloe", name: "Chloe", ability: .intermediate, lat: 46.2256, lon: 10.8399, activity: .skiing, battery: 90),
+    ] : [
         Person(id: "demo-emma", name: "Emma", ability: .advanced, lat: 46.97843, lon: 10.32630, activity: .skiing, battery: 82),
         Person(id: "demo-jack", name: "Jack", ability: .advanced, lat: 46.98054, lon: 10.33027, activity: .lift, battery: 64),
         Person(id: "demo-olivia", name: "Olivia", ability: .intermediate, lat: 46.98506, lon: 10.32562, activity: .skiing, battery: 71),
@@ -29,7 +42,7 @@ enum ReelScene {
     /// The same notification a friend's message brings, shown while Pistio is open.
     static func push(_ n: Int, from: Person, to me: String, _ text: String, group: Bool = false) {
         let c = UNMutableNotificationContent()
-        c.title = group ? "Ischgl crew" : from.name
+        c.title = group ? crew : from.name
         c.body = group ? "\(from.name): \(text)" : text
         let t = String(Date().epoch)
         var info = ["kind": group ? "group_message" : "friend_message", "name": from.name, "id": "demo-reel-\(n)", "fromId": from.id, "toId": group ? "" : me,

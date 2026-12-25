@@ -109,8 +109,8 @@ final class SocialStore {
         let day = UserDefaults.standard.string(forKey: "fakeFriendScene") == "day"
         if ReelScene.on {
             return FriendRequests(incoming: [], outgoing: [], accepted: [],
-                                  skiing: [FriendSkiing(id: "reel-day1", friendId: "demo-emma", name: "Emma", areaName: "Ischgl", at: now - 120),
-                                           FriendSkiing(id: "reel-day2", friendId: "demo-jack", name: "Jack", areaName: "Ischgl", at: now - 60)])
+                                  skiing: [FriendSkiing(id: "reel-day1", friendId: "demo-emma", name: "Emma", areaName: ReelScene.town, at: now - 120),
+                                           FriendSkiing(id: "reel-day2", friendId: "demo-jack", name: "Jack", areaName: ReelScene.town, at: now - 60)])
         }
         return FriendRequests(
             incoming: day ? [] : [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: now - 600)],
@@ -368,7 +368,7 @@ final class SocialStore {
         if ReelScene.on {
             let all = ReelScene.people
             let who = [GroupMember(id: meId, name: meName, picture: nil)] + all.map { GroupMember(id: $0.id, name: $0.name, picture: nil) }
-            let crew = SkiGroup(id: "demo-group", name: "Ischgl crew", ownerId: meId, memberIds: who.map(\.id), createdAt: t - 86_400 * 3,
+            let crew = SkiGroup(id: "demo-group", name: ReelScene.crew, ownerId: meId, memberIds: who.map(\.id), createdAt: t - 86_400 * 3,
                                 expiresAt: nil, members: who, hasLink: true, pending: false)
             book.demo(graph: SocialGraph(friends: all.map { Shared.Friend(id: $0.id, name: $0.name, since: t - 86_400 * 300, viaInvite: nil, picture: nil) },
                                          groups: [crew], sentInvites: []), mode: SkiModeState(groupId: crew.id, lastActiveAt: t), blocked: [])
