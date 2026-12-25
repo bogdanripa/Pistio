@@ -230,6 +230,56 @@ final class ReelUITests: XCTestCase {
         directions("57-steps-to-folgarida", "58-on-the-way-to-folgarida")
     }
 
+    /// Looking at the resort from home: the route preview, with the cards of PR 257 (an X in the corner). The camera opens
+    /// on the resort, and the start is wherever its pin first stands near a slope.
+    func test9_route_preview() {
+        app = XCUIApplication()
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 44.4268, longitude: 26.1025)) // Bucharest
+        app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
+                               "-tourLang", "en", "-exploreArea", campiglio ? "Campiglio Dolomiti di Brenta" : "Silvretta Arena Ischgl/Samnaun"]
+        app.launchEnvironment["TZ"] = env["REEL_TZ"] ?? "Europe/Vienna"
+        app.launch()
+        LocationForTests.allow(app)
+        guard el("exploringBar").waitForExistence(timeout: 120) || el("exploreCard").exists else { return XCTFail("the resort didn't open") }
+        sleep(8)
+        turn("moving")
+        el("topSearch").tap()
+        let field = app.searchFields.firstMatch
+        _ = field.waitForExistence(timeout: 10)
+        field.tap()
+        let lift = env["REEL_LIFT"] ?? (campiglio ? "Rododendro" : "Greitspitzbahn")
+        field.typeText(lift)
+        sleep(2)
+        button(lift).tap()
+        sleep(1)
+        for _ in 0..<4 where !button("Show on map").isHittable { app.swipeUp() }
+        button("Show on map").tap()
+        sleep(3)
+        el("takeMeTop").tap()
+        guard el("previewChoose").waitForExistence(timeout: 10) else { return XCTFail("no question") }
+        sleep(2)
+        shot("61-preview-question")
+        el("previewChoose").tap()
+        guard el("previewDirections").waitForExistence(timeout: 10) else { return XCTFail("no picker") }
+        sleep(3)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
+        for to in [CGVector(dx: 0.6, dy: 0.25), CGVector(dx: 0.35, dy: 0.45), CGVector(dx: 0.45, dy: 0.3)] {
+            from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(3)
+            if el("previewDirections").isEnabled { break }
+        }
+        shot("62-preview-start")
+        guard el("previewDirections").isEnabled else { return XCTFail("no start near the slopes") }
+        el("previewDirections").tap()
+        guard el("previewTime").waitForExistence(timeout: 40) else { return XCTFail("no route") }
+        sleep(4)
+        shot("63-preview-route")
+        XCTAssertTrue(el("previewClose").exists, "still the old card, without the X")
+        el("previewShowSteps").tap()
+        sleep(2)
+        shot("64-preview-steps")
+    }
+
     private func directions(_ steps: String, _ onTheWay: String) {
         if app.buttons["Steps"].exists {
             app.buttons["Steps"].tap()
