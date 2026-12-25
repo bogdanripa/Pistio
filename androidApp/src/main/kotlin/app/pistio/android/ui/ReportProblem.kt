@@ -113,7 +113,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 color = MaterialTheme.colorScheme.onSurface)
             // Large text: the name goes on a line of its own.
             if (way != null) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(sp.texts.about, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sp.texts.aboutPart.trim(), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 WayBadge(way, sp)
             } else poi?.let {
                 Text(sp.texts.aboutPart + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
