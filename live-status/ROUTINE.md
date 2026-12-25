@@ -55,7 +55,8 @@ says what's open *now*. In this order:
    - give a status for each slope or lift by name, not only totals;
    - be from today. Best is a date and time on the page or in its data (`updatedAt`); else a response's `modified`, if you see that
      it changes with the data and not with every request. The time of our own request isn't one. If it gives no time at all, use it only when
-     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known;
+     something else shows its statuses are today's, say what in the notes, and leave `updatedAt` out: skiers then see that its age isn't known, and the server shows its lifts
+     as not known each morning until one of them changes;
    - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
    - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
      that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
