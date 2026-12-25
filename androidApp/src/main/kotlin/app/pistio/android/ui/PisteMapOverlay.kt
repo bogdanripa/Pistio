@@ -288,12 +288,14 @@ class PisteMapOverlay(
 
     /**
      * Draws [b] from a GPU layer: rasterised once at this zoom, then only moved while panning (one textured
-     * quad a frame instead of re-stroking every slope). Re-recorded when the zoom, area or fading changes.
+     * quad a frame instead of re-stroking every slope). Re-recorded when the zoom, area or fading changes, and when
+     * Android has emptied it: it may do that after any frame that doesn't draw the layer (a pinch, a tiny camera
+     * move), and an emptied one draws nothing at all.
      */
     @androidx.annotation.RequiresApi(29)
     private fun drawLayer(canvas: Canvas, p: Projection, b: Built, s: Float, zoom: Double): Boolean {
         var rec = b.layer as? PisteLayer
-        if (rec == null || rec.faded != faded || kotlin.math.abs(s / rec.scale - 1f) > 0.001f) {
+        if (rec == null || !rec.node.hasDisplayList() || rec.faded != faded || kotlin.math.abs(s / rec.scale - 1f) > 0.001f) {
             rec?.release()
             val t0 = System.nanoTime()
             val left = ((MapGeometry.x(b.area.minLongitude) - ox) * s).toFloat()
