@@ -769,10 +769,7 @@ class ScreenTourTest {
             rule.waitUntil(30_000) { state()?.let { !it.ignoreClosed && !it.working } == true }
             check(state()!!.start == p.start && state()!!.destination == p.destination) { "an end changed" }
             shot("19-preview-closures-count$name")
-            tapTag("preview_change")
-            rule.waitFor(hasTestTag("preview_pin"), 10_000)
-            tapTag("preview_back")
-            tapTag("preview_done")
+            tapTag("preview_close")
             rule.waitFor(hasTestTag("exploring_bar"), 10_000)
         }
     }

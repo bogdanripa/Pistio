@@ -302,6 +302,17 @@ private struct PreviewScreen: View {
 
     private var show: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The way out stays in its corner while the words under it scroll.
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
+                    if let route = p.route {
+                        Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).fitLines(1, scale: 0.6).accessibilityIdentifier("previewTime")
+                    }
+                }
+                Spacer(minLength: 0)
+                close
+            }
             Words { routeWords }
             // Never scrolled away: it's what they compare with.
             ignoreClosed
@@ -310,9 +321,7 @@ private struct PreviewScreen: View {
     }
 
     @ViewBuilder private var routeWords: some View {
-        Text(sp.texts.previewLabel.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal).accessibilityIdentifier("previewLabel")
         if let route = p.route {
-            Text(RouteAdvice.shared.about(seconds: route.duration)).font(.display(30)).foregroundStyle(.white).accessibilityIdentifier("previewTime")
             line(RouteAdvice.shared.detailLine(route: route, sp: sp), .white, .bold)
             if let t = p.closedWarning(sp: sp) { line("⚠ " + t, Self.amber).accessibilityIdentifier("previewClosedWarning") }
         }
@@ -329,7 +338,19 @@ private struct PreviewScreen: View {
         if p.arrived { line(sp.texts.previewYoureHere, .brandTeal, .bold) }
     }
 
+    private var close: some View {
+        Button { preview.done() } label: {
+            Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 36, height: 36).background(.white.opacity(0.14), in: Circle())
+                .frame(width: 48, height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(TilePress())
+        .accessibilityLabel(sp.texts.close).accessibilityIdentifier("previewClose")
+        .padding(.top, -10).padding(.trailing, -10)
+    }
+
     /// The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    /// Another start is offered only where this one leads nowhere.
     @ViewBuilder private var routeButtons: some View {
         let another = p.problem == .samePlace || p.problem == .noWay
         if p.arrived { primary(sp.texts.previewNavigateNow, "previewNavigate") { model.navigateFromPreview() } }
@@ -340,26 +361,13 @@ private struct PreviewScreen: View {
         } else if p.problem != nil {
             primary(sp.texts.tryAgain, "previewRetry") { preview.retry() }
         } else if p.arrived {
-            second(sp.texts.previewShowSteps, "previewShowSteps", wide: true) { steps = true }.disabled(p.route == nil)
+            second(sp.texts.previewShowSteps, "previewShowSteps") { steps = true }.disabled(p.route == nil)
         } else {
             primary(sp.texts.previewShowSteps, "previewShowSteps", enabled: p.route != nil) { steps = true }
         }
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { otherButtons(change: !another, wide: false) }
-            VStack(spacing: 8) {
-                if !another { second(sp.texts.previewChangeStart, "previewChange", wide: true) { preview.changeStart() } }
-                HStack(spacing: 8) { otherButtons(change: false, wide: true) }
-            }
-        }
-    }
-
-    @ViewBuilder private func otherButtons(change: Bool, wide: Bool) -> some View {
-        if change { second(sp.texts.previewChangeStart, "previewChange", wide: wide) { preview.changeStart() } }
-        if !wide { Spacer(minLength: 0) }
         if p.routes.count > 1 {
-            quiet(sp.texts.previewOtherWay, "previewOtherWay", wide: wide) { preview.choose(way: (p.chosen + 1) % Int32(p.routes.count)) }
+            second(sp.texts.previewOtherWay, "previewOtherWay") { preview.choose(way: (p.chosen + 1) % Int32(p.routes.count)) }
         }
-        quiet(sp.texts.done, "previewDone", wide: wide) { preview.done() }
     }
 
     private static let amber = Color(red: 1, green: 196 / 255, blue: 107 / 255)
@@ -385,17 +393,17 @@ private struct PreviewScreen: View {
         .buttonStyle(TilePress()).disabled(!enabled).accessibilityIdentifier(id)
     }
 
-    private func second(_ label: String, _ id: String, wide: Bool = false, tap: @escaping () -> Void) -> some View {
+    private func second(_ label: String, _ id: String, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 48)
                 .overlay(Capsule().stroke(.white.opacity(0.6), lineWidth: 1.5)).contentShape(Capsule())
         }
         .buttonStyle(TilePress()).accessibilityIdentifier(id)
     }
 
-    private func quiet(_ label: String, _ id: String, wide: Bool = true, tap: @escaping () -> Void) -> some View {
+    private func quiet(_ label: String, _ id: String, tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
-            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+            Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
         }
         .buttonStyle(TilePress()).accessibilityIdentifier(id)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -39,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -332,10 +334,20 @@ private fun End(label: String, name: String, color: Color, tag: String) {
 private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSteps: () -> Unit) {
     val preview = vm.preview
     val route = p.route
+    // The way out stays in its corner while the words under it scroll.
+    Row(Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
+            if (route != null) Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
+        }
+        IconButton(preview::done, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
+            Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
+            }
+        }
+    }
     Words {
-        Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp, modifier = Modifier.testTag("preview_label"))
         if (route != null) {
-            Text(RouteAdvice.about(route.duration), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = Color.White, modifier = Modifier.testTag("preview_time"))
             Text(RouteAdvice.detailLine(route, sp), style = MaterialTheme.typography.titleSmall, color = Color.White)
             p.closedWarning(sp)?.let { Warning(it, "preview_closed_warning") }
         }
@@ -357,6 +369,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
     IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
     Spacer(Modifier.size(8.dp))
     // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
+    // Another start is offered only where this one leads nowhere.
     val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (p.arrived) Primary(sp.texts.previewNavigateNow, "preview_navigate", onClick = vm::navigateFromPreview)
@@ -367,17 +380,7 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
             p.arrived -> Second(sp.texts.previewShowSteps, "preview_show_steps", Modifier.fillMaxWidth(), route != null, onSteps)
             else -> Primary(sp.texts.previewShowSteps, "preview_show_steps", enabled = route != null, onClick = onSteps)
         }
-        val rest: @Composable () -> Unit = {
-            if (p.routes.size > 1) Quiet(sp.texts.previewOtherWay, "preview_other_way") { preview.choose((p.chosen + 1) % p.routes.size) }
-            Quiet(sp.texts.done, "preview_done", onClick = preview::done)
-        }
-        // Three of them don't fit side by side on a short phone, nor two in big text: two rows, never three.
-        val rows = p.routes.size > 1 || LocalDensity.current.fontScale >= 1.15f
-        if (rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", Modifier.fillMaxWidth(), onClick = preview::changeStart)
-        EvenButtons(Modifier.fillMaxWidth()) {
-            if (!rows && !fixesItself) Second(sp.texts.previewChangeStart, "preview_change", onClick = preview::changeStart)
-            rest()
-        }
+        if (p.routes.size > 1) Second(sp.texts.previewOtherWay, "preview_other_way", Modifier.fillMaxWidth()) { preview.choose((p.chosen + 1) % p.routes.size) }
     }
 }
 

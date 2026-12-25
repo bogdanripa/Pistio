@@ -723,6 +723,20 @@ final class ScreenTourUITests: XCTestCase {
             XCTAssertFalse(el("previewDirections").isEnabled, "nothing is chosen yet")
             shot("preview-pick\(name)")
             _ = tap(id: "previewArrows")
+            // Far out in the valley, then the question and the picker again.
+            for _ in 0..<4 { _ = tap(id: "previewZoomOut"); sleep(1) }
+            let tooFar = Self.texts["previewTooFar"] as? String
+            for _ in 0..<6 where el("previewHint").label != tooFar {
+                // Between the arrows and the zoom buttons, under the hint.
+                let y = (el("previewHint").frame.maxY + 30) / app.frame.height
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: y)))
+                sleep(2)
+            }
+            XCTAssertEqual(el("previewHint").label, tooFar, "still near the slopes")
+            XCTAssertFalse(el("previewDirections").isEnabled, "a start, far from the slopes")
+            shot("preview-too-far\(name)")
+            guard tap(id: "previewBack"), tap(id: "previewChoose"), here(el("previewDirections"), 10) else { return XCTFail("no picker the second time") }
+            sleep(3)
             // The map under the pin, by hand; then by the buttons if that spot is no good.
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
             from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)), withVelocity: .slow, thenHoldForDuration: 0.3)
@@ -746,21 +760,8 @@ final class ScreenTourUITests: XCTestCase {
             el("previewIgnoreClosed").switches.firstMatch.exists ? el("previewIgnoreClosed").switches.firstMatch.tap() : el("previewIgnoreClosed").tap()
             sleep(4)
             shot("preview-closures-count\(name)")
-            guard tap(id: "previewChange"), here(el("previewDirections"), 10) else { return XCTFail("no picker for another start") }
-            sleep(3)
-            XCTAssertTrue(el("previewDirections").isEnabled, "the last start is still there")
-            // Far out in the valley.
-            for _ in 0..<4 { _ = tap(id: "previewZoomOut"); sleep(1) }
-            for _ in 0..<6 where el("previewDirections").isEnabled {
-                // Between the arrows and the zoom buttons, under the hint.
-                let y = (el("previewHint").frame.maxY + 30) / app.frame.height
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: y)))
-                sleep(2)
-            }
-            XCTAssertFalse(el("previewDirections").isEnabled, "still a start, far from the slopes")
-            shot("preview-too-far\(name)")
-            guard tap(id: "previewBack"), tap(id: "previewDone") else { return }
-            XCTAssertTrue(here(el("exploreCard"), 10), "Done didn't go back to the resort")
+            guard tap(id: "previewClose") else { return }
+            XCTAssertTrue(here(el("exploreCard"), 10), "the X didn't go back to the resort")
         }
     }
 
