@@ -113,7 +113,7 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
       if (!credential) throw new HttpError(400, 'no_id_token');
       let who;
       try { who = await verify(credential, 'google'); } catch (e) { throw e instanceof HttpError ? e : new HttpError(401, 'bad_id_token'); }
-      await saveUser(who);
+      await saveUser(who, null, { web: true });
       const r = await acceptInvite(who.id, params.id);
       return { joined: r.joined, name: who.name === NO_NAME ? undefined : who.name, friend: r.friend?.name, group: r.group?.name };
     },

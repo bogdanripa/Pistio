@@ -60,6 +60,7 @@ import { TELEMETRY_SCHEMA, purgeTelemetry } from './telemetry.js';
 import { HttpError, RAW, clientIp, now, readJson, send, sha256, str } from './http.js';
 import { GOOGLE_WEB_CLIENT, appleRefreshToken, appleRevoke, verifyAny } from './idtokens.js';
 import { PIC, userRoutes } from './accounts.js';
+import { signupNotice } from './signups.js';
 import { inviteRoutes } from './invites.js';
 import { areaDataRoutes } from './areadata.js';
 import { locationRoutes } from './locations.js';
@@ -222,6 +223,7 @@ export function createApp({
   eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   partnerLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), // a festival's concerts, one after the other
   eventOptions = {},
+  signupOptions = {},
   env = process.env,
   backupStore = createStore(env),
 }) {
@@ -346,7 +348,8 @@ export function createApp({
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
 
-  const users = userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes });
+  const users = userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes,
+    onSignup: signupNotice({ q, env, ...signupOptions }) });
 
   const routes = {
     ...sessions.routes,
