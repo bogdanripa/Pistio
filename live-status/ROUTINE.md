@@ -236,3 +236,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   It can also join a chairlift, a drag lift and a carpet that share a name: keep only the type the board says.
 - When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
   gives the update's time: it can have the same list, slope by slope, in plain HTML.
+- A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
