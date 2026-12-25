@@ -42,7 +42,7 @@ www.sitas.ski/ski-area/impianti/ in the browser at 9:00 UTC, all the same.
 None of the ten. Ours that no source covers: Mottolino's lifts (1-8), the village lifts, the magic carpets and all slopes.
 
 ## Message to the resort
-Drafts, not sent.
+Both sent by a person on 2026-12-25. No answer yet: don't send them again.
 
 To Mottolino:
 
