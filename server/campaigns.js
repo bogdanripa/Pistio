@@ -33,9 +33,10 @@ export function campaignRoutes({ q, log = console,
   }
 
   // Whatever goes wrong with the counting, the visitor gets the homepage. Apps that preview a shared link follow it there too.
+  // The query goes along (?fbclid=, ?utm_…): Meta's pixel there matches the visit to the ad by it. We don't keep it.
   const open = (counts) => async (req, _me, { code }, res) => {
     if (counts) await count(req, codeOf(code)).catch((e) => log.error('campaign click:', e.message));
-    res.writeHead(302, { location: '/', 'cache-control': 'no-store' });
+    res.writeHead(302, { location: `/${new URL(req.url, 'http://x').search}`, 'cache-control': 'no-store' });
     res.end();
     return RAW;
   };

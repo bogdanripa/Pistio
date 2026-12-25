@@ -22,9 +22,10 @@ before(async () => {
 });
 after(async () => { server.close(); await pool.end(); });
 
+/** Follows a campaign link: to the homepage, with the link's query. */
 async function click(path, { agent = PHONE, method = 'GET', ip = '1.1.1.1', ...headers } = {}) {
   const r = await fetch(base + path, { method, redirect: 'manual', headers: { 'user-agent': agent, 'cf-connecting-ip': ip, ...headers } });
-  assert.deepEqual([r.status, r.headers.get('location'), r.headers.get('cache-control')], [302, '/', 'no-store'], path);
+  assert.deepEqual([r.status, r.headers.get('location'), r.headers.get('cache-control')], [302, `/${path.match(/\?.*/)?.[0] ?? ''}`, 'no-store'], path);
 }
 async function api(body, who = 'owner') {
   const r = await fetch(`${base}/api/admin/campaigns`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', origin: 'https://pistioapp.com', cookie: `__Secure-pistioStaff=${who}` }, body: body && JSON.stringify(body) });
@@ -35,6 +36,13 @@ const clicks = async () => Object.fromEntries((await api()).body.campaigns.map((
 test('every click counts for its own campaign, and leads to the homepage', async () => {
   await click('/c-madonna'); await click('/c-Madonna/?fbclid=1'); await click('/c-friends');
   assert.deepEqual(await clicks(), { madonna: 2, friends: 1 });
+});
+
+test('what the ad adds to its link reaches the homepage unchanged', async () => {
+  const query = '?fbclid=IwAR0_a-B&utm_source=ig&utm_campaign=Madonna%20reel&next=//evil.example';
+  await click(`/c-query${query}`); await click(`/c-query/${query}`); await click(`/c-query${query}`, { method: 'HEAD' });
+  assert.equal((await clicks()).query, 2);
+  await pool.query("DELETE FROM campaigns WHERE code = 'query'");
 });
 
 test('inside Instagram and Facebook people count; what previews a link, or loads it ahead, does not', async () => {
@@ -57,7 +65,7 @@ test('nobody fills the list with made-up codes, and what cannot be a code still 
 
 test('a failing database costs a count, not the visit', async () => {
   let to; const { routes } = campaignRoutes({ q: async () => { throw new Error('down'); }, log: { error() {} } });
-  await routes['GET /c-:code']({ headers: { 'user-agent': PHONE, 'cf-connecting-ip': '1.1.1.1' } }, null, { code: 'ad' }, { writeHead: (s, h) => { to = [s, h.location]; }, end() {} });
+  await routes['GET /c-:code']({ url: '/c-ad', headers: { 'user-agent': PHONE, 'cf-connecting-ip': '1.1.1.1' } }, null, { code: 'ad' }, { writeHead: (s, h) => { to = [s, h.location]; }, end() {} });
   assert.deepEqual(to, [302, '/']);
 });
 
