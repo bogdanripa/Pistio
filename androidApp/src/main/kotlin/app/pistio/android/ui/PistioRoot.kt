@@ -63,10 +63,12 @@ fun PistioRoot(vm: AppViewModel) {
     val account by vm.account.account.collectAsStateWithLifecycle()
     if (account == null) { SignInScreen(vm); return }
     val settingsState by vm.settings.state.collectAsStateWithLifecycle()
-    if (!settingsState.askedLevel) { LevelScreen(vm); return }
+    // The first questions were on screen just now: the app under them ignores the second half of a double tap.
+    val questions = remember { booleanArrayOf(false) }
+    if (!settingsState.askedLevel) { questions[0] = true; LevelScreen(vm); return }
     // Existing users, once after this update: confirm the name friends see (never mid-day).
     val recordingNow by vm.tracker.state.collectAsStateWithLifecycle()
-    if (!settingsState.nameConfirmed && !recordingNow.isRecording) { ConfirmNameScreen(vm); return }
+    if (!settingsState.nameConfirmed && !recordingNow.isRecording) { questions[0] = true; ConfirmNameScreen(vm); return }
     val sp = vm.container.speech()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     // The Friends number: requests to answer and messages I haven't seen.
@@ -80,6 +82,7 @@ fun PistioRoot(vm: AppViewModel) {
     val finishedDay by vm.container.finishedDay.collectAsStateWithLifecycle()
     LaunchedEffect(finishedDay) { if (finishedDay != null) vm.tab.value = Tab.LOGBOOK }
     CompositionLocalProvider(LocalOpenEvent provides vm::showEvent) { Scaffold(
+        modifier = Modifier.ignoreLeftoverTap(questions[0]),
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             // A group's chat has the whole screen.

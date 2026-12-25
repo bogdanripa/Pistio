@@ -40,6 +40,8 @@ jobs:
         run: ./gradlew :shared:jvmTest --stacktrace
       - name: Android and Wear OS compile (with the UI tests)
         run: ./gradlew :androidApp:assembleDebug :androidApp:compileDebugAndroidTestKotlin :androidApp:compileDebugUnitTestKotlin :wearApp:assembleDebug
+      - name: Android unit tests
+        run: ./gradlew :androidApp:testDebugUnitTest --tests '*LeftoverTapTest*'
 
   ios:
     runs-on: xcode-27

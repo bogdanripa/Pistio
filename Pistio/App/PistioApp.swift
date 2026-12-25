@@ -46,6 +46,8 @@ struct PistioApp: App {
     @State private var splash = true
     /// It wasn't on screen (or never was yet): coming back from a system question or the app switcher is the same visit.
     @State private var left = true
+    /// The first questions closed just now: a double tap on their last button must not press what appears under it.
+    @State private var settling = false
 
     var body: some Scene {
         WindowGroup {
@@ -74,8 +76,19 @@ struct PistioApp: App {
                         }
                 }
             }
+            .overlay {
+                if settling {
+                    // usage: takes the second half of a double tap, nothing to log
+                    Color.clear.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea().accessibilityHidden(true)
+                }
+            }
             .environment(model)
             .task { await model.start() }
+            .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed) { _, answered in
+                guard answered else { return }
+                settling = true
+                Task { try? await Task.sleep(for: .seconds(0.5)); settling = false }
+            }
             .onChange(of: model.account.account?.id) { _, _ in
                 // Use the Google first name until the skier picks their own.
                 if let a = model.account.account, model.settings.displayName == "Me" {

@@ -98,6 +98,7 @@ struct LevelView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Color.brandBlue)
                 .disabled(model.checkingName)
+                .accessibilityIdentifier("onboardingDone")
                 .padding(.top, 8)
                 Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)

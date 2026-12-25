@@ -905,6 +905,13 @@ final class ScreenTourUITests: XCTestCase {
         shot("first-questions")
         pageDown()
         shot("first-questions-below")
+        // Twice on Done: the second tap must not press "Explore resorts", which appears under it.
+        let done = app.buttons["onboardingDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.doubleTap()
+        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15))
+        sleep(1)
+        shot("first-questions-done-twice")
     }
 
     func test12_my_messages() {
