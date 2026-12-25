@@ -80,6 +80,11 @@ final class VoiceInput {
         }
     }
 
+    #if DEBUG
+    /// Ad pictures (ReelScene): as if someone were saying it. The simulator has no voice to hear.
+    func pretendHearing(_ text: String) { heard = text; listening = !text.isEmpty }
+    #endif
+
     func cancel() {
         onResult = nil
         onError = nil

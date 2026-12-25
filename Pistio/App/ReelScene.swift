@@ -22,6 +22,8 @@ enum ReelScene {
         Person(id: "demo-olivia", name: "Olivia", ability: .intermediate, lat: 46.2299, lon: 10.8502, activity: .skiing, battery: 71),
         Person(id: "demo-ryan", name: "Ryan", ability: .intermediate, lat: 46.2226, lon: 10.8483, activity: .stopped, battery: 57),
         Person(id: "demo-chloe", name: "Chloe", ability: .intermediate, lat: 46.2256, lon: 10.8399, activity: .skiing, battery: 90),
+        // At Rifugio Graffer: a real way to go from Spinale.
+        Person(id: "demo-george", name: "George", ability: .advanced, lat: 46.2198, lon: 10.8892, activity: .stopped, battery: 76),
     ] : [
         Person(id: "demo-emma", name: "Emma", ability: .advanced, lat: 46.97843, lon: 10.32630, activity: .skiing, battery: 82),
         Person(id: "demo-jack", name: "Jack", ability: .advanced, lat: 46.98054, lon: 10.33027, activity: .lift, battery: 64),

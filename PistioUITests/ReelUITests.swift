@@ -255,6 +255,31 @@ final class ReelUITests: XCTestCase {
         shot("43-forecast")
     }
 
+    /// Madonna di Campiglio only: George is at Rifugio Graffer.
+    func test0a_take_me_to_george() throws {
+        guard campiglio else { throw XCTSkip("Campiglio only") }
+        launch(["-openFriend", "demo-george"], pinned: false)
+        sleep(2)
+        for _ in 0..<3 where !el("takeMeThere").isHittable { app.swipeUp() }
+        shot("51-george-card")
+        el("takeMeThere").tap()
+        sleep(8)
+        shot("52-route-to-george")
+        directions("53-steps-to-george", "54-on-the-way-to-george")
+    }
+
+    func test0b_take_me_to_folgarida() throws {
+        guard campiglio else { throw XCTSkip("Campiglio only") }
+        launch(pinned: false)
+        turn("reelsay")
+        sleep(2)
+        shot("55-saying-take-me-to-folgarida")
+        turn("reelgo")
+        sleep(10)
+        shot("56-route-to-folgarida")
+        directions("57-steps-to-folgarida", "58-on-the-way-to-folgarida")
+    }
+
     private func directions(_ steps: String, _ onTheWay: String) {
         if app.buttons["Done"].firstMatch.exists { // the steps are open under the map: all the way up, then away
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))

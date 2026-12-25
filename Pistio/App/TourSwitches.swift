@@ -7,7 +7,7 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup"]
+    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup", "reelsay", "reelgo"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -35,6 +35,11 @@ enum TourSwitches {
         case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
         case "reelfriend": ReelScene.push(1, from: ReelScene.people[0], to: AppModel.shared.userId, "Let's meet up! I'm on the slope below you 🎿")
         case "reelgroup": ReelScene.push(2, from: ReelScene.people[1], to: AppModel.shared.userId, "Last one to \(ReelScene.spot) buys the drinks 🍻", group: true)
+        // "Take me to Folgarida", said and then done, through the app's own voice commands.
+        case "reelsay": AppModel.shared.navigator.voiceInput.pretendHearing("Take me to Folgarida")
+        case "reelgo":
+            AppModel.shared.navigator.voiceInput.pretendHearing("")
+            AppModel.shared.navigator.handleVoice("Take me to Folgarida", speak: false)
         default: break
         }
     }
