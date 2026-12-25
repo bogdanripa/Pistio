@@ -60,6 +60,8 @@ says what's open *now*. In this order:
    - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
    - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
      that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
+   - terms that allow only non-commercial use are fine, at the resort too: Pistio is free. Write `**Non-commercial use only**` in the
+     notes, so that these sources can be found if that ever changes;
    - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
      wrong or days old, it's out.
 
