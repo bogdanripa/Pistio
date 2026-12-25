@@ -59,4 +59,4 @@ Sent to the town's tourism centre by a person on 2026-12-25. No answer yet: don'
 > Vă mulțumim și vă dorim un sezon frumos!
 
 ## Message to Unde Schiem
-The draft in Sinaia's notes (ska-249b71bbd0) fits Azuga too: one message can ask for both.
+The draft in Sinaia's notes (ska-249b71bbd0) was sent on 2026-12-25 and asks about Azuga too.
