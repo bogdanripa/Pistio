@@ -118,11 +118,12 @@ class VoiceOutput(private val context: Context, private val scope: CoroutineScop
     private fun applyLanguage(engine: TextToSpeech) {
         val lang = Lang.fromTag(languageTag)
         val locale = when (lang) {
-            Lang.RO -> Locale("ro", "RO")
             Lang.EN -> Locale.getDefault().takeIf { it.language == "en" } ?: Locale.US
+            // French as a Swiss or Canadian phone says it, when the phone is in the same language.
+            else -> Locale.getDefault().takeIf { it.language == lang.tag } ?: Locale.forLanguageTag(lang.locale)
         }
         if (engine.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) {
-            // No Romanian voice installed: the phrases are still Romanian, read by the default voice.
+            // No voice installed for it: the phrases are still in that language, read by the default voice.
             if (lang == Lang.EN) engine.setLanguage(Locale.US)
         }
         // Some speech engines fail instead of answering here; the language set above still speaks.

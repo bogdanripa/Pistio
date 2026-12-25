@@ -160,8 +160,9 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { FriendCardHeading(sp.texts.groups) }
+            // At large text the button goes under the heading, so "Groupes" isn't split.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.align(Alignment.CenterVertically)) { FriendCardHeading(sp.texts.groups) }
                 TextButton(onClick = { newGroup = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(sp.texts.aNewGroup) }
             }
             if (groups.isEmpty()) Text(sp.texts.yourCrewForTheTrip,

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-const LANGUAGES = ['en', 'ro'];
+export const LANGUAGES = ['en', 'ro', 'it', 'pl', 'fr', 'de'];
 const files = Object.fromEntries(LANGUAGES.map((l) => [l, JSON.parse(readFileSync(new URL(`./strings/${l}.json`, import.meta.url), 'utf8'))]));
 
 /** The texts of a language; English for one we don't have. */
