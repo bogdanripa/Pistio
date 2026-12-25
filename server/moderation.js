@@ -2,7 +2,7 @@
 // Google Play (User Generated Content) ask for all four once people can write to each other.
 //
 //  - Blocking ends the friendship and cuts both ways: no messages, no live location (not even through a shared
-//    group), no friend requests, no shake match. The other person isn't told; to them it looks like not being friends.
+//    group), not in each other's list of a group's members, no friend requests, no shake match. The other person isn't told; to them it looks like not being friends.
 //  - Reporting copies the last typed messages that person sent me (the originals go after two weeks) and tells the
 //    admin. Only words somebody wrote to the reporter are copied, never the reporter's own.
 //  - A moderator (Bearer RELEASE_KEY) closes a report and can stop someone's typed messages; one-tap ones still work,

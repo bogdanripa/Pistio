@@ -4,7 +4,7 @@
 //    friends or share the group's link (one per group, valid as long as the group). Only the creator
 //    removes people, renames, or turns the link off / makes a new one.
 //  - Members see each other on the map at the same ski area even if they aren't friends, and can send
-//    each other quick messages. Friendship stays a separate, two-sided thing ("Add friend" in the group).
+//    each other quick messages; two people who are blocked, either way, don't see each other in it at all. Friendship stays a separate, two-sided thing ("Add friend" in the group).
 //  - Which group a phone shows ("group mode") is the app's choice and only filters what that phone
 //    sees; the server never hides anyone because of it.
 //  - Members are told who joined (by the link, or added by whom), who left, and when they were removed.
@@ -119,9 +119,13 @@ export function groupRoutes(ctx) {
     return (await q('SELECT friend_id FROM friendships WHERE user_id = $1 AND friend_id = ANY($2)', [me, ids])).rows
       .map((r) => r.friend_id);
   }
-  async function notice(recipients, g, kind, who, by) {
+  /** [about]: the ids of the people it names. Whoever is blocked with one of them, either way, isn't told. */
+  async function notice(recipients, g, kind, who, by, about = []) {
     const t = now();
-    for (const r of recipients) {
+    const to = (await q(`SELECT r.id FROM unnest($1::text[]) AS r(id)
+                          WHERE NOT EXISTS (SELECT 1 FROM unnest($2::text[]) AS a(id) WHERE NOT ${NOT_BLOCKED('r.id', 'a.id')})`,
+      [recipients, about])).rows.map((r) => r.id);
+    for (const r of to) {
       if (r.startsWith('review:')) continue;
       await q(`INSERT INTO group_notices (recipient_id, group_id, group_name, kind, who, by_name, created_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7)`, [r, g.id, g.name, kind, who, by, t]);
@@ -139,8 +143,8 @@ export function groupRoutes(ctx) {
     const g = await group(groupId);
     const others = (await memberIds(groupId)).filter((id) => id !== me && (viaLink || id !== inviterId));
     const who = await nameOf(me);
-    if (viaLink) await notice(others, g, 'joined_link', who, null);
-    else await notice(others, g, 'joined_by', who, await nameOf(inviterId));
+    if (viaLink) await notice(others, g, 'joined_link', who, null, [me]);
+    else await notice(others, g, 'joined_by', who, await nameOf(inviterId), [me, inviterId]);
   }
 
   /** Sends what's due: one push per person with everything since their last one. */
@@ -227,7 +231,7 @@ export function groupRoutes(ctx) {
       await addMembers(g, fresh);
       const by = await nameOf(me);
       await notice(fresh, g, 'added_you', null, by);
-      for (const f of fresh) await notice(ids.filter((x) => x !== me), g, 'joined_by', await nameOf(f), by);
+      for (const f of fresh) await notice(ids.filter((x) => x !== me), g, 'joined_by', await nameOf(f), by, [f, me]);
       const state = await social(me);
       return { group: state.groups.find((x) => x.id === g.id), ...state };
     },
@@ -266,9 +270,11 @@ export function groupRoutes(ctx) {
       const reset = (await readJson(req))?.reset === true;
       if (reset && g.owner_id !== me) throw new HttpError(403, 'not_owner');
       const inv = await linkInvite(g, me, reset);
+      // The link carries the name of whoever made it; when we're blocked, either way, it carries mine.
+      const from = (await q(`SELECT ${NOT_BLOCKED('$1::text', '$2::text')} AS ok`, [me, inv.from_id])).rows[0].ok ? inv.from_id : me;
       return {
         invite: {
-          id: inv.id, fromId: inv.from_id, fromName: (await nameOf(inv.from_id)) || '', groupId: g.id, groupName: g.name,
+          id: inv.id, fromId: from, fromName: (await nameOf(from)) || '', groupId: g.id, groupName: g.name,
           createdAt: inv.created_at ?? now(), expiresAt: inv.expires_at,
         },
       };
@@ -296,7 +302,7 @@ export function groupRoutes(ctx) {
         return { ok: true };
       }
       if (g.owner_id === me) await q('UPDATE ski_groups SET owner_id = $2 WHERE id = $1', [g.id, left.rows[0].user_id]);
-      await notice(left.rows.map((x) => x.user_id), g, 'left', await nameOf(me), null);
+      await notice(left.rows.map((x) => x.user_id), g, 'left', await nameOf(me), null, [me]);
       return { ok: true };
     },
   };

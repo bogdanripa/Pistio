@@ -52,7 +52,7 @@ import { LIVE_SCHEMA, liveRoutes } from './live.js';
 import { loadConnectors } from './liveparse.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
-import { MODERATION_SCHEMA, moderationRoutes } from './moderation.js';
+import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
 import { RECEIPT_SCHEMA, receiptRoutes } from './receipts.js';
@@ -241,7 +241,7 @@ export function createApp({
               json_agg(json_build_object('id', u.id, 'name', u.name, 'picture', ${PIC('u')}) ORDER BY m2.joined_at NULLS FIRST, m2.user_id) AS members
          FROM group_members m JOIN ski_groups g ON g.id = m.group_id
          JOIN group_members m2 ON m2.group_id = g.id JOIN users u ON u.id = m2.user_id
-        WHERE m.user_id = $1
+        WHERE m.user_id = $1 AND ${NOT_BLOCKED('$1', 'm2.user_id')}
         GROUP BY g.id`, [me]);
     return {
       friends: friends.rows.map((f) => ({
@@ -250,7 +250,7 @@ export function createApp({
       groups: groups.rows.map((g) => ({
         id: g.id, name: g.name, ownerId: g.owner_id, memberIds: g.member_ids,
         createdAt: g.created_at, expiresAt: g.expires_at ?? undefined, hasLink: g.has_link,
-        // Names for members who aren't my friends (the group view shows everyone).
+        // Names for members who aren't my friends (the group view shows everyone, except who I blocked or who blocked me).
         members: g.members.map((m) => ({ id: m.id, name: m.name, picture: m.picture || undefined })),
       })),
     };
