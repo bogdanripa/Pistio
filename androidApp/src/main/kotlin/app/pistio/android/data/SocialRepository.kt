@@ -312,6 +312,16 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
         }
     }
 
+    /** Ad pictures only ([DemoSwitch.reel]): these friends and their crew. Never sent. */
+    @androidx.annotation.VisibleForTesting
+    fun showForPictures(graph: SocialGraph, mode: SkiModeState) {
+        if (!DemoSwitch.reel) return
+        book.demo(graph, mode, emptyList())
+        _graph.value = book.graph
+        _mode.value = book.mode
+        _blocked.value = book.blocked
+    }
+
     /** Screenshots, debug builds only (`setprop debug.pistio.demogroup 1`): a group with a member who isn't a friend. Never sent. */
     fun debugGroup(meId: String, meName: String) {
         if (!app.pistio.android.BuildConfig.DEBUG) return
@@ -423,7 +433,10 @@ object FakeRequests {
             .invoke(null, "debug.pistio.fakerequests") as String == "1"
     }.getOrDefault(false)
 
-    fun requests(now: Double) = FriendRequests(
+    fun requests(now: Double) = if (DemoSwitch.reel) FriendRequests(skiing = listOf("Emma" to 120, "Jack" to 60).map { (name, ago) ->
+        // Ad pictures: nobody asks anything, two of the crew have just started skiing.
+        app.pistio.core.social.FriendSkiing("reel-$name", "demo-${name.lowercase()}", name, DemoSwitch.reelTown, now - ago)
+    }) else FriendRequests(
         incoming = listOf(FriendRequest("fake-in", from = RequestPerson("fake:bogdan", "Bogdan"), createdAt = now - 600)),
         outgoing = listOf(FriendRequest("fake-out", to = RequestPerson("fake:sergiu", "Sergiu"), createdAt = now - 300)),
         accepted = listOf(FriendRequest("fake-ok", to = RequestPerson("fake:ana", "Ana"), createdAt = now - 60)),

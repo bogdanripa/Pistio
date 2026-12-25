@@ -66,6 +66,15 @@ class ServerFriendsService(
     /** The mode changed: show who it says, from the last answer (no call). */
     fun refilter() { if (!isGuest()) _friends.value = everyone.filter(shows) }
 
+    /** Ad pictures only ([DemoSwitch.reel]): these people on the map. Memory only, nobody is asked. */
+    @androidx.annotation.VisibleForTesting
+    fun showForPictures(people: List<Friend>) {
+        if (!DemoSwitch.reel) return
+        everyone = people
+        _friends.value = people
+        _loadedAt.value = Time.now()
+    }
+
     /** Signed out: nobody's place stays on the map, and none of mine waits to be sent. */
     fun clear() {
         everyone = emptyList()
@@ -113,7 +122,7 @@ class ServerFriendsService(
     }
 
     override fun publish(point: TrackPoint, activity: ActivityKind) {
-        if (isGuest()) { demo.publish(point, activity); _friends.value = demo.friends.value; return }
+        if (isGuest()) { demo.publish(point, activity); if (!DemoSwitch.reel) _friends.value = demo.friends.value; return }
         if (!server.hasSession || !sharing()) return
         val area = areaAt(point.coordinate)
         live.publish(point, activity, area != null, now()) { liveFix(point, activity, area!!) }
@@ -152,7 +161,7 @@ class ServerFriendsService(
     override fun refresh(map: ResortMap?) {
         if (isGuest()) {
             demo.refresh(map)
-            _friends.value = demo.friends.value
+            if (!DemoSwitch.reel) _friends.value = demo.friends.value
             return
         }
         if (live.mayPoll(now())) scope.launch { poll() }

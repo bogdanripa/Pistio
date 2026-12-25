@@ -365,7 +365,7 @@ class PistioServer(context: Context) {
     /** The answer's bytes only with a 2xx. */
     private suspend fun bytes(method: String, path: String, body: ByteArray? = null): Pair<Int, ByteArray?> {
         val t = token ?: return 401 to null
-        if (Connectivity.forcedOffline) return 0 to null
+        if (Connectivity.forcedOffline || DemoSwitch.reel) return 0 to null
         var refused: String? = null
         val r = withContext(Dispatchers.IO) {
             runCatching {
@@ -403,6 +403,7 @@ class PistioServer(context: Context) {
     /** One call, as it is. Throws an IOException without an answer. */
     private suspend fun exchange(call: ServerCall, auth: String?): Pair<Int, String> = withContext(Dispatchers.IO) {
         if (Connectivity.forcedOffline) throw java.io.IOException("offline (debug.pistio.offline)")
+        if (DemoSwitch.reel) throw java.io.IOException("a made-up day (debug.pistio.reel)")
         val c = URL(BASE + call.path).openConnection() as HttpURLConnection
         try {
             c.requestMethod = call.method

@@ -95,6 +95,7 @@ class UploadStore(context: Context, private val server: PistioServer, private va
     }
 
     fun add(kind: String, body: String, urgent: Boolean) {
+        if (DemoSwitch.reel) return
         scope.launch {
             // Without waiting for a batch on its way (it goes through its own list): a sign-out meanwhile must find it.
             queue.add(kind, body, Time.now(), urgent); save()

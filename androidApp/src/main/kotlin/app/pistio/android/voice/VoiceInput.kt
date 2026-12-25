@@ -85,6 +85,14 @@ class VoiceInput(private val context: Context) {
         r.startListening(intent)
     }
 
+    /** Ad pictures only (DemoSwitch.reel): as if someone were saying [text] (null: done). The emulator has no voice to hear. */
+    @androidx.annotation.VisibleForTesting
+    fun pretendHearing(text: String?) {
+        if (!app.pistio.android.data.DemoSwitch.reel) return
+        _listening.value = text != null
+        _heard.value = text
+    }
+
     fun cancel() {
         recognizer?.cancel()
         recognizer?.destroy()

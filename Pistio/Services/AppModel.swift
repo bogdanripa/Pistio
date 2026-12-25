@@ -850,6 +850,7 @@ final class AppModel {
         if UserDefaults.standard.bool(forKey: "demoBoard") {
             boards.show(LiveBoardCache(area: m.id, body: PistioCore.shared.demoBoard(map: m, now: Date().epoch), at: Date().epoch))
         }
+        if let said = ReelScene.board(for: m.id) { boards.show(said) }
         #endif
         drawnClosed = closedToday(on: m)
         MapLayerCache.shared.prepare(m, labels: mapLabels, closed: drawnClosed)

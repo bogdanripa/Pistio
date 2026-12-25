@@ -168,6 +168,17 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         }
     }
 
+    /** Ad pictures only ([DemoSwitch.reel]): these conversations, all read. */
+    @androidx.annotation.VisibleForTesting
+    fun showForPictures(said: List<QuickMessage>) {
+        if (!DemoSwitch.reel) return
+        change {
+            inbox.load("[]")
+            said.forEach { if (it.fromId == meId()) inbox.add(it) else inbox.received(it) }
+            said.map { it.chat(meId()) }.distinct().forEach { inbox.read(it, meId()) }
+        }
+    }
+
     private var demoSeeded = false
 
     /** Screenshots and UI tests, debug builds only (`setprop debug.pistio.demogroup 1`): the demo group's conversation, 3 unread. */

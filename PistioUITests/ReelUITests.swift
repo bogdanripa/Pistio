@@ -92,7 +92,12 @@ final class ReelUITests: XCTestCase {
         let map = app.sheets.maps.firstMatch.exists ? app.sheets.maps.firstMatch : app.maps.allElementsBoundByIndex.last { $0.isHittable }
         map?.pinch(withScale: 3, velocity: 2)
         sleep(1)
-        map?.pinch(withScale: 2.5, velocity: 2)
+        map?.pinch(withScale: campiglio ? 1.4 : 2.5, velocity: 2) // the meeting point is down in the town there
+        if campiglio { // up a little, for its name
+            sleep(1)
+            map?.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: map!.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45)))
+        }
         sleep(6)
     }
 
@@ -315,22 +320,38 @@ final class ReelUITests: XCTestCase {
         shot("29b-map-and-steps-to-the-meeting-point")
     }
 
-    /// The resort's weather and snow, as they really are now: the server wants a session, so the build Mac's test account
-    /// (docs/test-accounts.md), its key in `TEST_RUNNER_PISTIO_TEST_KEY`.
+    /// The resort's weather, and at Campiglio its open lifts and slopes, as they really are now: public data read on the build
+    /// Mac (build/reel/real.mjs) into `TEST_RUNNER_REEL_REAL=<folder>`. No session, no key.
     func test8_weather() throws {
-        guard let key = env["PISTIO_TEST_KEY"], !key.isEmpty else { throw XCTSkip("no test key") }
-        launch("main", ["-testAccount", "reel", "-testKey", key], kept: false) // signed in for real: the day stays a demo
+        guard let real = env["REEL_REAL"] else { throw XCTSkip("no forecast") }
+        launch("main", ["-reelWeather", "\(real)/\(campiglio ? "campiglio" : "ischgl")-weather.json"] + (campiglio ? ["-reelBoard", "\(real)/campiglio-board.json"] : []))
         start()
         el("conditionsLine").tap()
-        sleep(8)
+        sleep(4)
         shot("41-weather")
         let all = button("forecast and webcams")
         for _ in 0..<4 where !all.isHittable { app.swipeUp() }
         guard all.exists else { return XCTFail("no way to the resort's page") }
         all.tap()
-        sleep(8)
+        sleep(4)
         shot("42-resort-weather")
-        app.swipeUp()
+        if campiglio {
+            guard el("boardList").waitForExistence(timeout: 5) else { return XCTFail("nothing about what's open") }
+            el("boardList").tap()
+            sleep(2)
+            shot("44-open-lifts-and-slopes")
+            app.swipeUp()
+            sleep(2)
+            shot("45-open-list")
+            for _ in 0..<4 where !el("boardList").isHittable { app.swipeDown() }
+            el("boardList").tap()
+            sleep(1)
+        }
+        // The seven days whole, from their title down.
+        let days = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] '7 days'")).firstMatch
+        for _ in 0..<8 where !(days.exists && days.frame.minY < app.frame.height * 0.3) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         sleep(2)
         shot("43-forecast")
     }

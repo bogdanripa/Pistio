@@ -62,6 +62,15 @@ enum ReelScene {
         return day.count > 10 ? day : nil
     }
 
+    /// `-reelWeather <file>`: the resort's forecast as the server would answer it, read on the build Mac from the same public source.
+    static func weather() -> ResortConditions? { file("reelWeather").flatMap { PistioJson.shared.decodeConditions(s: $0) } }
+    /// `-reelBoard <file>`: what the resort itself says is open, as GET /api/live would answer it.
+    static func board(for area: String) -> LiveBoardCache? { file("reelBoard").map { LiveBoardCache(area: area, body: $0, at: Date().epoch) } }
+    private static func file(_ key: String) -> String? {
+        guard on, let path = UserDefaults.standard.string(forKey: key) else { return nil }
+        return try? String(contentsOfFile: path, encoding: .utf8)
+    }
+
     /// The same notification a friend's message brings, shown while Pistio is open.
     static func push(_ n: Int, from: Person, to me: String, _ text: String, group: Bool = false) {
         let c = UNMutableNotificationContent()

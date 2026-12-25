@@ -229,7 +229,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Pause saves battery (low-power location, nothing recorded); an automatic pause resumes on its own.
-                if (!s.demo) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f).heightIn(min = 52.dp),
+                if (!s.demo || app.pistio.android.data.DemoSwitch.reel) OutlinedButton(onClick = { app.pistio.android.Usage.tap(if (s.isPaused) "resume" else "pause"); if (s.isPaused) vm.tracker.resume() else vm.tracker.pause() }, Modifier.weight(1f).heightIn(min = 52.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Brand.Teal),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Teal)) {
                     Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp))

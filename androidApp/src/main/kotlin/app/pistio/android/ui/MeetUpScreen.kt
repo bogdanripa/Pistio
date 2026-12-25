@@ -152,7 +152,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         Text(f.ability.label, color = Color.Gray)
                     }
                 }
-                if (vm.friends.isDemo) Text(texts.demoFriendsLiveSharingNeeds, style = MaterialTheme.typography.bodySmall)
+                if (vm.friends.isDemo && !app.pistio.android.data.DemoSwitch.reel) Text(texts.demoFriendsLiveSharingNeeds, style = MaterialTheme.typography.bodySmall)
 
                 SectionTitle(texts.whereLabel)
                 var expanded by remember { mutableStateOf(false) }

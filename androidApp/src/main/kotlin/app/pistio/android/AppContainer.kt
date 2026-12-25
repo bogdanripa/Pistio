@@ -692,7 +692,7 @@ class AppContainer(app: Application) {
             tracker.state.map { it.liveStats }.distinctUntilChanged().collect {
                 val map = mapState.value?.first ?: return@collect
                 // A demo morning is made up: nothing from it is measured or shared.
-                if (!tracker.state.value.isRecording || tracker.state.value.demo) return@collect
+                if (!tracker.state.value.isRecording || tracker.state.value.demo || DemoSwitch.reel) return@collect
                 val points = tracker.recordedPoints()
                 // A slope I said is missing, skied now: drawn once a minute at most.
                 if (Time.now() - drawnAt >= 60) { drawnAt = Time.now(); contributions.drawAdded(points, map) }

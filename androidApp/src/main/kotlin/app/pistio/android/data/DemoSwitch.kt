@@ -54,6 +54,14 @@ object DemoSwitch {
             prop("debug.pistio.replay.speed").toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0, prop("debug.pistio.replay.autostart") == "1")
     }
 
+    /**
+     * `adb shell setprop debug.pistio.reel 1` (debug builds): ad pictures of a made-up day (ReelTest). While it's on, nothing is
+     * measured, queued or sent: no lift wait, no upload, and every call to Pistio's server fails before it leaves the phone.
+     */
+    val reel: Boolean get() = app.pistio.android.BuildConfig.DEBUG && prop("debug.pistio.reel") == "1"
+    /** `adb shell setprop debug.pistio.reeltown Ischgl`: where that day is. */
+    val reelTown: String get() = prop("debug.pistio.reeltown")
+
     /** `adb shell setprop debug.pistio.splash 8` holds the splash for 8 s, for screenshots. */
     fun splashSeconds(): Double = runCatching {
         (Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)

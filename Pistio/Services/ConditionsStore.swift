@@ -29,6 +29,9 @@ final class ConditionsStore {
     /// Asks the server unless what's on the phone is fresh (or [force]). Offline: the copy on the phone stays.
     func load(_ q: ConditionsAsk, force: Bool = false) async {
         let key = q.key
+        #if DEBUG
+        if let c = ReelScene.weather() { byKey[key] = c; return } // ad pictures: memory only, nothing asked
+        #endif
         if !force, let c = cache[key], c.isFresh(now: Date().epoch) { return }
         guard server.hasSession, !loading.contains(key) else { return }
         loading.insert(key)
