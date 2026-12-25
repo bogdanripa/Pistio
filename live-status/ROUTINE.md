@@ -237,3 +237,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
   gives the update's time: it can have the same list, slope by slope, in plain HTML.
 - A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
+- When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
+  time it gives can be when it looked, not when the operator last changed anything.
