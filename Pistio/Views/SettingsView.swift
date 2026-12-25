@@ -93,10 +93,9 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(SettingsWords.shared.guidance(sp: sp), isOn: $settings.voiceGuidance)
-                    Picker(SettingsWords.shared.LANGUAGE, selection: $settings.language) {
+                    Picker(SettingsWords.shared.language(sp: sp), selection: $settings.language) {
                         Text(SettingsWords.shared.phoneDefault(sp: sp)).tag("system")
-                        Text("English").tag("en")
-                        Text("Română").tag("ro")
+                        ForEach(Lang.entries, id: \.tag) { Text($0.label).tag($0.tag) }
                     }
                     BetterVoiceRow()
                 } header: {

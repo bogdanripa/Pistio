@@ -70,6 +70,7 @@ final class LongNamesUITests: XCTestCase {
     /// What the 7 AM briefing opens: today next to yesterday, whole at the largest text sizes.
     func test00_briefing_en() { briefing("en") }
     func test00_briefing_ro() { briefing("ro") }
+    func test00_briefing_de() { briefing("de") }
 
     private func briefing(_ lang: String) {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
@@ -86,8 +87,10 @@ final class LongNamesUITests: XCTestCase {
 
     func test01_ski_and_slope_card_en() { skiAndSlopeCard("en") }
     func test02_ski_and_slope_card_ro() { skiAndSlopeCard("ro") }
+    func test02_ski_and_slope_card_de() { skiAndSlopeCard("de") }
     func test03_friends_and_group_en() { friendsAndGroup("en") }
     func test04_friends_and_group_ro() { friendsAndGroup("ro") }
+    func test04_friends_and_group_de() { friendsAndGroup("de") }
     func test05_exploring_largest_text() {
         launch("ro", size: "UICTContentSizeCategoryAccessibilityXXXL", ["-exploreArea", "Campiglio Dolomiti di Brenta"])
         XCTAssertTrue(el("exploringBar").waitForExistence(timeout: 40), "exploring Campiglio")

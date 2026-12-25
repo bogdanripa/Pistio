@@ -10,7 +10,7 @@ Cut-off names are the bug skiers notice first ("Top of Red 66 Rastk…"). Check 
   a long lift name ("Penkenbahn Gondola 8er Kabinenbahn"), people "Alexandru-Constantin Popescu-Ionescu",
   group "Mayrhofen Hippach Freeride Crew 2026".
 - **Text size**: iOS Dynamic Type Accessibility XL and XXXL; Android font scale 1.3 and 2.0.
-- **Language**: English and Romanian (Romanian strings run ~20 % longer: "Stația de jos", "Condiții, prognoză și camere").
+- **Language**: English and the longest, German; the other four when their texts changed (Romanian strings run ~20 % longer than English: "Stația de jos", "Condiții, prognoză și camere").
 - **Screens**: ski map top bar, conditions line and chips; Start card (welcome / today at, friends skiing);
   exploring card; away card; recording drawer (status line, last queue, today's rides); slope / lift sheet
   (title, TAKE ME TO buttons, leads to / reached from, huts); hut / POI sheet; Explore list and resort page

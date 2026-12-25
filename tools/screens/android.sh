@@ -1,8 +1,8 @@
 #!/bin/bash
 # The screen tour on Android, on the running emulator: every tab, main sheet, dialog and empty state, on a small and a
-# regular phone (the emulator's screen is resized), in both languages, one page of pictures each.
+# regular phone (the emulator's screen is resized), in English and German (the longest; LANGS picks others), one page of pictures each.
 #   tools/screens/android.sh                       # everything, into build/screens/android-<time>
-#   PHONES=small LANGS=ro tools/screens/android.sh
+#   PHONES=small LANGS="fr pl" tools/screens/android.sh
 #   ONLY="05 09b" tools/screens/android.sh         # some stops, by number
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
@@ -23,7 +23,7 @@ for phone in ${PHONES:-small regular}; do
     small) $ADB shell wm size 720x1280; $ADB shell wm density 320 ;;   # 360 x 640 dp
     *) $ADB shell wm size 1080x2400; $ADB shell wm density 420 ;;      # 411 x 914 dp
   esac
-  for lang in ${LANGS:-en ro}; do
+  for lang in ${LANGS:-en de}; do
     slug=$phone-$lang
     SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
       androidApp/uitest/run_android_tests.sh "${TESTS:-ScreenTourTest}" > "$OUT/$slug.log" 2>&1 || rc=1

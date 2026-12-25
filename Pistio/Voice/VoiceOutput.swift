@@ -136,10 +136,9 @@ final class PhoneVoiceFinder {
         let lang = Lang.companion.fromTag(tag: languageTag)
         if let known = found[lang.tag] { return known }
         let region = Locale.current.region?.identifier
-        // The accent of an English phone, else American.
-        let english = Locale.preferredLanguages.first { $0.hasPrefix("en-") }
-        let usual = lang == .ro ? AVSpeechSynthesisVoice(language: "ro-RO")
-            : english.flatMap { AVSpeechSynthesisVoice(language: $0) } ?? AVSpeechSynthesisVoice(language: "en-US")
+        // The accent of the phone's own language (British, Swiss…), else the usual one.
+        let own = Locale.preferredLanguages.first { $0.hasPrefix(lang.tag + "-") }
+        let usual = own.flatMap { AVSpeechSynthesisVoice(language: $0) } ?? AVSpeechSynthesisVoice(language: lang.locale)
         let all = AVSpeechSynthesisVoice.speechVoices().filter(Self.speaksWell)
         let best = PhoneVoices.shared.best(
             voices: all.map {

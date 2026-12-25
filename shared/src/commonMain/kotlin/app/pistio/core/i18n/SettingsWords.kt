@@ -49,8 +49,8 @@ object SettingsWords {
 
     fun voice(sp: Speech) = sp.texts.voice
     fun guidance(sp: Speech) = sp.texts.spokenGuidance
-    /** In both languages: whoever can't read the one on screen must still find it. */
-    const val LANGUAGE = "Language · Limba"
+    /** In English next to the skier's own: whoever can't read the one on screen must still find it. */
+    fun language(sp: Speech) = listOf("Language", sp.texts.languageTitle).distinct().joinToString(" · ")
     fun phoneDefault(sp: Speech) = sp.texts.phoneDefault
     fun voiceHelp(sp: Speech) = sp.texts.quietUntilAJunctionOr
     /** The phone's own voices only: Pistio never downloads one. */

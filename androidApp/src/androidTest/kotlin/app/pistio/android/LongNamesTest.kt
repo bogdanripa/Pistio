@@ -53,8 +53,10 @@ class LongNamesTest {
 
     @Test fun skiScreenAndSlopeSheet_en() = skiAndSlope("en")
     @Test fun skiScreenAndSlopeSheet_ro() = skiAndSlope("ro")
+    @Test fun skiScreenAndSlopeSheet_de() = skiAndSlope("de")
     @Test fun friendsGroup_en() = friendsGroup("en")
     @Test fun friendsGroup_ro() = friendsGroup("ro")
+    @Test fun friendsGroup_de() = friendsGroup("de")
 
     private fun start(lang: String, at: Coordinate = mayrhofen): ActivityScenario<MainActivity> {
         T.ready(name = longMe, at = at)
@@ -89,7 +91,7 @@ class LongNamesTest {
     private fun friendsGroup(lang: String) {
         T.shell("setprop debug.pistio.demogroup 1")
         val s = start(lang)
-        rule.tapText(if (lang == "ro") "Prieteni" else "Friends")
+        rule.tapText(app.pistio.core.i18n.Lang.fromTag(lang).texts.friends)
         rule.waitFor(hasTestTag("group_row"), 20_000)
         Thread.sleep(7_000) // the demo group is set again after the launch sync
         T.shot("longnames-friends-$lang")

@@ -7,7 +7,7 @@ import Shared
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace"]
+    static let names = ["en", "ro", "it", "pl", "fr", "de", "still", "moving", "newslopes", "ownplace"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -25,7 +25,7 @@ enum TourSwitches {
 
     private static func turn(_ which: String) {
         switch which {
-        case "en", "ro": AppModel.shared.settings.language = which
+        case "en", "ro", "it", "pl", "fr", "de": AppModel.shared.settings.language = which
         // Sheets and pages come and go at once: a third of the tour was waiting for them to stop moving.
         case "still": UIView.setAnimationsEnabled(false)
         case "moving": UIView.setAnimationsEnabled(true)

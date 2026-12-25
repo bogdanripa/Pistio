@@ -352,9 +352,9 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         info?.let { current -> TextButton(onClick = { vm.selectResort(current, refresh = true) }, contentPadding = PaddingValues(0.dp)) { Text(SettingsWords.refreshMap(sp)) } }
         Text("${SettingsWords.areaHelp(sp)} ${OsmImporter.ATTRIBUTION}", style = MaterialTheme.typography.bodySmall)
         SectionTitle(SettingsWords.voice(sp))
-        Text(SettingsWords.LANGUAGE)
+        Text(SettingsWords.language(sp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to SettingsWords.phoneDefault(sp), "en" to "English", "ro" to "Română").forEach { (tag, label) ->
+            (listOf("system" to SettingsWords.phoneDefault(sp)) + app.pistio.core.i18n.Lang.entries.map { it.tag to it.label }).forEach { (tag, label) ->
                 FilterChip(s.language == tag, { vm.settings.update { it.copy(language = tag) } }, { Text(label) })
             }
         }

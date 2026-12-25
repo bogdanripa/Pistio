@@ -106,7 +106,7 @@ targets:
         UIUserInterfaceStyle: Light
         # The languages Pistio speaks. iOS then says "ro" on a Romanian iPhone and offers the choice in its Settings.
         CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, ro]
+        CFBundleLocalizations: [en, ro, it, pl, fr, de]
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -186,7 +186,7 @@ targets:
     info:
       path: PistioWidgets/Info.plist
       properties:
-        CFBundleLocalizations: [en, ro]
+        CFBundleLocalizations: [en, ro, it, pl, fr, de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
@@ -211,7 +211,7 @@ targets:
     info:
       path: PistioWatch/Info.plist
       properties:
-        CFBundleLocalizations: [en, ro]
+        CFBundleLocalizations: [en, ro, it, pl, fr, de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Pistio
