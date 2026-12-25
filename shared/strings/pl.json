@@ -676,7 +676,7 @@
   "map": "Mapa: ",
   "mapFixesGoLiveOnce": "Poprawki mapy działają, gdy potwierdzą je inni.",
   "mapServersAreBusyWell": "Serwery map są zajęte. Próbujemy dalej: {name}.",
-  "maxAltitude": "Maks. wysokość",
+  "maxAltitude": "Maks. wys.",
   "maxShort": "Max",
   "meet": "Spotkanie{at}?",
   "meetAtInsteadEveryoneIn": "Lepiej tu: {meetingName} · wszyscy za {minutes}",
