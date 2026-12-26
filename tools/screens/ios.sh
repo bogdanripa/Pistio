@@ -4,6 +4,7 @@
 #   tools/screens/ios.sh                          # everything, into build/screens/ios-<time>
 #   PHONES="iPhone SE (3rd generation)" LANGS=ro tools/screens/ios.sh
 #   AT_ONCE=1 tools/screens/ios.sh                # both phones together: half the time, on a Mac with memory to spare
+#   LOOK=dark tools/screens/ios.sh                # dark mode (light or dark is picked at random: look.sh)
 #   ONLY="05 09b" tools/screens/ios.sh            # some stops, by number: tools/screens/touched.py picks them
 #   PART=1 tools/screens/ios.sh                   # the first half of the stops; PART=2 the rest (two machines per phone)
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
@@ -12,7 +13,8 @@ cd "$(dirname "$0")/../.." || exit 2
 OUT=${OUT:-$PWD/build/screens/ios-$(date +%m%d-%H%M%S)}
 DERIVED=${DERIVED:-$PWD/build/screens/derived}
 LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh) || exit 2
-echo "Languages: $LANGS"
+LOOK=$(LOOK=${LOOK:-} tools/screens/look.sh) || exit 2
+echo "Languages: $LANGS, $LOOK mode"
 IFS=',' read -ra PHONE_LIST <<< "${PHONES:-iPhone SE (3rd generation),iPhone 17}"
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT isn't empty"; exit 2; }
@@ -60,10 +62,11 @@ watch_hang() { # phone, simulator
 }
 one() { # phone
   local phone id rc lang watcher
-  phone=$(echo "$1" | sed 's/ (.*//; s/ /-/g')
+  phone=$(echo "$1" | sed 's/ (.*//; s/ /-/g')-$LOOK
   id=$(xcrun simctl create "tour-$phone" "$1") || return 2
   xcrun simctl boot "$id" # not while the app builds: on GitHub's Macs that made the build three times as long
   xcrun simctl bootstatus "$id" > /dev/null
+  xcrun simctl ui "$id" appearance "$LOOK"
   echo "$(date +%T) $phone is on"
   watch_hang "$phone" "$id" & watcher=$!
   TEST_RUNNER_TOUR_LANG=${LANGS// /,} TEST_RUNNER_TOUR_SHOTS="$OUT/$phone" \

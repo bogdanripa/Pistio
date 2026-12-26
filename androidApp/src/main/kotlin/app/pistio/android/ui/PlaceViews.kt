@@ -77,7 +77,7 @@ internal fun AddPlaceRow(vm: AppViewModel, sp: Speech, text: String, kind: Point
             val m = MapPlaces.place(c) ?: return@forEach
             WithUndo(sp, { vm.undoFix(c) }) { modifier ->
                 Row(modifier.heightIn(min = 48.dp).testTag("place_added"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(22.dp), tint = Brand.Blue)
+                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(22.dp), tint = Look.link)
                     Text(sp.texts.placeAdded(MapPlaces.title(m, sp)), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
@@ -126,7 +126,7 @@ private fun PlaceForm(vm: AppViewModel, sp: Speech, first: PointOfInterest.Kind?
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column {
-            Text(sp.texts.somethingMissing.uppercase(), fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Brand.Blue)
+            Text(sp.texts.somethingMissing.uppercase(), fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Look.link)
             Text(sp.texts.whatsHere.uppercase(), Modifier.semantics { heading() }, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = MaterialTheme.colorScheme.onSurface)
             Text(spot.text(sp), Modifier.testTag("place_spot").semantics { liveRegion = LiveRegionMode.Polite }, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp, lineHeight = 21.sp, color = muted)

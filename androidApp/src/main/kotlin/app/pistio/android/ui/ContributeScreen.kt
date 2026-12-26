@@ -73,7 +73,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
         thanks = sp.texts.thanksOthersNearbyWillBe
     }
 
-    Column(Modifier.fillMaxSize().background(Brand.Powder).systemBarsPadding().verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxSize().background(Look.page).systemBarsPadding().verticalScroll(rememberScrollState())
         .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Header: kicker, title, where you are, close.
         val p = rec.lastPoint
@@ -81,12 +81,12 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(sp.texts.contribute.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                    color = Brand.Blue, letterSpacing = 1.5.sp)
+                    color = Look.link, letterSpacing = 1.5.sp)
                 Text(sp.texts.whatsItLikeHere.uppercase(), style = MaterialTheme.typography.headlineMedium, color = ink)
                 if (map != null) NearLine(p != null, pinned, sp)
             }
             onBack?.let { b ->
-                androidx.compose.material3.IconButton(onClick = { Usage.tap("contribute_close"); b() }, Modifier.background(Color.White, CircleShape)) {
+                androidx.compose.material3.IconButton(onClick = { Usage.tap("contribute_close"); b() }, Modifier.background(Look.card, CircleShape)) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, sp.texts.close, tint = ink)
                 }
             }
@@ -95,7 +95,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             EmptyPage(sp.texts.noSkiAreaHere, sp.texts.opensWhenYoureAtA, Modifier.fillMaxWidth().padding(top = 72.dp))
             return@Column
         }
-        thanks?.let { Text(it, color = Brand.Blue, fontWeight = FontWeight.SemiBold) }
+        thanks?.let { Text(it, color = Look.link, fontWeight = FontWeight.SemiBold) }
 
         // Hero prompt: only when stopped next to something unnamed.
         val unnamed = p?.takeIf { (it.speed ?: 0.0) < 1.5 }?.let { map.nearestWay(it.coordinate, 40.0) }?.takeIf { !it.isNamed }
@@ -109,7 +109,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text(if (way.isLift) sp.texts.eGFortini else sp.texts.eG53OrCanalone) },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, focusedTextColor = Brand.Navy, unfocusedTextColor = Brand.Navy))
                 Button(onClick = { Usage.tap("name_unnamed_way"); submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
                     Text(sp.texts.send, fontWeight = FontWeight.Bold)
@@ -125,7 +125,7 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
             SectionTitle(sp.texts.needsASecondLook)
             pending.forEach { c ->
                 val way = c.wayId?.let { map.ways[it] }
-                Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+                Column(Modifier.fillMaxWidth().background(Look.card, RoundedCornerShape(18.dp))
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -188,6 +188,7 @@ internal fun CorrectionForm(way: MapWay, onSubmit: (ContributionKind, String) ->
                 } else null)
         }
         Button(
+            colors = Look.blueButton(),
             onClick = { Usage.tap("correction_send"); onSubmit(kind, if (kind == ContributionKind.DIFFICULTY) difficulty.osmValue else value.trim()) },
             enabled = kind == ContributionKind.DIFFICULTY || value.isNotBlank(),
         ) { Text(texts.send) }

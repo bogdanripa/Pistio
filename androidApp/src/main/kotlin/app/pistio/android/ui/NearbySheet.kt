@@ -43,12 +43,12 @@ internal fun NearbySheet(vm: AppViewModel, panel: NearbyList) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (panel.need == Need.TOILETS) s.texts.nearestToilets else s.texts.nearestPlacesToEat,
-            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Look.ink)
         if (panel.away) Text(s.texts.youreNotInYetSo(panel.area),
-            style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
-        if (panel.options.isEmpty()) Text(panel.summary, style = MaterialTheme.typography.bodyLarge, color = Brand.Navy)
+            style = MaterialTheme.typography.bodySmall, color = Look.grey)
+        if (panel.options.isEmpty()) Text(panel.summary, style = MaterialTheme.typography.bodyLarge, color = Look.ink)
         panel.options.forEachIndexed { i, o ->
-            Row(Modifier.fillMaxWidth().background(Brand.Powder, RoundedCornerShape(14.dp)).padding(12.dp),
+            Row(Modifier.fillMaxWidth().background(Look.page, RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).background(Brand.Blue, CircleShape), contentAlignment = Alignment.Center) {
                     // Sized by its circle, not by the text size.
@@ -57,8 +57,8 @@ internal fun NearbySheet(vm: AppViewModel, panel: NearbyList) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(Nearby.title(o, s), style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = if (stacked) Int.MAX_VALUE else 2)
-                    Text(Nearby.detail(o, panel.need, s, panel.away), style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
+                    Text(Nearby.title(o, s), style = MaterialTheme.typography.titleMedium, color = Look.ink, maxLines = if (stacked) Int.MAX_VALUE else 2)
+                    Text(Nearby.detail(o, panel.need, s, panel.away), style = MaterialTheme.typography.bodyMedium, color = Look.grey)
                     if (stacked) GoButton(vm, panel, o, Modifier.padding(top = 8.dp))
                 }
                 if (!stacked) GoButton(vm, panel, o)

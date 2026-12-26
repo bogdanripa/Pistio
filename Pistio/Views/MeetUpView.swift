@@ -26,7 +26,7 @@ struct MeetUpView: View {
 
     @ViewBuilder private var trackedBody: some View {
         NavigationStack {
-            List {
+            List { BrandRows {
                 if model.map == nil {
                     ContentUnavailableView(texts.noSkiAreaLoaded, systemImage: "mountain.2",
                                            description: Text(texts.opensWhenYoureAtA))
@@ -35,7 +35,8 @@ struct MeetUpView: View {
                 } else {
                     setup
                 }
-            }
+            } }
+            .brandList()
             .font(.body(16))
             .navigationTitle(texts.meetUp)
             .toolbar { Button(texts.done) { Analytics.tap("meet_up_done"); dismiss() } }
@@ -63,7 +64,7 @@ struct MeetUpView: View {
                 Button { Analytics.tap("meet_up_friend", ["on": !selected.contains(f.id)]); toggle(f.id) } label: {
                     HStack {
                         Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 22)).foregroundStyle(selected.contains(f.id) ? Color.brandBlue : .secondary)
+                            .font(.system(size: 22)).foregroundStyle(selected.contains(f.id) ? Color.brandLink : .secondary)
                         VStack(alignment: .leading) {
                             Text(f.name)
                             Text(friendStatus(f)).font(.body(13)).foregroundStyle(f.isStale() ? .orange : .secondary)
@@ -132,6 +133,7 @@ struct MeetUpView: View {
                         .stroke(color(for: id), lineWidth: 5)
                 }
             }
+            .environment(\.colorScheme, .light) // the map is light in dark mode too
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 stretch = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
             }

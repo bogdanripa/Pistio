@@ -113,8 +113,8 @@ fun FriendNudgeActions(vm: AppViewModel, sp: Speech, place: FriendNudgePlace, on
 
 @Composable
 private fun NudgeAction(label: String, icon: ImageVector, primary: Boolean, onDark: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val ink = if (primary || !onDark) Brand.Navy else Color.White
-    val fill = when { primary -> Brand.Teal; onDark -> Color.White.copy(alpha = 0.16f); else -> Brand.Ice }
+    val ink = if (primary) Brand.Navy else if (onDark) Color.White else Look.ink
+    val fill = when { primary -> Brand.Teal; onDark -> Color.White.copy(alpha = 0.16f); else -> Look.soft }
     val shape = RoundedCornerShape(14.dp)
     Column(modifier.heightIn(min = 56.dp).clip(shape).background(fill, shape)
         .then(if (onDark && !primary) Modifier.border(1.dp, Color.White.copy(alpha = 0.28f), shape) else Modifier)
@@ -165,7 +165,7 @@ fun FriendsEmptyState(vm: AppViewModel, sp: Speech, onShake: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(vertical = 18.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FriendsIllustration(116.dp)
-        Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 32.sp, color = Brand.Navy, textAlign = TextAlign.Center)
+        Text(copy.title.uppercase(), fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 32.sp, color = Look.ink, textAlign = TextAlign.Center)
         Text(copy.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         FriendNudgeActions(vm, sp, FriendNudgePlace.FRIENDS, onDark = false, onShake = onShake)
         Text(sp.texts.nextToYouShakeNo,

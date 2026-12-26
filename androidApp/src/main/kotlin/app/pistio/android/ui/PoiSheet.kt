@@ -38,8 +38,8 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             else -> name.replaceFirstChar { it.uppercase() }
         }, style = MaterialTheme.typography.bodyMedium)
         val (line, colour) = when {
-            poi.toilets == false -> texts.noToilets to Color.Gray
-            !poi.hasToilets -> texts.toiletsNobodyHasSaidYet to Color.Gray
+            poi.toilets == false -> texts.noToilets to Look.grey
+            !poi.hasToilets -> texts.toiletsNobodyHasSaidYet to Look.grey
             poi.toiletLevel == ToiletLevel.SLOPE_LEVEL && poi.toiletSource == Provenance.INFERRED ->
                 texts.wcProbablyAtSlopeLevel to Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt())
             poi.toiletLevel == ToiletLevel.SLOPE_LEVEL -> texts.wcAtSlopeLevelNo to Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt())
@@ -48,7 +48,7 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.
-        onGo?.let { go -> Button(onClick = { Usage.tap("poi_take_me"); go() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
+        onGo?.let { go -> Button(onClick = { Usage.tap("poi_take_me"); go() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = Look.blueButton()) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
         // Only on my map so far: there's nobody to correct, but I can take it back.
         if (onUndo != null) {
             WithUndo(AppLanguage.speech, onUndo) { FixHint(texts.placeByYou, it) }

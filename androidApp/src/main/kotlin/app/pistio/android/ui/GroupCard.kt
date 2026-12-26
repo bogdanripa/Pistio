@@ -38,7 +38,7 @@ fun GroupCard(summary: RegroupSummary, speech: Speech, onStop: () -> Unit, onMee
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Groups, null, tint = Brand.Blue)
+                Icon(Icons.Filled.Groups, null, tint = Look.link)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(headline(summary, sp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(sp.texts.waitingAt + summary.meetingName, style = MaterialTheme.typography.bodySmall)
@@ -63,7 +63,7 @@ private fun MemberRow(m: MemberStatus, sp: Speech) {
         Box(Modifier.size(10.dp).background(color(m), CircleShape))
         Text(m.name, Modifier.padding(start = 10.dp).weight(0.35f), fontWeight = FontWeight.Medium)
         Text(detail(m, sp), Modifier.weight(0.65f), style = MaterialTheme.typography.bodyMedium,
-            color = if (m.concern) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface)
+            color = if (m.concern) Look.pair(Color(0xFFC62828), Color(0xFFFF8A73)) else MaterialTheme.colorScheme.onSurface)
     }
 }
 

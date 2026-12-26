@@ -36,7 +36,7 @@ struct WaySheet: View {
                     liftInfo(sp)
                     if !way.isLift, let card = board?.card(way: way, now: Date().epoch, sp: sp) {
                         BoardLine(card: card).padding(14)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 18))
                     }
                     // Top or bottom? Each with how long it takes from here; from afar it previews the way.
                     VStack(alignment: .leading, spacing: 10) {
@@ -75,7 +75,7 @@ struct WaySheet: View {
                 .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 24)
             }
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Color.brandPage)
         .sensoryFeedback(.success, trigger: taps)
         .sheet(isPresented: $naming) { NicknameSheet(way: way) }
         .sheet(isPresented: $problem) { ReportProblemSheet(way: way) }
@@ -231,7 +231,7 @@ struct WaySheet: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 18))
             }
         }
     }
@@ -275,8 +275,8 @@ struct WaySheet: View {
             .foregroundStyle(on ? k.onReportColor : Color.brandInk)
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
-            .background(on ? k.reportColor : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandNight, lineWidth: on ? 3 : 0))
+            .background(on ? k.reportColor : Color.brandCard, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(CardColor.pair(0x020B22, 0xFFFFFF), lineWidth: on ? 3 : 0))
             .compositingGroup() // the shadow of the shape only, not of the words on it
             .shadow(color: Color.brandNavy.opacity(0.12), radius: 0, x: 0, y: 2)
             .scaleEffect(on ? 1.03 : 1)
@@ -309,7 +309,7 @@ struct WaySheet: View {
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .frame(minHeight: 48)
                             // Round ends on one line; not a capsule, whose ends would cut into a name on three.
-                            .background(RoundedRectangle(cornerRadius: 24).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+                            .background(RoundedRectangle(cornerRadius: 24).fill(Color.brandCard))
                         }
                         .buttonStyle(.plain)
                     }
@@ -342,7 +342,7 @@ struct WaySheet: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 18))
             }
         }
     }
@@ -416,7 +416,7 @@ struct ClosedForGoodView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(card.off ? Color.brandNavy : Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .background(card.off ? Color.brandNavy : Color.brandCard, in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("closedForGood")
     }
@@ -457,6 +457,7 @@ struct MiniBadge: View {
             }
         }
         .frame(width: 22, height: 22)
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.badgeEdge, lineWidth: 1))
         .accessibilityHidden(true)
     }
 }
@@ -555,9 +556,9 @@ struct EndChoice: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, minHeight: model.fromAfar ? 80 : 104, maxHeight: .infinity, alignment: .topLeading)
-                    .foregroundStyle(primary ? Color.white : Color.brandBlue)
-                    .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color.brandBlue : Color(uiColor: .secondarySystemGroupedBackground)))
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandBlue, lineWidth: primary ? 0 : 2))
+                    .foregroundStyle(primary ? Color.white : Color.brandLink)
+                    .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color.brandBlue : Color.brandCard))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.brandLink, lineWidth: primary ? 0 : 2))
                 }
                 .buttonStyle(TilePress())
                 .accessibilityIdentifier(end == .top ? "takeMeTop" : "takeMeBottom")

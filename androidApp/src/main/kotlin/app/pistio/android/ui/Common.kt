@@ -85,6 +85,74 @@ object Brand {
     val glow = Brush.linearGradient(listOf(Blue, Color(0xFF0091FF), Teal))
 }
 
+/** The phone is in dark mode: the app follows it, like WhatsApp (Bogdan, 26 Dec 2026). The map stays light. */
+val LocalDark = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * The colours that change with the phone's light or dark setting. Dark is Night and Navy, not grey (docs/design-system.md,
+ * "Dark and light"). [Brand] never changes: for the map, night-sky headers and what stands on them.
+ * iPhone: `CardColor` and `Color.brand…`.
+ */
+object Look {
+    @Composable fun pair(light: Color, dark: Color): Color = if (LocalDark.current) dark else light
+
+    /** Behind cards. */
+    val page: Color @Composable get() = pair(Brand.Powder, Brand.Night)
+    /** A plain page or sheet. */
+    val paper: Color @Composable get() = pair(Color.White, Brand.Night)
+    /** A card on [page]. */
+    val card: Color @Composable get() = pair(Color.White, NavyCard)
+    /** A tile on [paper]. */
+    val tile: Color @Composable get() = pair(Color(0xFFEEF2F8), NavyCard)
+    /** Words and icons. */
+    val ink: Color @Composable get() = pair(Brand.Navy, Color.White)
+    val muted: Color @Composable get() = pair(Color(0xFF4A5670), OnNavy)
+    val grey: Color @Composable get() = pair(Color(0xFF5B6475), OnNavy)
+    val line: Color @Composable get() = pair(Color(0xFFD5DCE8), Color(0xFF24386B))
+    /** Blue words, icons and edges: brand blue is too dark to read on Navy. Blue behind white words stays [Brand.Blue]. */
+    val link: Color @Composable get() = pair(Brand.Blue, LinkOnNavy)
+    /** Ice behind words in [ink]. */
+    val soft: Color @Composable get() = pair(Brand.Ice, Color(0xFF12386B))
+    val iconBox: Color @Composable get() = pair(Brand.Ice, Color(0xFF1D3A80))
+    val icon: Color @Composable get() = pair(Brand.Navy, Brand.Teal)
+    /** What's picked, and quiet blue buttons. */
+    val pick: Color @Composable get() = pair(Brand.Blue.copy(alpha = 0.10f), LinkOnNavy.copy(alpha = 0.22f))
+    /** Bad news in small words. */
+    val failed: Color @Composable get() = pair(Color(0xFFC22F14), Color(0xFFFF8A73))
+    val warning: Color @Composable get() = pair(Color(0xFFB45309), Color(0xFFFFC46B))
+    /** Around a slope's badge: a black one would vanish on Navy. */
+    val badgeEdge: Color @Composable get() = pair(Color.Transparent, Color.White.copy(alpha = 0.45f))
+    /** Blue button, white words, in both modes. */
+    @Composable fun blueButton() = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue, contentColor = Color.White)
+
+    internal val NavyCard = Color(0xFF0B1F4D)
+    internal val OnNavy = Color(0xFFB4C0D8)
+    internal val LinkOnNavy = Color(0xFF7EA2FF)
+}
+
+private val LightColors = lightColorScheme(
+    primary = Brand.Blue, onPrimary = Color.White,
+    secondary = Brand.Navy, tertiary = Brand.Teal,
+    background = Brand.Powder, surface = Color.White, surfaceVariant = Color(0xFFE8EDF5),
+    surfaceContainer = Color.White, surfaceContainerLow = Brand.Powder, surfaceContainerHigh = Color(0xFFEDF1F8), surfaceContainerHighest = Color.White,
+    secondaryContainer = Brand.Ice, onSecondaryContainer = Brand.Navy,
+    primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Brand.Navy,
+    onSurface = Brand.Navy, onBackground = Brand.Navy, onSurfaceVariant = Color(0xFF4A5874),
+    outline = Color(0xFFC3CCDC), error = Brand.Signal,
+)
+
+private val DarkColors = androidx.compose.material3.darkColorScheme(
+    primary = Look.LinkOnNavy, onPrimary = Brand.Night,
+    secondary = Look.OnNavy, onSecondary = Brand.Night, tertiary = Brand.Teal, onTertiary = Brand.Night,
+    background = Brand.Night, surface = Look.NavyCard, surfaceVariant = Color(0xFF16295A),
+    surfaceContainer = Brand.Navy, surfaceContainerLowest = Brand.Night, surfaceContainerLow = Brand.Night,
+    surfaceContainerHigh = Color(0xFF102659), surfaceContainerHighest = Look.NavyCard,
+    secondaryContainer = Color(0xFF1D3A80), onSecondaryContainer = Color.White,
+    primaryContainer = Color(0xFF1D3A80), onPrimaryContainer = Color.White,
+    onSurface = Color.White, onBackground = Color.White, onSurfaceVariant = Look.OnNavy,
+    outline = Color(0xFF4A5F96), outlineVariant = Color(0xFF24386B), error = Color(0xFFFF8A73), onError = Brand.Night,
+)
+
 /**
  * Type: Anton (tall, condensed, poster-like — snowboard graphics and lift-ticket energy) for headlines and
  * big numbers; Manrope (friendly geometric sans) for everything you read. Both SIL Open Font License,
@@ -120,21 +188,15 @@ object PistioType {
 
 @Composable
 fun PistioTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Brand.Blue, onPrimary = Color.White,
-            secondary = Brand.Navy, tertiary = Brand.Teal,
-            background = Brand.Powder, surface = Color.White, surfaceVariant = Color(0xFFE8EDF5),
-            surfaceContainer = Color.White, surfaceContainerLow = Brand.Powder, surfaceContainerHigh = Color(0xFFEDF1F8), surfaceContainerHighest = Color.White,
-            secondaryContainer = Brand.Ice, onSecondaryContainer = Brand.Navy,
-            primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Brand.Navy,
-            onSurface = Brand.Navy, onBackground = Brand.Navy, onSurfaceVariant = Color(0xFF4A5874),
-            outline = Color(0xFFC3CCDC), error = Brand.Signal,
-        ),
-        typography = PistioType.typography,
-        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(26.dp)),
-        content = content,
-    )
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.CompositionLocalProvider(LocalDark provides dark) {
+        MaterialTheme(
+            colorScheme = if (dark) DarkColors else LightColors,
+            typography = PistioType.typography,
+            shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(26.dp)),
+            content = content,
+        )
+    }
 }
 
 /** Stylised ridge line for hero headers (not any real mountain). */
@@ -252,7 +314,7 @@ fun WayRow(way: MapWay, modifier: Modifier = Modifier, detail: String? = null) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (way.status == app.pistio.core.map.OperatingStatus.CLOSED) {
-            Text(texts.closed, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            Text(texts.closed, color = Look.pair(Color(0xFFD32F2F), Color(0xFFFF8A73)), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -301,7 +363,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
             val line: @Composable () -> Unit = { Row(
                 Modifier.fillMaxWidth()
                     .then(if (onAway != null) Modifier.background(androidx.compose.material3.BottomSheetDefaults.ContainerColor) else Modifier)
-                    .background(if (selected) Brand.Blue.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
+                    .background(if (selected) Look.pick else Color.Transparent, RoundedCornerShape(12.dp))
                     .then(if (onFocus != null) Modifier.clickable { Usage.tap("day_entry"); onFocus(if (selected) null else i) } else Modifier)
                     .padding(horizontal = 6.dp, vertical = if (walk) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -318,10 +380,10 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                              else "${Format.distance(leg.distance)} · ${Format.duration(leg.duration)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (closedNow?.invoke(leg) == true) Text(sp.texts.previewClosedNowLabel, style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                            fontWeight = FontWeight.Bold, color = Look.warning)
                     }
                 }
-                if (selected) Icon(androidx.compose.material.icons.Icons.Filled.CenterFocusStrong, null, tint = Brand.Blue)
+                if (selected) Icon(androidx.compose.material.icons.Icons.Filled.CenterFocusStrong, null, tint = Look.link)
             } }
             // By what it is, not by its place in the list: the list gets shorter while skiing.
             androidx.compose.runtime.key(leg.steps.firstOrNull()?.wayId, i) {
@@ -349,31 +411,45 @@ private fun LegIcon(leg: app.pistio.core.routing.ItineraryLeg) {
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Brand.Blue, letterSpacing = 1.2.sp,
+    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Look.link, letterSpacing = 1.2.sp,
         modifier = modifier.padding(top = 18.dp, bottom = 6.dp))
 }
 
-/** How many dark-topped screens each window shows now: the old one can close after the new one opens. */
+/** How many dark-topped screens, and maps, each window shows now: the old one can close after the new one opens. */
 private val darkTops = java.util.WeakHashMap<android.view.Window, Int>()
+private val mapTops = java.util.WeakHashMap<android.view.Window, Int>()
 
-/** The app is light, so the status bar has dark icons; screens topped by the night-sky hero (full-screen dialogs too)
- *  switch to light icons while they're shown. */
+/** The status bar's icons: white on a night-sky header, dark on the map (light in both modes), else as the mode asks. */
+private fun statusBarIcons(window: android.view.Window, view: android.view.View, dark: Boolean) {
+    val onNight = (darkTops[window] ?: 0) > 0
+    val onMap = (mapTops[window] ?: 0) > 0
+    androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !onNight && (onMap || !dark)
+}
+
 @Composable
-fun LightStatusBarIcons() {
+private fun StatusBarOver(tops: MutableMap<android.view.Window, Int>) {
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(view) {
+    val dark = LocalDark.current
+    androidx.compose.runtime.DisposableEffect(view, dark) {
         val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
             ?: (view.context as? android.app.Activity)?.window
         fun shown(by: Int) {
             val w = window ?: return
-            val n = ((darkTops[w] ?: 0) + by).coerceAtLeast(0)
-            darkTops[w] = n
-            androidx.core.view.WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = n == 0
+            tops[w] = ((tops[w] ?: 0) + by).coerceAtLeast(0)
+            statusBarIcons(w, view, dark)
         }
         shown(1)
         onDispose { shown(-1) }
     }
 }
+
+/** On screens topped by the night-sky hero (full-screen dialogs too): light status bar icons while they're shown. */
+@Composable
+fun LightStatusBarIcons() = StatusBarOver(darkTops)
+
+/** Where the map reaches the top: it's light in dark mode too, so the icons over it stay dark. */
+@Composable
+fun MapStatusBar() = StatusBarOver(mapTops)
 
 /** Under a header that scrolls away: the clock stays on night blue, never over the page's words. */
 @Composable
@@ -391,7 +467,8 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.DisposableEffect(view) {
+        val dark = LocalDark.current
+        androidx.compose.runtime.DisposableEffect(view, dark) {
             val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
             if (window != null && android.os.Build.VERSION.SDK_INT >= 35) {
                 window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
@@ -399,8 +476,8 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
                     fitInsetsTypes = 0
                     layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 }
-                // Dark clock on the white pages; a dark header turns it white (LightStatusBarIcons).
-                if ((darkTops[window] ?: 0) == 0) androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+                // Dark clock on the white pages, white on the night ones and under a dark header (LightStatusBarIcons).
+                statusBarIcons(window, view, dark)
             }
             onDispose { }
         }
@@ -416,8 +493,8 @@ val DialogFoot = 48.dp
 fun EmptyPage(title: String, text: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-        Icon(androidx.compose.material.icons.Icons.Filled.Landscape, null, Modifier.size(56.dp), tint = Brand.Blue)
-        Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Brand.Navy,
+        Icon(androidx.compose.material.icons.Icons.Filled.Landscape, null, Modifier.size(56.dp), tint = Look.link)
+        Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall, color = Look.ink,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)

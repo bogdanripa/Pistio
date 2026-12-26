@@ -148,9 +148,9 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                             Text(f.name)
                             Text((if (f.isStale()) texts.lastSeenAt + " ${Format.time(f.updatedAt)}" else f.activity.label) +
                                 (f.currentWay?.let { " · " + app.pistio.core.social.FriendCard.wayWords(it, vm.container.speech()) } ?: ""),
-                                style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Color.Gray)
+                                style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Look.grey)
                         }
-                        Text(f.ability.label, color = Color.Gray)
+                        Text(f.ability.label, color = Look.grey)
                     }
                 }
                 if (vm.friends.isDemo) Text(texts.demoFriendsLiveSharingNeeds, style = MaterialTheme.typography.bodySmall)
@@ -172,6 +172,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                     }
                 }
                 Button(
+                    colors = Look.blueButton(),
                     onClick = {
                         Usage.tap("meet_up_plan", mapOf("friends" to selected.size))
                         val p = planner() ?: return@Button
@@ -202,7 +203,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 }
             } else {
                 Text(current.meetingName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
-                Text(texts.everyoneThereBy + " ${Format.time(Time.now() + current.latestArrival)}", color = Color.Gray)
+                Text(texts.everyoneThereBy + " ${Format.time(Time.now() + current.latestArrival)}", color = Look.grey)
                 val dest = map.nodes[current.meetingNode]
                 SkiMap(map,
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
@@ -227,17 +228,17 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                                 Text(p.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
-                            Text(r.summary.ifEmpty { texts.alreadyThere }, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text(r.summary.ifEmpty { texts.alreadyThere }, style = MaterialTheme.typography.bodySmall, color = Look.grey)
                             if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty(), sp = vm.container.speech()) }
                         }
                     }
                 }
                 current.unreachable.forEach {
-                    Text(texts.cantReachThisPointWith(nameOf(it)), color = Color(0xFFD32F2F))
+                    Text(texts.cantReachThisPointWith(nameOf(it)), color = Look.failed)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                     current.routes[ME]?.let { mine ->
-                        Button(onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
+                        Button(onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth(), colors = Look.blueButton()) {
                             Text(texts.takeMeThere)
                         }
                     }
@@ -250,7 +251,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         } else alerts = listOf(texts.itIsStillTheQuickestPlace(current.meetingName)) + alerts
                     }, Modifier.fillMaxWidth()) { Text(texts.suggestADifferentMeetingPoint) }
                     TextButton(onClick = { Usage.tap("meet_up_end"); plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) {
-                        Text(texts.endMeetUp, color = Color(0xFFD32F2F))
+                        Text(texts.endMeetUp, color = Look.failed)
                     }
                 }
             }

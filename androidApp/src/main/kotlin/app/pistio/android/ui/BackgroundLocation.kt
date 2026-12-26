@@ -133,7 +133,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
         Diag.log("permission", "background_disclosure", mapOf("event" to "dismissed", "from" to from))
         onDone(false)
     }) {
-        Surface(Modifier.fillMaxSize(), color = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Look.paper) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = DialogFoot),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(12.dp))
@@ -141,12 +141,12 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                     Icon(Icons.Filled.LocationOn, null, Modifier.size(52.dp), tint = Color.White)
                 }
                 Text(sp.texts.backgroundLocation, style = MaterialTheme.typography.labelLarge,
-                    color = Brand.Blue, fontWeight = FontWeight.Black)
+                    color = Look.link, fontWeight = FontWeight.Black)
                 Text(sp.texts.startYourSkiDayAutomatically, style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold, color = Brand.Navy, textAlign = TextAlign.Center)
+                    fontWeight = FontWeight.Bold, color = Look.ink, textAlign = TextAlign.Center)
                 // Google Play's prominent-disclosure wording: what, why, and "even when the app is closed or not in use".
                 Text(sp.texts.pistioCollectsLocationDataTo,
-                    style = MaterialTheme.typography.bodyLarge, color = Brand.Navy, textAlign = TextAlign.Center)
+                    style = MaterialTheme.typography.bodyLarge, color = Look.ink, textAlign = TextAlign.Center)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Point(Icons.Filled.DownhillSkiing, sp.texts.welcomeToSinaiaWhenYou)
                     Point(Icons.Filled.BatteryChargingFull, sp.texts.batteryFirstNoGpsAway)
@@ -189,9 +189,9 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
 @Composable
 private fun Point(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Brand.Blue, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = Look.link, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF3D4656))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Look.pair(Color(0xFF3D4656), Look.OnNavy))
     }
 }
 

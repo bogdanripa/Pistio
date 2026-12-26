@@ -54,11 +54,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.container.autoResort.takeIf { it.browsing.value }?.let { auto ->
             auto.endExplore("relaunch")
         }
-        // Pistio is a light app, also when the phone is in dark mode: dark status and nav bar icons.
-        enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-        )
+        // Light or dark, as the phone is; what's under the status bar decides on its icons from then on (MapStatusBar).
+        val clear = android.graphics.Color.TRANSPARENT
+        val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val bars = if (night) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             PistioTheme {
                 // In-app splash with "powered by La Monitori", once per launch (not on rotation).

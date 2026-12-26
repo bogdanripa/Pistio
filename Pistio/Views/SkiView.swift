@@ -200,6 +200,7 @@ struct SkiView: View {
         .safeAreaInset(edge: .top) {
             if !drawerFull, !previewing { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }
+        .mapTopShade()
         .sheet(isPresented: $showSearch) {
             SlopeSearchView { way in
                 showSearch = false
@@ -281,7 +282,7 @@ struct SkiView: View {
             FriendSheet(friendId: f.id)
         }
         .sheet(isPresented: $showConditions) {
-            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]).presentationBackground(Color(uiColor: .systemGroupedBackground)) }
+            if let info = model.resorts.currentInfo { ConditionsPanel(info: info).presentationDetents([.medium, .large]).presentationBackground(Color.brandPage) }
         }
         // Explore's "Open slope map": the whole area in view once.
         .onChange(of: model.frameArea) { _, box in
@@ -289,10 +290,10 @@ struct SkiView: View {
             model.frameArea = nil
             withAnimation { camera = .region(box.region) }
         }
-        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color(uiColor: .systemBackground)) }
+        .sheet(isPresented: $reporting) { LiveReportSheet().presentationDetents([.large]).presentationBackground(Color.brandPaper) }
         .sheet(item: Binding(get: { model.navigator.nearbyPanel }, set: { model.navigator.nearbyPanel = $0 })) { panel in
             NearbySheet(panel: panel).presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.42), .large])
-                .presentationBackground(Color(uiColor: .systemBackground))
+                .presentationBackground(Color.brandPaper)
         }
         .onChange(of: model.navigator.nearbyPanel?.id) { _, _ in
             // Frame the matches above the sheet.
@@ -317,7 +318,7 @@ struct SkiView: View {
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                .presentationBackground(Color.brandPage)
             }
         }
         .onChange(of: model.selectedWay?.id) { _, _ in
@@ -414,7 +415,7 @@ struct SkiView: View {
                 Spacer()
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
+            .overMap(in: RoundedRectangle(cornerRadius: 28))
             .contentShape(RoundedRectangle(cornerRadius: 28))
             .onTapGesture {
                 // An area open: its slopes and lifts. None (away): Explore, typing straight away.
@@ -459,7 +460,7 @@ struct SkiView: View {
                 .fixedSize()
                 .buttonStyle(.bordered)
                 .padding(4)
-                .background(.regularMaterial, in: Capsule())
+                .overMap(in: Capsule())
                 }
                 .scrollClipDisabled()
             }
@@ -488,8 +489,8 @@ struct SkiView: View {
             if live, model.recorder.allowed { withAnimation { camera = .userLocation(followsHeading: false, fallback: camera) } }
             else { backToMe() }
         } label: {
-            Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandBlue)
-                .frame(width: 48, height: 48).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandLink)
+                .frame(width: 48, height: 48).overMap(in: RoundedRectangle(cornerRadius: 12))
         }
         .accessibilityLabel(model.speech.texts.myLocation)
         .accessibilityIdentifier("mapLocate")
@@ -577,6 +578,7 @@ struct SkiView: View {
             }
             // Muted base with real relief: tilt the map for a panorama like the printed one.
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .environment(\.colorScheme, .light) // also in dark mode (Bogdan, 26 Dec 2026): black slopes must stay easy to see
             // The map runs under the status bar and the search bar; keep its controls (and its
             // centre) below them instead of under the clock.
             // A finger in that strip doesn't move the map: a preview has no search bar there, and wants all of it.
@@ -593,7 +595,7 @@ struct SkiView: View {
             .sheet(item: $selectedPoi) { poi in
                 PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
                     .presentationDetents([.medium])
-                    .presentationBackground(Color(uiColor: .systemBackground))
+                    .presentationBackground(Color.brandPaper)
             }
             #if DEBUG
             .onReceive(NotificationCenter.default.publisher(for: TourSwitches.ownPlace)) { _ in
@@ -677,7 +679,7 @@ struct SkiView: View {
 
     private var routeSheet: some View {
         NavigationStack {
-            List {
+            List { BrandRows {
                 if let route = model.navigator.route {
                     Section {
                         // The itinerary at a glance: how long, how far, and what it respects.
@@ -722,17 +724,18 @@ struct SkiView: View {
                         Text(model.speech.texts.notHereHint)
                     }
                 }
-            }
+            } }
+            .brandList()
             // Always in reach: in the list, a warning and a long name pushed it off a small phone's half sheet.
             .safeAreaInset(edge: .bottom) {
                 if model.navigator.route != nil, model.navigator.awaitingStart {
                     Button { Analytics.tap("route_go"); model.navigator.start(); showRoute = false } label: {
                         Label(model.speech.texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(.brandBlue)
                     .accessibilityIdentifier("routeGo")
                     .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Color(uiColor: .systemGroupedBackground))
+                    .background(Color.brandPage)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -741,7 +744,7 @@ struct SkiView: View {
         }
         // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
         .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])
-                .presentationBackground(Color(uiColor: .systemBackground))
+                .presentationBackground(Color.brandPaper)
     }
 }
 

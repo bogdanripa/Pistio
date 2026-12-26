@@ -80,7 +80,7 @@ private struct PlaceSheet: View {
                     if let known, let map = model.map {
                         Text(MapPlaces.shared.knownText(p: known, map: map, sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
                             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16))
                             .accessibilityIdentifier("placeKnown")
                     } else {
                         FixHint(text: sp.texts.placeShared)
@@ -98,7 +98,7 @@ private struct PlaceSheet: View {
                 .padding(.horizontal, 20).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color.brandPage)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("add_place_cancel"); dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }

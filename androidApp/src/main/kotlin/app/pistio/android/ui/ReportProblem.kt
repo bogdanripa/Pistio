@@ -108,7 +108,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
         // Header like Contribute: kicker, title, what it's about.
         Column {
             Text(sp.texts.reportAProblem.uppercase(), style = MaterialTheme.typography.labelMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Brand.Blue, letterSpacing = 1.5.sp)
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Look.link, letterSpacing = 1.5.sp)
             Text(sp.texts.whatsWrong.uppercase(), style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface)
             // Large text: the name goes on a line of its own.
@@ -196,12 +196,12 @@ private fun ProblemChoice(icon: ImageVector, label: String, hint: String, select
                           danger: Boolean = false, pick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Row(modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
-        .border(if (selected) 2.dp else 1.dp, if (selected) Brand.Blue else MaterialTheme.colorScheme.outlineVariant, shape)
+        .border(if (selected) 2.dp else 1.dp, if (selected) Look.link else MaterialTheme.colorScheme.outlineVariant, shape)
         // usage: logged by the caller
         .selectable(selected, onClick = pick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(if (selected) Brand.Blue else Brand.Blue.copy(alpha = 0.1f), RoundedCornerShape(11.dp)),
+        Box(Modifier.size(38.dp).background(if (selected) Brand.Blue else Look.pick, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Color.White else if (danger) Brand.Signal else Brand.Blue)
+            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Color.White else if (danger) Brand.Signal else Look.link)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -211,6 +211,6 @@ private fun ProblemChoice(icon: ImageVector, label: String, hint: String, select
             }
         }
         Icon(if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null,
-            tint = if (selected) Brand.Blue else MaterialTheme.colorScheme.outline)
+            tint = if (selected) Look.link else MaterialTheme.colorScheme.outline)
     }
 }

@@ -53,9 +53,9 @@ import app.pistio.core.routing.HoursRow
 
 // What a resort says is open (LiveBoard), on a slope's or lift's card and on the resort page. Always with whose word it is.
 
-private val BoardInk = Color(0xFF0B1530)
-private val BoardMuted = Color(0xFF5B6475)
-private val BoardTile = Color(0xFFEEF2F8)
+private val BoardInk: Color @Composable get() = Look.pair(Color(0xFF0B1530), Color.White)
+private val BoardMuted: Color @Composable get() = Look.grey
+private val BoardTile: Color @Composable get() = Look.tile
 private val Waiting = Color(0xFFF2A900)
 
 /** The colour next to the word, never instead of it. */

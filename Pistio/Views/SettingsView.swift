@@ -15,7 +15,7 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         let sp = model.speech
         NavigationStack {
-            Form {
+            Form { BrandRows {
                 Section {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -166,7 +166,8 @@ struct SettingsView: View {
                 } footer: {
                     Text(model.map?.attribution ?? "Map data © OpenStreetMap contributors (ODbL)")
                 }
-            }
+            } }
+            .brandList()
             .toolbar(.hidden, for: .navigationBar)
             // On the form, not on the badge's section: a section hands its modifiers to every row, and each row then
             // opened a share sheet of its own and closed the one before.

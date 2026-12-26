@@ -12,7 +12,7 @@ struct NotificationsView: View {
         @Bindable var settings = model.settings
         let sp = model.speech
         let store = model.notificationSettings
-        List {
+        List { BrandRows {
             Section {
                 Toggle(isOn: $settings.autoStartDay) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -45,7 +45,8 @@ struct NotificationsView: View {
             } footer: {
                 Text(NotifyType.companion.needHelpNote(lang: sp.lang))
             }
-        }
+        } }
+        .brandList()
         .navigationTitle(sp.texts.notifications)
         .task { await store.refresh() }
     }

@@ -102,8 +102,6 @@ targets:
     info:
       path: Pistio/Info.plist
       properties:
-        # The design is light (white cards, navy text); keep it light when the phone is in dark mode.
-        UIUserInterfaceStyle: Light
         # The languages Pistio speaks. iOS then says "ro" on a Romanian iPhone and offers the choice in its Settings.
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, ro, it, pl, fr, de]

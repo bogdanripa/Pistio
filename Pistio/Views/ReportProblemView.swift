@@ -49,7 +49,7 @@ struct ReportProblemSheet: View {
                     Spacer()
                     Button { Analytics.tap("problem_close"); dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandInk)
-                            .frame(width: 36, height: 36).background(Circle().fill(Color(.secondarySystemGroupedBackground)))
+                            .frame(width: 36, height: 36).background(Circle().fill(Color.brandCard))
                     }
                     .accessibilityLabel(sp.texts.close)
                 }
@@ -88,7 +88,7 @@ struct ReportProblemSheet: View {
                         TextField(sp.texts.tellUsMoreOptional, text: $text, axis: .vertical)
                             .lineLimit(3...6).font(.body(16))
                             .padding(14)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.brandCard))
                         Text(sp.texts.yourLocationIsAttachedSo)
                             .font(.body(12)).foregroundStyle(.secondary)
                     }
@@ -108,11 +108,11 @@ struct ReportProblemSheet: View {
                 .disabled(kind == nil && !closed)
                 .accessibilityIdentifier("sendReport")
                 .padding(.horizontal, 20).padding(.vertical, 10)
-                .background(Color(.systemGroupedBackground))
+                .background(Color.brandPage)
             }
         }
         .sensoryFeedback(.success, trigger: sent)
-        .background(Color(.systemGroupedBackground))
+        .background(Color.brandPage)
         .onAppear { if contributionId != nil { kind = .badReport } }
     }
 
@@ -183,7 +183,7 @@ private struct ProblemChoice: View {
                 Image(systemName: symbol).font(.system(size: 17, weight: .bold))
                     .foregroundStyle(selected ? .white : (danger ? Color.brandSignal : Color.brandBlue))
                     .frame(width: 38, height: 38)
-                    .background(RoundedRectangle(cornerRadius: 11).fill(selected ? Color.brandBlue : Color.brandBlue.opacity(0.1)))
+                    .background(RoundedRectangle(cornerRadius: 11).fill(selected ? Color.brandBlue : Color.brandPick))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(label).font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading)
                     if selected, !hint.isEmpty {
@@ -195,11 +195,11 @@ private struct ProblemChoice: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? Color.brandBlue : Color.secondary.opacity(0.5)).font(.system(size: 20))
+                    .foregroundStyle(selected ? Color.brandLink : Color.secondary.opacity(0.5)).font(.system(size: 20))
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(selected ? Color.brandBlue : .clear, lineWidth: 2))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.brandCard))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(selected ? Color.brandLink : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: selected)

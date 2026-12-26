@@ -12,6 +12,7 @@ import app.pistio.android.Diag
 import app.pistio.core.account.DisplayName
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,8 +63,8 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
     fun row(title: String, colour: Color, value: SlopeChoice, set: (SlopeChoice) -> Unit) {
         Column(Modifier.padding(vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).background(colour, CircleShape)); Spacer(Modifier.width(8.dp))
-                Text(title, color = Brand.Navy, style = MaterialTheme.typography.titleSmall)
+                Box(Modifier.size(12.dp).background(colour, CircleShape).border(1.dp, Look.badgeEdge, CircleShape)); Spacer(Modifier.width(8.dp))
+                Text(title, color = Look.ink, style = MaterialTheme.typography.titleSmall)
             }
             // All three as tall as the tallest: with two lines in the middle one only, it stuck out of the row.
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min)) {
@@ -88,24 +89,24 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
 internal fun LevelScreen(vm: AppViewModel) {
     TrackScreen("onboarding_level")
     val s by vm.settings.state.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+    Column(Modifier.fillMaxSize().background(Look.paper).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val name = rememberNameField(vm)
         val checking by vm.container.checkingName.collectAsStateWithLifecycle()
         NameField(vm, name)
         var country by remember { mutableStateOf<String?>(null) }
         WhereDoYouLive(vm, country) { country = it }
-        Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        Text(texts.pistioPicksRoutesYoullEnjoy, color = Color(0xFF5B6475))
+        Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Look.ink)
+        Text(texts.pistioPicksRoutesYoullEnjoy, color = Look.grey)
         Ability.entries.forEach { a ->
             val on = s.ability == a
-            Column(Modifier.fillMaxWidth().background(if (on) Brand.Blue.copy(alpha = 0.12f) else Brand.Powder, RoundedCornerShape(16.dp))
+            Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.page, RoundedCornerShape(16.dp))
                 .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
-                Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
-                Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
+                Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
+                Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
             }
         }
-        Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
+        Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Look.ink, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
         Button({
             Usage.tap("onboarding_done", mapOf("country" to (country != null)))
@@ -116,7 +117,7 @@ internal fun LevelScreen(vm: AppViewModel) {
         }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
-        TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Color(0xFF5B6475)) }
+        TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
     }
 }
 
@@ -161,7 +162,7 @@ internal fun rememberNameField(vm: AppViewModel): NameFieldState {
 @Composable
 internal fun NameField(vm: AppViewModel, state: NameFieldState) {
     val sp = vm.container.speech()
-    Text(sp.texts.yourName, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+    Text(sp.texts.yourName, style = MaterialTheme.typography.titleMedium, color = Look.ink)
     OutlinedTextField(state.text, { state.text = it.take(DisplayName.MAX + 10) }, Modifier.fillMaxWidth(), singleLine = true,
         isError = state.text.isNotBlank() && state.problem != null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -181,10 +182,10 @@ internal fun ConfirmNameScreen(vm: AppViewModel) {
     val sp = vm.container.speech()
     val name = rememberNameField(vm)
     val checking by vm.container.checkingName.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+    Column(Modifier.fillMaxSize().background(Look.paper).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(sp.texts.itIsThisYourName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
-        Text(sp.texts.itsHowFriendsFindYou, color = Color(0xFF5B6475))
+        Text(sp.texts.itIsThisYourName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Look.ink)
+        Text(sp.texts.itsHowFriendsFindYou, color = Look.grey)
         NameField(vm, name)
         Button({ Usage.tap("confirm_name_done"); name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.continueLabel) }

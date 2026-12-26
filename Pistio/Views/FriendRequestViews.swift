@@ -192,9 +192,9 @@ struct FindFriendSheet: View {
         let sp = model.speech
         let email = FriendRequestPrompt.shared.looksLikeEmail(s: query)
         NavigationStack {
-            List {
+            List { BrandRows {
                 if let note {
-                    Section { Text(note).font(.callout) }.listRowBackground(Color.brandIce)
+                    Section { Text(note).font(.callout) }.listRowBackground(Color.brandSoft)
                 }
                 if email {
                     Section {
@@ -241,7 +241,8 @@ struct FindFriendSheet: View {
                         Label(sp.texts.sendAnInviteLinkInstead, systemImage: "square.and.arrow.up")
                     }
                 }
-            }
+            } }
+            .brandList()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: sp.texts.nameOrEmail)
             .textInputAutocapitalization(.never)

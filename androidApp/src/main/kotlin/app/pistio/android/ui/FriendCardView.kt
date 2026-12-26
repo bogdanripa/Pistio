@@ -145,13 +145,13 @@ data class FriendCardState(
 
 private val Glass = Color(0xD11A2338)
 internal val OnNight = Color(0xFFC5D0E6)
-private val Muted = Color(0xFF4A5670)
-private val Line = Color(0xFFD5DCE8)
+private val Muted: Color @Composable get() = Look.muted
+private val Line: Color @Composable get() = Look.line
 private val BatteryEmpty = Color(0xFF8E9BB5)
 
 /** "Quick message", "Get together": Anton 20, like the slope card's section titles. */
 @Composable
-internal fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Brand.Navy, fontFamily = PistioType.Display, fontSize = 20.sp,
+internal fun FriendCardHeading(text: String) = Text(text.uppercase(), color = Look.ink, fontFamily = PistioType.Display, fontSize = 20.sp,
     lineHeight = 26.sp, letterSpacing = 0.6.sp, modifier = Modifier.semantics { heading() })
 
 /**
@@ -323,7 +323,7 @@ private fun Conversation(messages: List<QuickMessage>, meId: String, sp: Speech,
     var all by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("conversation")) {
         if (!all && messages.size > FriendCard.SHOWN) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(FriendCard.earlier(sp), color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            Text(FriendCard.earlier(sp), color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                 modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap("earlier_messages"); all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
         }
         (if (all) messages else messages.takeLast(FriendCard.SHOWN)).forEach { m ->
@@ -342,8 +342,8 @@ internal fun Bubble(m: QuickMessage, mine: Boolean, sp: Speech, time: String, on
     val dx = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val help = m.quickCode == QuickCode.NEED_HELP
-    val bg = when { help -> Brand.Signal; mine -> Brand.Teal; else -> Color.White }
-    val fg = if (help || mine) Brand.Night else Brand.Navy
+    val bg = when { help -> Brand.Signal; mine -> Brand.Teal; else -> Look.card }
+    val fg = if (help || mine) Brand.Night else Look.ink
     // An event someone sent: a tap opens it.
     val event = remember(m.text) { m.text?.let(EventLinks::inMessage) }
     val openEvent = LocalOpenEvent.current
@@ -397,7 +397,7 @@ private fun Checkmarks(r: Receipt, onSignal: Boolean, modifier: Modifier) {
 }
 
 /** Signal, darkened enough to read as small text on the light card. */
-private val FailedInk = Color(0xFFC22F14)
+private val FailedInk: Color @Composable get() = Look.failed
 
 @Composable
 internal fun Tiles(list: List<QuickSuggestion>, onSend: (QuickSuggestion) -> Unit) {
@@ -460,13 +460,13 @@ internal fun Tile(control: String?, icon: ImageVector, label: String, reply: Boo
     // A thin line of shade under the tile, drawn so it doesn't change the size.
     Row(modifier.scale(scale).drawBehind {
         drawRoundRect(Line, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()))
-    }.clip(RoundedCornerShape(20.dp)).background(if (reply) Brand.Teal else Color.White)
+    }.clip(RoundedCornerShape(20.dp)).background(if (reply) Brand.Teal else Look.card)
         .clickable(taps, LocalIndication.current, role = Role.Button) { control?.let { Usage.tap(it) }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
         .heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).background(if (reply) Brand.Night else Brand.Ice, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (reply) Brand.Teal else Brand.Navy)
+        Box(Modifier.size(32.dp).background(if (reply) Brand.Night else Look.iconBox, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (reply) Brand.Teal else Look.icon)
         }
-        Text(label, color = if (reply) Brand.Night else Brand.Navy, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
+        Text(label, color = if (reply) Brand.Night else Look.ink, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold,
             fontSize = if (label.split(' ').maxOf { it.length } > 13) 13.sp else 15.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -480,12 +480,12 @@ internal fun WriteBox(placeholder: String, sp: Speech, onSendText: (String) -> B
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val send = { if (onSendText(draft)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); draft = ""; onDone() } }
     val ready = draft.isNotBlank()
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).background(Color.White, RoundedCornerShape(20.dp)).border(2.dp, Brand.Blue, RoundedCornerShape(20.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).background(Look.card, RoundedCornerShape(20.dp)).border(2.dp, Look.link, RoundedCornerShape(20.dp))
         .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val style = TextStyle(color = Brand.Navy, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp)
+        val style = TextStyle(color = Look.ink, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp)
         BasicTextField(draft, { draft = QuickMessages.limit(it) },
             Modifier.weight(1f).focusRequester(focus).testTag("message_box").semantics { contentDescription = placeholder },
-            textStyle = style, cursorBrush = SolidColor(Brand.Blue), maxLines = 5,
+            textStyle = style, cursorBrush = SolidColor(Look.link), maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (ready) send() }),
             decorationBox = { field ->
@@ -504,9 +504,9 @@ private fun WayButton(control: String, icon: ImageVector, label: String, detail:
     val taps = remember { MutableInteractionSource() }
     val pressed by taps.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "way")
-    val fg = if (primary) Color.White else Brand.Blue
-    Row(modifier.scale(scale).clip(RoundedCornerShape(20.dp)).background(if (primary) Brand.Blue else Color.White)
-        .border(2.dp, Brand.Blue, RoundedCornerShape(20.dp)).clickable(taps, LocalIndication.current, role = Role.Button) { Usage.tap(control); onClick() }
+    val fg = if (primary) Color.White else Look.link
+    Row(modifier.scale(scale).clip(RoundedCornerShape(20.dp)).background(if (primary) Brand.Blue else Look.card)
+        .border(2.dp, Look.link, RoundedCornerShape(20.dp)).clickable(taps, LocalIndication.current, role = Role.Button) { Usage.tap(control); onClick() }
         .heightIn(min = 72.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(24.dp), tint = fg)
         Column(Modifier.padding(start = 8.dp)) {

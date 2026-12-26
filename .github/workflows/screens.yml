@@ -17,6 +17,11 @@ on:
         type: choice
         options: [random, all, en, ro, it, pl, fr, de]
         default: random
+      look:
+        description: Light or dark mode
+        type: choice
+        options: [random, light, dark]
+        default: random
       only:
         description: 'Empty: the stops the changes need. Or stops by number ("03 05"), or "all" for the whole tour'
         default: ''
@@ -25,7 +30,7 @@ on:
         default: ''
 
 concurrency:
-  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.only }}-${{ inputs.since }}
+  group: screens-${{ github.ref }}-${{ inputs.phones }}-${{ inputs.lang }}-${{ inputs.look }}-${{ inputs.only }}-${{ inputs.since }}
   cancel-in-progress: true
 
 permissions:
@@ -38,6 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       lang: ${{ steps.draw.outputs.lang }}
+      look: ${{ steps.draw.outputs.look }}
       iphone: ${{ inputs.only || steps.stops.outputs.iphone }}
       android: ${{ inputs.only || steps.stops.outputs.android }}
     steps:
@@ -47,7 +53,8 @@ jobs:
       - id: draw
         env:
           LANGS: ${{ inputs.lang || 'random' }}
-        run: tools/screens/langs.sh
+          LOOK: ${{ inputs.look || 'random' }}
+        run: tools/screens/langs.sh && tools/screens/look.sh
       - name: Which stops do the changes need?
         id: stops
         if: inputs.only == ''
@@ -92,13 +99,14 @@ jobs:
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
+          LOOK: ${{ needs.pick.outputs.look }}
           ONLY: ${{ needs.pick.outputs.iphone }}
           PART: ${{ matrix.part }}
         run: OUT="$PWD/build/screens/ios" tools/screens/ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-${{ matrix.phone }}-${{ matrix.lang }}${{ matrix.part && format('-part{0}', matrix.part) }}
+          name: screens-${{ matrix.phone }}-${{ matrix.lang }}-${{ needs.pick.outputs.look }}${{ matrix.part && format('-part{0}', matrix.part) }}
           path: |
             build/screens/ios/*.jpg
             build/screens/ios/*.txt
@@ -147,6 +155,7 @@ jobs:
         env:
           PHONES: ${{ matrix.phone }}
           LANGS: ${{ matrix.lang }}
+          LOOK: ${{ needs.pick.outputs.look }}
           ONLY: ${{ needs.pick.outputs.android }}
         # The build's helpers go first: with them and the phone the machine is short of memory.
         run: |
@@ -159,7 +168,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens-android-${{ matrix.phone }}-${{ matrix.lang }}
+          name: screens-android-${{ matrix.phone }}-${{ matrix.lang }}-${{ needs.pick.outputs.look }}
           path: |
             build/screens/android/**
             emulator.log

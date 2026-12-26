@@ -162,7 +162,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
     val time = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.statusBarsPadding(),
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Brand.Powder,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Look.page,
         // The card's header draws the grabber.
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
@@ -211,7 +211,7 @@ fun FriendSheet(vm: AppViewModel, friendId: String, onDismiss: () -> Unit) {
         title = { Text(sp.texts.removeQuestion(name)) },
         text = { Text(sp.texts.youllStopSeeingEachOther) },
         confirmButton = {
-            TextButton(onClick = { Usage.tap("remove_friend_confirm"); vm.social.removeFriend(friendId); removing = false; onDismiss() }) { Text(sp.texts.removeFriend, color = Color(0xFFC22F14)) }
+            TextButton(onClick = { Usage.tap("remove_friend_confirm"); vm.social.removeFriend(friendId); removing = false; onDismiss() }) { Text(sp.texts.removeFriend, color = Look.failed) }
         },
         dismissButton = { TextButton(onClick = { Usage.tap("remove_friend_cancel"); removing = false }) { Text(FriendCard.cancel(sp)) } })
     if (reporting) ReportOrBlockDialog(vm, RequestPerson(friendId, name, picture), vm.container.messages.canReport(friendId), sp,
@@ -274,7 +274,7 @@ private fun ReportOrBlockDialog(vm: AppViewModel, person: RequestPerson, canRepo
                 TextButton(modifier = Modifier.testTag("block_person"), onClick = {
                     Usage.tap("block_person")
                     vm.social.block(person); vm.container.messages.forget(person.id); onBlocked()
-                }) { Text(FriendCard.block(person.name, sp), color = Color(0xFFC22F14)) }
+                }) { Text(FriendCard.block(person.name, sp), color = Look.failed) }
                 TextButton(onClick = { Usage.tap("report_or_block_close"); onClose() }) { Text(if (reported) sp.texts.done else FriendCard.cancel(sp)) }
             }
         })

@@ -46,7 +46,7 @@ struct PoiSheet: View {
             } label: {
                 Text(texts.takeMeThere).font(.headline).frame(maxWidth: .infinity, minHeight: 38) // 52 with the button's own edges: gloves
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).tint(.brandBlue)
             .accessibilityIdentifier("takeMeThere")
             if let mine = MapPlaces.shared.added(poi: poi, all: model.contributions.all) {
                 // Only on my map so far: there's nobody to correct, but I can take it back.

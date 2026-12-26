@@ -148,15 +148,15 @@ fun FriendsScreen(vm: AppViewModel) {
             if (emptyState) FriendsEmptyState(vm, sp, onShake = { shaking = true })
             FriendRequestsSection(vm, sp)
             suggestion?.let { s ->
-                androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Brand.Ice)) {
+                androidx.compose.material3.Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Look.soft)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(s.title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+                        Text(s.title, style = MaterialTheme.typography.titleMedium, color = Look.ink)
                         Text(s.text, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             Usage.tap("start_crew")
                             if (crew != null) vm.social.addMembers(crew, s.friendIds)
                             else vm.social.createGroup(s.groupName, s.friendIds, vm.userId, vm.settings.current.displayName, activate = true)
-                        }) {
+                        }, colors = Look.blueButton()) {
                             Text(if (crew == null) sp.texts.startACrew else sp.texts.addToTheCrew)
                         }
                     }
@@ -207,7 +207,7 @@ fun FriendsScreen(vm: AppViewModel) {
 
             Text(sp.texts.whileYouSkiFriendsAtThe,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
-            if (!settings.shareLiveLocation) Button(onClick = { Usage.tap("share_my_live_location"); vm.settings.update { it.copy(shareLiveLocation = true) } }) {
+            if (!settings.shareLiveLocation) Button(onClick = { Usage.tap("share_my_live_location"); vm.settings.update { it.copy(shareLiveLocation = true) } }, colors = Look.blueButton()) {
                 Text(sp.texts.shareMyLiveLocation)
             }
             Spacer(Modifier.heightIn(min = 24.dp))
@@ -240,7 +240,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
         // Three answers of the same size, one under the other: they never fit side by side.
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { Usage.tap("add_friend_shake"); askNearby = false; onShake() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Button(onClick = { Usage.tap("add_friend_shake"); askNearby = false; onShake() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), colors = Look.blueButton()) {
                     Text(sp.texts.yesShakePhones, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(onClick = { Usage.tap("add_friend_find"); askNearby = false; finding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -287,7 +287,7 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                             // Mine: a tap puts it in the field above to change it, the x removes it.
                             Column(Modifier.weight(1f).heightIn(min = 48.dp)
                                 .clickable(enabled = mine) { Usage.tap("nickname_edit"); editing = a.id; phrase = a.phrase; groupId = a.groupId }, verticalArrangement = Arrangement.Center) {
-                                Text("“${a.phrase}”", fontWeight = FontWeight.Bold, color = if (editing == a.id) Brand.Blue else MaterialTheme.colorScheme.onSurface)
+                                Text("“${a.phrase}”", fontWeight = FontWeight.Bold, color = if (editing == a.id) Look.link else MaterialTheme.colorScheme.onSurface)
                                 Text(listOfNotNull(
                                     if (a.scope == AliasScope.PERSONAL) sp.texts.justMe else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.texts.group,
                                     a.ownerName?.takeIf { !mine }).joinToString(" · "),

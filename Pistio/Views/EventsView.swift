@@ -226,17 +226,20 @@ private struct WhoIsGoing: View {
 
     var body: some View {
         NavigationStack {
-            List(friends, id: \.id) { f in
+            List { BrandRows {
+            ForEach(friends, id: \.id) { f in
                 HStack(spacing: 14) {
                     Avatar(name: f.name, picture: f.picture, size: 40)
                     Text(f.name).font(.body(17, .bold)).fitLines(nil)
                 }
                 .frame(minHeight: 48)
             }
+            } }
+            .brandList()
             .navigationTitle(model.speech.texts.eventFriendsGoingTitle).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(model.speech.texts.done) { Analytics.tap("done"); dismiss() } }
         }
-        .presentationDetents([.medium, .large]).presentationBackground(Color(.systemGroupedBackground)) // else the page's buttons shine through the glass
+        .presentationDetents([.medium, .large]).presentationBackground(Color.brandPage) // else the page's buttons shine through the glass
     }
 }
 
@@ -346,7 +349,7 @@ struct CountryPicker: View {
         let first = near.enumerated().filter { near.firstIndex(of: $0.element) == $0.offset }.compactMap { n in all.first { $0.code == n.element } }
         let found = search.isEmpty ? first + all.filter { !near.contains($0.code) } : all.filter { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         NavigationStack {
-            List {
+            List { BrandRows {
                 if canClear, search.isEmpty {
                     Button(sp.texts.clearCountry) { Analytics.tap("clear_country"); pick(nil); dismiss() }.foregroundStyle(CardColor.failed).frame(minHeight: 40)
                 }
@@ -361,7 +364,8 @@ struct CountryPicker: View {
                     }
                     .accessibilityAddTraits(c.code == chosen ? .isSelected : [])
                 }
-            }
+            } }
+            .brandList()
             .font(.body(17))
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: sp.texts.searchCountries)
             .navigationTitle(sp.texts.homeCountry).navigationBarTitleDisplayMode(.inline)

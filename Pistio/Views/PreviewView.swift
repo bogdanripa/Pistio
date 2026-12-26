@@ -421,7 +421,7 @@ private struct PreviewScreen: View {
 
     private var stepsSheet: some View {
         NavigationStack {
-            List {
+            List { BrandRows {
                 if let route = p.route {
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
@@ -437,7 +437,8 @@ private struct PreviewScreen: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     Section { RouteStepsView(route: route, focus: $focus, closedNow: { p.isClosed(leg: $0) }) }
                 }
-            }
+            } }
+            .brandList()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -451,7 +452,7 @@ private struct PreviewScreen: View {
         // Reading on keeps the map above the steps: only the handle makes the sheet taller.
         .presentationContentInteraction(.scrolls)
         // Half open it's glass, and the grey line on top can't be read over the dark card.
-        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .presentationBackground(Color.brandPage)
         .accessibilityIdentifier("previewSteps")
         // Half the screen has no room for a step under the heading at the largest sizes.
         .onAppear { detent = typeSize.isAccessibilitySize ? .large : .medium }

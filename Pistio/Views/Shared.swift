@@ -227,12 +227,84 @@ extension Color {
     /// Brand blue for text and icons: brighter in dark mode, where the brand blue is too dark to read.
     static let brandLink = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.62, blue: 1, alpha: 1) : UIColor(red: 0, green: 69/255, blue: 251/255, alpha: 1) })
 
+    // Surfaces: iOS's own in light, Night and Navy in dark (never grey; docs/design-system.md, "Dark and light").
+    /// Behind cards and lists.
+    static let brandPage = surface(.systemGroupedBackground, 0x020B22)
+    /// A card on [brandPage].
+    static let brandCard = surface(.secondarySystemGroupedBackground, 0x0B1F4D)
+    /// A plain sheet or page.
+    static let brandPaper = surface(.systemBackground, 0x020B22)
+    /// A tile on [brandPaper].
+    static let brandTile = surface(.secondarySystemBackground, 0x0B1F4D)
+    /// Ice behind words in [brandInk]. (Ice itself stays light in dark mode, for chips with navy words.)
+    static let brandSoft = CardColor.pair(0xD9F9F6, 0x12386B)
+    /// What's picked in a list, and quiet blue buttons.
+    static let brandPick = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? CardColor.rgb(0x7EA2FF).withAlphaComponent(0.22) : CardColor.rgb(0x0045FB).withAlphaComponent(0.10) })
+    /// Around a slope's badge: a black one would vanish on Navy.
+    static let badgeEdge = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.45) : .clear })
+
+    private static func surface(_ light: UIColor, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? CardColor.rgb(dark) : light.resolvedColor(with: $0) })
+    }
+
     /// ARGB from the shared piste-map palette.
     init(argb: Int64) {
         let v = UInt32(truncatingIfNeeded: argb)
         self.init(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
                   blue: Double(v & 0xFF) / 255, opacity: Double((v >> 24) & 0xFF) / 255)
     }
+}
+
+/// The rows of a List or Form: Navy cards in dark mode, iOS's own in light. A row with its own background keeps it.
+struct BrandRows<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder var content: Content
+    var body: some View { Group { content }.listRowBackground(scheme == .dark ? Color.brandCard : nil) }
+}
+
+private struct BrandList: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.scrollContentBackground(scheme == .dark ? .hidden : .automatic)
+            .background { if scheme == .dark { Color.brandPage.ignoresSafeArea() } }
+    }
+}
+
+/// What floats over the map (search, chips, cards). The map is light in both modes, and glass over it would be a muddy
+/// grey in dark mode: there it's solid Navy.
+private struct OverMap<S: InsettableShape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let shape: S
+    let light: Material
+    func body(content: Content) -> some View {
+        if scheme == .dark {
+            content.background(CardColor.tile, in: shape).overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1).allowsHitTesting(false))
+        } else {
+            content.background(light, in: shape)
+        }
+    }
+}
+
+/// The phone's clock is white in dark mode, and the map under it light.
+private struct MapTopShade: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            if scheme == .dark {
+                Color.clear.frame(height: 10)
+                    .background(LinearGradient(colors: [Color.brandNight.opacity(0.85), Color.brandNight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom),
+                                ignoresSafeAreaEdges: .top)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The page behind a List or Form (its rows: [BrandRows]).
+    func brandList() -> some View { modifier(BrandList()) }
+    func overMap(_ light: Material = .regularMaterial, in shape: some InsettableShape) -> some View { modifier(OverMap(shape: shape, light: light)) }
+    func mapTopShade() -> some View { modifier(MapTopShade()) }
 }
 
 /// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
@@ -676,7 +748,7 @@ struct RouteStepsView: View {
             if let focus {
                 Button { Analytics.tap("route_leg", ["leg": i, "open": !selected]); withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
                     .buttonStyle(.plain)
-                    .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
+                    .listRowBackground(selected ? Color.brandPick : Color.brandCard)
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
                     .accessibilityIdentifier(leg.kind == .walk ? "stepWalk" : "step")
                     .swipeActions(edge: .trailing) {
@@ -701,7 +773,7 @@ struct LegRow: View {
                 if leg.kind == .walk {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
-                    Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
+                    Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandInk)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility4) // bigger, an iPhone SE splits "Tappenalmbah-n"
                     Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? texts.ride + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
@@ -710,7 +782,7 @@ struct LegRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if selected { Image(systemName: "scope").foregroundStyle(Color.brandBlue) }
+            if selected { Image(systemName: "scope").foregroundStyle(Color.brandLink) }
         }
         .padding(.vertical, leg.kind == .walk ? 0 : 3)
         .contentShape(Rectangle())

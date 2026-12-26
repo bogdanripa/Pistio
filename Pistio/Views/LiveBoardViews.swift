@@ -70,7 +70,7 @@ struct BoardList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
     }
 
     @ViewBuilder private func list(_ title: String, lifts: Bool) -> some View {

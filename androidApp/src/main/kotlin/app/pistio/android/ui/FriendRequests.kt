@@ -185,10 +185,10 @@ fun FriendRequestsSection(vm: AppViewModel, sp: Speech) {
     SectionTitle(FriendRequestPrompt.sectionTitle(lang))
     requests.incoming.forEach { r ->
         val name = r.from?.name.orEmpty()
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Brand.Ice)) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Look.soft)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PersonAvatar(name, r.from?.picture, 40)
-                Text(FriendRequestPrompt.title(name, lang), Modifier.weight(1f), fontWeight = FontWeight.Medium, color = Brand.Navy)
+                Text(FriendRequestPrompt.title(name, lang), Modifier.weight(1f), fontWeight = FontWeight.Medium, color = Look.ink)
                 Button(onClick = { Usage.tap("request_accept", mapOf("from" to "list")); vm.social.answer(r, true, lang) },
                     colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) { Text(FriendRequestPrompt.accept(lang)) }
                 IconButton(onClick = { Usage.tap("request_decline", mapOf("from" to "list")); vm.social.answer(r, false, lang) }) { Icon(Icons.Filled.Close, FriendRequestPrompt.decline(lang)) }
@@ -255,12 +255,12 @@ fun FindFriendDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLi
                     label = { Text(sp.texts.nameOrEmail) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 note?.let {
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Brand.Ice)) {
-                        Text(it, Modifier.padding(12.dp), color = Brand.Navy)
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Look.soft)) {
+                        Text(it, Modifier.padding(12.dp), color = Look.ink)
                     }
                 }
                 if (email) {
-                    Button(onClick = { Usage.tap("find_friend_by_email"); send(null, query.trim(), query.trim()) }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { Usage.tap("find_friend_by_email"); send(null, query.trim(), query.trim()) }, enabled = !sending, modifier = Modifier.fillMaxWidth(), colors = Look.blueButton()) {
                         Text(sp.texts.sendAFriendRequestTo(query.trim()))
                     }
                     Text(sp.texts.onlyAnExactMatchWith,

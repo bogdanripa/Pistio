@@ -18,7 +18,7 @@ struct NicknameSheet: View {
         let sp = model.speech
         let groups = model.social.activeGroups
         NavigationStack {
-            Form {
+            Form { BrandRows {
                 // The question is a heading, not the bar's title: there a slope's name never fits.
                 Section {
                     TextField(sp.texts.n1TheYellowBubble, text: $phrase).accessibilityIdentifier("nickname")
@@ -37,7 +37,8 @@ struct NicknameSheet: View {
                     }
                 }
                 Section {} footer: { Text(sp.texts.sayTakeMeToN1And) }
-            }
+            } }
+            .brandList()
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if !chosen { groupId = groups.max { $0.createdAt < $1.createdAt }?.id; chosen = true }
@@ -51,7 +52,7 @@ struct NicknameSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        .presentationBackground(Color.brandPage)
     }
 
     /// A name it already has. Mine: a tap puts it in the field above to change it, the x removes it.

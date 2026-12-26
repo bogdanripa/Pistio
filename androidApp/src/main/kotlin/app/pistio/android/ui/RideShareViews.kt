@@ -60,12 +60,12 @@ internal fun RideShareRow(vm: AppViewModel, route: ActiveRoute) {
             Spacer(Modifier.width(8.dp))
             Text(if (following.ended) RideShares.endedLine(following, sp) else RideShares.followingLine(following, sp),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = if (following.ended) FontWeight.Normal else FontWeight.Bold,
-                color = if (following.ended) MaterialTheme.colorScheme.onSurfaceVariant else Brand.Navy,
+                color = if (following.ended) MaterialTheme.colorScheme.onSurfaceVariant else Look.ink,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         mine != null -> Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (mine.followers.isEmpty()) Icon(Icons.Filled.Groups, null, tint = Brand.Blue, modifier = Modifier.size(22.dp))
+            if (mine.followers.isEmpty()) Icon(Icons.Filled.Groups, null, tint = Look.link, modifier = Modifier.size(22.dp))
             else Box {
                 mine.followers.take(4).forEachIndexed { i, p ->
                     Box(Modifier.offset(x = (i * 18).dp)) { PersonAvatar(p.name, p.picture, size = 26, ring = Color.White, ringWidth = 2) }
@@ -74,7 +74,7 @@ internal fun RideShareRow(vm: AppViewModel, route: ActiveRoute) {
             }
             Spacer(Modifier.width(8.dp))
             Text(RideShares.followersLine(mine, sp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                color = Look.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { Usage.tap("share_ride_stop"); shares.endMine() }) { Icon(Icons.Filled.Close, sp.texts.stopSharing) }
         }
         shares.canShare && route.previewArea == null && route.state != RouteProgress.State.ARRIVED ->

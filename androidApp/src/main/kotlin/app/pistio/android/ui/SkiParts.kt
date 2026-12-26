@@ -123,7 +123,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(Modifier.fillMaxWidth().clickable(onClick = { Usage.tap("route_steps"); onOpen() })) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.liftKind?.imageVector ?: route.next?.turn.icon, null, tint = Brand.Blue, modifier = Modifier.size(36.dp))
+            Icon(if (route.awaitingStart) Icons.Filled.Map else route.next?.liftKind?.imageVector ?: route.next?.turn.icon, null, tint = Look.link, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 val next = route.next
@@ -132,7 +132,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                         Text(heading, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         androidx.compose.runtime.key(tick) {
                             Text(vm.navigator.arrivalLine(route.route.duration), style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold, color = Brand.Blue)
+                                fontWeight = FontWeight.Bold, color = Look.link)
                         }
                         Text(app.pistio.core.routing.RouteAdvice.detailLine(route.route, sp), style = MaterialTheme.typography.bodySmall)
                     }
@@ -142,9 +142,9 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                     route.state == RouteProgress.State.ARRIVED -> Text(sp.texts.arrived + ": ${route.title}", style = MaterialTheme.typography.titleMedium)
                     route.state == RouteProgress.State.OFF_ROUTE -> Text(sp.texts.offRouteNoWayBack, style = MaterialTheme.typography.titleMedium)
-                    route.rerouting -> Text(sp.texts.rerouting, style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
+                    route.rerouting -> Text(sp.texts.rerouting, style = MaterialTheme.typography.titleMedium, color = Look.link)
                     next != null -> {
-                        route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Brand.Blue) }
+                        route.distanceToNext?.let { Text(Format.distance(it), style = MaterialTheme.typography.labelLarge, color = Look.link) }
                         Text(next.short.substringBefore(" · "), style = MaterialTheme.typography.titleMedium)
                         Text(next.short.substringAfter(" · ", ""), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

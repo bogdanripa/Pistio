@@ -4,6 +4,7 @@
 # one), one page of pictures each.
 #   tools/screens/android.sh                       # everything, into build/screens/android-<time>
 #   PHONES=small LANGS=ro tools/screens/android.sh
+#   LOOK=dark tools/screens/android.sh             # dark mode (light or dark is picked at random: look.sh)
 #   ONLY="05 09b" tools/screens/android.sh         # some stops, by number: tools/screens/touched.py picks them
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
@@ -21,7 +22,9 @@ for o in ${ONLY:-}; do
   for n in $names; do TESTS+="${TESTS:+,app.pistio.android.}ScreenTourTest#$n"; done
 done
 LANGS=$(LANGS=${LANGS:-} tools/screens/langs.sh) || exit 2
-echo "Languages: $LANGS"
+LOOK=$(LOOK=${LOOK:-} tools/screens/look.sh) || exit 2
+echo "Languages: $LANGS, $LOOK mode"
+$ADB shell cmd uimode night "$([ "$LOOK" = dark ] && echo yes || echo no)"
 rc=0
 for phone in ${PHONES:-small regular}; do
   case $phone in
@@ -29,7 +32,7 @@ for phone in ${PHONES:-small regular}; do
     *) $ADB shell wm size 1080x2400; $ADB shell wm density 420 ;;      # 411 x 914 dp
   esac
   for lang in $LANGS; do
-    slug=$phone-$lang
+    slug=$phone-$lang-$LOOK
     SHOTS="$OUT/$slug" GRADLE_EXTRA="-Pandroid.testInstrumentationRunnerArguments.tourLang=$lang" \
       androidApp/uitest/run_android_tests.sh "${TESTS:-ScreenTourTest}" > "$OUT/$slug.log" 2>&1 || rc=1
     # The app's own lines, for a screen that didn't come (a map that didn't load).
@@ -43,4 +46,5 @@ for phone in ${PHONES:-small regular}; do
 done
 $ADB shell wm size reset
 $ADB shell wm density reset
+$ADB shell cmd uimode night no
 exit $rc
