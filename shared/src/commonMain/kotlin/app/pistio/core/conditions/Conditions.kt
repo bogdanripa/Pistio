@@ -354,6 +354,9 @@ enum class WebcamProblem(val key: String) {
     }
 }
 
+/** A day's temperatures within the week's, both 0 to 1 (see [ConditionsWords.tempBar]). */
+data class TempBar(val from: Double, val to: Double)
+
 /** The panel's and resort page's words, built on [ConditionsText] and [Sky]. */
 object ConditionsWords {
     fun temp(c: Double?): String = c?.let { ConditionsText.temp(it) } ?: "–"
@@ -398,6 +401,16 @@ object ConditionsWords {
     }
     /** The same where every day has a line for it: "–" with no snow. */
     fun daySnow(d: ForecastDay): String = daySnowOrNull(d) ?: "–"
+
+    /** Where [d]'s low and high sit between the coldest and the warmest of the first [days] days, 0 to 1: the bar between the two. */
+    fun tempBar(c: ResortConditions, d: ForecastDay, days: Int): TempBar? {
+        val shown = c.forecast.take(days)
+        val lo = shown.mapNotNull { it.loC }.minOrNull() ?: return null
+        val hi = shown.mapNotNull { it.hiC }.maxOrNull() ?: return null
+        val from = d.loC ?: return null
+        val to = d.hiC ?: return null
+        return if (hi > lo && to >= from) TempBar((from - lo) / (hi - lo), (to - lo) / (hi - lo)) else null
+    }
 
     /** "5 h", next to a small sun; null when we don't know. */
     fun daySun(d: ForecastDay): String? = d.sunH?.let { "${it.roundToInt()}\u00A0h" }
