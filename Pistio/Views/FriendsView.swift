@@ -115,7 +115,6 @@ struct FriendsView: View {
                     Text(sp.texts.whileYouSkiFriendsAtTheSameSki)
                 }
             } }
-            .brandList()
             .scrollContentBackground(.hidden).background(CardColor.page)
             .refreshable { Analytics.tap("pull_to_refresh"); await model.refreshFriends() }
             // Messages and requests arrive as notifications: asked for once there's someone they can come from.

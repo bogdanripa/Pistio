@@ -65,6 +65,7 @@ struct PistioApp: App {
                     RootView()
                 }
             }
+            .background { NightWindow(on: splash || (model.account.account == nil && !model.account.deleted)).accessibilityHidden(true) }
             .overlay {
                 if splash {
                     SplashView().transition(.opacity)

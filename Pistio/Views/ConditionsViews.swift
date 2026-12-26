@@ -341,7 +341,7 @@ private struct SunHours: View {
     var body: some View {
         if let h = ConditionsWords.shared.daySun(d: d) {
             HStack(spacing: 3) {
-                Image(systemName: "sun.max.fill").font(.body(size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0))
+                Image(systemName: "sun.max.fill").font(.system(size: size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0)) // doesn't grow: the hours need the room
                 Text(h).font(.body(size, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4)
             }
             .accessibilityElement(children: .ignore)

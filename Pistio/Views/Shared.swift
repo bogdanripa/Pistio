@@ -291,6 +291,21 @@ private struct OverMap<S: InsettableShape>: ViewModifier {
     }
 }
 
+/// While the splash or the sign-in page shows, the whole window is dark, for a white clock on their night sky. Set on the
+/// window by hand: `preferredColorScheme` could stay dark for the clock and the map's shade after the page was gone.
+struct NightWindow: UIViewRepresentable {
+    let on: Bool
+
+    final class Probe: UIView {
+        var on = false { didSet { apply() } }
+        override func didMoveToWindow() { super.didMoveToWindow(); apply() }
+        private func apply() { window?.overrideUserInterfaceStyle = on ? .dark : .unspecified }
+    }
+
+    func makeUIView(context: Context) -> Probe { let v = Probe(); v.isUserInteractionEnabled = false; v.on = on; return v }
+    func updateUIView(_ v: Probe, context: Context) { if v.on != on { v.on = on } }
+}
+
 /// The phone's clock is white in dark mode, and the map under it light.
 private struct MapTopShade: ViewModifier {
     @Environment(\.colorScheme) private var scheme
