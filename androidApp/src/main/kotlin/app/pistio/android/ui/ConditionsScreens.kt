@@ -12,9 +12,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
 
 import androidx.compose.ui.focus.focusRequester
 
@@ -27,7 +24,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -132,7 +128,6 @@ import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsWords
 import app.pistio.core.conditions.DayCompare
 import app.pistio.core.conditions.ForecastDay
-import app.pistio.core.conditions.TempBar
 import app.pistio.core.conditions.openUrl
 import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
@@ -383,39 +378,27 @@ private fun SunNote(c: ResortConditions, sp: Speech, modifier: Modifier = Modifi
     ConditionsWords.sunNote(c, sp)?.let { Text(it, modifier, style = MaterialTheme.typography.bodySmall, color = Muted) }
 }
 
-/** The day's low to high on the week's scale: colder days sit to the left. */
-@Composable
-private fun TempRange(bar: TempBar?, modifier: Modifier) {
-    Canvas(modifier.height(6.dp)) {
-        val r = CornerRadius(size.height / 2)
-        drawRoundRect(Color(0xFFD5DDEA), cornerRadius = r)
-        if (bar == null) return@Canvas
-        val w = maxOf(size.height, (size.width * (bar.to - bar.from)).toFloat())
-        val x = minOf((size.width * bar.from).toFloat(), size.width - w)
-        drawRoundRect(Brush.horizontalGradient(listOf(Brand.Blue, Brand.Teal), startX = x, endX = x + w), Offset(x, 0f), Size(w, size.height), r)
-    }
-}
-
 /** … and a list of 7 (the resort page). */
 @Composable
 private fun ForecastList(c: ResortConditions, sp: Speech) {
     val list = c.forecast.take(7)
     Column(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp)) {
         list.forEachIndexed { i, d ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(44.dp), maxLines = 1, minScale = 0.35f)
-                // The icon says the sky (its word is for screen readers), with the snow under it.
-                Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(weatherIcon(d.code), ConditionsWords.weather(d.code, sp), Modifier.size(24.dp), tint = iconTint(d.code))
+            // One line a day, every number in its own column. The icon says the sky; its word is for screen readers.
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(48.dp), maxLines = 1, minScale = 0.35f)
+                Icon(weatherIcon(d.code), ConditionsWords.weather(d.code, sp), Modifier.size(24.dp), tint = iconTint(d.code))
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.width(54.dp)) { SunHours(d, sp, MaterialTheme.typography.bodyMedium) }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.width(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     ConditionsWords.daySnowOrNull(d)?.let {
-                        FitText(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
+                        Icon(Icons.Filled.AcUnit, null, Modifier.size(13.dp), tint = Brand.Blue)
+                        FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.width(50.dp)) { SunHours(d, sp, MaterialTheme.typography.bodyMedium) }
-                FitText(ConditionsWords.temp(d.loC), color = Muted, modifier = Modifier.width(38.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
-                TempRange(ConditionsWords.tempBar(c, d, 7), Modifier.weight(1f).padding(horizontal = 8.dp))
-                FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.loC), color = Muted, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
             }
             if (i < list.size - 1) HorizontalDivider()
         }

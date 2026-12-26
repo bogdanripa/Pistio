@@ -362,26 +362,6 @@ private struct SunNote: View {
     }
 }
 
-/// The day's low to high on the week's scale: colder days sit to the left.
-private struct TempRange: View {
-    let bar: TempBar?
-
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color(uiColor: .systemFill))
-                if let bar {
-                    let w = max(g.size.height, g.size.width * (bar.to - bar.from))
-                    Capsule().fill(LinearGradient(colors: [.brandBlue, .brandTeal], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: w).offset(x: min(g.size.width * bar.from, g.size.width - w))
-                }
-            }
-        }
-        .frame(height: 6).frame(maxWidth: .infinity)
-        .accessibilityHidden(true)
-    }
-}
-
 /// … and a list of 7 (the resort page).
 struct ForecastList: View {
     @Environment(AppModel.self) private var model
@@ -391,23 +371,26 @@ struct ForecastList: View {
         let sp = model.speech
         VStack(spacing: 0) {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
-                HStack(spacing: 8) {
-                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.35).frame(width: 40, alignment: .leading)
-                    // The icon says the sky (its word is for VoiceOver), with the snow under it.
-                    VStack(spacing: 2) {
-                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).font(.system(size: 20)).weatherStyle(d.code.map { Int(truncating: $0) })
-                            .accessibilityLabel(ConditionsWords.shared.weather(code: d.code, s: sp))
+                // One line a day, every number in its own column. The icon says the sky; its word is for VoiceOver.
+                HStack(spacing: 0) {
+                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.35).frame(width: 48, alignment: .leading)
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).font(.system(size: 20)).weatherStyle(d.code.map { Int(truncating: $0) })
+                        .frame(width: 30)
+                        .accessibilityLabel(ConditionsWords.shared.weather(code: d.code, s: sp))
+                    Spacer(minLength: 4)
+                    SunHours(d: d, size: 14).frame(width: 52, alignment: .leading)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 3) {
                         if let snow = ConditionsWords.shared.daySnowOrNull(d: d) {
-                            Text(snow).font(.body(12, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+                            Image(systemName: "snowflake").font(.system(size: 13, weight: .bold)).accessibilityHidden(true)
+                            Text(snow).font(.body(14, .bold)).fitLines(1, scale: 0.4)
                         }
                     }
-                    .frame(width: 46)
-                    SunHours(d: d, size: 14).frame(width: 46, alignment: .leading)
-                    Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(15)).foregroundStyle(.secondary).fitLines(1, scale: 0.4).frame(width: 36, alignment: .trailing)
-                    TempRange(bar: ConditionsWords.shared.tempBar(c: c, d: d, days: 7))
-                    Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4).frame(width: 34, alignment: .trailing)
+                    .foregroundStyle(Color.brandBlue).frame(width: 64, alignment: .leading)
+                    Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
+                    Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(15)).foregroundStyle(.secondary).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
                 }
-                .padding(.vertical, 6).frame(minHeight: 52)
+                .padding(.vertical, 6).frame(minHeight: 46)
                 .accessibilityElement(children: .combine)
                 if i < min(c.forecast.count, 7) - 1 { Divider() }
             }

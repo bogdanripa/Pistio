@@ -70,9 +70,7 @@ class ConditionsAppTest {
         assertEquals("5\u00A0h", ConditionsWords.daySun(c.forecast[4].copy(sunH = 4.6)))
         assertEquals("5 h of sun", ConditionsWords.daySunSpoken(c.forecast[4].copy(sunH = 4.6), en))
         assertNull(ConditionsWords.daySun(c.forecast[4])); assertNull(ConditionsWords.sunNote(c, en)) // an older server
-        // The week goes from −13° (Friday 23) to −2° (Saturday 26).
-        assertEquals(11.0 / 11, ConditionsWords.tempBar(c, c.forecast[6], 7)!!.to, 1e-9); assertEquals(0.0, ConditionsWords.tempBar(c, c.forecast[3], 7)!!.from, 1e-9)
-        assertNull(ConditionsWords.tempBar(c, c.forecast[3].copy(hiC = null), 7))
+        assertEquals("Auj.", ConditionsWords.dayLabel("2026-12-20", 0, Speech(Lang.FR, null))) // "Aujourd'hui" is far wider than a day's column
         // "Snow" never stands next to "no snow".
         assertEquals("<1\u00A0cm", ConditionsWords.daySnow(c.forecast[2].copy(snowCm = 0.3)))
         assertEquals("–", ConditionsWords.daySnow(c.forecast[4].copy(snowCm = 0.3)))
