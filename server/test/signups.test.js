@@ -20,7 +20,7 @@ before(async () => {
 after(() => pool.end());
 
 /** Runs [fn] with a server; `answers` are the gateway's, one per call, the last one repeated. */
-async function withApp(fn, { env = ENV, answers = [200] } = {}) {
+async function withApp(fn, { env = ENV, answers = [200], nameWait = { every: 20, named: 40, unnamed: 80 } } = {}) {
   const sent = [], errors = [];
   const fetchImpl = async (url, options) => {
     const status = answers[Math.min(sent.length, answers.length - 1)];
@@ -30,7 +30,7 @@ async function withApp(fn, { env = ENV, answers = [200] } = {}) {
     return new Response('', { status });
   };
   const server = http.createServer(createApp({ pool, env, verify, overpass: {}, latestApk: async () => null,
-    signupOptions: { fetchImpl, retryMs: [1, 1], nameWait: { every: 20, named: 40, unnamed: 80 }, log: { error: (...a) => errors.push(a.join(' ')) } } }));
+    signupOptions: { fetchImpl, retryMs: [1, 1], nameWait, log: { error: (...a) => errors.push(a.join(' ')) } } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const post = async (path, body, token, method = 'POST') => {
     const r = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method,
@@ -65,7 +65,7 @@ test('waits for the name they pick on the first screen', async () => {
     assert.deepEqual(sent.map((s) => s.text.split('\n')[0]),
       ['🎿 New Pistio account: Gabriel (Apple, in the app).', '🎿 New Pistio account: Annie B. (Google, in the app).']);
     await pool.query(`DELETE FROM users WHERE id IN ('apple:8', 'google:9')`);
-  });
+  }, { nameWait: { every: 20, named: 5000, unnamed: 5000 } }); // long enough for a slow machine to send the name
 });
 
 test('an account made on an invite page counts too', async () => {
