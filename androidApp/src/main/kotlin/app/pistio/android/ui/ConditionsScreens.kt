@@ -384,23 +384,21 @@ private fun ForecastList(c: ResortConditions, sp: Speech) {
     val list = c.forecast.take(7)
     Column(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp)) {
         list.forEachIndexed { i, d ->
-            Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1, minScale = 0.5f)
-                Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
-                Spacer(Modifier.width(8.dp))
-                // Sun and snow go under the word, so the word has room in every language.
-                Column(Modifier.weight(1f)) {
-                    FitText(ConditionsWords.weather(d.code, sp), color = Muted, maxLines = 2, minScale = 0.6f)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SunHours(d, sp, MaterialTheme.typography.bodyMedium)
-                        ConditionsWords.daySnowOrNull(d)?.let {
-                            FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.5f)
-                        }
+            // One line a day, every number in its own column. The icon says the sky; its word is for screen readers.
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(48.dp), maxLines = 1, minScale = 0.35f)
+                Icon(weatherIcon(d.code), ConditionsWords.weather(d.code, sp), Modifier.size(24.dp), tint = iconTint(d.code))
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.width(54.dp)) { SunHours(d, sp, MaterialTheme.typography.bodyMedium) }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.width(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    ConditionsWords.daySnowOrNull(d)?.let {
+                        Icon(Icons.Filled.AcUnit, null, Modifier.size(13.dp), tint = Brand.Blue)
+                        FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                FitText("${ConditionsWords.temp(d.hiC)} / ${ConditionsWords.temp(d.loC)}", fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.width(88.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.loC), color = Muted, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
             }
             if (i < list.size - 1) HorizontalDivider()
         }
