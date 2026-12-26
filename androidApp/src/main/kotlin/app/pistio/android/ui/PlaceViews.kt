@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -157,7 +156,7 @@ private fun PlaceForm(vm: AppViewModel, sp: Speech, first: PointOfInterest.Kind?
             fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
         else FixHint(sp.texts.placeShared)
         Button(onClick = { Usage.tap("add_place", mapOf("retry" to retry)); if (retry) tries++ else if (m != null && at != null) onSend(m, at) }, enabled = retry || m != null && at != null && known == null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("place_send"), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("place_send"), colors = Look.blueButton()) {
             Text(if (retry) sp.texts.tryAgain else sp.texts.addToMap, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (retry || m != null && at != null && known == null) Color.White else muted)
         }
     }

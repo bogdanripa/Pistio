@@ -306,7 +306,7 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
             Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
-        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
+        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = Look.blueButton()) { Text(sp.texts.howIsIt) }
     }
     if (asking) HowIsItDialog(vm, sp) { asking = false }
 }
@@ -799,7 +799,7 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
 /** The away card's way in: EXPLORE RESORTS. */
 @Composable
 fun ExploreButton(vm: AppViewModel, sp: Speech) {
-    Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
+    Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = Look.blueButton(),
         modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Explore, null); Spacer(Modifier.width(8.dp))
         Text(sp.texts.exploreResortsCaps, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)

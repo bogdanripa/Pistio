@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +73,7 @@ internal fun NearbySheet(vm: AppViewModel, panel: NearbyList) {
 @Composable
 private fun GoButton(vm: AppViewModel, panel: NearbyList, o: NearbyOption, modifier: Modifier = Modifier) {
     val s = vm.container.speech()
-    Button(onClick = { Usage.tap("nearby_take_me"); vm.navigator.go(o) }, modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+    Button(onClick = { Usage.tap("nearby_take_me"); vm.navigator.go(o) }, modifier, colors = Look.blueButton()) {
         Text(if (panel.away) s.texts.showTheWay else s.texts.takeMeThere)
     }
 }

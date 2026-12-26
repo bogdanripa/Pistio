@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -415,19 +416,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(top = 18.dp, bottom = 6.dp))
 }
 
-/** How many dark-topped screens, and maps, each window shows now: the old one can close after the new one opens. */
+/** How many dark-topped screens each window shows now: the old one can close after the new one opens. */
 private val darkTops = java.util.WeakHashMap<android.view.Window, Int>()
-private val mapTops = java.util.WeakHashMap<android.view.Window, Int>()
 
-/** The status bar's icons: white on a night-sky header, dark on the map (light in both modes), else as the mode asks. */
+/** The status bar's icons: white in dark mode and on a night-sky header, else dark. */
 private fun statusBarIcons(window: android.view.Window, view: android.view.View, dark: Boolean) {
     val onNight = (darkTops[window] ?: 0) > 0
-    val onMap = (mapTops[window] ?: 0) > 0
-    androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !onNight && (onMap || !dark)
+    androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !onNight && !dark
 }
 
+/** On screens topped by the night-sky hero (full-screen dialogs too): light status bar icons while they're shown. */
 @Composable
-private fun StatusBarOver(tops: MutableMap<android.view.Window, Int>) {
+fun LightStatusBarIcons() {
     val view = androidx.compose.ui.platform.LocalView.current
     val dark = LocalDark.current
     androidx.compose.runtime.DisposableEffect(view, dark) {
@@ -435,7 +435,7 @@ private fun StatusBarOver(tops: MutableMap<android.view.Window, Int>) {
             ?: (view.context as? android.app.Activity)?.window
         fun shown(by: Int) {
             val w = window ?: return
-            tops[w] = ((tops[w] ?: 0) + by).coerceAtLeast(0)
+            darkTops[w] = ((darkTops[w] ?: 0) + by).coerceAtLeast(0)
             statusBarIcons(w, view, dark)
         }
         shown(1)
@@ -443,13 +443,12 @@ private fun StatusBarOver(tops: MutableMap<android.view.Window, Int>) {
     }
 }
 
-/** On screens topped by the night-sky hero (full-screen dialogs too): light status bar icons while they're shown. */
+/** Over the top of a map, under what floats on it: the clock is white in dark mode, and the map under it light. */
 @Composable
-fun LightStatusBarIcons() = StatusBarOver(darkTops)
-
-/** Where the map reaches the top: it's light in dark mode too, so the icons over it stay dark. */
-@Composable
-fun MapStatusBar() = StatusBarOver(mapTops)
+fun MapTopShade() {
+    if (LocalDark.current) Spacer(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+        listOf(Brand.Night.copy(alpha = 0.85f), Brand.Night.copy(alpha = 0.6f), Color.Transparent))).statusBarsPadding().height(28.dp))
+}
 
 /** Under a header that scrolls away: the clock stays on night blue, never over the page's words. */
 @Composable
@@ -470,6 +469,8 @@ fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Un
         val dark = LocalDark.current
         androidx.compose.runtime.DisposableEffect(view, dark) {
             val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            // Before Android 15 the page starts under the clock: nothing of the light map behind it shows there in dark mode.
+            if (window != null && dark && android.os.Build.VERSION.SDK_INT < 35) window.setDimAmount(1f)
             if (window != null && android.os.Build.VERSION.SDK_INT >= 35) {
                 window.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
                 window.attributes = window.attributes.apply {

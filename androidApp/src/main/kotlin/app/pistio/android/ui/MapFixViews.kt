@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -228,7 +227,7 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
         FixHint(if (where == null) sp.texts.missingFar else if (lift) sp.texts.missingDrawsLift else sp.texts.missingDraws)
         Button(onClick = { Usage.tap("missing_send", mapOf("lift" to lift)); onSend(MissingWay(lift, colour.takeIf { !lift }, kind.takeIf { lift }, label.trim(), note.trim(), placed = where != null)) },
             enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("missing_send"),
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+            colors = Look.blueButton()) {
             Text(sp.texts.addToMap, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
         }
     }

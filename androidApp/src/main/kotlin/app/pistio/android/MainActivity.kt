@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.container.autoResort.takeIf { it.browsing.value }?.let { auto ->
             auto.endExplore("relaunch")
         }
-        // Light or dark, as the phone is; what's under the status bar decides on its icons from then on (MapStatusBar).
+        // Light or dark, as the phone is; a night-sky header at the top turns its icons white (LightStatusBarIcons).
         val clear = android.graphics.Color.TRANSPARENT
         val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val bars = if (night) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)

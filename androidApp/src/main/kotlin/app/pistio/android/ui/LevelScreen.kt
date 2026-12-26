@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -116,7 +115,7 @@ internal fun LevelScreen(vm: AppViewModel) {
             }
         }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null && !checking,
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
+            colors = Look.blueButton()) { Text(texts.done) }
         TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
     }
 }
@@ -188,6 +187,6 @@ internal fun ConfirmNameScreen(vm: AppViewModel) {
         Text(sp.texts.itsHowFriendsFindYou, color = Look.grey)
         NameField(vm, name)
         Button({ Usage.tap("confirm_name_done"); name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null && !checking,
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.continueLabel) }
+            colors = Look.blueButton()) { Text(sp.texts.continueLabel) }
     }
 }

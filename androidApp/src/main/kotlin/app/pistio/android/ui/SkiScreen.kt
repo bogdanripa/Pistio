@@ -54,7 +54,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -94,7 +93,6 @@ import androidx.compose.material.icons.filled.Campaign
  */
 @Composable
 fun SkiScreen(vm: AppViewModel) {
-    MapStatusBar()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val route by vm.activeRoute.collectAsStateWithLifecycle()
@@ -341,6 +339,7 @@ fun SkiScreen(vm: AppViewModel) {
             onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
             onMoved = { if (plan == null) Usage.mapMoved(it) },
             onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
+        MapTopShade()
 
         val previewing = plan
         if (previewing != null) PreviewLayer(vm, sp, previewing, map, control)
@@ -495,7 +494,7 @@ fun SkiScreen(vm: AppViewModel) {
             onDismissRequest = { vm.navigator.answerAnyway(false) },
             text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
             confirmButton = { androidx.compose.material3.Button(onClick = { Usage.tap("go_anyway"); vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
+                colors = Look.blueButton()) { Text(sp.texts.goThereAnyway) } },
             dismissButton = { TextButton(onClick = { Usage.tap("dont_go_there"); vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
         )
     }
@@ -526,7 +525,7 @@ fun SkiScreen(vm: AppViewModel) {
                 }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { Usage.tap("route_go"); vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp), // gloves
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                    colors = Look.blueButton()) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 val fixes by vm.contributions.all.collectAsStateWithLifecycle()

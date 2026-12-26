@@ -152,7 +152,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                 }
                 if (route.awaitingStart) {
                     androidx.compose.material3.Button(onClick = { Usage.tap("route_go"); vm.startRoute() }, Modifier.padding(top = 6.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+                        colors = Look.blueButton()) {
                         Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.go)
                     }
                 } else androidx.compose.runtime.key(tick) {

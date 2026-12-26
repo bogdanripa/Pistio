@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -159,7 +158,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                         Usage.tap("background_location_settings", mapOf("from" to from))
                         Diag.log("permission", "background_settings_opened", mapOf("from" to from))
                         openAppSettings(context)
-                    }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+                    }, Modifier.fillMaxWidth(), colors = Look.blueButton()) {
                         Icon(Icons.Filled.Settings, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSettings, fontWeight = FontWeight.Bold)
                     }
                 } else {
@@ -172,7 +171,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                             Build.VERSION.SDK_INT >= 29 -> askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                             else -> finish()
                         }
-                    }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+                    }, Modifier.fillMaxWidth().height(52.dp), colors = Look.blueButton()) {
                         Text(sp.texts.continueLabel, fontWeight = FontWeight.Bold)
                     }
                 }

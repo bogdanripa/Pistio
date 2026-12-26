@@ -404,7 +404,6 @@ private fun SelectionChip(ins: DayInsights, i: Int, sp: Speech, modifier: Modifi
 private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsights, summary: DaySummary, sp: Speech, selected: Int?,
                           onSelect: (Int?) -> Unit, onClose: () -> Unit) {
     FullScreenDialog(onDismissRequest = onClose) {
-        MapStatusBar()
         val sheet = rememberBottomSheetScaffoldState()
         val screen = LocalConfiguration.current.screenHeightDp.dp
         BottomSheetScaffold(
@@ -432,6 +431,7 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
         ) { _ ->
             Box(Modifier.fillMaxSize()) {
                 DayMap(resort, ins, selected, Modifier.fillMaxSize())
+                MapTopShade()
                 Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     FilledTonalIconButton(onClick = { Usage.tap("day_map_close"); onClose() },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {

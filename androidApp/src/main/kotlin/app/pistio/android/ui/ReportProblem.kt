@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
@@ -135,7 +134,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 }
             }
             Button(onClick = { Usage.tap("problem_done"); onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.done, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                colors = Look.blueButton()) { Text(sp.texts.done, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
             return@Column
         }
@@ -153,7 +152,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
         if (!closed) OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(16.dp),
             placeholder = { Text(sp.texts.tellUsMoreOptional) })
         Button(enabled = kind != null || closed, modifier = Modifier.fillMaxWidth().testTag("send_report").heightIn(min = 52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), onClick = {
+            colors = Look.blueButton(), onClick = {
             Usage.tap("problem_send", mapOf("kind" to kind?.name, "closed" to closed))
             if (closed && way != null) {
                 say(way, ClosedAnswer.CLOSED)
