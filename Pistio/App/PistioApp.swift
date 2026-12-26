@@ -151,7 +151,7 @@ struct RootView: View {
                 .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
             EventsView()
-                .tabItem { Label(sp.texts.events, systemImage: "calendar") }
+                .tabItem { Label(sp.texts.eventsTab, systemImage: "calendar") }
                 .badge(model.events.newOnes)
                 .tag(AppModel.Tab.events)
             MoreView()

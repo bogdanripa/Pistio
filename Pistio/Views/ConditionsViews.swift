@@ -18,7 +18,7 @@ struct ConditionsLine: View {
         Button(action: { Analytics.tap("conditions_expand", ["area": info.id]); onTap() }) {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
-                    .symbolRenderingMode(.multicolor)
+                    .weatherStyle(c?.main?.code.map { Int(truncating: $0) })
                 Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.texts.weatherAndWebcams)
                     .fitLines(2, scale: 0.85)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -45,6 +45,25 @@ enum WeatherIcon {
         case "snow": return "cloud.snow.fill"
         case "storm": return "cloud.bolt.fill"
         default: return "cloud.fill"
+        }
+    }
+}
+
+extension Image {
+    /// Weather symbols: full colour on the dark tile; on light backgrounds grey clouds with a coloured sun, rain or snow,
+    /// because multicolour draws the clouds white and they vanish (same colours as Android's iconTint).
+    @ViewBuilder func weatherStyle(_ code: Int?, onDark: Bool = false) -> some View {
+        if onDark {
+            symbolRenderingMode(.multicolor)
+        } else {
+            let cloud = Color(red: 0x7A / 255, green: 0x86 / 255, blue: 0x99 / 255)
+            let sun = Color(red: 1, green: 0xB3 / 255, blue: 0)
+            switch ConditionsWords.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
+            case "sun": symbolRenderingMode(.monochrome).foregroundStyle(sun)
+            case "partly", "storm": symbolRenderingMode(.palette).foregroundStyle(cloud, sun)
+            case "rain", "snow": symbolRenderingMode(.palette).foregroundStyle(cloud, Color.brandBlue)
+            default: symbolRenderingMode(.monochrome).foregroundStyle(cloud)
+            }
         }
     }
 }
@@ -140,7 +159,7 @@ struct WeatherTiles: View {
             Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandBlue)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
-                Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
+                Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).weatherStyle(w.code.map { Int(truncating: $0) }, onDark: dark).font(.title3)
             }
             Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).fitLines(type.isAccessibilitySize ? 4 : 2, scale: 0.7)
                 .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
@@ -293,7 +312,7 @@ struct ForecastStrip: View {
                 ForEach(Array(list.enumerated()), id: \.offset) { i, d in
                     VStack(spacing: 4) {
                         Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor)
+                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) })
                         Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
                         Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
                         Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
@@ -320,7 +339,7 @@ struct ForecastList: View {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 10) {
                     Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).fitLines(1, scale: 0.5).frame(width: 48, alignment: .leading)
-                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).frame(width: 28)
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).frame(width: 28)
                     Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.8)
                     Spacer()
                     Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.5).frame(width: 48, alignment: .trailing)

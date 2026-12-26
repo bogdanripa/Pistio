@@ -250,8 +250,14 @@ object QuickMessages {
             QuickPlaceKind.LIFT_BOTTOM -> sp.texts.atTheBottomOf(place)
             QuickPlaceKind.LIFT_TOP -> sp.texts.atTheTopOf(place)
             QuickPlaceKind.WAY -> sp.texts.onPart(place)
-            else -> sp.texts.atPart(place)
+            else -> sp.texts.atPart(place).let { if (repeatsWord(it, place)) " $place" else it }
         }
+    }
+
+    /** " la La ceaunu' crăpat": the place's name already starts with the word put before it (same rule as server/messages.js). */
+    internal fun repeatsWord(part: String, place: String): Boolean {
+        val word = part.substringBefore(place).trim()
+        return word.isNotEmpty() && word.any { it.isLetter() } && place.trim().lowercase().startsWith(word.lowercase() + " ")
     }
 
     /** What a message says (same words as server/messages.js messageText, which the push uses). */
