@@ -56,6 +56,7 @@ final class ReelUITests: XCTestCase {
         nameScreen()
         tab(0)
         LocationForTests.allow(app)
+        if sinaia { tab(3); sleep(4); tab(0) } // Events seen, so its red number isn't in the pictures
         XCTAssertTrue(el("startButton").waitForExistence(timeout: 120), "START isn't there")
         sleep(6)
         turn("moving")
