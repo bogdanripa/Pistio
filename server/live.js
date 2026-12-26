@@ -70,8 +70,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS live_jobs_open ON live_jobs (area) WHERE statu
 export const MORNING_S = 15 * 60, DAY_S = 30 * 60;
 /** Three failed checks over at least this long before a connector that can't reach its source counts as broken. */
 const FAILURES = 3, FAILING_S = 15 * 60;
-/** Someone looking from elsewhere: the hours (there) in which that has a board read, and how long they wait for it. */
-const LOOK = { from: 7 * 60, to: 18 * 60 }, LOOK_WAIT_MS = 8000;
+/** Someone looking from elsewhere: the hours (there) in which that has a board read, and how long they wait for it: Campiglio takes 10 s, and the
+ *  app gives up after 15. */
+const LOOK = { from: 7 * 60, to: 18 * 60 }, LOOK_WAIT_MS = 12000;
 /** A closed slope or lift stays closed for routing this long after the resort last said so (as in community.js). */
 export const CLOSURE_S = 3 * 3600;
 /** A board that says it was last updated longer ago than this isn't live. */
