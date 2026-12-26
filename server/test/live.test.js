@@ -313,6 +313,27 @@ test('a third party without a time: the same lifts as yesterday count from 10:00
   await skiing(); await at(72 + 12, 0); assert.equal((await area()).snapshot.carried, undefined);
 });
 
+test('someone looking from elsewhere: a fresh answer at once, at most every half hour, by day, and never a job', async () => {
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const ask = async (area = 'ska-x') => { const n = fetched, { status } = await (await fetch(`${base}/api/live?area=${area}`, { headers: { authorization: `Bearer ${token}` } })).json(); return [fetched - n, status?.checkedAt ?? null]; };
+  const look = (h, m) => { t = rome(h, m); return ask(); };
+  // A resort we can't read yet stays that way.
+  assert.deepEqual(await look(10, 0), [0, null]);
+  connectors.set('ska-x', connector());
+  assert.deepEqual(await look(6, 59), [0, null]);
+  assert.deepEqual(await look(10, 0), [1, rome(10)]);
+  assert.deepEqual(await look(10, 20), [0, rome(10)]);
+  assert.deepEqual(await look(15, 20), [1, rome(15, 20)]);
+  assert.deepEqual(await look(18, 0), [0, rome(15, 20)]);
+  // Several at once: one request, and all get the new answer.
+  t = rome(24 + 11); const n = fetched, all = await Promise.all([ask(), ask(), ask()]);
+  assert.equal(fetched - n, 1); assert.deepEqual(all.map((x) => x[1]), [t, t, t]);
+  // It broke: the old answer, no repair until skiers are there, and a site that asks us to wait gets its rest.
+  refuse = new FetchError('not_allowed', 'no'); assert.deepEqual(await look(24 + 12, 0), [1, rome(24 + 11)]);
+  refuse = new FetchError('http_429', 'slow down', 7200); assert.deepEqual(await look(24 + 12, 30), [1, rome(24 + 11)]); assert.deepEqual(await look(24 + 13, 30), [0, rome(24 + 11)]);
+  assert.equal(await job(), undefined); assert.equal((await area()).here_at, null);
+});
+
 test('a thousand skiers there: one request', async () => {
   connectors.set('ska-x', connector());
   await pool.query(`INSERT INTO users (id, name) SELECT 'google:k' || n, 'k' FROM generate_series(1, 1000) n`);
@@ -399,8 +420,10 @@ test('a skier nobody can see live starts the checks with the ski area alone, and
   connectors.set('ska-x', connector());
   const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
   const ask = async (more) => (await fetch(`${base}/api/live?area=ska-x${more}`, { headers: { authorization: `Bearer ${token}` } })).json();
+  t = rome(6); // before anyone's look has it read
   assert.deepEqual(await ask(''), { area: 'ska-x', now: t, read: true, status: null });
   await app.live.tick(); assert.equal(await area(), undefined);
+  t = rome(10);
   await ask('&here=1'); await app.live.tick();
   const { status } = await ask('');
   assert.equal(status.lifts.open, 1); assert.equal(status.tz, 'Europe/Rome');

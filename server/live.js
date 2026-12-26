@@ -2,7 +2,9 @@
 //
 // - The server reads a resort's board only while skiers are there: every 15 minutes from 7:00 to 9:30 local time with someone
 //   on the mountain or staying in the resort, every 30 minutes the rest of the day and night with someone on the mountain,
-//   and once about half an hour after the lifts close with someone staying there. Nobody there: no requests.
+//   and once about half an hour after the lifts close with someone staying there.
+// - Someone looking at a resort from elsewhere, between 7:00 and 18:00 there, also gets it read when the last read is half an hour
+//   old, but only where we know how: it never calls the routine. Nobody there and nobody looking: no requests.
 // - How to read a board is a connector (liveparse.js) in live-status/resorts/. When a resort with skiers has none, or it broke,
 //   a job is written down and the Claude routine is called (LIVE_ROUTINE_URL, LIVE_ROUTINE_TOKEN). The routine follows
 //   live-status/ROUTINE.md and sends a pull request; a workflow checks and merges it.
@@ -68,6 +70,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS live_jobs_open ON live_jobs (area) WHERE statu
 export const MORNING_S = 15 * 60, DAY_S = 30 * 60;
 /** Three failed checks over at least this long before a connector that can't reach its source counts as broken. */
 const FAILURES = 3, FAILING_S = 15 * 60;
+/** Someone looking from elsewhere: the hours (there) in which that has a board read, and how long they wait for it. */
+const LOOK = { from: 7 * 60, to: 18 * 60 }, LOOK_WAIT_MS = 8000;
 /** A closed slope or lift stays closed for routing this long after the resort last said so (as in community.js). */
 export const CLOSURE_S = 3 * 3600;
 /** A board that says it was last updated longer ago than this isn't live. */
@@ -221,7 +225,8 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
 
   /** Writes a job down unless the area has an open one or is waiting. */
   async function want(area, kind, reason, row, count, t) {
-    if (row.wait_until > t) return;
+    // Nobody there, only someone looking from elsewhere: a repair can wait for skiers.
+    if (row.wait_until > t || !count) return;
     const r = await q(`INSERT INTO live_jobs (area, kind, reason, skiers, version, created_at, call_at) VALUES ($1, $2, $3, $4, $5, $6, $6)
       ON CONFLICT (area) WHERE status IN ('queued', 'running', 'merging') DO NOTHING RETURNING id`, [area, kind, reason.slice(0, 500), count, connectors.get(area)?.version ?? null, t]);
     if (r.rowCount) record('job', { area, kind, id: r.rows[0].id });
@@ -319,6 +324,24 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     }
   }
 
+  const looks = new Map();
+  /** Someone ([me]) looks at [area] from elsewhere: reads its board if the last read is old. Everyone who looks meanwhile waits for the same read. */
+  async function look(area, me, t) {
+    const connector = connectors.get(area), at = connector && minutesOf(contextAt(t, connector.spec.timeZone).localTime);
+    if (!connector || at < LOOK.from || at >= LOOK.to) return;
+    if (!looks.has(area)) {
+      looks.set(area, (async () => {
+        const row = (await q(`INSERT INTO live_areas (area, tz, last_try) SELECT $1, $3, $4 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
+          ON CONFLICT (area) DO UPDATE SET tz = EXCLUDED.tz, last_try = EXCLUDED.last_try
+          WHERE coalesce(live_areas.last_try, 0) <= $5 AND coalesce(live_areas.retry_after, 0) <= $4 RETURNING *`, [area, me, connector.spec.timeZone, t, t - DAY_S + 30])).rows[0];
+        if (row) await refresh(area, connector, row, { mountain: 0, town: 0 }, t);
+      })().catch((e) => console.error('live:', area, e)).finally(() => looks.delete(area)));
+    }
+    let timer;
+    await Promise.race([looks.get(area), new Promise((done) => { timer = setTimeout(done, LOOK_WAIT_MS); })]);
+    clearTimeout(timer);
+  }
+
   let running = false;
   /** Once a minute: which boards to read, and which jobs to hand to the routine. */
   async function tick() {
@@ -411,13 +434,15 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     },
     /** For the apps: what the resort last said, or a third party (thirdParty: its name, to show with updatedAt; without one its age isn't known). closedUntil: leave it out of routes until then.
      *  opens: closed by its hours, until then. riddenAt: open because someone just rode it. hours: the resort's, per item id, until a date.
-     *  here=1: I'm at this ski area now. That alone lets a check start. We write down when someone last said so, never who. */
+     *  here=1: I'm at this ski area now, which has it read regularly. We write down when someone last said so, never who.
+     *  Without it: I'm looking from elsewhere, and an old answer is read again first (look). */
     'GET /api/live': async (req, me) => {
       const asked = new URL(req.url, 'http://x').searchParams, area = asked.get('area');
       if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
       const t = now();
       if (asked.get('here') === '1') await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
         ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, t]);
+      else await look(area, me, t);
       const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
       const spec = connectors.get(area)?.spec;
       // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
