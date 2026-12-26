@@ -41,10 +41,10 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             poi.toilets == false -> texts.noToilets to Look.grey
             !poi.hasToilets -> texts.toiletsNobodyHasSaidYet to Look.grey
             poi.toiletLevel == ToiletLevel.SLOPE_LEVEL && poi.toiletSource == Provenance.INFERRED ->
-                texts.wcProbablyAtSlopeLevel to Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt())
-            poi.toiletLevel == ToiletLevel.SLOPE_LEVEL -> texts.wcAtSlopeLevelNo to Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt())
-            poi.toiletLevel == ToiletLevel.STAIRS -> texts.wcUpOrDownStairs to Color(PisteMapStyle.WC.toInt())
-            else -> texts.wcStairsOrNotNobody to Color(PisteMapStyle.WC.toInt())
+                texts.wcProbablyAtSlopeLevel to Look.pair(Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt()), Color(0xFF4FD69C))
+            poi.toiletLevel == ToiletLevel.SLOPE_LEVEL -> texts.wcAtSlopeLevelNo to Look.pair(Color(PisteMapStyle.WC_SLOPE_LEVEL.toInt()), Color(0xFF4FD69C))
+            poi.toiletLevel == ToiletLevel.STAIRS -> texts.wcUpOrDownStairs to Look.pair(Color(PisteMapStyle.WC.toInt()), Look.ink)
+            else -> texts.wcStairsOrNotNobody to Look.pair(Color(PisteMapStyle.WC.toInt()), Look.ink)
         }
         Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.

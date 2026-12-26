@@ -317,7 +317,7 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
             label = { Text(current?.name ?: sp.texts.friendsNearbyFilter, fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false) },
             leadingIcon = { Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null, Modifier.size(18.dp)) },
             colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                containerColor = if (current != null) Brand.Navy else MaterialTheme.colorScheme.surface, labelColor = ink, leadingIconContentColor = ink),
+                containerColor = if (current != null) Look.pair(Brand.Navy, Brand.Blue) else MaterialTheme.colorScheme.surface, labelColor = ink, leadingIconContentColor = ink),
             elevation = androidx.compose.material3.AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(text = { Text(sp.texts.friendsNearbyFilter) },

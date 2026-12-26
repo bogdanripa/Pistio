@@ -343,7 +343,7 @@ struct SkiModeChip: View {
                       systemImage: current == nil ? "person.2.fill" : "person.3.fill")
                     .fontWeight(current == nil ? .regular : .bold)
             }
-            .tint(current == nil ? nil : Color.brandBlue)
+            .tint(current == nil ? nil : Color.brandLink)
             .accessibilityLabel(sp.texts.whoToShowOnThe)
         }
     }

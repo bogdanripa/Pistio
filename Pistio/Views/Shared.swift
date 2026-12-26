@@ -243,6 +243,9 @@ extension Color {
     /// Around a slope's badge: a black one would vanish on Navy.
     static let badgeEdge = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.45) : .clear })
 
+    /// Lifts in a chart: black like on the map, pale in dark mode, where black would vanish on Navy.
+    static let liftInk = CardColor.pair(0x17171C, 0xD5DCEB)
+
     private static func surface(_ light: UIColor, _ dark: UInt32) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? CardColor.rgb(dark) : light.resolvedColor(with: $0) })
     }
@@ -288,12 +291,17 @@ private struct OverMap<S: InsettableShape>: ViewModifier {
 /// The phone's clock is white in dark mode, and the map under it light.
 private struct MapTopShade: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    /// The clock's height: the window's own, because a search bar over the map adds to the view's.
+    private static var clock: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 50
+    }
+
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
+        content.overlay {
             if scheme == .dark {
-                Color.clear.frame(height: 10)
-                    .background(LinearGradient(colors: [Color.brandNight.opacity(0.85), Color.brandNight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom),
-                                ignoresSafeAreaEdges: .top)
+                LinearGradient(colors: [Color.brandNight.opacity(0.85), Color.brandNight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.clock + 28).frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea()
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }

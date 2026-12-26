@@ -19,7 +19,7 @@ struct PoiSheet: View {
     }
 
     private var toiletLine: (String, Color) {
-        let green = Color(argb: PisteMapStyle.shared.WC_SLOPE_LEVEL)
+        let green = CardColor.pair(0x13915F, 0x4FD69C)
         if poi.toilets?.boolValue == false { return (texts.noToilets, .secondary) }
         if !poi.hasToilets { return (texts.toiletsNobodyHasSaidYet, .secondary) }
         if poi.toiletLevel == .slopeLevel {

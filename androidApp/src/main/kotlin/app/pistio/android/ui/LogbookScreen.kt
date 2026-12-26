@@ -598,8 +598,8 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
         Column(Modifier.padding(16.dp)) {
             val split = ins.timeSplit
             val parts = listOf(
-                Triple(sp.texts.skiingActivity, split.skiing, Brand.Blue),
-                Triple(sp.texts.lifts, split.lifts, Color(DayInsights.LIFT)),
+                Triple(sp.texts.skiingActivity, split.skiing, Look.link),
+                Triple(sp.texts.lifts, split.lifts, Look.pair(Color(DayInsights.LIFT), Color(0xFFD5DCEB))),
                 Triple(sp.texts.queues, split.queues, Brand.Signal),
                 Triple(sp.texts.breaks, split.breaks, Color(0xFFB0BEC5)),
             )

@@ -493,7 +493,7 @@ private struct FullScreenDayView: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         ZStack(alignment: .topLeading) {
-            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea()
+            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea().mapTopShade()
             HStack(alignment: .top, spacing: 8) {
                 Button { Analytics.tap("day_map_close"); dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
@@ -504,7 +504,6 @@ private struct FullScreenDayView: View {
             }
             .padding(12)
         }
-        .mapTopShade()
         .sheet(isPresented: .constant(true)) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -742,8 +741,8 @@ private struct DayHighlights: View {
             VStack(alignment: .leading, spacing: 8) {
                 let split = ins.timeSplit
                 let parts: [(String, Double, Color)] = [
-                    (sp.texts.skiingActivity, split.skiing, .brandBlue),
-                    (sp.texts.lifts, split.lifts, Color(argb: DayInsights.companion.LIFT)),
+                    (sp.texts.skiingActivity, split.skiing, .brandLink),
+                    (sp.texts.lifts, split.lifts, .liftInk),
                     (sp.texts.queues, split.queues, .brandSignal),
                     (sp.texts.breaks, split.breaks, Color(white: 0.72)),
                 ]

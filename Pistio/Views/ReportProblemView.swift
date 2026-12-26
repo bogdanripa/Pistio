@@ -181,7 +181,7 @@ private struct ProblemChoice: View {
         Button(action: pick) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(selected ? .white : (danger ? Color.brandSignal : Color.brandBlue))
+                    .foregroundStyle(selected ? .white : (danger ? Color.brandSignal : Color.brandLink))
                     .frame(width: 38, height: 38)
                     .background(RoundedRectangle(cornerRadius: 11).fill(selected ? Color.brandBlue : Color.brandPick))
                 VStack(alignment: .leading, spacing: 3) {
