@@ -299,6 +299,20 @@ test('a third party without a time: yesterday\'s open lifts are not known until 
   connectors.set('ska-x', connector('v3')); await at(48 + 8, 0); assert.deepEqual(await now(), ['open,open,open', 2]);
 });
 
+test('a third party without a time: the same lifts as yesterday count from 10:00, also with only guests in the village', async () => {
+  connectors.set('ska-x', { ...connector('v2'), spec: { ...SPEC, thirdParty: 'Ski Portal' } });
+  const read = async (h, m) => { t = rome(h, m); await pool.query('UPDATE resort_stays SET seen_at = $1', [t]); const n = fetched; await app.live.tick(); return [fetched - n, !!(await area())?.snapshot?.carried]; };
+  await skiing(); await at(16, 0); await pool.query('DELETE FROM locations'); await staying();
+  assert.deepEqual(await read(24 + 8, 0), [1, true]);
+  assert.deepEqual(await read(24 + 9, 15), [1, true]);
+  assert.deepEqual(await read(24 + 9, 59), [0, true]);
+  assert.deepEqual(await read(24 + 10, 0), [1, false]);
+  assert.deepEqual(await read(24 + 10, 30), [0, false]);
+  // The next morning starts anew. A skier's first look of the day, at noon, is believed at once.
+  assert.deepEqual(await read(48 + 8, 0), [1, true]);
+  await skiing(); await at(72 + 12, 0); assert.equal((await area()).snapshot.carried, undefined);
+});
+
 test('a thousand skiers there: one request', async () => {
   connectors.set('ska-x', connector());
   await pool.query(`INSERT INTO users (id, name) SELECT 'google:k' || n, 'k' FROM generate_series(1, 1000) n`);
