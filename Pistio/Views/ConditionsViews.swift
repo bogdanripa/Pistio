@@ -374,7 +374,7 @@ struct ForecastList: View {
                 // One line a day, every number in its own column. The icon says the sky; its word is for VoiceOver.
                 HStack(spacing: 0) {
                     Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.35).frame(width: 48, alignment: .leading)
-                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).font(.system(size: 20)).weatherStyle(d.code.map { Int(truncating: $0) })
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).font(.system(size: 20))
                         .frame(width: 30)
                         .accessibilityLabel(ConditionsWords.shared.weather(code: d.code, s: sp))
                     Spacer(minLength: 4)
