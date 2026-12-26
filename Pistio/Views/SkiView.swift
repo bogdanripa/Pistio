@@ -119,6 +119,8 @@ struct SkiView: View {
     /// Where a new day's drawer opens: half way, or as a peek where half the numbers would cover the map's buttons.
     private var firstStop: RecordingPanel.Stop { compactHeight ? .peek : .half }
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View { trackedBody.tracked("SkiView") }
 
     @ViewBuilder private var trackedBody: some View {
@@ -133,6 +135,11 @@ struct SkiView: View {
         let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here
         ZStack(alignment: .bottom) {
             map.ignoresSafeArea(edges: .top)
+            // Dark mode: night under the tab bar. Its glass over the light map was grey, too pale for the white names.
+            if scheme == .dark {
+                Color.clear.frame(height: 0).background(Color.brandNight, ignoresSafeAreaEdges: .bottom)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             if !previewing { VStack(spacing: 8) {
                 // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
                 // other: "my location" sits beside the microphone instead of under it.
