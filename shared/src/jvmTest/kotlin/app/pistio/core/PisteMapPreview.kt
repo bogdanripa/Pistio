@@ -1,10 +1,13 @@
 package app.pistio.core
 
+import app.pistio.core.map.LayerKind
+import app.pistio.core.map.LayerLine
 import app.pistio.core.map.LiftKind
 import app.pistio.core.map.MapLabel
 import app.pistio.core.map.MapSymbol
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PisteDifficulty
+import app.pistio.core.map.PisteLayers
 import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.ToiletLevel
@@ -14,6 +17,7 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.geom.Ellipse2D
 import java.awt.geom.Path2D
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
@@ -25,35 +29,42 @@ import kotlin.test.Test
 /**
  * Renders the piste-map style to PNG, to look at it without a phone. Does nothing unless
  * PISTIO_PREVIEW (output folder) and PISTIO_OSM_JSON are set; PISTIO_TILES may hold z/x/y.png base tiles.
+ * PISTIO_VIEW "south,west,north,east,zoom" draws one place, PISTIO_SCALE pixels a point; PISTIO_OPEN names the only
+ * slopes and lifts that are open ("18,Telegondola"), all others are closed today.
  * Draws exactly what the apps draw: same [PisteMapStyle] labels, colours, widths and decluttering.
  */
 class PisteMapPreview {
-    data class View(val name: String, val south: Double, val west: Double, val north: Double, val east: Double, val zoom: Int)
+    data class View(val name: String, val south: Double, val west: Double, val north: Double, val east: Double, val zoom: Double)
 
     @Test
     fun render() {
         val outDir = System.getenv("PISTIO_PREVIEW") ?: return
         val map = OsmImporter.build(System.getenv("PISTIO_RESORT_ID") ?: "real", "Preview", File(System.getenv("PISTIO_OSM_JSON")!!).readText())
         val tiles = System.getenv("PISTIO_TILES")?.let(::File)
-        val labels = PisteMapStyle.labels(map)
-        for (v in listOf(
-            View("campiglio-z14", 46.200, 10.790, 46.258, 10.915, 14),
-            View("spinale-groste-z15", 46.215, 10.820, 46.240, 10.880, 15),
+        val open = System.getenv("PISTIO_OPEN")?.split(",")?.map { it.trim() }
+        val closed = if (open == null) emptySet() else map.ways.values.filter { w -> open.none { it == w.ref || (it.length > 3 && w.name?.contains(it, true) == true) } }.map { it.id }.toSet()
+        val labels = PisteMapStyle.markClosed(PisteMapStyle.labels(map), closed)
+        val one = System.getenv("PISTIO_VIEW")?.split(",")?.map { it.toDouble() }
+        val scale = System.getenv("PISTIO_SCALE")?.toDouble() ?: 1.0
+        for (v in one?.let { (s, w, n, e, z) -> listOf(View("view-z$z", s, w, n, e, z)) } ?: listOf(
+            View("campiglio-z14", 46.200, 10.790, 46.258, 10.915, 14.0),
+            View("spinale-groste-z15", 46.215, 10.820, 46.240, 10.880, 15.0),
         )) {
             File(outDir).mkdirs()
-            ImageIO.write(draw(map, labels, v, tiles), "png", File(outDir, "${v.name}.png"))
+            ImageIO.write(draw(map, labels, v, tiles, closed, scale), "png", File(outDir, "${v.name}.png"))
             println("preview ${v.name} written")
         }
     }
 
     private fun Long.awt() = Color(this.toInt(), true)
 
-    private fun draw(map: ResortMap, all: List<MapLabel>, v: View, tiles: File?): BufferedImage {
-        val z = v.zoom.toDouble()
+    private fun draw(map: ResortMap, all: List<MapLabel>, v: View, tiles: File?, closed: Set<String>, scale: Double): BufferedImage {
+        val z = v.zoom
         val (x0, y0) = PisteMapStyle.pixel(Coordinate(v.north, v.west), z)
         val (x1, y1) = PisteMapStyle.pixel(Coordinate(v.south, v.east), z)
-        val img = BufferedImage((x1 - x0).toInt(), (y1 - y0).toInt(), BufferedImage.TYPE_INT_ARGB)
+        val img = BufferedImage(((x1 - x0) * scale).toInt(), ((y1 - y0) * scale).toInt(), BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics()
+        g.scale(scale, scale)
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
         g.color = PisteMapStyle.SNOW.awt()
@@ -63,7 +74,7 @@ class PisteMapPreview {
         // Base relief, washed out towards snow white like a printed map.
         if (tiles != null) {
             for (tx in floor(x0 / 256).toInt()..floor(x1 / 256).toInt()) for (ty in floor(y0 / 256).toInt()..floor(y1 / 256).toInt()) {
-                val f = File(tiles, "${v.zoom}/$tx/$ty.png")
+                val f = File(tiles, "${v.zoom.toInt()}/$tx/$ty.png")
                 if (f.exists()) g.drawImage(filtered(ImageIO.read(f)), (tx * 256 - x0).toInt(), (ty * 256 - y0).toInt(), null)
             }
         }
@@ -76,7 +87,21 @@ class PisteMapPreview {
         val cw = PisteMapStyle.casingWidth(z).toFloat()
         val round = { w: Float -> BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND) }
         val pistes = map.ways.values.filter { it.type == WayType.PISTE }.sortedBy { PisteMapStyle.drawOrder(it.difficulty) }
-        val lifts = map.ways.values.filter { it.isLift }
+            .filter { it.id !in closed }
+        val lifts = map.ways.values.filter { it.isLift && it.id !in closed }
+        // Closed today, from the same pre-built lines as the apps.
+        val shut = PisteLayers.build(map, closed).let { l -> l.pistes.filter { it.closed } + l.lifts.filter { it.closed } }
+        fun width(l: LayerLine) = if (l.kind == LayerKind.LIFT) PisteMapStyle.closedLiftWidth(z) else PisteMapStyle.closedWidth(z)
+        for (l in shut) {
+            g.color = PisteMapStyle.CLOSED_EDGE.awt(); g.stroke = round((width(l) + 2 * PisteMapStyle.CLOSED_EDGE_WIDTH).toFloat())
+            g.draw(path(l.coordinates(PisteLayers.level(z))))
+        }
+        for (l in shut) {
+            g.color = PisteMapStyle.closedColor(l.color).awt()
+            g.stroke = BasicStroke(width(l).toFloat(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f,
+                PisteMapStyle.closedDots(width(l)).map { it.toFloat() }.toFloatArray(), 0f)
+            g.draw(path(l.coordinates(PisteLayers.level(z))))
+        }
         g.color = PisteMapStyle.CASING.awt(); g.stroke = round(pw + 2 * cw)
         pistes.forEach { g.draw(path(it.geometry)) }
         pistes.forEach { g.color = PisteMapStyle.pisteColor(it.difficulty).awt(); g.stroke = round(pw); g.draw(path(it.geometry)) }
@@ -96,9 +121,11 @@ class PisteMapPreview {
                 MapSymbol.PISTE_NUMBER -> {
                     val r = 10.0
                     g.color = Color.WHITE; g.fillOval((x - r - 1.5).toInt(), (y - r - 1.5).toInt(), (2 * r + 3).toInt(), (2 * r + 3).toInt())
-                    g.color = PisteMapStyle.pisteColor(l.difficulty).awt(); g.fillOval((x - r).toInt(), (y - r).toInt(), (2 * r).toInt(), (2 * r).toInt())
+                    val color = PisteMapStyle.pisteColor(l.difficulty)
+                    g.color = (if (l.closed) PisteMapStyle.closedColor(color) else color).awt(); g.fill(Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r))
+                    if (l.closed) { g.color = Color.WHITE; g.fill(Ellipse2D.Double(x - 8.75, y - 8.75, 17.5, 17.5)) }
                     g.font = Font(Font.SANS_SERIF, Font.BOLD, if (l.text.length > 2) 10 else 12)
-                    centred(g, l.text, x, y, Color.WHITE, null)
+                    centred(g, l.text, x, y, if (l.closed) color.awt() else Color.WHITE, null)
                 }
                 MapSymbol.PISTE_NAME -> {
                     g.font = Font(Font.SANS_SERIF, Font.BOLD or Font.ITALIC, 11)

@@ -246,6 +246,7 @@ fun SkiMap(
             val t0 = System.nanoTime()
             PisteMapOverlay(r, context.resources.displayMetrics.density, { poi -> tap.value(poi) }, { w -> wayTap.value(w) }).also {
                 it.layers = PisteLayersCache.cached(r, closed)
+                if (it.layers != null) it.closed = closed
                 PerfLog.pisteOverlays++
                 android.util.Log.i("PistioPerf", "piste overlay #${PerfLog.pisteOverlays} created in ${(System.nanoTime() - t0) / 1e6} ms")
             }
@@ -257,6 +258,7 @@ fun SkiMap(
         val ready = PisteLayersCache.cached(r, closed)
         if (ready == null || piste?.layers !== ready) {
             piste?.layers = ready ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { PisteLayersCache.build(r, closed) }
+            piste?.closed = closed
             mapView.invalidate()
         }
     }

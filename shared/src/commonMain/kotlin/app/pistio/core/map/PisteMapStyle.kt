@@ -31,6 +31,8 @@ data class MapLabel(
     val poiId: String? = null,
     /** Huts/bars/toilets: whether there are toilets and where (null: unknown or none). */
     val toilets: ToiletLevel? = null,
+    /** A slope or lift that's closed today: a white disc with the number in the slope's colour, a lift's name in grey. */
+    val closed: Boolean = false,
 )
 
 /**
@@ -90,15 +92,38 @@ object PisteMapStyle {
     fun liftWidth(zoom: Double): Double = (0.55 * (zoom - 11.0)).coerceIn(1.2, 3.0)
     fun casingWidth(zoom: Double): Double = if (zoom < 13) 1.0 else 2.0
 
-    /** A closed lift's dots are bigger than its cable is wide: that thin, they'd look like a white line. */
-    fun closedLiftWidth(zoom: Double): Double = liftWidth(zoom) * 1.7
+    /**
+     * What's closed today is quiet: small round dots in its own colour, see-through, on a hint of a white edge, and
+     * under everything that's open. What you can ski is what you see first, also with one slope open out of 21.
+     * Dotted lines mean only this, everywhere on the map. Half an open slope's width.
+     */
+    fun closedWidth(zoom: Double): Double = (pisteWidth(zoom) * 0.5).coerceIn(1.6, 4.0)
+
+    /** A closed lift's dots: a little bigger than its cable is wide, still smaller than a closed slope's. */
+    fun closedLiftWidth(zoom: Double): Double = (liftWidth(zoom) * 1.15).coerceIn(1.5, 3.0)
+
+    /** White around the dots of what's closed (screen points), in [CLOSED_EDGE]. */
+    const val CLOSED_EDGE_WIDTH = 1.0
+    const val CLOSED_EDGE = 0x99FFFFFFL
+
+    /** [color] of a slope or lift, as it's drawn when it's closed today. */
+    fun closedColor(color: Long): Long = (color and 0x00FFFFFFL) or (0xA6L shl 24)
+
+    /** The text and icon tile of a lift that's closed today: grey, still easy to read. */
+    const val CLOSED_LIFT_TEXT = 0xFF62666EL
 
     /**
-     * A slope or lift that's closed today: round dots of its own colour on its white edge. Dotted lines mean only
-     * this, everywhere on the map. The dash pattern (screen points) for a line [width] wide with
-     * round ends: a dot, then the gap, wide enough to see between a thin lift's dots too.
+     * The dash pattern (screen points) for dots [width] wide, drawn with round ends: a dot, then the gap, wide enough
+     * to see between a thin lift's dots too.
      */
-    fun closedDots(width: Double): List<Double> = listOf(0.01, max(width * 2, width + 3))
+    fun closedDots(width: Double): List<Double> = listOf(0.01, max(width * 2, width + 2.5))
+
+    /** [labels] with those of the [closed] slopes and lifts marked, see [MapLabel.closed]. */
+    fun markClosed(labels: List<MapLabel>, closed: Set<String>): List<MapLabel> =
+        if (closed.isEmpty()) labels else labels.map { l ->
+            val line = l.symbol == MapSymbol.PISTE_NUMBER || l.symbol == MapSymbol.PISTE_NAME || l.symbol == MapSymbol.LIFT
+            if (line && l.wayId in closed) l.copy(closed = true) else l
+        }
 
     /** Station blocks show from here: further out they're specks, and a huge area has hundreds of them. */
     const val STATION_ZOOM = 14.5

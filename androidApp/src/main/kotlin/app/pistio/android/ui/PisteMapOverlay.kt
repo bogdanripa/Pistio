@@ -62,15 +62,21 @@ class PisteMapOverlay(
         set(value) { if (field !== value) { field = value; built = null; local.clear() } }
 
     private val allLabels: List<MapLabel> = PisteMapStyle.labels(map)
+    /** The slopes and lifts closed today: their numbers and names step back like their lines. */
+    var closed: Set<String> = emptySet()
+        set(value) { if (field != value) { field = value; relabel() } }
     private var labels: List<MapLabel> = allLabels
     /** A past day's runs and lifts (the Logbook): named from further out, see [PisteMapStyle.dayLabels]. */
     var dayWays: List<MapWay>? = null
         set(value) {
             if (field == value) return
             field = value
-            labels = if (value == null) allLabels else PisteMapStyle.dayLabels(allLabels, value)
-            cachedZoom = Double.NaN
+            relabel()
         }
+    private fun relabel() {
+        labels = PisteMapStyle.markClosed(dayWays?.let { PisteMapStyle.dayLabels(allLabels, it) } ?: allLabels, closed)
+        cachedZoom = Double.NaN
+    }
     /** Other ski areas named on the zoomed-out map, and where: a town gives way to them. */
     var areaNames: List<Pair<Coordinate, String>> = emptyList()
     private var cachedZoom = Double.NaN
@@ -89,7 +95,7 @@ class PisteMapOverlay(
     private val matrix = android.graphics.Matrix()
 
     /** The paths for one level and area of the map, and (Android 10+) a GPU layer of them drawn at one zoom. */
-    private class Built(val level: Int, val area: BoundingBox, val casing: Path, val fills: List<Pair<Int, Path>>, val closedFills: List<Pair<Int, Path>>,
+    private class Built(val level: Int, val area: BoundingBox, val casing: Path, val closedCasing: Path, val fills: List<Pair<Int, Path>>, val closedFills: List<Pair<Int, Path>>,
                         val lifts: Path, val closedLifts: Path, val origin: GeoPoint) {
         var layer: Any? = null
     }
@@ -143,13 +149,14 @@ class PisteMapOverlay(
         fun near(b: BoundingBox) = b.maxLatitude >= area.minLatitude && b.minLatitude <= area.maxLatitude &&
             b.maxLongitude >= area.minLongitude && b.minLongitude <= area.maxLongitude
         val casing = Path()
+        val closedCasing = Path()
         val fills = LinkedHashMap<Int, Path>()
         val closedFills = LinkedHashMap<Int, Path>()
         var lines = 0
         for (pl in l.pistes) {
             if (!near(pl.box)) continue
             val a = localOf(pl, level)
-            casing.addLine(a)
+            (if (pl.closed) closedCasing else casing).addLine(a)
             (if (pl.closed) closedFills else fills).getOrPut(pl.color.c()) { Path() }.addLine(a)
             lines++
         }
@@ -158,7 +165,7 @@ class PisteMapOverlay(
         for (ll in l.lifts) if (near(ll.box)) { (if (ll.closed) closedLifts else lifts).addLine(localOf(ll, level)); lines++ }
         PerfLog.pathBuilds++
         android.util.Log.i("PistioPerf", "piste paths #${PerfLog.pathBuilds}: level $level, $lines/${l.lineCount} lines, ${fills.size} colours in ${(System.nanoTime() - t0) / 1e6} ms")
-        return Built(level, area, casing, fills.toList(), closedFills.toList(), lifts, closedLifts, origin!!)
+        return Built(level, area, casing, closedCasing, fills.toList(), closedFills.toList(), lifts, closedLifts, origin!!)
     }
 
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
@@ -219,8 +226,11 @@ class PisteMapOverlay(
                 }
                 MapSymbol.PISTE_NUMBER -> {
                     fill.color = Color.WHITE; canvas.drawCircle(x, y, 11.5f * d, fill)
-                    fill.color = PisteMapStyle.pisteColor(l.difficulty).c(); canvas.drawCircle(x, y, 10 * d, fill)
-                    label(canvas, l.text, x, y, if (l.text.length > 2) 10f else 12f, Color.WHITE, haloed = false)
+                    val color = PisteMapStyle.pisteColor(l.difficulty).c()
+                    fill.color = if (l.closed) PisteMapStyle.closedColor(PisteMapStyle.pisteColor(l.difficulty)).c() else color
+                    canvas.drawCircle(x, y, 10 * d, fill)
+                    if (l.closed) { fill.color = Color.WHITE; canvas.drawCircle(x, y, 8.75f * d, fill) }
+                    label(canvas, l.text, x, y, if (l.text.length > 2) 10f else 12f, if (l.closed) color else Color.WHITE, haloed = false)
                 }
                 MapSymbol.PISTE_NAME -> label(canvas, l.text, x, y, 11f, PisteMapStyle.pisteColor(l.difficulty).c(), italic = true)
                 MapSymbol.LIFT -> {
@@ -229,9 +239,10 @@ class PisteMapOverlay(
                     // The lift's icon ahead of its name, upright whatever the cable's angle.
                     text.typeface = Typeface.DEFAULT_BOLD; text.textSize = 11f * d
                     val tw = text.measureText(l.text)
+                    val ink = (if (l.closed) PisteMapStyle.CLOSED_LIFT_TEXT else PisteMapStyle.LIFT).c()
                     val left = x - (LIFT_BADGE + LIFT_GAP) * d / 2 - tw / 2
-                    liftBadge(canvas, LiftKind.of(l.liftType), left + LIFT_BADGE * d / 2, y - 8 * d, -l.angle.toFloat())
-                    label(canvas, l.text, left + (LIFT_BADGE + LIFT_GAP) * d + tw / 2, y - 8 * d, 11f, PisteMapStyle.LIFT.c())
+                    liftBadge(canvas, LiftKind.of(l.liftType), left + LIFT_BADGE * d / 2, y - 8 * d, -l.angle.toFloat(), ink)
+                    label(canvas, l.text, left + (LIFT_BADGE + LIFT_GAP) * d + tw / 2, y - 8 * d, 11f, ink)
                     canvas.restore()
                 }
                 MapSymbol.TOWN -> if (areaNames.none { (at, name) -> PisteMapStyle.underAreaName(l, at, name, zoom) })
@@ -254,17 +265,29 @@ class PisteMapOverlay(
         val pw = PisteMapStyle.pisteWidth(zoom).toFloat() * d * k
         val lw = PisteMapStyle.liftWidth(zoom).toFloat() * d * k
         val cw = PisteMapStyle.casingWidth(zoom).toFloat() * d * k
-        val fade = { c: Int -> if (faded) (c and 0x00FFFFFF) or (0x66 shl 24) else c }
+        val fade = { c: Int -> if (faded) (c and 0x00FFFFFF) or (((c ushr 24) * 0.4f).toInt() shl 24) else c }
         line.alpha = 255
         line.strokeCap = Paint.Cap.ROUND
+        // Closed today: quiet dots, under everything that's open. All the edges first, so none cuts another line's dots.
+        val sw = PisteMapStyle.closedWidth(zoom).toFloat() * d * k
+        val dw = PisteMapStyle.closedLiftWidth(zoom).toFloat() * d * k
+        val ew = PisteMapStyle.CLOSED_EDGE_WIDTH.toFloat() * d * k
+        line.color = fade(PisteMapStyle.CLOSED_EDGE.c())
+        for ((edge, w) in listOf(b.closedCasing to sw, b.closedLifts to dw)) {
+            if (edge.isEmpty) continue
+            line.strokeWidth = w + 2 * ew; edge.transform(m, path); canvas.drawPath(path, line)
+        }
+        line.pathEffect = dots(sw); line.strokeWidth = sw
+        for ((color, fp) in b.closedFills) { line.color = fade(PisteMapStyle.closedColor(color.toLong()).c()); fp.transform(m, path); canvas.drawPath(path, line) }
+        if (!b.closedLifts.isEmpty) {
+            line.pathEffect = dots(dw); line.strokeWidth = dw; line.color = fade(PisteMapStyle.closedColor(PisteMapStyle.LIFT).c())
+            b.closedLifts.transform(m, path); canvas.drawPath(path, line)
+        }
+        line.pathEffect = null
         line.strokeWidth = pw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
         b.casing.transform(m, path); canvas.drawPath(path, line)
         line.strokeWidth = pw
         for ((color, fp) in b.fills) { line.color = fade(color); fp.transform(m, path); canvas.drawPath(path, line) }
-        // Closed today: under the lifts, dots of the slope's colour on the white edge.
-        line.pathEffect = dots(pw)
-        for ((color, fp) in b.closedFills) { line.color = fade(color); fp.transform(m, path); canvas.drawPath(path, line) }
-        line.pathEffect = null
         b.lifts.transform(m, path)
         line.strokeWidth = lw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
         canvas.drawPath(path, line)
@@ -272,15 +295,6 @@ class PisteMapOverlay(
         line.strokeWidth = lw; line.color = fade(PisteMapStyle.LIFT.c())
         canvas.drawPath(path, line)
         line.strokeCap = Paint.Cap.ROUND
-        if (b.closedLifts.isEmpty) return
-        b.closedLifts.transform(m, path)
-        val dw = PisteMapStyle.closedLiftWidth(zoom).toFloat() * d * k
-        line.strokeWidth = dw + 2 * cw; line.color = fade(PisteMapStyle.CASING.c())
-        canvas.drawPath(path, line)
-        line.pathEffect = dots(dw)
-        line.strokeWidth = dw; line.color = fade(PisteMapStyle.LIFT.c())
-        canvas.drawPath(path, line)
-        line.pathEffect = null
     }
 
     /** Round dots for a line [width] pixels wide ([PisteMapStyle.closedDots]). */
@@ -351,13 +365,13 @@ class PisteMapOverlay(
     }
 
     /** A lift's icon on the map: white glyph on a near-black tile with a white rim, like the station blocks. */
-    private fun liftBadge(canvas: Canvas, kind: LiftKind, cx: Float, cy: Float, upright: Float) {
+    private fun liftBadge(canvas: Canvas, kind: LiftKind, cx: Float, cy: Float, upright: Float, tile: Int) {
         val d = density
         val h = LIFT_BADGE * d / 2
         canvas.save()
         canvas.rotate(upright, cx, cy)
         fill.color = Color.WHITE; canvas.drawRoundRect(RectF(cx - h - 1.5f * d, cy - h - 1.5f * d, cx + h + 1.5f * d, cy + h + 1.5f * d), 4.5f * d, 4.5f * d, fill)
-        fill.color = PisteMapStyle.LIFT.c(); canvas.drawRoundRect(RectF(cx - h, cy - h, cx + h, cy + h), 3.5f * d, 3.5f * d, fill)
+        fill.color = tile; canvas.drawRoundRect(RectF(cx - h, cy - h, cx + h, cy + h), 3.5f * d, 3.5f * d, fill)
         val g = LIFT_BADGE * 0.78f * d
         matrix.setScale(g / 24f, g / 24f); matrix.postTranslate(cx - g / 2, cy - g / 2)
         kind.canvasPath().transform(matrix, path)

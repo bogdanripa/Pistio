@@ -81,6 +81,8 @@ final class MapLayers: @unchecked Sendable {
     struct Line: Identifiable {
         let id: Int
         let color: Color
+        /// See-through, for the dots when it's closed ([PisteMapStyle.closedColor]).
+        let quiet: Color
         let closed: Bool
         let levels: [[CLLocationCoordinate2D]]
         let minLat, minLon, maxLat, maxLon: Double
@@ -94,7 +96,8 @@ final class MapLayers: @unchecked Sendable {
     }
 
     /// A slope or lift that's closed today, drawn dotted: a line of its own on every iOS, because a [LineNet] runs
-    /// there and back, which would fill the gaps between the dots. There are few of them.
+    /// there and back, which would fill the gaps between the dots. All are drawn, near the view or
+    /// not: one added later would land on top of what's open.
     struct Closed: Identifiable {
         let id: Int
         let color: Color
@@ -110,6 +113,9 @@ final class MapLayers: @unchecked Sendable {
         /// In drawing order: easy runs first, harder ones on top.
         let colors: [Slopes]
         let lifts: LineNet?
+        /// The light edge under all the dots of closed slopes, and of closed lifts: one overlay each.
+        let closedSlopeEdge: LineNet?
+        let closedLiftEdge: LineNet?
         let closedSlopes: [Closed]
         let closedLifts: [Closed]
     }
@@ -128,6 +134,8 @@ final class MapLayers: @unchecked Sendable {
         let offsetY: CGFloat
         /// Lift names: the lift's kind, for its icon.
         var liftKind: LiftKind? = nil
+        /// A slope or lift that's closed today.
+        var closed = false
     }
 
     let levels: [Level]
@@ -141,7 +149,7 @@ final class MapLayers: @unchecked Sendable {
     init(map: ResortMap, labels: [MapLabel], closed: Set<String>) {
         let built = PisteLayers.companion.build(map: map, closed: closed)
         func convert(_ l: LayerLine) -> Line {
-            Line(id: Int(l.index), color: Color(argb: l.color), closed: l.closed, levels: l.levels.map { $0.map(\.cl) },
+            Line(id: Int(l.index), color: Color(argb: l.color), quiet: Color(argb: PisteMapStyle.shared.closedColor(color: l.color)), closed: l.closed, levels: l.levels.map { $0.map(\.cl) },
                  minLat: l.box.minLatitude, minLon: l.box.minLongitude, maxLat: l.box.maxLatitude, maxLon: l.box.maxLongitude)
         }
         pistes = LineNet.supported ? [] : built.pistes.map(convert)
@@ -150,7 +158,9 @@ final class MapLayers: @unchecked Sendable {
         var colors: [Int64] = []
         for p in built.pistes where !colors.contains(p.color) { colors.append(p.color) }
         func shut(_ all: [LayerLine], _ level: Int) -> [Closed] {
-            all.filter(\.closed).map { Closed(id: Int($0.index), color: Color(argb: $0.color), coords: $0.levels[level].map(\.cl)) }
+            all.filter(\.closed).map {
+                Closed(id: Int($0.index), color: Color(argb: $0.color), coords: $0.levels[level].map(\.cl))
+            }
         }
         let closedKey = (built.pistes + built.lifts).filter(\.closed).flatMap(\.wayIds).sorted().joined(separator: ",")
         levels = !LineNet.supported ? [] : (0..<Int(PisteLayers.companion.LEVEL_MAX_ZOOM.size)).map { i in
@@ -162,20 +172,22 @@ final class MapLayers: @unchecked Sendable {
                     LineNet.of(slopes.filter { $0.color == c }.map(\.line)).map { Slopes(id: "\(i)-\(c)", color: Color(argb: c), net: $0) }
                 },
                 lifts: .of(built.lifts.filter { !$0.closed }.map { $0.levels[i].map(\.cl) }),
+                closedSlopeEdge: .of(built.pistes.filter(\.closed).map { $0.levels[i].map(\.cl) }),
+                closedLiftEdge: .of(built.lifts.filter(\.closed).map { $0.levels[i].map(\.cl) }),
                 closedSlopes: shut(built.pistes, i), closedLifts: shut(built.lifts, i))
         }
         lineCount = Int(built.lineCount)
         pointCount = Int(built.pointCount(level: Int32(PisteLayers.companion.LEVEL_MAX_ZOOM.size - 1)))
-        labelSet = LabelSet(labels)
+        labelSet = LabelSet(PisteMapStyle.shared.markClosed(labels: labels, closed: closed))
     }
 
     /// One overlay per line: those to draw at [zoom], simplified for it, and (zoomed in) only those near [view].
-    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, color: Color, closed: Bool, coords: [CLLocationCoordinate2D])] {
+    func lines(_ all: [Line], zoom: Double, view: ViewBox?) -> [(id: Int, color: Color, quiet: Color, closed: Bool, coords: [CLLocationCoordinate2D])] {
         let level = Int(PisteLayers.companion.level(zoom: zoom))
         let cull = level >= 2 ? view : nil
         return all.compactMap { l in
             if let cull, !cull.intersects(l) { return nil }
-            return (l.id, l.color, l.closed, l.levels[min(level, l.levels.count - 1)])
+            return (l.id, l.color, l.quiet, l.closed, l.levels[min(level, l.levels.count - 1)])
         }
     }
 
@@ -209,7 +221,7 @@ final class LabelSet: @unchecked Sendable {
                 PisteMapStyle.shared.visible(labels: rawLabels, zoom: Double(key) / 4).map { l in
                     Label(id: labelIds[l.id] ?? 0, symbol: l.symbol, text: l.text, at: l.at.cl, difficulty: l.difficulty, angle: l.angle,
                           wayId: l.wayId, poiId: l.poiId, toilets: l.toilets, offsetY: CGFloat(PisteMapStyle.shared.offsetY(symbol: l.symbol)),
-                          liftKind: l.symbol == .lift ? LiftKind.of(l.liftType) : nil)
+                          liftKind: l.symbol == .lift ? LiftKind.of(l.liftType) : nil, closed: l.closed)
                 }
             }
             visibleByZoom[key] = all
