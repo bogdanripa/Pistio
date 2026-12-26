@@ -359,7 +359,7 @@ private fun MessageMenu(t: Texts, onReport: () -> Unit) {
         Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { Usage.tap("message_more"); open = true }.testTag("message_more").size(48.dp), Alignment.Center) {
             Icon(Icons.Filled.MoreHoriz, t.moreTab, Modifier.size(22.dp), tint = Soft)
         }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, border = Look.menuEdge) {
             DropdownMenuItem(text = { Text(t.reportMessage) }, leadingIcon = { Icon(Icons.Filled.Flag, null) }, onClick = { Usage.tap("event_report_message"); open = false; onReport() })
         }
     }

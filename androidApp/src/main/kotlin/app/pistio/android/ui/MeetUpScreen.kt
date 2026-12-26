@@ -164,7 +164,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                     )
-                    ExposedDropdownMenu(expanded, { expanded = false }) {
+                    ExposedDropdownMenu(expanded, { expanded = false }, border = Look.menuEdge) {
                         DropdownMenuItem({ Text(texts.recommendTheBestSpot) }, { Usage.tap("meet_up_point", mapOf("poi" to null)); destination = null; expanded = false })
                         map.pointsOfInterest.forEach { poi ->
                             DropdownMenuItem({ Text(vm.container.speech().poiName(poi, map)) }, { Usage.tap("meet_up_point", mapOf("poi" to poi.id)); destination = poi.id; expanded = false })

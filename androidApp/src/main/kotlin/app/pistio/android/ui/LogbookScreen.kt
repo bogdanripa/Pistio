@@ -158,7 +158,7 @@ fun LogbookScreen(vm: AppViewModel) {
         HeroHeader(if (days.isEmpty()) "Pistio" else LogbookWords.daysOnSnow(days.size, sp), LogbookWords.title(sp), trailing = {
             Box {
                 IconButton(onClick = { Usage.tap("logbook_more"); menu = true }) { Icon(Icons.Filled.MoreVert, LogbookWords.more(sp), tint = Color.White) }
-                DropdownMenu(menu, { menu = false }) {
+                DropdownMenu(menu, { menu = false }, border = Look.menuEdge) {
                     DropdownMenuItem({ Text(LogbookWords.importTracks(sp)) }, { Usage.tap("import_tracks"); menu = false; showImport = true })
                     DropdownMenuItem({ Text(LogbookWords.exportAll(sp)) }, { Usage.tap("export_all"); menu = false; exportFolder.launch(null) })
                     DropdownMenuItem({ Text(LogbookWords.recalculate(sp)) }, { Usage.tap("recalculate"); menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })

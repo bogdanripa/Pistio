@@ -123,6 +123,8 @@ object Look {
     val warning: Color @Composable get() = pair(Color(0xFFB45309), Color(0xFFFFC46B))
     /** Around a slope's badge: a black one would vanish on Navy. */
     val badgeEdge: Color @Composable get() = pair(Color.Transparent, Color.White.copy(alpha = 0.45f))
+    /** Around a menu: its Navy would melt into the card it opens over. */
+    val menuEdge: androidx.compose.foundation.BorderStroke? @Composable get() = if (LocalDark.current) androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)) else null
     /** Blue button, white words, in both modes. */
     @Composable fun blueButton() = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue, contentColor = Color.White)
 

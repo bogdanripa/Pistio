@@ -242,7 +242,7 @@ internal fun Pick(control: String, text: String, on: Boolean, color: Color, modi
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (on) Icon(Icons.Filled.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
         else if (icon != null) Icon(icon, null, tint = Look.link, modifier = Modifier.size(18.dp))
-        else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)))
+        else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)).border(1.dp, Look.badgeEdge, RoundedCornerShape(9.dp)))
         Text(text, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
