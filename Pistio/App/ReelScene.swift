@@ -46,6 +46,9 @@ enum ReelScene {
         Person(id: "demo-chloe", name: "Chloe", ability: .intermediate, lat: 46.97732, lon: 10.31441, activity: .skiing, battery: 90),
     ]
 
+    /// In Poiana, Ioana is on the Lupului chair.
+    private static func doing(_ p: Person) -> ActivityKind { poiana && p.id == "demo-ioana" ? .lift : p.activity }
+
     static func friends(on map: ResortMap) -> [Friend] {
         // `-reelOnly "demo-george"` (or "none"): a picture far out, where everyone together would be one heap.
         let only = UserDefaults.standard.string(forKey: "reelOnly")?.components(separatedBy: ",")
@@ -59,7 +62,7 @@ enum ReelScene {
         }
         return people.filter { (only?.contains($0.id) ?? true) && (spots == nil || spots?[$0.id] != nil) }.enumerated().map { i, p in
             let at = spots?[p.id] ?? Coordinate(latitude: p.lat, longitude: p.lon)
-            return Friend(id: p.id, name: p.name, ability: p.ability, position: at, updatedAt: Date().addingTimeInterval(-15), activity: p.activity,
+            return Friend(id: p.id, name: p.name, ability: p.ability, position: at, updatedAt: Date().addingTimeInterval(-15), activity: doing(p),
                           currentWay: p.activity == .stopped ? nil : map.nearestWay(to: at, maxDistance: 60)?.displayName, battery: p.battery, charging: false,
                           skiing: true, stillSince: p.activity == .stopped ? Date().addingTimeInterval(-120) : nil)
         }

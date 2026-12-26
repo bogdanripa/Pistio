@@ -137,6 +137,8 @@ final class ReelUITests: XCTestCase {
         XCTAssertTrue(el("drawerHandle").waitForExistence(timeout: 20), "the day isn't running")
         if moving { ski([scene["top"], scene["me"]].compactMap { at($0) }) }
         drawer(to: 0.95)
+        // The first drag can be lost while the panel redraws: then it's still half open, over the map.
+        for _ in 0..<3 where poiana && el("drawerHandle").frame.minY < app.frame.height * 0.6 { drawer(to: 0.95) }
         sleep(8) // the map's own tiles
     }
 
@@ -212,7 +214,11 @@ final class ReelUITests: XCTestCase {
         launch()
         start()
         shot("01-friends-on-the-map" + (poiana ? "-\(ro ? "ro" : "en")\(env["REEL_BOARD"] == nil ? "" : "-open-count")" : ""))
-        if poiana { return }
+        if poiana {
+            // More cameras after the first ("pin": "a|b|c"): to choose one.
+            for n in 1..<max(1, (scene["pin"] ?? "").split(separator: "|").count) { pin(n); shot("try-\(ro ? "ro" : "en")-\(n)") }
+            return
+        }
         drawer(to: 0.45)
         pin(1)
         shot("04-my-day-so-far")

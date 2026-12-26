@@ -136,6 +136,14 @@ struct ResortPageItem: Identifiable { let info: ResortInfo; var id: String { inf
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
+    /// The Romanian ad pictures say "Evenimente", as the app in the store does: one language in the whole picture.
+    private func eventsTab(_ sp: Speech) -> String {
+        #if DEBUG
+        if ReelScene.poiana { return sp.texts.events }
+        #endif
+        return sp.texts.eventsTab
+    }
+
     var body: some View {
         @Bindable var model = model
         let sp = model.speech
@@ -151,7 +159,7 @@ struct RootView: View {
                 .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
             EventsView()
-                .tabItem { Label(sp.texts.eventsTab, systemImage: "calendar") }
+                .tabItem { Label(eventsTab(sp), systemImage: "calendar") }
                 .badge(model.events.newOnes)
                 .tag(AppModel.Tab.events)
             MoreView()

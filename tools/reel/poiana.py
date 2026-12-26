@@ -10,11 +10,11 @@ Time zone: the one the app is started in (TEST_RUNNER_REEL_TZ), so that it's mor
 import json, sys, time
 
 SCENE = {
-    "top": "45.57703,25.56048", "me": "45.57893,25.56077",  # both on red Sulinar, a straight bit
+    "top": "45.57513,25.56038", "me": "45.57686,25.56049",  # both on red Sulinar, a straight bit
     "morning": "|".join(["Postăvarul Expres", "Ruia", "Postăvarul Expres", "Ruia", "Kanzel"]),
-    "pin": "45.5752,25.5560,2650",  # lat, lon, metres across: all of Postăvaru between the buttons and the panel
+    "pin": "45.5735,25.5555,3190",  # lat, lon, metres across: all of Postăvaru between the buttons and the panel
     # Andrei on the Ruia chair, Ioana on the Lupului chair, Mihai at the bottom of Sulinar.
-    "people": "demo-ioana:45.58340:25.54411;demo-andrei:45.57457:25.55398;demo-mihai:45.58589:25.55399",
+    "people": "demo-ioana:45.58640:25.54383;demo-andrei:45.57652:25.55176;demo-mihai:45.58324:25.55419",
 }
 # name, open, its pieces on our map (none: the piece isn't named there)
 SLOPES = [
