@@ -474,6 +474,8 @@
   "homeCountry": "Twój kraj",
   "homeCountryDetail": "Gdzie mieszkasz, dla eventów z twojego kraju",
   "homeCountryNotSet": "Nie ustawiono",
+  "hoursOfSun": "{h} h słońca",
+  "hoursOfSunNote": "Godziny słońca od 9:00 do 16:00",
   "howDoYouSki": "Jak jeździsz?",
   "howIsIt": "Jak tam?",
   "howIsItRightNow": "Jak jest teraz?",

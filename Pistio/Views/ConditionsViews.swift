@@ -308,22 +308,56 @@ struct ForecastStrip: View {
         let sp = model.speech
         let list = Array(c.forecast.prefix(days))
         if !list.isEmpty {
-            HStack(spacing: 6) {
-                ForEach(Array(list.enumerated()), id: \.offset) { i, d in
-                    VStack(spacing: 4) {
-                        Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) })
-                        Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
-                        Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                        Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { i, d in
+                        VStack(spacing: 4) {
+                            Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
+                            Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) })
+                            Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
+                            Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
+                            Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+                            SunHours(d: d, size: 11)
+                        }
+                        // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
+                        .padding(.horizontal, 2).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
-                    .padding(.horizontal, 2).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                SunNote(c: c)
             }
-            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A small sun and the day's hours of it: "5 h".
+private struct SunHours: View {
+    @Environment(AppModel.self) private var model
+    let d: ForecastDay
+    let size: CGFloat
+
+    var body: some View {
+        if let h = ConditionsWords.shared.daySun(d: d) {
+            HStack(spacing: 3) {
+                Image(systemName: "sun.max.fill").font(.body(size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0))
+                Text(h).font(.body(size, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(ConditionsWords.shared.daySunSpoken(d: d, s: model.speech) ?? h)
+        }
+    }
+}
+
+/// Which hours the sun is counted in.
+private struct SunNote: View {
+    @Environment(AppModel.self) private var model
+    let c: ResortConditions
+
+    var body: some View {
+        if let note = ConditionsWords.shared.sunNote(c: c, s: model.speech) {
+            Text(note).font(.body(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -340,13 +374,25 @@ struct ForecastList: View {
                 HStack(spacing: 10) {
                     Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).fitLines(1, scale: 0.5).frame(width: 48, alignment: .leading)
                     Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).frame(width: 28)
-                    Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.8)
-                    Spacer()
-                    Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.5).frame(width: 48, alignment: .trailing)
-                    Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
+                    // Sun and snow go under the word, so the word has room in every language.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.6)
+                        HStack(spacing: 10) {
+                            SunHours(d: d, size: 13)
+                            if let snow = ConditionsWords.shared.daySnowOrNull(d: d) {
+                                Text(snow).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.5)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).fitLines(1, scale: 0.4).frame(width: 88, alignment: .trailing)
                 }
                 .padding(.vertical, 9)
                 if i < min(c.forecast.count, 7) - 1 { Divider() }
+            }
+            if ConditionsWords.shared.sunNote(c: c, s: sp) != nil {
+                Divider()
+                SunNote(c: c).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 9)
             }
         }
         .padding(.horizontal, 14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))

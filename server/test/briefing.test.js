@@ -119,6 +119,7 @@ test('a forecast day is what the skiing hours are like, not its worst hour', asy
   const code = async () => (await openMeteoPoint({ lat: 45.36, lon: 25.49, alt: 1900 }, async () => ({ ok: true, json: async () => j }))).days[0].code;
   j.daily.weather_code[1] = 73;
   day('2026-12-22', (h) => (h < 6 ? 73 : 1), 6); assert.equal(await code(), 1); // snow before dawn, a fine day
+  assert.deepEqual((await openMeteoPoint({ lat: 45.36, lon: 25.49 }, async () => ({ ok: true, json: async () => j }))).days.map((d) => d.sunH), [6, null]);
   day('2026-12-22', () => 3, 5); assert.equal(await code(), 2); // thin high cloud, five hours of sun
   day('2026-12-22', () => 3, 1); assert.equal(await code(), 3);
   day('2026-12-22', () => 0, 0); assert.equal(await code(), 0); // clear, but the sun never rises that far north

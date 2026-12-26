@@ -467,6 +467,8 @@
   "homeCountry": "Home country",
   "homeCountryDetail": "Where you live, for events from home",
   "homeCountryNotSet": "Not set",
+  "hoursOfSun": "{h} h of sun",
+  "hoursOfSunNote": "Hours of sun between 9:00 and 16:00",
   "howDoYouSki": "How do you ski?",
   "howIsIt": "How is it?",
   "howIsItRightNow": "How is it right now?",

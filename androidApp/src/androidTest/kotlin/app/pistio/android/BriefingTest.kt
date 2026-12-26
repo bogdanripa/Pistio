@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.pistio.android.data.PushRegistrar
 import app.pistio.core.conditions.DayCompare
+import app.pistio.core.conditions.ForecastDay
 import app.pistio.core.conditions.ResortConditions
 import app.pistio.core.conditions.SkiHours
 import app.pistio.core.conditions.WeatherNow
@@ -48,6 +49,10 @@ class BriefingTest {
             Locale.setDefault(Locale.forLanguageTag("$lang-US")) // still °C: the whole app is metric
             val vm = ViewModelProvider(a)[AppViewModel::class.java]
             T.c.weather.showForTest(vm.conditionsQuery(area), ResortConditions(top = WeatherNow(2504, -4.0, 0, 12.0),
+                forecast = listOf(ForecastDay("", 0, -3.0, -9.0, 0.0, sunH = 7.0), ForecastDay("", 2, -4.0, -10.0, 0.0, sunH = 5.0),
+                    ForecastDay("", 73, -6.0, -12.0, 18.0, sunH = 0.0), ForecastDay("", 71, -5.0, -11.0, 0.3, sunH = 2.0),
+                    ForecastDay("", 3, -2.0, -8.0, 0.0, sunH = 1.0), ForecastDay("", 45, -1.0, -6.0, 0.0, sunH = 0.0), ForecastDay("", 1, 2.0, -4.0, 0.0, sunH = 6.0))
+                    .mapIndexed { i, d -> d.copy(day = LocalDate.now().plusDays(i.toLong()).toString()) },
                 compare = DayCompare(LocalDate.now().toString(), ZoneId.systemDefault().rules.getOffset(Instant.now()).totalSeconds, 2504,
                     SkiHours(-3.0, -6.0, 0, 7.0), SkiHours(-7.0, -11.0, 73, 2.0))))
             vm.resortPage.value = area
