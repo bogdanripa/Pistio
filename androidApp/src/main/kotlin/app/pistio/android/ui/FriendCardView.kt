@@ -458,8 +458,9 @@ internal fun Tile(control: String?, icon: ImageVector, label: String, reply: Boo
     val pressed by taps.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "tile")
     // A thin line of shade under the tile, drawn so it doesn't change the size.
+    val shade = Line
     Row(modifier.scale(scale).drawBehind {
-        drawRoundRect(Line, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()))
+        drawRoundRect(shade, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()))
     }.clip(RoundedCornerShape(20.dp)).background(if (reply) Brand.Teal else Look.card)
         .clickable(taps, LocalIndication.current, role = Role.Button) { control?.let { Usage.tap(it) }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }
         .heightIn(min = 64.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
