@@ -219,6 +219,10 @@ class QuickMessagesTest {
         assertFalse(QuickCode.YOU_OK.urgent)
         assertEquals("Wait for me at the top of Fortini", QuickMessages.text(QuickCode.WAIT_FOR_ME, "Fortini", QuickPlaceKind.LIFT_TOP, null, en))
         assertEquals("Sunt pe 53 Lupului", QuickMessages.text(QuickCode.HERE, "53 Lupului", QuickPlaceKind.WAY, null, ro))
+        // A hut whose name already starts with "la": not "la La ceaunu' crăpat".
+        assertEquals("Așteaptă-mă La ceaunu' crăpat", QuickMessages.text(QuickCode.WAIT_FOR_ME, "La ceaunu' crăpat", QuickPlaceKind.HUT, null, ro))
+        assertEquals("Așteaptă-mă la Lacul Bâlea", QuickMessages.text(QuickCode.WAIT_FOR_ME, "Lacul Bâlea", QuickPlaceKind.HUT, null, ro))
+        assertEquals("Wait for me At the Top", QuickMessages.text(QuickCode.WAIT_FOR_ME, "At the Top", QuickPlaceKind.HUT, null, en))
     }
 
     @Test

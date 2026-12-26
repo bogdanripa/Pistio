@@ -55,6 +55,9 @@ test('words in both languages, with places and ETAs; every code has words', () =
   assert.equal(messageText({ code: 'you_ok' }, 'ro'), 'Ești OK? 🙂');
   assert.equal(messageText({ code: 'wait_for_me', place: 'Fortini', placeKind: 'lift_bottom' }, 'en'), 'Wait for me at the bottom of Fortini');
   assert.equal(messageText({ code: 'wait_for_me', place: 'Fortini', placeKind: 'lift_bottom' }, 'ro'), 'Așteaptă-mă jos la Fortini');
+  // A hut whose name already starts with "la" (same rule as the apps).
+  assert.equal(messageText({ code: 'wait_for_me', place: "La ceaunu' crăpat", placeKind: 'hut' }, 'ro'), "Așteaptă-mă La ceaunu' crăpat");
+  assert.equal(messageText({ code: 'wait_for_me', place: 'Lacul Bâlea', placeKind: 'hut' }, 'ro'), 'Așteaptă-mă la Lacul Bâlea');
   assert.equal(messageText({ code: 'ill_wait', place: 'Cabana', placeKind: 'hut' }, 'en'), "I'll wait for you at Cabana");
   assert.equal(messageText({ code: 'on_my_way', etaMin: 6 }, 'en'), 'On my way · ~6 min');
   assert.equal(messageText({ code: 'eta_min', eta_min: 4 }, 'ro'), 'În ~4 min');
