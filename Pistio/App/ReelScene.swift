@@ -13,8 +13,11 @@ enum ReelScene {
     nonisolated static var campiglio: Bool { UserDefaults.standard.string(forKey: "reelPlace") == "campiglio" }
     /// `-reelPlace sinaia`: three friends in Sinaia, for a Romanian ad: Romanian names and messages.
     nonisolated static var sinaia: Bool { UserDefaults.standard.string(forKey: "reelPlace") == "sinaia" }
-    nonisolated static var town: String { sinaia ? "Sinaia" : campiglio ? "Madonna di Campiglio" : "Ischgl" }
-    nonisolated static var crew: String { sinaia ? "Gașca de la Sinaia" : campiglio ? "Campiglio crew" : "Ischgl crew" }
+    /// `-reelPlace poiana`: the same three in Poiana Brașov, in Romanian or English (`-tourLang`), for the ad and a hotel poster.
+    nonisolated static var poiana: Bool { UserDefaults.standard.string(forKey: "reelPlace") == "poiana" }
+    nonisolated private static var english: Bool { UserDefaults.standard.string(forKey: "tourLang") == "en" }
+    nonisolated static var town: String { poiana ? "Poiana Brașov" : sinaia ? "Sinaia" : campiglio ? "Madonna di Campiglio" : "Ischgl" }
+    nonisolated static var crew: String { poiana ? (english ? "Poiana crew" : "Gașca din Poiana") : sinaia ? "Gașca de la Sinaia" : campiglio ? "Campiglio crew" : "Ischgl crew" }
     /// Where they meet.
     nonisolated static var spot: String { sinaia ? "Apres Ski" : campiglio ? "Chalet Fiat" : "Idalp" }
 
@@ -23,7 +26,7 @@ enum ReelScene {
     static var fromCrew: String { sinaia ? "Ultimul la \(spot) dă un ceai 🍵" : "Last one to \(spot) buys the drinks 🍻" }
     static var said: String { sinaia ? "Du-mă la Bistro Carp" : "Take me to Folgarida" }
 
-    static let people = sinaia ? [
+    static let people = sinaia || poiana ? [
         Person(id: "demo-ioana", name: "Ioana", ability: .advanced, lat: 45.36715, lon: 25.49050, activity: .skiing, battery: 82),
         Person(id: "demo-andrei", name: "Andrei", ability: .advanced, lat: 45.36115, lon: 25.48485, activity: .lift, battery: 64),
         Person(id: "demo-mihai", name: "Mihai", ability: .intermediate, lat: 45.35747, lon: 25.47479, activity: .stopped, battery: 76),
@@ -69,7 +72,7 @@ enum ReelScene {
     /// `-reelMorning "Lift|Lift"`: the day so far, by those lifts, down to [here].
     static func morning(on map: ResortMap, to here: Coordinate) -> [TrackPoint]? {
         guard let lifts = UserDefaults.standard.string(forKey: "reelMorning")?.components(separatedBy: "|") else { return nil }
-        let day = DemoDay.shared.byLifts(map: map, names: lifts, to: here, end: Date().epoch, altitude: sinaia ? 2_060 : campiglio ? 2_090 : 2_430, queue: 270, coffee: 900)
+        let day = DemoDay.shared.byLifts(map: map, names: lifts, to: here, end: Date().epoch, altitude: poiana ? 1_580 : sinaia ? 2_060 : campiglio ? 2_090 : 2_430, queue: 270, coffee: 900)
         return day.count > 10 ? day : nil
     }
 

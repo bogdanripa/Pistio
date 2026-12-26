@@ -9,17 +9,21 @@ final class ReelUITests: XCTestCase {
     private var campiglio: Bool { env["REEL_PLACE"] == "campiglio" }
     /// `TEST_RUNNER_REEL_PLACE=sinaia`: the Romanian ad. Three friends, everything in Romanian, a made-up board (tools/reel/sinaia.py).
     private var sinaia: Bool { env["REEL_PLACE"] == "sinaia" }
-    private var place: String { sinaia ? "sinaia" : campiglio ? "campiglio" : "ischgl" }
+    /// `TEST_RUNNER_REEL_PLACE=poiana`: Poiana Brașov, only the map picture (tools/reel/poiana.py). `TEST_RUNNER_REEL_LANG=en|ro`;
+    /// `TEST_RUNNER_REEL_BOARD=<file>`: with the made-up open count, without it the app says nothing about what's open.
+    private var poiana: Bool { env["REEL_PLACE"] == "poiana" }
+    private var ro: Bool { env["REEL_LANG"].map { $0 == "ro" } ?? (sinaia || poiana) }
+    private var place: String { poiana ? "poiana" : sinaia ? "sinaia" : campiglio ? "campiglio" : "ischgl" }
     /// What the app says, in the language of the pictures.
-    private func says(_ en: String, _ ro: String) -> String { sinaia ? ro : en }
+    private func says(_ en: String, _ ro: String) -> String { self.ro ? ro : en }
     /// Who I ski to, and who is with them in the "started skiing" banner.
     private var first: String { sinaia ? "Ioana" : "Emma" }
     private var second: String { sinaia ? "Andrei" : "Jack" }
     /// Far away, for the long way (George at Rifugio Graffer, Mihai down at 1400).
     private var far: String { sinaia ? "Mihai" : "George" }
     private var lift: String { env["REEL_LIFT"] ?? (sinaia ? "Telescaun Dorului" : campiglio ? "Rododendro express" : "Greitspitzbahn") }
-    private var language: [String] { sinaia ? ["-tourLang", "ro", "-AppleLanguages", "(ro)", "-AppleLocale", "ro_RO"] : ["-tourLang", "en"] }
-    private var timeZone: String { env["REEL_TZ"] ?? (sinaia ? "Europe/Bucharest" : "Europe/Vienna") }
+    private var language: [String] { ro ? ["-tourLang", "ro", "-AppleLanguages", "(ro)", "-AppleLocale", "ro_RO"] : ["-tourLang", "en"] }
+    private var timeZone: String { env["REEL_TZ"] ?? (sinaia || poiana ? "Europe/Bucharest" : "Europe/Vienna") }
     private var app: XCUIApplication!
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -49,6 +53,7 @@ final class ReelUITests: XCTestCase {
                                "-demoDay", "YES", "-demoKeep", kept ? "YES" : "NO", "-reelMorning", scene["morning"] ?? "", "-reelPeople", scene["people"] ?? ""]
             + language + (pinned ? ["-pinCamera", scene["pin"] ?? ""] : []) + extra
             + (sinaia ? ["-reelBoard", "\(env["REEL_REAL"] ?? "")/sinaia-board.json"] : []) // 80% open in every picture, on the map too
+        if poiana, let board = env["REEL_BOARD"] { app.launchArguments += ["-reelBoard", board] }
         app.launchEnvironment["TZ"] = timeZone
         app.launch()
         sleep(3)
@@ -56,7 +61,7 @@ final class ReelUITests: XCTestCase {
         nameScreen()
         tab(0)
         LocationForTests.allow(app)
-        if sinaia { tab(3); sleep(4); tab(0) } // Events seen, so its red number isn't in the pictures
+        if sinaia || poiana { tab(3); sleep(4); tab(0) } // Events seen, so its red number isn't in the pictures
         XCTAssertTrue(el("startButton").waitForExistence(timeout: 120), "START isn't there")
         sleep(6)
         turn("moving")
@@ -150,7 +155,7 @@ final class ReelUITests: XCTestCase {
             let d = b.distance(from: a), n = max(1, Int((d / 8.5).rounded()))
             for i in 1...n {
                 let f = Double(i) / Double(n)
-                height = (height ?? (sinaia ? 2_060 : campiglio ? 2_090 : 2_430)) - 0.18 * d / Double(n)
+                height = (height ?? (poiana ? 1_580 : sinaia ? 2_060 : campiglio ? 2_090 : 2_430)) - 0.18 * d / Double(n)
                 let c = CLLocationCoordinate2D(latitude: a.coordinate.latitude + (b.coordinate.latitude - a.coordinate.latitude) * f,
                                                longitude: a.coordinate.longitude + (b.coordinate.longitude - a.coordinate.longitude) * f)
                 XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: c, altitude: height ?? 0, horizontalAccuracy: 5, verticalAccuracy: 4,
@@ -206,7 +211,8 @@ final class ReelUITests: XCTestCase {
     func test1_map() {
         launch()
         start()
-        shot("01-friends-on-the-map")
+        shot("01-friends-on-the-map" + (poiana ? "-\(ro ? "ro" : "en")\(env["REEL_BOARD"] == nil ? "" : "-open-count")" : ""))
+        if poiana { return }
         drawer(to: 0.45)
         pin(1)
         shot("04-my-day-so-far")
