@@ -319,9 +319,8 @@ data class AreaCounts(val slopes: Int, val slopesOpen: Int?, val lifts: Int, val
         /** The same for a ski area whose map isn't on the phone: only what the resort says. Null when neither is there. */
         fun known(map: ResortMap?, board: LiveBoard?, now: Double): AreaCounts? {
             if (map != null) return of(map, board, now)
-            val slopes = board?.count(lifts = false, now = now) ?: return null
-            val lifts = board.count(lifts = true, now = now) ?: return null
-            return AreaCounts(slopes.second, slopes.first, lifts.second, lifts.first)
+            if (board?.saysSomething(now) != true) return null
+            return AreaCounts(board.total(lifts = false), board.count(lifts = false, now = now)?.first, board.total(lifts = true), board.count(lifts = true, now = now)?.first)
         }
 
         private fun drawn(map: ResortMap): AreaCounts {

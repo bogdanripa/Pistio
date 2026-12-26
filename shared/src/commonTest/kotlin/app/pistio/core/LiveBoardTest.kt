@@ -42,11 +42,17 @@ class LiveBoardTest {
         assertNotNull(LiveBoard.parse(body(items.toList(), updated, hours = hours, more = more)))
 
     @Test
-    fun theListStartsWithWhatIsNotOpenInTheResortsOwnOrder() {
+    fun theListStartsWithTheSmallerGroupInTheResortsOwnOrder() {
+        fun names(vararg items: String) = board(*items).rows(lifts = true, now = now, sp = Speech.EN).joinToString("") { it.name }
+        fun open(n: String) = item(n, n, "lift", "open", emptyList())
+        fun closed(n: String) = item(n, n, "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}""")
+        // One open among many closed is what people look for, and so is one closed among many open.
+        assertEquals("CABD", names(closed("A"), closed("B"), open("C"), closed("D")))
+        assertEquals("BACD", names(open("A"), closed("B"), open("C"), open("D")))
         val b = board(item("1", "A", "lift", "open", emptyList()), item("2", "B", "lift", "unknown", emptyList()), item("3", "C", "lift", "scheduled", emptyList()),
             item("4", "D", "lift", "hold", emptyList(), ""","closedUntil":${now + 3600}"""), item("5", "E", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""),
             item("6", "F", "lift", "open", emptyList()), item("7", "G", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""))
-        assertEquals(listOf("E", "G", "D", "C", "A", "F", "B"), b.rows(lifts = true, now = now, sp = Speech.EN).map { it.name })
+        assertEquals(listOf("A", "F", "C", "D", "E", "G", "B"), b.rows(lifts = true, now = now, sp = Speech.EN).map { it.name })
     }
 
     @Test
@@ -138,6 +144,11 @@ class LiveBoardTest {
         val b = board(closedRed(), item("s2", "7", "slope", "open", emptyList()), item("s3", "9", "slope", "unknown", emptyList()), item("f", "Fortini", "lift", "unknown", listOf(fortini.id)))
         assertEquals(1 to 3, b.count(lifts = false, now = now))
         assertNull(b.count(lifts = true, now = now))
+        // Sinaia on 2026-12-26: four lifts closed, four not known. "0/4 running" would be wrong.
+        val some = board(closedRed(), item("s2", "7", "slope", "open", emptyList()), item("a", "A", "lift", "closed", emptyList()), item("b", "B", "lift", "unknown", emptyList()))
+        assertNull(some.count(lifts = true, now = now))
+        assertEquals(AreaCounts(2, 1, 2, null), AreaCounts.known(null, some, now))
+        assertNull(AreaCounts.known(null, some, now + 4 * 3600))
         val drawn = AreaCounts.of(map)
         assertEquals(AreaCounts(3, 1, drawn.lifts, drawn.liftsOpen), AreaCounts.of(map, b, now))
         assertEquals(drawn, AreaCounts.of(map, b, now + 4 * 3600))

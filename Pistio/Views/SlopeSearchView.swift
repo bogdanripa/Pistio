@@ -138,8 +138,11 @@ struct SlopeDetailView: View {
         List {
             Section {
                 SlopeRow(way: way)
-                LabeledContent(texts.status, value: statusLabel)
-                LabeledContent(texts.source, value: sourceLabel)
+                // The resort's word for today, when there is one; the map only ever knows what's closed for good.
+                let now = Date().epoch
+                let said = way.status == OperatingStatus.closed ? nil : model.boards.of(model.map?.id)?.card(way: way, now: now, sp: model.speech)
+                LabeledContent(texts.status, value: said?.title ?? statusLabel)
+                LabeledContent(texts.source, value: said?.source ?? sourceLabel)
                 if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
             let names = model.speech.aliases?.forWay(wayId: way.id) ?? []
