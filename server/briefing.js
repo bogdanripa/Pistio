@@ -64,8 +64,12 @@ export function skyOf(code) {
   return 'cloudy';
 }
 
-/** The day's sky in one code: snow, rain or a storm when it lasts two hours or more, else what most hours are like. */
-function dayCode(codes) {
+/**
+ * The day's sky in one code: snow, rain or a storm when it lasts two hours or more, else what most hours are like. [sunH]:
+ * thin high cloud counts as overcast in the hourly codes, so a "cloudy" day with sun half the time is a partly cloudy one.
+ * Sunshine never makes a day worse: far north there's none in December, however clear it is.
+ */
+function dayCode(codes, sunH) {
   const count = (list) => {
     const n = new Map();
     for (const c of list) { const k = skyOf(c); n.set(k, { n: (n.get(k)?.n || 0) + 1, code: Math.max(n.get(k)?.code ?? 0, c) }); }
@@ -73,7 +77,8 @@ function dayCode(codes) {
     return [...n.values()].sort((a, b) => b.n - a.n || b.code - a.code)[0]?.code ?? null;
   };
   const wet = codes.filter((c) => c >= 51);
-  return count(wet.length >= 2 ? wet : codes);
+  const code = count(wet.length >= 2 ? wet : codes);
+  return code === 3 && sunH !== null && sunH >= codes.length / 2 ? 2 : code;
 }
 
 /** One day's skiing hours from Open-Meteo's hourly lists, or null when they aren't all there. */
@@ -88,11 +93,12 @@ export function skiingHours(hourly, day) {
   const codes = pick('weather_code', SKI_FROM, SKI_TO - 1);
   // Each value is the sunshine in the hour before it: 10:00 to 16:00 cover 9 to 16.
   const sun = pick('sunshine_duration', SKI_FROM + 1, SKI_TO);
+  const sunH = sun ? Math.round((sun.reduce((a, b) => a + b, 0) / 3600) * 10) / 10 : null;
   const out = {
     tempC: mean(pick('temperature_2m', SKI_FROM, SKI_TO)),
     feelsC: mean(pick('apparent_temperature', SKI_FROM, SKI_TO)),
-    code: codes ? dayCode(codes) : null,
-    sunH: sun ? Math.round((sun.reduce((a, b) => a + b, 0) / 3600) * 10) / 10 : null,
+    code: codes ? dayCode(codes, sunH) : null,
+    sunH,
   };
   return Object.values(out).some((v) => v !== null) ? out : null;
 }

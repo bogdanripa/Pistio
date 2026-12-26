@@ -389,7 +389,11 @@ object ConditionsWords {
         return ConditionsText.dayName(index, weekday ?: 1, s.lang)
     }
 
-    fun daySnow(d: ForecastDay): String = d.snowCm?.roundToInt()?.takeIf { it >= 1 }?.let { "$it cm" } ?: "–"
+    /** "3 cm"; "<1 cm" on a day that says it snows but brings next to nothing; "–" with no snow. */
+    fun daySnow(d: ForecastDay): String {
+        val cm = d.snowCm?.roundToInt() ?: return "–"
+        return if (cm >= 1) "$cm cm" else if (Sky.of(d.code) == Sky.SNOW) "<1 cm" else "–"
+    }
 
     fun reportsLine(r: SkierReports, now: Double, s: Speech): String? = ConditionsText.reports(r, now, s.lang)?.first
     fun reportsDetail(r: SkierReports, now: Double, s: Speech): String = ConditionsText.reports(r, now, s.lang)?.second
