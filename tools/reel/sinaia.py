@@ -32,12 +32,14 @@ SCENES = {
                 dict(ioana="45.35904,25.47609", andrei="45.36066,25.48357", mihai="45.35686,25.48012")),
         "mihai": ("45.34276,25.50201,3537|45.34603,25.50185,3140",
                  dict(ioana="45.35621,25.50982", andrei="45.35989,25.50163", mihai="45.35530,25.51804")),
-        "bistro": ("45.35256,25.48449,1914|45.35432,25.48449,1700",
+        "bistro": ("45.35256,25.48449,1914|45.35432,25.48449,1914",
                   dict(ioana="45.36179,25.47980", andrei="45.35772,25.48797", mihai="45.35902,25.49272")),
+        "meet": ("45.35256,25.48449,1914|45.35432,25.48449,1914",  # the way to Bistro Carp, and a crew that meets there
+                 dict(ioana="45.36179,25.47980", andrei="45.35772,25.48797", mihai="45.35902,25.49272")),
     },
     "android": {
         "main": ("45.35080,25.48558,2100|45.35080,25.48558,2100",
-                dict(ioana="45.35651,25.49636", andrei="45.35842,25.49025", mihai="45.35840,25.47480")),
+                dict(ioana="45.35716,25.48533", andrei="45.35842,25.49025", mihai="45.35840,25.47480")),
         "ioana": ("45.34756,25.49131,3753|45.34685,25.49131,3905",
                  dict(ioana="45.36406,25.48606", andrei="45.35852,25.50633", mihai="45.36294,25.47628")),
         "lift": ("45.35208,25.49310,1804|45.35170,25.49313,1876",
@@ -46,6 +48,8 @@ SCENES = {
                  dict(ioana="45.35344,25.48877", andrei="45.35756,25.50964", mihai="45.35530,25.51804")),
         "bistro": ("45.35164,25.48713,2156|45.35118,25.48716,2243",
                   dict(ioana="45.35716,25.48533", andrei="45.35900,25.49821", mihai="45.35858,25.49280")),
+        "meet": ("45.35164,25.48713,2156|45.35118,25.48716,2243",
+                 dict(ioana="45.35716,25.48533", andrei="45.35842,25.49025", mihai="45.36179,25.47980")),
     },
 }
 
@@ -65,7 +69,7 @@ def board():
     said = []
     for i in items:
         shut = i["id"] in CLOSED
-        said.append({"id": i["id"], "name": i["name"].replace("de Vara", "de Vară"), "kind": i["kind"], "status": "closed" if shut else "open", "ways": ways["items"].get(i["id"], []),
+        said.append({"id": i["id"], "name": i["name"].replace("de Vara", "de Vară").replace("Partia Noua", "Pârtia Nouă"), "kind": i["kind"], "status": "closed" if shut else "open", "ways": ways["items"].get(i["id"], []),
                      **({"closedUntil": now + 3 * 3600} if shut else {})})
     for kind, of in (("slope", 21), ("lift", 8)):
         mine = [i for i in said if i["kind"] == kind]

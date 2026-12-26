@@ -105,6 +105,14 @@ final class ReelUITests: XCTestCase {
             sleep(1)
         }
         let map = app.sheets.maps.firstMatch.exists ? app.sheets.maps.firstMatch : app.maps.allElementsBoundByIndex.last { $0.isHittable }
+        if sinaia { // the ways are left of the middle, and small
+            map?.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: map!.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            map?.pinch(withScale: 3, velocity: 2)
+            sleep(6)
+            return
+        }
         map?.pinch(withScale: 3, velocity: 2)
         sleep(1)
         map?.pinch(withScale: campiglio ? 1.4 : 2.5, velocity: 2) // the meeting point is down in the town there
@@ -288,7 +296,7 @@ final class ReelUITests: XCTestCase {
     }
 
     func test7_group_directions() {
-        launch()
+        launch(sinaia ? "meet" : "main") // in Sinaia we meet at Bistro Carp: that way's own camera and crew
         start()
         tab(1)
         sleep(2)
@@ -305,7 +313,7 @@ final class ReelUITests: XCTestCase {
         showMeetUpMap()
         shot("29a-group-directions")
         for name in [first, second] {
-            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", name, says("ETA", "ajunge"))).firstMatch
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", name, "ETA")).firstMatch
             for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
             if row.exists {
                 row.tap()
@@ -328,10 +336,12 @@ final class ReelUITests: XCTestCase {
         sleep(1)
         if app.buttons[says("Done", "Gata")].exists { app.buttons[says("Done", "Gata")].tap() }
         tab(0)
+        if sinaia { drawer(to: 0.95) } // half open, it leaves no room for the way
         pin(1)
         shot("31-my-way-to-the-meeting-point")
         button(says("arrive", "ajungi la")).tap()
         sleep(4)
+        if sinaia { pin(0) }
         shot("29b-map-and-steps-to-the-meeting-point")
     }
 
@@ -422,6 +432,8 @@ final class ReelUITests: XCTestCase {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 44.4268, longitude: 26.1025)) // Bucharest
         app.launchArguments = ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", "Alex", "-splashSeconds", "0.1", "-discardDay", "YES",
                                "-exploreArea", sinaia ? "Sinaia" : campiglio ? "Campiglio Dolomiti di Brenta" : "Silvretta Arena Ischgl/Samnaun"] + language
+            // Nobody on the map, but what's open is known (or the way's card says it isn't).
+            + (sinaia ? ["-reel", "YES", "-reelPlace", place, "-reelPeople", "", "-reelBoard", "\(env["REEL_REAL"] ?? "")/sinaia-board.json"] : [])
         app.launchEnvironment["TZ"] = timeZone
         app.launch()
         LocationForTests.allow(app)
@@ -452,6 +464,7 @@ final class ReelUITests: XCTestCase {
         // Campiglio's slopes come down from the north-west of this lift; anywhere else is a walk.
         let from = app.coordinate(withNormalizedOffset: campiglio ? CGVector(dx: 0.3, dy: 0.4) : CGVector(dx: 0.45, dy: 0.42))
         for to in campiglio ? [CGVector(dx: 0.6, dy: 0.55)]
+            : sinaia ? [CGVector(dx: 0.65, dy: 0.56), CGVector(dx: 0.5, dy: 0.47)] // on red 18; south of the lift is a closed slope
             : [CGVector(dx: 0.6, dy: 0.25), CGVector(dx: 0.35, dy: 0.45), CGVector(dx: 0.45, dy: 0.3)] {
             from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: .slow, thenHoldForDuration: 0.3)
             sleep(3)

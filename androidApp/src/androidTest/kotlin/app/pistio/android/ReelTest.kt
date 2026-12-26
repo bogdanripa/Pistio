@@ -362,7 +362,7 @@ class ReelTest {
     @Test fun p0a_toGeorge() { assumeTrue(campiglio || sinaia); people.last().name.lowercase().let { card("demo-$it", it, "51-$it-card", 52, it) } }
 
     @Test fun p4_chatAndMeetUp() {
-        launch(); start()
+        launch(if (sinaia) "meet" else "main"); start() // in Sinaia we meet at Bistro Carp: that way's own camera and crew
         vm { it.tab.value = Tab.FRIENDS }
         Thread.sleep(2_000)
         crewHere(T.c.mapState.value?.first)
@@ -401,7 +401,7 @@ class ReelTest {
         Thread.sleep(2_000)
         closeSheet()
         stop = 1; drawer(0) // back on the map it is half open again
-        scene = JSONObject(file("scenes.json")).getJSONObject(place!!).getJSONObject("day") // the card needs its room
+        if (!sinaia) scene = JSONObject(file("scenes.json")).getJSONObject(place!!).getJSONObject("day") // the card needs its room
         crewHere(T.c.mapState.value?.first)
         pin(1)
         shot("31-my-way-to-the-meeting-point")
@@ -512,6 +512,7 @@ class ReelTest {
         vm { it.visit(area) }
         rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == area.id }
         Thread.sleep(8_000)
+        if (sinaia) board() // or the way's card says it isn't known what's open
         val map = T.c.mapState.value!!.first
         val to = map.ways.values.first { it.isLift && it.name.orEmpty().contains(lift, ignoreCase = true) }
         vm { it.selectedWay.value = to }
