@@ -109,7 +109,8 @@ fun ContributeScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text(if (way.isLift) sp.texts.eGFortini else sp.texts.eG53OrCanalone) },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, focusedTextColor = Brand.Navy, unfocusedTextColor = Brand.Navy))
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, focusedTextColor = Brand.Navy, unfocusedTextColor = Brand.Navy,
+                        focusedPlaceholderColor = Color(0xFF4A5874), unfocusedPlaceholderColor = Color(0xFF4A5874), cursorColor = Brand.Blue))
                 Button(onClick = { Usage.tap("name_unnamed_way"); submit(ContributionKind.NAME, way, value.trim()); value = "" }, enabled = value.isNotBlank(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.Night)) {
                     Text(sp.texts.send, fontWeight = FontWeight.Bold)

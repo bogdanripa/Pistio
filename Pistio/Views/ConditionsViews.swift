@@ -585,8 +585,8 @@ struct SuggestWebcamSheet: View {
         NavigationStack {
             Form { BrandRows {
                 Section {
-                    TextField(sp.texts.nameEGCota2000, text: $name)
-                    TextField("https://…", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField(sp.texts.nameEGCota2000, text: $name, prompt: Text(sp.texts.nameEGCota2000).foregroundStyle(Color.brandHint))
+                    TextField("https://…", text: $link, prompt: Text("https://…").foregroundStyle(Color.brandHint)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
                     Text(sp.texts.aWebcamPageOrPicture(name: info.name))
                 }

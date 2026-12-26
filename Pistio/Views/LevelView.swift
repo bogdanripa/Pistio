@@ -130,7 +130,7 @@ struct NameField: View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 6) {
             Text(sp.texts.yourName).font(.headline).foregroundStyle(Color.brandInk)
-            TextField(sp.texts.firstName, text: $name)
+            TextField(sp.texts.firstName, text: $name, prompt: Text(sp.texts.firstName).foregroundStyle(Color.brandHint))
                 .textContentType(.name).textInputAutocapitalization(.words).autocorrectionDisabled()
                 .padding(14).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
             Text(problemText(sp) ?? sp.texts.friendsSeeThisNameSentence)

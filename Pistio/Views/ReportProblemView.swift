@@ -85,7 +85,7 @@ struct ReportProblemSheet: View {
                         }
                     }
                     if !closed { // that one needs no words, and where I am doesn't matter
-                        TextField(sp.texts.tellUsMoreOptional, text: $text, axis: .vertical)
+                        TextField(sp.texts.tellUsMoreOptional, text: $text, prompt: Text(sp.texts.tellUsMoreOptional).foregroundStyle(Color.brandHint), axis: .vertical)
                             .lineLimit(3...6).font(.body(16))
                             .padding(14)
                             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.brandCard))

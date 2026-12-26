@@ -277,7 +277,7 @@ struct NewGroupSheet: View {
         let friends = model.social.graph.friends.sorted { $0.name < $1.name }
         NavigationStack {
             Form { BrandRows {
-                TextField(sp.texts.nameEGMadonnaCrew, text: $name)
+                TextField(sp.texts.nameEGMadonnaCrew, text: $name, prompt: Text(sp.texts.nameEGMadonnaCrew).foregroundStyle(Color.brandHint))
                 Section {
                     if friends.isEmpty {
                         Text(sp.texts.noFriendsYetCreateThe)

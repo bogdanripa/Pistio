@@ -246,6 +246,9 @@ extension Color {
     /// Lifts in a chart: black like on the map, pale in dark mode, where black would vanish on Navy.
     static let liftInk = CardColor.pair(0x17171C, 0xD5DCEB)
 
+    /// The hint in an empty text box: iOS's own in light, which is too faint on Navy.
+    static let brandHint = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? CardColor.rgb(0x93A3C4) : UIColor.placeholderText.resolvedColor(with: $0) })
+
     private static func surface(_ light: UIColor, _ dark: UInt32) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? CardColor.rgb(dark) : light.resolvedColor(with: $0) })
     }

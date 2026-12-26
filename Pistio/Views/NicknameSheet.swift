@@ -21,7 +21,7 @@ struct NicknameSheet: View {
             Form { BrandRows {
                 // The question is a heading, not the bar's title: there a slope's name never fits.
                 Section {
-                    TextField(sp.texts.n1TheYellowBubble, text: $phrase).accessibilityIdentifier("nickname")
+                    TextField(sp.texts.n1TheYellowBubble, text: $phrase, prompt: Text(sp.texts.n1TheYellowBubble).foregroundStyle(Color.brandHint)).accessibilityIdentifier("nickname")
                     Picker(sp.texts.whoUsesThisName, selection: $groupId) {
                         Text(sp.texts.justMeTitle).tag(String?.none)
                         ForEach(groups, id: \.id) { g in Text(g.name).tag(Optional(g.id)) }

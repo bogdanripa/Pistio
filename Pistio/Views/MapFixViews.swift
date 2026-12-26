@@ -303,7 +303,7 @@ struct FixField: View {
         ZStack(alignment: .topLeading) {
             // The field's own placeholder is cut to one line: this one wraps, and the box grows with it.
             if text.isEmpty {
-                Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
+                Text(prompt).font(.body(16)).foregroundStyle(Color.brandHint).fitLines(nil)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             TextField("", text: Binding(get: { text }, set: {

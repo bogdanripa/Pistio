@@ -135,6 +135,7 @@ struct NamePrompt: View {
                     TextField(way.isLift ? sp.texts.eGFortini : sp.texts.numberOrNameEG, text: $value)
                         .font(.body(16)).padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white)).foregroundStyle(Color.brandNavy)
+                        .environment(\.colorScheme, .light) // white in dark mode too, so its hint stays grey on white
                     Button {
                         Analytics.tap("name_unnamed_way")
                         onSubmit(value.trimmingCharacters(in: .whitespaces)); value = ""
@@ -184,7 +185,7 @@ struct CorrectionForm: View {
                         ForEach(PistioCore.shared.difficulties, id: \.self) { Text(AppModel.shared.speech.colour(d: $0).capitalized).tag($0) }
                     }
                 } else {
-                    TextField(placeholder, text: $value)
+                    TextField(placeholder, text: $value, prompt: Text(placeholder).foregroundStyle(Color.brandHint))
                 }
                 if kind == .landmark {
                     Text(texts.voiceGuidanceSaysThisWhen)
