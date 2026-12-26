@@ -85,12 +85,19 @@ class LiveBoard internal constructor(
         out
     }
 
-    /** How many slopes or lifts are open, of how many; null when nothing is known about any of them now. */
+    /**
+     * How many slopes or lifts are open, of how many. Null when nothing is known about any of them now, or when more are
+     * not known than open: "0/8 running" would say that nothing runs.
+     */
     fun count(lifts: Boolean, now: Double): Pair<Int, Int>? {
         val of = items.filter { it.isLift == lifts }
         val known = of.mapNotNull { status(it, now) }
-        return if (known.isEmpty()) null else known.count { it == BoardStatus.OPEN } to of.size
+        val open = known.count { it == BoardStatus.OPEN }
+        return if (known.isEmpty() || of.size - known.size > open) null else open to of.size
     }
+
+    /** How many slopes or lifts the resort lists, open or not. */
+    fun total(lifts: Boolean): Int = items.count { it.isLift == lifts }
 
     /** Anything still worth showing at [now]. */
     fun saysSomething(now: Double): Boolean = items.any { status(it, now) != null }
@@ -116,10 +123,16 @@ class LiveBoard internal constructor(
             if (rode != null) sp.texts.boardRidden(LiveReportStyle.age(now - rode, sp)) else source(now, sp))
     }
 
-    /** Every lift, or every slope, for the resort page: what isn't open comes first, each group in the resort's own order. */
-    fun rows(lifts: Boolean, now: Double, sp: Speech): List<BoardRow> =
-        items.filter { it.isLift == lifts }.map { BoardRow(it.id, it.name, status(it, now), words(it, now, sp) ?: sp.texts.boardNotKnown, it.ways.firstOrNull()) }
-            .sortedBy { NOT_OPEN_FIRST.indexOf(it.status) }
+    /**
+     * Every lift, or every slope, for the resort page, each group in the resort's own order. The smaller group comes first,
+     * as it's the one people look for: the one open slope of 21, or the three closed lifts of 46. What isn't known is last.
+     */
+    fun rows(lifts: Boolean, now: Double, sp: Speech): List<BoardRow> {
+        val rows = items.filter { it.isLift == lifts }.map { BoardRow(it.id, it.name, status(it, now), words(it, now, sp) ?: sp.texts.boardNotKnown, it.ways.firstOrNull()) }
+        val open = rows.count { it.status == BoardStatus.OPEN }
+        val order = if (open <= rows.count { it.status != null } - open) OPEN_FIRST else NOT_OPEN_FIRST
+        return rows.sortedBy { order.indexOf(it.status) }
+    }
 
     /** Whose word it is and how old, for the skier to judge. Always says when the age isn't known. */
     fun source(now: Double, sp: Speech): String {
@@ -140,6 +153,7 @@ class LiveBoard internal constructor(
 
     companion object {
         private val NOT_OPEN_FIRST = listOf(BoardStatus.CLOSED, BoardStatus.HOLD, BoardStatus.SCHEDULED, BoardStatus.OPEN, null)
+        private val OPEN_FIRST = listOf(BoardStatus.OPEN, BoardStatus.SCHEDULED, BoardStatus.HOLD, BoardStatus.CLOSED, null)
         /** An answer older than this says nothing about now (s). */
         const val GOOD_FOR = 3 * 3600.0
 

@@ -547,6 +547,7 @@ final class ScreenTourUITests: XCTestCase {
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
                 if here(row, 10) { row.tap() } else { XCTFail("\(word) isn't found") }
                 sleep(1)
+                shot("\(slug)-details-live-status\(name)")
                 guard tap("showOnMap") else { continue }
                 XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
                 if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
