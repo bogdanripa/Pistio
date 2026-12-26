@@ -38,7 +38,7 @@ def board(zone):
     for kind in ("slope", "lift"):
         mine = [i for i in items if i["kind"] == kind]
         print(kind, sum(i["status"] == "open" for i in mine), "of", len(mine))
-    return {"area": "ska-e057dafbfd", "now": now, "read": True, "status": {"tz": zone, "updatedAt": now - 300, "checkedAt": now - 60, "items": items}}
+    return {"area": "poiana-brasov", "now": now, "read": True, "status": {"tz": zone, "updatedAt": now - 300, "checkedAt": now - 60, "items": items}}
 
 
 if __name__ == "__main__":
