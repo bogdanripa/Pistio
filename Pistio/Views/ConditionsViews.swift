@@ -781,7 +781,7 @@ struct ExploreView: View {
                             // A search still open when the page is pushed keeps iOS's navigation bar on it, above the
                             // page's own header (a second back button, Dec 26): the search ends first (the words stay),
                             // then the page opens.
-                            Button { open(r.area) } label: {
+                            Button { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]); open(r.area) } label: {
                                 HStack(spacing: 8) {
                                     row(r)
                                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
@@ -811,7 +811,6 @@ struct ExploreView: View {
     }
 
     private func open(_ area: ResortInfo) {
-        Analytics.tap("explore_pick", ["area": area.id, "searching": !query.isEmpty])
         guard searching else { picked = area; return }
         searching = false
         Task { try? await Task.sleep(for: .milliseconds(350)); picked = area }
