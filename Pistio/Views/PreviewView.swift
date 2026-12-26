@@ -254,7 +254,7 @@ private struct PreviewScreen: View {
     }
 
     private func mapButton(_ icon: String, _ says: String, _ id: String, on: Bool = false, tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
+        Button { Analytics.previewTap(id); tap() } label: {
             Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(on ? Color.brandNavy : .white)
                 .frame(width: 48, height: 48).background(on ? Color.brandTeal : Color.brandNavy.opacity(0.88), in: Circle())
         }
@@ -325,8 +325,8 @@ private struct PreviewScreen: View {
                 close { preview.done() }
             }
             Words(scroll: scroll) { routeWords }.layoutPriority(-1) // the buttons first, then the words get all that's left
-            // Never scrolled away: it's what they compare with.
-            ignoreClosed
+            // Never scrolled away: it's what they compare with. No way there with closures counted: the big button turns it back on.
+            if p.problem != .closedNow { ignoreClosed }
             routeButtons
         }
     }
@@ -355,7 +355,7 @@ private struct PreviewScreen: View {
     }
 
     private func close(_ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
+        Button { Analytics.previewTap("preview_close"); tap() } label: {
             Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 36, height: 36).background(.white.opacity(0.14), in: Circle())
                 .frame(width: 48, height: 48).contentShape(Rectangle())
@@ -401,7 +401,7 @@ private struct PreviewScreen: View {
     }
 
     private func primary(_ label: String, _ id: String, enabled: Bool = true, tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
+        Button { Analytics.previewTap(id); tap() } label: {
             Text(label).font(.body(18, .bold)).foregroundStyle(enabled ? Color.brandNavy : .white.opacity(0.6)).multilineTextAlignment(.center)
                 .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56)
                 .background(enabled ? Color.brandTeal : .white.opacity(0.16), in: Capsule())
@@ -410,7 +410,7 @@ private struct PreviewScreen: View {
     }
 
     private func second(_ label: String, _ id: String, tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
+        Button { Analytics.previewTap(id); tap() } label: {
             Text(label).font(.body(16, .bold)).foregroundStyle(.white).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 48)
                 .overlay(Capsule().stroke(.white.opacity(0.6), lineWidth: 1.5)).contentShape(Capsule())
         }
@@ -441,7 +441,7 @@ private struct PreviewScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { steps = false } label: { Image(systemName: "xmark").fontWeight(.bold) }
+                    Button { Analytics.previewTap("preview_steps_close"); steps = false } label: { Image(systemName: "xmark").fontWeight(.bold) }
                         .accessibilityLabel(sp.texts.close).accessibilityIdentifier("previewStepsClose")
                 }
             }

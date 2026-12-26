@@ -32,7 +32,18 @@ data class LogEvent(
     val data: Map<String, JsonElement> = emptyMap(),
     /** Unique per event, so the server can drop one it already has (a retry after a lost reply, a relaunch). */
     val id: String? = null,
-)
+) {
+    /**
+     * As the serializer writes it, in a fraction of the time: that one tries every yes/no as a number first, and each
+     * failed try is an exception.
+     */
+    internal fun json(): JsonObject = JsonObject(buildMap {
+        put("ts", JsonPrimitive(ts)); put("level", JsonPrimitive(level)); put("category", JsonPrimitive(category)); put("event", JsonPrimitive(event))
+        area?.let { put("area", JsonPrimitive(it)) }
+        if (data.isNotEmpty()) put("data", JsonObject(data))
+        id?.let { put("id", JsonPrimitive(it)) }
+    })
+}
 
 /**
  * The apps' diagnostic log: events wait here (and on disk, via [encode]/[decode]) until a batch reaches the
@@ -77,13 +88,22 @@ class LogBuffer(private val max: Int = 5000) {
     /** Sending [batch] failed: it stays, to be sent later. */
     fun failed(@Suppress("UNUSED_PARAMETER") batch: List<LogEvent>) { inFlight = null }
 
-    fun encode(): String = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), events.toList())
+    fun encode(): String = encode(snapshot())
 
+    /** What's waiting now, to [encode] without holding up whoever logs next. */
+    fun snapshot(): List<LogEvent> = events.toList()
+
+    /** What an earlier run left goes before what was logged since: the apps read it off the main thread. */
     fun load(s: String?) {
         val list = s?.takeIf { it.isNotBlank() }?.let {
             runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(LogEvent.serializer()), it) }.getOrNull()
         } ?: return
-        events.clear(); list.takeLast(max).forEach { events.addLast(withId(it)) }
+        putBefore(list)
+    }
+
+    /** [old] goes before what's here, the newest of it as far as there's room. */
+    fun putBefore(old: List<LogEvent>) {
+        old.takeLast((max - events.size).coerceAtLeast(0)).asReversed().forEach { events.addFirst(withId(it)) }
     }
 
     /** Roughly the event's length as JSON. */
@@ -95,6 +115,18 @@ class LogBuffer(private val max: Int = 5000) {
         /** Characters per batch, well under the server's 256 KB. */
         private const val MAX_BATCH = 100_000
         private val json = Json { ignoreUnknownKeys = true }
+
+        fun encode(events: List<LogEvent>): String = JsonArray(events.map { it.json() }).toString()
+
+        /**
+         * While the app is on screen, logs go a few at a time with a rest in between: the phone is there for skiing
+         * (Bogdan, 25 Dec 2026: "slowly, asynchronously", "w/o impacting the phone's performance").
+         */
+        const val SLOW_BATCH = 25
+        const val SLOW_REST = 3 // seconds
+
+        /** How long an event may wait before the buffer is written to disk (s): a long one, after hours offline, less often. */
+        fun saveDelay(size: Int): Int = if (size > 500) 30 else 5
 
         /** 16 random hex digits. */
         fun newId(): String = kotlin.random.Random.nextLong().toULong().toString(16).padStart(16, '0')
@@ -136,11 +168,11 @@ object Telemetry {
 
     /** POST /api/logs body. */
     fun logsBody(events: List<LogEvent>, deviceId: String, platform: String, appVersion: String, build: String): String =
-        json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
+        JsonObject(mapOf(
             "deviceId" to JsonPrimitive(deviceId), "platform" to JsonPrimitive(platform),
             "appVersion" to JsonPrimitive(appVersion), "build" to JsonPrimitive(build),
-            "events" to JsonArray(events.map { json.encodeToJsonElement(LogEvent.serializer(), it) }),
-        )))
+            "events" to JsonArray(events.map { it.json() }),
+        )).toString()
 
     /** POST /api/queues body: the waits this phone measured, in this device's time zone. */
     fun queuesBody(area: String, queues: List<LiftQueue>): String = queuesBody(area, queues, emptyMap(), TimeZone.currentSystemDefault())

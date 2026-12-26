@@ -76,8 +76,8 @@ android {
         applicationId = "app.pistio.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 52
-        versionName = "1.0.10"
+        versionCode = 54
+        versionName = "1.0.11"
         // Test hooks (developer sign-in with demo friends, tools/replay) in a release build, for verifying on replays of
         // real days: ./gradlew :androidApp:assembleRelease -Ppistio.replay=true. Never set for store builds.
         buildConfigField("boolean", "TEST_HOOKS", (project.findProperty("pistio.replay") == "true").toString())

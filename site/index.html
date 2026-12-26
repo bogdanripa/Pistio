@@ -11,6 +11,7 @@
 <link rel="icon" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="/pixel.js" defer></script>
 </head>
 <body>
 
@@ -45,43 +46,10 @@
       <p class="store-note">Out now on the App Store and Google Play.</p>
     </div>
 
-    <div class="phone" aria-hidden="true">
-      <div class="screen">
-        <div class="map">
-          <svg viewBox="0 0 276 576" preserveAspectRatio="xMidYMid slice">
-            <defs><pattern id="c" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 30 Q20 10 40 30" fill="none" stroke="#dfe5ee" stroke-width="1"/></pattern></defs>
-            <rect width="276" height="576" fill="url(#c)"/>
-            <path d="M40 60 C80 160 30 240 90 330 S120 480 70 560" stroke="#fff" stroke-width="11" fill="none"/>
-            <path d="M40 60 C80 160 30 240 90 330 S120 480 70 560" stroke="#e0352b" stroke-width="6" fill="none"/>
-            <path d="M200 40 C170 140 230 220 180 300 S150 440 210 560" stroke="#fff" stroke-width="11" fill="none"/>
-            <path d="M200 40 C170 140 230 220 180 300 S150 440 210 560" stroke="#1d5bd8" stroke-width="6" fill="none"/>
-            <path d="M120 120 C150 200 120 260 140 340" stroke="#fff" stroke-width="10" fill="none"/>
-            <path d="M120 120 C150 200 120 260 140 340" stroke="#111" stroke-width="5" fill="none"/>
-            <path d="M30 520 L250 90" stroke="#111" stroke-width="2"/>
-            <path d="M30 520 L250 90" stroke="#111" stroke-width="2" stroke-dasharray="2 14" transform="translate(4 -2)"/>
-            <path d="M90 330 C110 380 170 360 180 300" stroke="#00D8CC" stroke-width="5" fill="none" stroke-dasharray="8 6"/>
-            <circle cx="90" cy="330" r="9" fill="#fff"/><circle cx="90" cy="330" r="6" fill="#0045FB"/>
-            <circle cx="58" cy="250" r="13" fill="#e0352b"/><text x="58" y="255" font-size="12" font-weight="800" fill="#fff" text-anchor="middle" font-family="Manrope">53</text>
-            <circle cx="196" cy="210" r="13" fill="#1d5bd8"/><text x="196" y="215" font-size="12" font-weight="800" fill="#fff" text-anchor="middle" font-family="Manrope">32</text>
-            <rect x="150" y="372" width="34" height="18" rx="5" fill="#7a4a2a"/><text x="167" y="385" font-size="10" font-weight="800" fill="#fff" text-anchor="middle" font-family="Manrope">WC</text>
-            <circle cx="214" cy="410" r="10" fill="#fff"/><circle cx="214" cy="410" r="7" fill="#00D8CC"/>
-          </svg>
-        </div>
-        <div class="island"></div>
-        <div class="search">Search slopes, lifts, huts</div>
-        <div class="chips"><span>🚻 Toilets</span><span>🍲 Food</span><span>⏱ Wait for group</span></div>
-        <div class="toast">👋 George is nearby, 180 m down red 53</div>
-        <div class="live">
-          <div class="row"><small>Skiing · red 53 Lupului</small><small>Day 14</small></div>
-          <div class="big">4:12:38</div>
-          <div class="stats">
-            <div><b>18</b><i>Runs</i></div>
-            <div><b>6,840</b><i>Vert m</i></div>
-            <div><b>71</b><i>km/h top</i></div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <a class="phone" href="assets/app-map.webp" data-shots aria-haspopup="dialog">
+      <img src="assets/app-map.webp" width="660" height="1434" alt="Pistio on an iPhone: Emma, Jack, Olivia, Ryan, Chloe and George on the piste map of Madonna di Campiglio, with the day being recorded below">
+      <span class="phone-more">See more screens <span aria-hidden="true">→</span></span>
+    </a>
   </div>
   <svg class="ridge" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 160 L0 110 L120 70 L210 100 L330 30 L420 85 L520 55 L610 95 L720 20 L830 90 L930 60 L1040 105 L1150 40 L1260 92 L1360 66 L1440 96 L1440 160 Z" fill="#F3F6FB"/>
@@ -260,10 +228,30 @@
   </div>
 </dialog>
 
+<dialog class="shots" id="shots" aria-label="Screens of the app">
+  <button class="dl-x" type="button" data-close aria-label="Close">×</button>
+  <ul class="shots-row" tabindex="0" aria-label="Screens, swipe or use the arrow keys">
+    <li><img src="assets/app-map.webp" width="660" height="1434" loading="lazy" alt="Pistio on an iPhone: Emma, Jack, Olivia, Ryan, Chloe and George on the piste map of Madonna di Campiglio, with the day being recorded below"><h3>Your crew on the map</h3><p>Everyone in sight while your day records.</p></li>
+    <li><img src="assets/app-skiing.webp" width="660" height="1434" loading="lazy" alt="A notice on the map: Emma and Jack are skiing at Madonna di Campiglio"><h3>Know when they’re out</h3><p>Pistio tells you when friends start skiing at your resort.</p></li>
+    <li><img src="assets/app-chat.webp" width="660" height="1434" loading="lazy" alt="The crew’s chat, with big one-tap answers"><h3>Talk in one tap</h3><p>Answers for cold fingers, sent to the whole crew.</p></li>
+    <li><img src="assets/app-meetup.webp" width="660" height="1434" loading="lazy" alt="Meet up: the friends to include and three suggested meeting points"><h3>Let’s meet up</h3><p>It suggests spots, and when everyone can be there.</p></li>
+    <li><img src="assets/app-route.webp" width="660" height="1434" loading="lazy" alt="The way to George: the map with the route, and the steps below it"><h3>Take me to George</h3><p>The map on top, every slope and lift below.</p></li>
+    <li><img src="assets/app-way.webp" width="660" height="1434" loading="lazy" alt="On the way to George: the next turn, over the running ski day"><h3>Then just ski</h3><p>The next turn stays on the map while your day records.</p></li>
+    <li><img src="assets/app-voice.webp" width="660" height="1434" loading="lazy" alt="The words “Take me to Folgarida” heard by the microphone button"><h3>Or just say it</h3><p>“Take me to Folgarida.” Gloves stay on.</p></li>
+    <li><img src="assets/app-open.webp" width="660" height="1434" loading="lazy" alt="Madonna di Campiglio: 88 of 107 slopes open, 51 of 58 lifts running"><h3>See what’s open</h3><p>Lifts and slopes, at resorts that share it.</p></li>
+  </ul>
+  <div class="shots-nav"><button type="button" data-step="-1" aria-label="Previous screen">←</button><span aria-live="polite"></span><button type="button" data-step="1" aria-label="Next screen">→</button></div>
+</dialog>
+
+<section class="ads-ask" id="ads-ask" aria-label="Ad cookies" hidden>
+  <p><b>Did an ad bring you here?</b> With your OK, Meta sets cookies and learns of your visit, so we know which ads work. <a href="privacy.html#website">Details</a></p>
+  <div><button type="button" data-ads="no">No thanks</button><button type="button" data-ads="yes">Allow</button></div>
+</section>
+
 <footer>
   <div class="wrap">
     <span>© 2026 Pistio. Map data © OpenStreetMap contributors.</span>
-    <span><a href="/partners/">Partners</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></span>
+    <span><a href="/partners/">Partners</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><button type="button" data-ads-open>Ad cookies</button></span>
   </div>
 </footer>
 
@@ -290,6 +278,24 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
   area.addEventListener('pointerleave',()=>{pin.style.setProperty('--x',0);pin.style.setProperty('--y',0)});
 })();
 
+// The phone at the top opens a gallery: swipe, the arrows, or the arrow keys.
+(()=>{
+  const dlg=document.getElementById('shots'),phone=document.querySelector('[data-shots]');
+  if(!dlg||!dlg.showModal)return;
+  const row=dlg.querySelector('.shots-row'),n=row.children.length,count=dlg.querySelector('[aria-live]'),steps=[...dlg.querySelectorAll('[data-step]')];
+  let at=0;
+  const show=()=>{count.textContent=(at+1)+' of '+n;steps[0].disabled=at===0;steps[1].disabled=at===n-1};
+  const go=(i,behavior)=>{at=Math.max(0,Math.min(n-1,i));row.scrollTo({left:at*row.clientWidth,behavior});show()};
+  const smooth=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth';
+  let settle;
+  row.addEventListener('scroll',()=>{clearTimeout(settle);settle=setTimeout(()=>{at=Math.round(row.scrollLeft/row.clientWidth);show()},90)});
+  phone.addEventListener('click',e=>{e.preventDefault();dlg.showModal();go(0,'instant');row.focus({preventScroll:true})});
+  steps.forEach(b=>b.addEventListener('click',()=>go(at+Number(b.dataset.step),smooth)));
+  dlg.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(at+d,smooth)}});
+  dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg||e.target.tagName==='LI')dlg.close()});
+  addEventListener('resize',()=>{if(dlg.open)go(at,'instant')});
+})();
+
 // Download dialog: iPhone goes straight to the App Store, Android straight to Google Play; others pick.
 (()=>{
   const dlg=document.getElementById('download');
@@ -297,10 +303,11 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
   const open=()=>{if(!dlg.open)dlg.showModal();
     if(location.hash!=='#download')history.replaceState(null,'','#download')};
   dlg.addEventListener('close',()=>{if(location.hash==='#download')history.replaceState(null,'',location.pathname+location.search)});
+  const toStore=tile=>{const {href}=dlg.querySelector(tile);window.storeLead?.(href);location.href=href};
   document.querySelectorAll('[data-download]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
     const ua=navigator.userAgent;
-    if(/iPhone|iPad|iPod/.test(ua)){location.href=dlg.querySelector('[data-appstore]').href;return}
-    if(/Android/.test(ua)){location.href=dlg.querySelector('[data-play]').href;return}
+    if(/iPhone|iPad|iPod/.test(ua)){toStore('[data-appstore]');return}
+    if(/Android/.test(ua)){toStore('[data-play]');return}
     open()}));
   dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
   if(location.hash==='#download')open();

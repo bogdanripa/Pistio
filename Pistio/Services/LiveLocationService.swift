@@ -213,6 +213,9 @@ final class ServerFriendsService: LiveLocationService {
         live.reported(status: Int32(status))
     }
 
+    /// Where I am, for "How is it?". Nil when the server wouldn't take it: not skiing now, or not sharing my place.
+    var reportFrom: TrackPoint? { live.reportFrom(now: now) }
+
     private func liveFix(_ point: TrackPoint, _ activity: ActivityKind, _ area: ResortInfo) -> LiveFix {
         let battery: Int? = {
             UIDevice.current.isBatteryMonitoringEnabled = true

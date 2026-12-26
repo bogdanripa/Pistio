@@ -1,7 +1,10 @@
 package app.pistio.android.ui
 
+import app.pistio.android.data.Connectivity
+import app.pistio.core.net.ServerApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -16,6 +19,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,7 +33,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -53,6 +60,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dehaze
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Map
@@ -83,6 +92,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +101,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,7 +114,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.data.FreshSnow
-import app.pistio.android.data.PistioServer
 import app.pistio.android.data.Photos
 import app.pistio.android.data.SkiAreas
 import app.pistio.core.Coordinate
@@ -121,6 +133,7 @@ import app.pistio.core.conditions.WebcamAds
 import app.pistio.core.conditions.WebcamProblem
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortInfo
+import app.pistio.core.routing.HoursRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -189,7 +202,7 @@ fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
             if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(5, c.forecast.size), sp)) { ForecastStrip(c, 5, sp) }
             WebcamCarousel(vm, c, sp)
         } else ConditionsPlaceholder(vm, q.key in loading, sp)
-        Surface(onClick = { onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
+        Surface(onClick = { Usage.tap("all_conditions"); onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(sp.texts.allConditionsForecastAndWebcams, color = Brand.Blue,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -288,18 +301,19 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
             Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
-        Button(onClick = { asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
+        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
     }
-    if (asking) HowIsItDialog(vm, info, sp) { asking = false }
+    if (asking) HowIsItDialog(vm, sp) { asking = false }
 }
 
 /** "How is it?": one tap. The server takes it only from someone recording at a ski area. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone: () -> Unit) {
+private fun HowIsItDialog(vm: AppViewModel, sp: Speech, onDone: () -> Unit) {
+    TrackScreen("how_is_it")
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDone,
         title = { Text(sp.texts.howIsIt) },
         text = {
@@ -307,28 +321,19 @@ private fun HowIsItDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone
                 Text(sp.texts.tellOtherSkiersWhatIts, color = Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportKind.entries.forEach { k ->
-                        OutlinedButton(enabled = !sending, onClick = {
-                            sending = true
-                            scope.launch {
-                                try {
-                                    vm.container.friends.locateForReport()
-                                    vm.container.server.reportCondition(k)
-                                    message = sp.texts.thanksOthersSeeItNow
-                                    vm.container.weather.load(vm.conditionsQuery(info), force = true)
-                                    delay(1200); onDone()
-                                } catch (e: Exception) {
-                                    message = if (PistioServer.status(e) == 403)
-                                        sp.texts.reportsComeFromSkiersOn
-                                    else sp.texts.couldntSendItTryAgain
-                                } finally { sending = false }
-                            }
+                        OutlinedButton(enabled = !sent, onClick = {
+                            Usage.tap("how_is_it_send", mapOf("kind" to k.name))
+                            sent = vm.container.reportHowItIs(k)
+                            message = if (!sent) sp.texts.reportsComeFromSkiersOn
+                                else if (Connectivity.isOnline) sp.texts.thanks else sp.texts.savedOfflineWellSendIt
+                            if (sent) scope.launch { delay(1200); onDone() }
                         }) { Text(k.label(sp.lang).replaceFirstChar { it.uppercase() }) }
                     }
                 }
                 message?.let { Text(it, fontWeight = FontWeight.SemiBold, color = Ink) }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text(sp.texts.close) } })
+        confirmButton = { TextButton(onClick = { Usage.tap("how_is_it_close"); onDone() }) { Text(sp.texts.close) } })
 }
 
 /** The forecast at the top: a strip of [days] (the panel). */
@@ -379,11 +384,10 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
     var open by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<Webcam?>(null) }
     var reported by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         c.webcams.forEach { w ->
             Box(Modifier.size(220.dp, 132.dp).clip(RoundedCornerShape(14.dp)).background(Brand.hero)
-                .combinedClickable(onClick = { app.pistio.android.Usage.tap("webcam_open"); open = w.openUrl }, onLongClick = { reporting = w })) {
+                .combinedClickable(onClick = { app.pistio.android.Usage.tap("webcam_open", mapOf("id" to w.id)); open = w.openUrl }, onLongClick = { reporting = w })) {
                 val bmp by produceState(Photos.cached(w.imageUrl), w.imageUrl) { if (value == null) value = Photos.load(w.imageUrl) }
                 bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     ?: Icon(Icons.Filled.Videocam, null, Modifier.align(Alignment.Center).size(36.dp), tint = Color.White.copy(alpha = 0.6f))
@@ -405,16 +409,17 @@ fun WebcamCarousel(vm: AppViewModel, c: ResortConditions, sp: Speech) {
                 Column {
                     WebcamProblem.entries.forEach { p ->
                         TextButton(onClick = {
+                            Usage.tap("webcam_problem", mapOf("id" to w.id, "problem" to p.name))
                             reporting = null
-                            scope.launch { runCatching { vm.container.server.reportWebcam(w.id, p) }; reported = true }
+                            vm.container.actions.add(ServerApi.reportWebcam(w.id, p)); reported = true
                         }) { Text(p.label(sp)) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { reporting = null }) { Text(sp.texts.cancel) } })
+            confirmButton = { TextButton(onClick = { Usage.tap("webcam_problem_cancel"); reporting = null }) { Text(sp.texts.cancel) } })
     }
     if (reported) AlertDialog(onDismissRequest = { reported = false }, title = { Text(sp.texts.thanksWellLookAtIt) },
-        confirmButton = { TextButton(onClick = { reported = false }) { Text("OK") } })
+        confirmButton = { TextButton(onClick = { Usage.tap("webcam_reported_ok"); reported = false }) { Text("OK") } })
 }
 
 /** Webcam pages, inside the app, without the ads that push the camera off the screen ([WebcamAds]). */
@@ -427,7 +432,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
+                    IconButton(onClick = { Usage.tap("webcam_close"); onClose() }) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
                     Text(android.net.Uri.parse(url).host.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     if (loading) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(22.dp), strokeWidth = 2.dp)
@@ -436,7 +441,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.CloudOff, null, Modifier.size(36.dp), tint = Muted)
                     Text(texts.checkYourInternetAndTry, fontWeight = FontWeight.Bold, color = Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    TextButton(onClick = { loading = true; failed = false }) { Text(texts.tryAgain, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { Usage.tap("webcam_try_again"); loading = true; failed = false }) { Text(texts.tryAgain, fontWeight = FontWeight.Bold) }
                 } else AndroidView<android.view.View>(factory = { ctx ->
                     // In a frame, at full size: on its own it draws over the header while it loads, and pages measure
                     // their height as 0 (cookie questions collapse to their buttons, without the text).
@@ -469,6 +474,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
 /** "Suggest a webcam": a name and a link (page or picture). Shows to me at once, to others once approved. */
 @Composable
 private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, onDone: () -> Unit) {
+    TrackScreen("suggest_webcam")
     var name by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -488,6 +494,7 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
         },
         confirmButton = {
             TextButton(enabled = !sending && name.isNotBlank() && link.lowercase().startsWith("https://"), onClick = {
+                Usage.tap("webcam_send")
                 sending = true
                 val q = vm.conditionsQuery(info)
                 val isImage = listOf(".jpg", ".jpeg", ".png", ".webp").any { link.lowercase().substringBefore('?').endsWith(it) }
@@ -502,7 +509,7 @@ private fun SuggestWebcamDialog(vm: AppViewModel, info: ResortInfo, sp: Speech, 
                 }
             }) { Text(sp.texts.send) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(sp.texts.cancel) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("suggest_webcam_cancel"); onDone() }) { Text(sp.texts.cancel) } })
 }
 
 /** A ski area's page: open its slope map (a read-only visit), counts, weather now, what skiers say, 7 days, webcams. */
@@ -516,6 +523,13 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     var suggesting by remember { mutableStateOf(false) }
+    // "Every lift and slope", and every lift's hours, unfolded.
+    var listOpen by rememberSaveable(info.id) { mutableStateOf(false) }
+    var hoursOpen by rememberSaveable(info.id) { mutableStateOf(false) }
+    val headings = remember(info.id) { mutableMapOf<Boolean, Float>() }
+    val scope = rememberCoroutineScope()
+    // Clear of the status bar.
+    val below = with(LocalDensity.current) { 64.dp.toPx() }
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
     LaunchedEffect(info.id) { vm.container.boards.refresh(info.id, here = false, looking = true, keep = openInfo?.id == info.id) }
     val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
@@ -539,33 +553,52 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                 HeroHeader(
                     if (atIt) sp.texts.youreHere else km?.let { sp.texts.youreKmAway(it) } ?: sp.texts.exploring,
                     info.name,
-                    trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
+                    trailing = { IconButton(onClick = { Usage.tap("resort_page_close"); onClose() }) { Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White) } },
                 ) {
-                    if (!atIt) Button(onClick = { app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "open_slope_map", "area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
+                    if (!atIt) Button(onClick = { Usage.tap("open_slope_map", mapOf("area" to info.id)); vm.visit(info) }, modifier = Modifier.padding(top = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
                         Icon(Icons.Filled.Map, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSlopeMap, fontWeight = FontWeight.Bold)
                     }
                 }
                 Column(Modifier.padding(16.dp).navigationBarsPadding().padding(bottom = DialogFoot), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    val counts = AreaCounts.known(mapState?.first?.takeIf { openInfo?.id == info.id }, board, Time.now())
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val now = Time.now()
+                    val loaded = mapState?.first?.takeIf { openInfo?.id == info.id }
+                    val counts = AreaCounts.known(loaded, board, now)
+                    val listed = board?.saysSomething(now) == true
+                    // A tap on a count goes to them in the list below, or without one (the resort doesn't say what's open) to the map's own list.
+                    val toList: (Boolean) -> Unit = { lifts ->
+                        Usage.tap("resort_count", mapOf("area" to info.id, "of" to if (lifts) "lifts" else "slopes", "listed" to listed))
+                        if (!listed) vm.show(info, null, lifts) else {
+                            val unfolding = !listOpen
+                            listOpen = true
+                            scope.launch {
+                                if (unfolding) delay(350) // there's nothing to scroll to before
+                                headings[lifts]?.let { scroll.animateScrollTo((scroll.value + it - below).roundToInt()) }
+                            }
+                        }
+                    }
+                    // As tall as each other, also when one label takes two lines.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts?.let { n ->
                             Stat(n.slopesOpen?.let { "$it/${n.slopes}" } ?: "${n.slopes}",
-                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f))
+                                if (n.slopesOpen != null) sp.texts.slopesOpen else sp.texts.slopes, Modifier.weight(1f).testTag("slope_count"), down = listed) { toList(false) }
                             Stat(n.liftsOpen?.let { "$it/${n.lifts}" } ?: "${n.lifts}",
-                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f))
+                                if (n.liftsOpen != null) sp.texts.liftsRunning else sp.texts.liftsLower, Modifier.weight(1f).testTag("lift_count"), down = listed) { toList(true) }
                         }
                         c?.takeIf { it.skiersToday > 0 }?.let { Stat("${it.skiersToday}", sp.texts.pistioSkiersToday, Modifier.weight(1f)) }
                     }
-                    app.pistio.core.routing.LiftHours.today(info.id, mapState?.first?.takeIf { openInfo?.id == info.id }, Time.now(), board).resortLine(sp).let {
-                        Row(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(14.dp)).padding(12.dp).testTag("resort_hours"),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
-                        }
+                    val hours = app.pistio.core.routing.LiftHours.today(info.id, loaded, now, board)
+                    HoursTile(hours.resortLine(sp), hours.rows(now, sp), sp, hoursOpen, {
+                        Usage.tap("resort_hours", mapOf("area" to info.id, "open" to it))
+                        hoursOpen = it
+                    }) { way ->
+                        Usage.tap("resort_way", mapOf("area" to info.id, "way" to way, "from" to "hours"))
+                        vm.show(info, way)
                     }
-                    board?.takeIf { it.saysSomething(Time.now()) }?.let { BoardList(it, Time.now(), sp) }
+                    if (board != null && listed) BoardList(board, now, sp, listOpen, { listOpen = it }, { way, row ->
+                        Usage.tap("resort_way", mapOf("area" to info.id, "way" to way, "from" to "list", "status" to row.status?.key))
+                        vm.show(info, way)
+                    }, headings)
                     if (c != null) {
                         c.compare?.takeIf { it.isCurrent(Time.now()) }?.let { DayCompareCard(it, sp) }
                         PageSection(sp.texts.weatherNow) { WeatherTiles(c, sp) }
@@ -575,7 +608,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
                             WebcamCarousel(vm, c, sp)
                         }
                     } else ConditionsPlaceholder(vm, q.key in loading, sp)
-                    TextButton(onClick = { suggesting = true }, enabled = vm.container.server.hasSession) {
+                    TextButton(onClick = { Usage.tap("suggest_webcam"); suggesting = true }, enabled = vm.container.server.hasSession) {
                         Icon(Icons.Filled.AddCircleOutline, null); Spacer(Modifier.width(6.dp))
                         Text(sp.texts.suggestAWebcam, fontWeight = FontWeight.Bold)
                     }
@@ -588,11 +621,35 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
     if (suggesting) SuggestWebcamDialog(vm, info, sp) { suggesting = false }
 }
 
+/** A number on the resort page. With [onTap] it's a button; [down]: to something further down the page, else to another screen. */
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.background(Tile, RoundedCornerShape(14.dp)).padding(12.dp)) {
-        Text(value, fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
+private fun Stat(value: String, label: String, modifier: Modifier, down: Boolean = false, onTap: (() -> Unit)? = null) {
+    val haptics = LocalHapticFeedback.current
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Tile)
+        .then(if (onTap == null) Modifier else Modifier.clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTap() }) // usage: resort_count, by its caller
+        .padding(12.dp)) {
+        Row {
+            Text(value, Modifier.weight(1f), fontFamily = PistioType.Display, fontSize = 26.sp, color = Ink, maxLines = 1)
+            if (onTap != null) Icon(if (down) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = Ink)
+        }
         Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
+    }
+}
+
+/** The ski area's hours; a tap unfolds every lift's. */
+@Composable
+private fun HoursTile(line: String, rows: List<HoursRow>, sp: Speech, open: Boolean, onOpen: (Boolean) -> Unit, onPick: (String) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tile)) {
+        Row(Modifier.fillMaxWidth()
+            .then(if (rows.isEmpty()) Modifier else Modifier.clickable(role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpen(!open) }) // usage: resort_hours, by its caller
+            .heightIn(min = 48.dp).padding(12.dp).testTag("resort_hours"), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Schedule, null, tint = Ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(line, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+            if (rows.isNotEmpty()) Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = Ink)
+        }
+        AnimatedVisibility(open && rows.isNotEmpty()) { HoursList(rows, sp, onPick) }
     }
 }
 
@@ -631,7 +688,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
+                    IconButton(onClick = { Usage.tap("explore_back"); onClose() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
                     Text(sp.texts.explore, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 // Opened from the top "Search ski areas" pill: straight into typing.
@@ -691,7 +748,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
 /** "FRESH SNOW NEAR YOU · Sinaia · 12 cm overnight" on the away card, from the last fresh-snow push (two days). */
 @Composable
 fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
-    Surface(onClick = { vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.08f)) {
+    Surface(onClick = { Usage.tap("fresh_snow_near_you"); vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.08f)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.AcUnit, null, tint = Brand.Blue)
             Spacer(Modifier.width(12.dp))
@@ -722,14 +779,12 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val sp = vm.container.speech()
     val store = vm.container.notificationSettings
     val prefs by store.current.collectAsStateWithLifecycle()
-    val failed by store.failed.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val askNotifications = rememberNotificationsAsk("settings")
     LaunchedEffect(Unit) { store.refresh() }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.texts.moreTab, sp.texts.notifications,
-            trailing = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, sp.texts.back, tint = Color.White) } })
+            trailing = { IconButton(onClick = { Usage.tap("virtual_visit_back"); onBack() }) { Icon(Icons.Filled.Close, sp.texts.back, tint = Color.White) } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             AutoStartSetting(vm, sp)
             SectionTitle(sp.texts.tellMeAbout)
@@ -740,18 +795,16 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Text(k.detail(sp.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(prefs.isOn(k), { on ->
-                        app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "setting_notify_" + k.name.lowercase(), "value" to on))
+                        Usage.tap("setting_notify_" + k.name.lowercase(), mapOf("value" to on))
                         if (k == NotifyType.FRIEND_DAYS) vm.settings.update { it.copy(notifyFriendDays = on) }
                         if (on) askNotifications()
-                        scope.launch { store.set(k, on) }
+                        store.set(k, on)
                     }, enabled = vm.container.server.hasSession)
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(NotifyType.needHelpNote(sp.lang),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (failed) Text(sp.texts.couldntSaveThatTryAgain,
-                style = MaterialTheme.typography.bodySmall, color = Brand.Signal)
             Spacer(Modifier.height(24.dp))
         }
     }

@@ -145,6 +145,11 @@ class AppContainer(app: Application) {
     )
     /** Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live. */
     val uploads = UploadStore(app, server, scope)
+    /** What I did that the server should know: shown at once, sent when there's a signal. */
+    val actions = UploadStore.actions(app, server, scope).also {
+        it.before = { u -> if (u.kind == UploadQueue.KIND_HOW_IS_IT) friends.locateForReport() }
+        it.onResult = ::actionWent
+    }
     val newSlopes = NewSlopesStore(app, settings, uploads)
     /** Ski days backed up once a day, and brought back after sign-in. */
     val backup = DayBackupStore(app, server, logbook, scope,
@@ -256,7 +261,7 @@ class AppContainer(app: Application) {
         }
     }
 
-    val social = SocialRepository(app.filesDir, server, scope)
+    val social = SocialRepository(app.filesDir, server, scope, actions)
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
     val messages: QuickMessageRepository = QuickMessageRepository(app.filesDir, uploads, server, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
         .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
@@ -284,9 +289,9 @@ class AppContainer(app: Application) {
     /** What the resorts say is open. */
     val boards = LiveBoards(app, server)
     /** The Events tab: what's on, what I saved, and the country I live in. */
-    val events = EventsRepository(app, server, scope, lastPoint = { tracker.state.value.lastPoint }, keepMap = resorts::keep)
+    val events = EventsRepository(app, server, actions, scope, lastPoint = { tracker.state.value.lastPoint }, keepMap = resorts::keep)
     /** More > Notifications. */
-    val notificationSettings = NotificationSettingsRepository(app, server)
+    val notificationSettings = NotificationSettingsRepository(app, server, actions)
 
     /** The day just finished on the screen, for the Logbook to open; null once it has. */
     val finishedDay = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -348,6 +353,25 @@ class AppContainer(app: Application) {
         syncFriendDaysSetting()
         stays.refresh()
         events.syncAccount()
+    }
+
+    /** "How is it?": taken as said at once. False: only from where I'm skiing now. */
+    fun reportHowItIs(kind: app.pistio.core.conditions.ReportKind): Boolean {
+        actions.add(app.pistio.core.net.ServerApi.reportCondition(kind, friends.reportFrom() ?: return false))
+        return true
+    }
+
+    private fun actionWent(u: app.pistio.core.net.Upload, status: Int) {
+        val refused = UploadQueue.outcome(status) == app.pistio.core.net.UploadOutcome.DROPPED
+        when (u.kind) {
+            app.pistio.core.social.SocialChange.KIND -> social.went(u.body, status, speech().lang)
+            // What skiers say, mine with it.
+            UploadQueue.KIND_HOW_IS_IT -> if (status in 200..299) resorts.info.value?.let { info ->
+                scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id }), force = true) }
+            }
+            UploadQueue.KIND_SWITCH -> if (refused) scope.launch { notificationSettings.refresh() }
+        }
+        if (refused) Diag.log("sync", "action_refused", mapOf("kind" to u.kind, "status" to status), "warn")
     }
 
     private val friendDayPrefs = app.getSharedPreferences("friend-days", android.content.Context.MODE_PRIVATE)
@@ -434,6 +458,7 @@ class AppContainer(app: Application) {
 
     /** No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay. */
     private fun forgetPeople() {
+        actions.clear()
         social.clear()
         messages.clear()
         newSlopes.forget()

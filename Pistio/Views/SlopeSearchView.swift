@@ -45,7 +45,7 @@ struct SlopeSearchView: View {
                         }
                     }
                     Section {
-                        MissingLink(text: sp.texts.addMissing) { adding = true }
+                        MissingLink(text: sp.texts.addMissing) { Analytics.tap("add_missing"); adding = true }
                     } header: {
                         if rows.contains(where: { !$0.gone && $0.added == nil }) { FixHint(text: sp.texts.notHereListHint).textCase(nil) }
                     } footer: {
@@ -55,6 +55,7 @@ struct SlopeSearchView: View {
                 }
             }
             .onChange(of: "\(filter.rawValue)|\(model.map?.id ?? "")|\(query)", initial: true) { found = model.map.map(results) ?? [] }
+            .onAppear { if let l = model.searchLifts { filter = l ? .lifts : .slopes; model.searchLifts = nil } }
             .sheet(isPresented: $adding) {
                 let start = model.canReport ? model.recorder.lastPoint?.coordinate : nil
                 MissingSheet(sp: model.speech, place: start == nil ? nil : model.speech.texts.missingStartsHere) { model.addMissing($0, start: start) }
@@ -75,13 +76,13 @@ struct SlopeSearchView: View {
     @ViewBuilder private func row(_ r: ListRow, sp: Speech) -> some View {
         let way = r.way
         if r.gone {
-            UndoRow(sp: sp, undo: { model.closedForGood(way, .undo) }) { SlopeRow(way: way, detail: sp.texts.offYourMapShort).opacity(0.7) }
+            UndoRow(sp: sp, undo: { model.closedForGood(way, .undo) }) { SlopeRow(way: way, detail: sp.texts.offYourMapShort, showsClosed: false).opacity(0.7) }
         } else if let mine = r.added {
             UndoRow(sp: sp, undo: { model.undoFix(mine) }) { SlopeRow(way: way) }
         } else {
             NavigationLink { SlopeDetailView(way: way, onShow: onShow) } label: { SlopeRow(way: way) }
                 .swipeActions(edge: .trailing) {
-                    Button(sp.texts.notHere) { model.closedForGood(way, .closed) }.tint(.red)
+                    Button(sp.texts.notHere) { Analytics.tap("not_here", ["from": "search", "way": way.id]); model.closedForGood(way, .closed) }.tint(.red)
                 }
         }
     }
@@ -100,6 +101,8 @@ struct SlopeSearchView: View {
 struct SlopeRow: View {
     let way: MapWay
     var detail: String? = nil
+    /// Not beside Undo: the detail already says it, and a long name needs the room.
+    var showsClosed = true
     var body: some View {
         HStack(spacing: 12) {
             if way.isLift {
@@ -116,7 +119,7 @@ struct SlopeRow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if way.status == OperatingStatus.closed {
+            if showsClosed, way.status == OperatingStatus.closed {
                 Text(texts.closed).font(.caption.bold()).foregroundStyle(.red)
             }
         }
@@ -135,8 +138,11 @@ struct SlopeDetailView: View {
         List {
             Section {
                 SlopeRow(way: way)
-                LabeledContent(texts.status, value: statusLabel)
-                LabeledContent(texts.source, value: sourceLabel)
+                // The resort's word for today, when there is one; the map only ever knows what's closed for good.
+                let now = Date().epoch
+                let said = way.status == OperatingStatus.closed ? nil : model.boards.of(model.map?.id)?.card(way: way, now: now, sp: model.speech)
+                LabeledContent(texts.status, value: said?.title ?? statusLabel)
+                LabeledContent(texts.source, value: said?.source ?? sourceLabel)
                 if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
             let names = model.speech.aliases?.forWay(wayId: way.id) ?? []
@@ -146,7 +152,7 @@ struct SlopeDetailView: View {
                 }
             }
             Section {
-                Button(texts.showOnMap) { onShow(way) }
+                Button(texts.showOnMap) { Analytics.tap("way_show_on_map", ["way": way.id]); onShow(way) }
                 EndChoice(way: way) { end in
                     model.takeMe(to: way, end: end)
                     onShow(way)

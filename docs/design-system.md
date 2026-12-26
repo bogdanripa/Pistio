@@ -141,7 +141,7 @@ Like a friend on the lift: short, warm, a bit cheeky, never corporate.
 
 - Buttons 1–2 words; titles 1–4 words. Numbers over words.
 - Celebrate, never scold. Safety copy (Accident, Closed) stays plain, no jokes.
-- Every text ships in English and Romanian. Romanian is always "tu", short and spoken, and keeps the English words skiers use (friends, live, crew, ski day, offline). Check that the Romanian fits too: it runs longer.
+- Every text ships in all six languages (English, Romanian, Italian, Polish, French, German). They talk like a friend: always "tu", "ty" or "du", short. Romanian is always "tu", short and spoken, and keeps the English words skiers use (friends, live, crew, ski day, offline). German and French run longest: when a text doesn't fit, look for a shorter word first and change the layout second (Bogdan, 25 Dec 2026).
 - Every string fits the smallest phone at the largest default text size, and no word splits in two.
 
 ## Layout, platforms and accessibility
@@ -160,12 +160,16 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: only the screens a build changes
 
-The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in ONE language picked at random (Bogdan, 25 Dec 2026: "when you do a UI/UX test, choose a random language and do the test. dont let a new language add to the overall test time"). `tools/screens/langs.sh` draws it from `shared/strings/*.json`, so a new language joins the draw without making the tour longer; `LANGS=all` (or `lang: all` on GitHub) walks every language, only when asked for. The iPhone app is always light (`UIUserInterfaceStyle` in `project.yml`), so its pictures are too. On iPhone it is one walk per phone. Run the stops for the touched screens (`tools/screens/touched.py` lists them) and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
+The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in ONE language picked at random (Bogdan, 25 Dec 2026: "when you do a UI/UX test, choose a random language and do the test. dont let a new language add to the overall test time"). `tools/screens/langs.sh` draws it from `shared/strings/*.json`, so a new language joins the draw without making the tour longer; `LANGS=all` (or `lang: all` on GitHub) walks every language, only when asked for. The iPhone app is always light (`UIUserInterfaceStyle` in `project.yml`), so its pictures are too. On iPhone it is one walk per phone. Run the stops `tools/screens/touched.py` picks and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
 
-- On GitHub: the `screens` workflow. A pull request that changes what people see gets all four Android pairs and iPhone SE; give it the stops it touches. A new version number on main runs nothing by itself: the build's touched stops are run by hand.
-- The stops a change touches, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed.
+- Nothing starts it by itself: no pull request, no new version number (Bogdan, 25 Dec 2026: "They should not start automatically. You need to have a step that decides what ui tests need to run, based on the changes").
+- First decide: `tools/screens/touched.py` compares the screens' code before and after, leaves out what a picture can't show (what a tap does, waiting for the server, logs), and names the stops for each platform, often none. It prints the lines it goes by: read them, and leave out a stop when they can't change its picture. Add one when code behind the screens changes what a screen shows.
+- When: before a build goes out, for everything since the last build. On a pull request only when its new look needs checking before it merges.
+- `tools/screens/stops.json` says which stop shows which screen. A new screen file goes in there (`checks` fails without it), also when no stop shows it (`""`).
+- On GitHub: the `screens` workflow, by hand. Without `only`, its first job decides the same way, and starts no phone when nothing is needed: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all'`. On main it counts from the last build.
+- Stops you name, on any branch: `gh api -X POST repos/bogdanripa/pistio/actions/workflows/screens.yml/dispatches -f ref=<branch> -f 'inputs[phones]=all' -f 'inputs[only]=05 09b'`. Phones: all, iphone, iphone-se, iphone-17, android. After a fix, run only the stops it changes, on the phone where it showed.
 - On the Mac: `ONLY="05 09b" tools/screens/ios.sh` and, with an emulator running, `ONLY="05 09b" tools/screens/android.sh`.
-- The whole tour only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch). On GitHub two machines then share each iPhone's walk (artifacts end in `-part1` and `-part2`: look at both).
+- The whole tour (`only: all`) only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch). On GitHub two machines then share each iPhone's walk (artifacts end in `-part1` and `-part2`: look at both).
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
 - On iPhone, a question (a dialog) keeps the language it was asked in: photograph it with `question(…)`, everything else with `shot(…)`. Stops started with the same switches share one start of the app.
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
@@ -174,7 +178,7 @@ The tour takes pictures of the screens a change touches, not the whole app (Bogd
 
 Nothing is released (TestFlight, the App Store, Google Play or the APK on the website) before a UI review of each screen it touches. No exceptions for small or urgent builds.
 
-1. List them: `tools/screens/touched.py` (screens, texts and code changed since the last build). Code behind a screen counts when it changes what the screen shows.
+1. List them: `tools/screens/touched.py <the last build's commit>` (screens, texts and code changed since). Code behind a screen counts when it changes what the screen shows.
 2. Look at each one in the build's own pictures, not an earlier run's: both platforms, small and regular phone, in the language the tour drew (check which: it's in the artifact's name), and at the largest text size, next to the same screen in the build before. Go through the list below for it. A passing tour is not a review.
 3. A touched screen, or a state of it, that the tour doesn't show: add it to the tour, or open it by hand and take the picture.
 4. Write the result in the build's pull request: every touched screen, what was looked at, and what was found. A build without that list isn't released.

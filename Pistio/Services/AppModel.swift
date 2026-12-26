@@ -32,7 +32,9 @@ final class AppModel {
     /// The chat on screen (`ChatKey`): its messages need no banner.
     @ObservationIgnored var visibleChat: String?
     /// The slope or lift whose details are open on the Ski tab.
-    var selectedWay: MapWay?
+    var selectedWay: MapWay? {
+        didSet { if let w = selectedWay, w.id != oldValue?.id { Diag.log("ui", "way_opened", ["way": w.id, "lift": w.isLift]) } }
+    }
 
     let settings = AppSettings()
     let recorder = LocationRecorder()
@@ -84,7 +86,7 @@ final class AppModel {
     func learnPace(_ day: SkiDay) {
         guard let map, day.resortId == nil || day.resortId == map.id else { return }
         let before = pace, base = settings.profile
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .sharedCode) { [weak self] in
             let after = before.learn(day: day, map: map, base: base)
             await MainActor.run {
                 guard let self, after != before else { return }
@@ -134,6 +136,8 @@ final class AppModel {
     let friends: ServerFriendsService
     /// Uploads that wait for a connection (lift waits measured today): hourly, at Finish day, or at once when live.
     let uploads: UploadStore
+    /// What I did that the server should know: shown at once, sent when there's a signal.
+    let actions: UploadStore
     let newSlopes: NewSlopesStore
     /// One-tap messages with friends ("You OK?", "Wait for me"): sent through `uploads`, received by push.
     let messages: QuickMessageStore
@@ -194,14 +198,15 @@ final class AppModel {
         backup = DayBackupStore(server: server, logbook: logbook)
         weather = ConditionsStore(server: server)
         boards = LiveBoardStore(server: server)
-        notificationSettings = NotificationSettings(server: server)
+        actions = UploadStore.actions(server)
+        notificationSettings = NotificationSettings(server: server, actions: actions)
         let resorts = self.resorts
-        events = EventsStore(server: server) { await resorts.keep($0) }
+        events = EventsStore(server: server, actions: actions) { await resorts.keep($0) }
         friends = ServerFriendsService(server: server)
         uploads = UploadStore(server: server)
         newSlopes = NewSlopesStore(settings: settings, uploads: uploads)
         messages = QuickMessageStore(uploads: uploads, server: server)
-        social = SocialStore(server: server)
+        social = SocialStore(server: server, actions: actions)
         account.server = server
         let account = self.account
         backup.user = {
@@ -258,12 +263,12 @@ final class AppModel {
             let byHand = self?.finishedByHand ?? false
             // The day is over: whatever waited for a connection goes now (or as soon as there is one).
             self?.uploads.finishDay()
-            Task { await Diag.flush() }
+            Task { await Diag.flush(slowly: Diag.foreground) }
             let map = self?.map
             if let map, self?.recorder.isDemo == false { self?.newSlopes.learn(day, on: map) }
             if let map, self?.recorder.isDemo == false { Task { await self?.contributions.drawAdded(day.points, on: map) } }
             // Measure the day's lift queues on the resort map off the main thread, then file it.
-            Task.detached(priority: .utility) {
+            Task.detached(priority: .sharedCode) {
                 let measured = PistioCore.shared.withLiftQueues(day: day, map: map)
                 await MainActor.run {
                     // The recorder's copy goes only once the Logbook has the day on disk.
@@ -337,6 +342,10 @@ final class AppModel {
             // Friends' names and messages in Notification Center.
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         }
+        actions.before = { [weak self] u in
+            if u.kind == UploadQueue.companion.KIND_HOW_IS_IT { await self?.friends.locateForReport() }
+        }
+        actions.onResult = { [weak self] u, status in self?.actionWent(u, status) }
         social.onNewFriends = { [weak self] in self?.announceNewFriends($0) }
         social.onChange = { [weak self] in self?.friendNudgeIfReady?.refresh() }
         social.onSocialReply = { [weak self] raw in self?.messages.merge(socialReply: raw) }
@@ -397,12 +406,16 @@ final class AppModel {
         if fresh {
             let name = settings.displayName == "Me" ? a.firstName : settings.displayName
             if account.isApple {
-                guard let ap = account.apple,
-                      await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
-                                               fullName: ap.fullName ?? name) else { return }
+                guard let ap = account.apple else { return }
+                let ok = await server.signInApple(identityToken: ap.identityToken, authorizationCode: ap.authorizationCode,
+                                                  fullName: ap.fullName ?? name)
+                Diag.log("auth", "server_session", ["ok": ok, "with": "apple"], level: ok ? "info" : "warn")
+                guard ok else { return }
             } else {
                 guard let token = account.idToken else { return }
-                guard await server.signIn(idToken: token, name: name) else { return }
+                let ok = await server.signIn(idToken: token, name: name)
+                Diag.log("auth", "server_session", ["ok": ok, "with": "google"], level: ok ? "info" : "warn")
+                guard ok else { return }
             }
         }
         // Just signed in: this account's ski days come back (not waited for).
@@ -442,6 +455,26 @@ final class AppModel {
         }
     }
 
+    /// "How is it?": shown as said at once. False: only from where I'm skiing now.
+    func reportHowItIs(_ kind: ReportKind) -> Bool {
+        guard let from = friends.reportFrom else { return false }
+        actions.add(ServerApi.shared.reportCondition(kind: kind, from: from))
+        return true
+    }
+
+    private func actionWent(_ u: Upload, _ status: Int) {
+        let refused = UploadQueue.companion.outcome(status: Int32(status)) == .dropped
+        switch u.kind {
+        case SocialChange.companion.KIND: social.went(u.body, status: status, lang: speech.lang)
+        case UploadQueue.companion.KIND_HOW_IS_IT:
+            // What skiers say, mine with it.
+            if (200..<300).contains(status), let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info), force: true) } }
+        case UploadQueue.companion.KIND_SWITCH: if refused { Task { await notificationSettings.refresh() } }
+        default: break
+        }
+        if refused { Diag.log("sync", "action_refused", ["kind": u.kind, "status": status], level: "warn") }
+    }
+
     /// The app came to the front: requests put off with "Later" are asked about again, and fresh ones fetched.
     func cameToFront() {
         social.putOff = []
@@ -470,6 +503,29 @@ final class AppModel {
         selectedTab = .ski
         autoResort.explore(info)
         frameArea = info.box
+    }
+
+    /// Tapped on a resort page: that slope's or lift's card on the map, or the list of slopes or lifts.
+    struct WantedOnMap: Hashable {
+        enum What: Hashable { case way(String), list(lifts: Bool) }
+        let area: String, what: What, at = Date()
+    }
+    /// Waits for the page to go and the area's map to open; SkiView then shows it.
+    var wantedOnMap: WantedOnMap?
+    /// The list of slopes and lifts starts on its lifts, or its slopes; it takes this when it opens.
+    var searchLifts: Bool?
+
+    /// From [info]'s page to its map, straight to what was tapped there.
+    func show(_ what: WantedOnMap.What, in info: ResortInfo) {
+        if map?.id == info.id, !autoResort.away {
+            // Already on the map: the camera goes straight there, and being at the resort stays that (no visit from afar).
+            resortPage = nil
+            showExplore = false
+            selectedTab = .ski
+        } else {
+            visit(info)
+        }
+        wantedOnMap = WantedOnMap(area: info.id, what: what)
     }
 
     /// A fix from the last 15 minutes (the map's).
@@ -599,6 +655,7 @@ final class AppModel {
 
     /// No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay.
     private func forgetPeople() {
+        actions.clear()
         social.clear()
         messages.clear()
         newSlopes.forget()
@@ -719,7 +776,7 @@ final class AppModel {
     /// Days that were finished but never reached the Logbook (the app was ended, or the disk was full): filed now.
     private func fileUnfiledDays() {
         for (file, points) in recorder.unfiledDays() {
-            Task.detached(priority: .utility) { [weak self] in
+            Task.detached(priority: .sharedCode) { [weak self] in
                 let day = PistioCore.shared.recordedDay(points: points)
                 await MainActor.run {
                     let filed = self?.logbook.add([day]) ?? false
@@ -787,7 +844,7 @@ final class AppModel {
         }
         let watcher = queueWatcher
         let accuracy = recorder.lastPoint?.horizontalAccuracy
-        queueCheck = Task.detached(priority: .utility) { [weak self] in
+        queueCheck = Task.detached(priority: .sharedCode) { [weak self] in
             let fresh = watcher.update(points: points, map: map)
             await MainActor.run {
                 guard let self else { return }

@@ -60,6 +60,8 @@ says what's open *now*. In this order:
    - say where its data comes from, or plainly get it from the operator. Not from its visitors, and not from the season's dates;
    - let us read it: safety rule 4 holds there as much as at the resort. Terms that ask for permission don't rule it out, terms
      that expressly forbid automated reading do. Quote the sentence that matters in the notes, with its link;
+   - terms that allow only non-commercial use are fine, at the resort too: Pistio is free. Write `**Non-commercial use only**` in the
+     notes, so that these sources can be found if that ever changes;
    - be right today: compare it with the operator's own page as a skier sees it, if one look at it is allowed. If it's
      wrong or days old, it's out.
 
@@ -137,8 +139,8 @@ node live-status/try.mjs <area id> --save   # keeps the answers as fixtures
 node live-status/check.mjs <area id>        # what the merge workflow runs
 ```
 
-Compare every status with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, and
-take out anything personal; then `check.mjs <area id> --expect`. For a repair, make sure the new fixture shows the case
+Compare every status with the board as a skier sees it, in the browser. Shorten a long fixture to the part that's read, but
+keep its line breaks and some of its indentation (without them the check can pass where the live page fails), and take out anything personal; then `check.mjs <area id> --expect`. For a repair, make sure the new fixture shows the case
 that broke it.
 
 ### Match the names
@@ -237,5 +239,13 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
   gives the update's time: it can have the same list, slope by slope, in plain HTML.
 - A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
+- When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
+  time it gives can be when it looked, not when the operator last changed anything.
 - Look with the server's own client (`createLiveFetch`, or a first `try.mjs`) before you build on a site: one that answers curl or the browser can refuse our server.
 - A resort's shared board can lag behind the boards of its lift companies. Where there are several operators, compare them at the same minute, and read each one's own.
+- When a page often stalls, repeat the very same request before you blame our headers or name. The site may just be slow. A WordPress page names its
+  JSON version in its `Link` header: with `?_fields=content` it can hold the same table in a fraction of the size.
+- A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
+  even after the browser's refresh, its own list isn't kept up there.
+- Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
+- A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.

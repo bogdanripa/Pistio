@@ -198,14 +198,17 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
     private fun local(epoch: Double, z: TimeZone) = Instant.fromEpochSeconds(epoch.toLong()).toLocalDateTime(z)
     private val today: LocalDate = local(now, zone).date
 
-    private fun day(d: LocalDate, year: Boolean) = "${d.dayOfMonth} ${months[d.monthNumber - 1]}" + if (year) " ${d.year}" else ""
+    /** German puts a dot after the day and a comma after the weekday: "Sa, 26. Dezember". */
+    private val dot = if (lang == Lang.DE) "." else ""
+    private fun weekday(d: LocalDate) = weekdays[d.dayOfWeek.ordinal] + if (lang == Lang.DE) "," else ""
+    private fun day(d: LocalDate, year: Boolean) = "${d.dayOfMonth}$dot ${months[d.monthNumber - 1]}" + if (year) " ${d.year}" else ""
 
     /** "13–20 March", "27 February – 6 March", "Sat 6 February"; the year only when it isn't this one. */
     fun dates(e: SkiEvent): String {
         val a = e.firstDay; val b = e.lastDay
-        if (a == b || !e.isMultiDay) return "${weekdays[a.dayOfWeek.ordinal]} ${day(a, a.year != today.year)}"
+        if (a == b || !e.isMultiDay) return "${weekday(a)} ${day(a, a.year != today.year)}"
         val year = b.year != today.year || a.year != b.year
-        return if (a.year == b.year && a.month == b.month) "${a.dayOfMonth}–${day(b, year)}" else "${day(a, a.year != b.year)} – ${day(b, year)}"
+        return if (a.year == b.year && a.month == b.month) "${a.dayOfMonth}$dot–${day(b, year)}" else "${day(a, a.year != b.year)} – ${day(b, year)}"
     }
 
     /** "19:00–22:00", with "local time" when my clock says something else than the venue's. */
@@ -226,7 +229,7 @@ class EventWords(private val lang: Lang, private val now: Double, private val zo
     /** When a message came, by my clock: "Today, 14:05", "Tue 22 December, 14:05". */
     fun sentAt(m: EventMessage): String = local(m.at, zone).let { d ->
         val clock = "${d.hour.toString().padStart(2, '0')}:${d.minute.toString().padStart(2, '0')}"
-        "${if (d.date == today) t.today else "${weekdays[d.dayOfWeek.ordinal]} ${day(d.date, d.year != today.year)}"}, $clock"
+        "${if (d.date == today) t.today else "${weekday(d.date)} ${day(d.date, d.year != today.year)}"}, $clock"
     }
 
     fun place(e: SkiEvent): String = listOfNotNull(e.venue, e.locality, e.country.takeIf { it.isNotEmpty() }?.let(country)).filter { it.isNotBlank() }.distinct().joinToString(", ")

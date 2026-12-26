@@ -213,13 +213,6 @@ final class PistioServer {
         return (try PistioJson.shared.decodeSendRequest(s: s), s)
     }
 
-    /// The raw reply carries friends, groups and the requests left.
-    func answerFriendRequest(_ id: String, accept: Bool) async throws -> String { try await ask(api.answerFriendRequest(id: id, accept: accept)) }
-
-    func seenAcceptedRequest(_ id: String) async throws -> String { try await ask(api.seenAcceptedRequest(id: id)) }
-
-    func cancelFriendRequest(_ id: String) async throws -> String { try await ask(api.cancelFriendRequest(id: id)) }
-
     /// This iPhone's APNs token, with this build and its channel (App Store or TestFlight).
     func putPushToken(_ token: String, sandbox: Bool, lang: String) async throws {
         _ = try await ask(api.putPushToken(token: token, platform: "ios", env: sandbox ? "sandbox" : "production", lang: lang,
@@ -235,34 +228,11 @@ final class PistioServer {
         return replies.latestBuild(s: reply)
     }
 
-    func removeFriend(_ id: String) async throws { _ = try await ask(api.removeFriend(id: id)) }
-
-    /// The raw reply lists who I blocked.
-    func block(_ userId: String) async throws -> String { try await ask(api.block(userId: userId)) }
-
-    func unblock(_ userId: String) async throws -> String { try await ask(api.unblock(userId: userId)) }
-
-    func reportMessages(id: String, userId: String) async throws { _ = try await ask(api.reportMessages(id: id, userId: userId)) }
-
     // MARK: Groups
 
     func createGroup(id: String, name: String, memberIds: [String]) async throws -> SocialGraph {
         try replies.social(s: try await ask(api.createGroup(id: id, name: name, memberIds: memberIds)))
     }
-
-    func addGroupMembers(_ groupId: String, memberIds: [String]) async throws -> SocialGraph {
-        try replies.social(s: try await ask(api.addGroupMembers(groupId: groupId, memberIds: memberIds)))
-    }
-
-    func removeGroupMember(_ groupId: String, userId: String) async throws -> SocialGraph {
-        try replies.social(s: try await ask(api.removeGroupMember(groupId: groupId, userId: userId)))
-    }
-
-    func renameGroup(_ groupId: String, name: String) async throws -> SocialGraph {
-        try replies.social(s: try await ask(api.renameGroup(groupId: groupId, name: name)))
-    }
-
-    func leaveGroup(_ id: String) async throws { _ = try await ask(api.leaveGroup(id: id)) }
 
     func groupLink(_ groupId: String, reset: Bool = false) async throws -> Invite {
         try replies.groupLink(s: try await ask(api.groupLink(groupId: groupId, reset: reset)), groupId: groupId, now: Date().epoch)
@@ -281,20 +251,15 @@ final class PistioServer {
         return c
     }
 
-    func reportCondition(_ kind: ReportKind) async throws { _ = try await ask(api.reportCondition(kind: kind)) }
-
     func suggestWebcam(name: String, at c: Coordinate, url: String, isImage: Bool) async throws {
         _ = try await ask(api.suggestWebcam(name: name, at: c, url: url, isImage: isImage))
     }
-
-    func reportWebcam(_ id: String, _ problem: WebcamProblem) async throws { _ = try await ask(api.reportWebcam(id: id, problem: problem)) }
 
     // MARK: Events
 
     func events() async throws -> String { try await ask(api.events()) }
     func event(_ slug: String) async throws -> String { try await ask(api.event(slug: slug)) }
     func savedEvents() async throws -> String { try await ask(api.savedEvents()) }
-    func reportEventMessage(_ id: String) async throws { _ = try await ask(api.reportEventMessage(id: id)) }
     func saveEvent(_ id: String, _ on: Bool, friends: Bool) async throws { _ = try await ask(api.saveEvent(id: id, on: on, friends: friends)) }
     func sawEvents(_ ids: [String]) async throws { _ = try await ask(api.sawEvents(ids: ids)) }
     func homeCountry() async throws -> String? { replies.country(s: try await ask(api.homeCountry())) }
@@ -378,8 +343,12 @@ final class PistioServer {
 
     /// A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session.
     func post(path: String, body: String, method: String = "POST") async -> Int {
+        await send(ServerCall(method: method, path: path, body: body, auth: true, timeoutS: 15))
+    }
+
+    /// The same for any [call] with my session.
+    func send(_ call: ServerCall) async -> Int {
         guard let token else { return 401 }
-        let call = ServerCall(method: method, path: path, body: body, auth: true, timeoutS: 15)
         guard let (status, reply) = await send(call, bearer: token) else { return 0 }
         if status == 401 { sessionLost(token, reply) }
         return status

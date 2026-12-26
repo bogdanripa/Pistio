@@ -48,7 +48,7 @@ final class ContributionStore {
     func drawAdded(_ track: [TrackPoint], on map: ResortMap) async {
         let mine = items(for: map.id)
         guard !MapFixes.shared.waiting(all: mine, resortId: map.id).isEmpty else { return }
-        let drawn = await Task.detached(priority: .utility) { MapFixes.shared.drawn(all: mine, track: track, map: map) }.value
+        let drawn = await Task.detached(priority: .sharedCode) { MapFixes.shared.drawn(all: mine, track: track, map: map) }.value
         for c in drawn where all.contains(where: { $0.id == c.id }) { // not taken back meanwhile
             book.replace(c: c, now: Date().epoch)
             changed()

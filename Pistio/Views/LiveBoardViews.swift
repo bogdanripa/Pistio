@@ -37,12 +37,16 @@ struct BoardList: View {
     let board: LiveBoard
     let now: Double
     let sp: Speech
-    @State private var open = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Binding var open: Bool
+    /// A line tapped: its piece on our map.
+    var pick: (_ way: String, _ row: BoardRow) -> Void
+
+    /// Where the page scrolls to when one of the counts is tapped.
+    static func anchor(lifts: Bool) -> String { lifts ? "boardLifts" : "boardSlopes" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(.snappy) { open.toggle() } } label: {
+            Button { Analytics.tap("board_list", ["area": board.area, "open": !open]); withAnimation(.snappy) { open.toggle() } } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(sp.texts.boardEveryLiftAndSlope).font(.body(16, .bold)).foregroundStyle(Color.brandInk).fitLines(nil)
@@ -55,12 +59,12 @@ struct BoardList: View {
                 }
                 .padding(12).frame(minHeight: 56).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TilePress())
             .accessibilityIdentifier("boardList")
             if open {
                 VStack(alignment: .leading, spacing: 0) {
-                    list(sp.texts.lifts, board.rows(lifts: true, now: now, sp: sp))
-                    list(sp.texts.slopes, board.rows(lifts: false, now: now, sp: sp))
+                    list(sp.texts.lifts, lifts: true)
+                    list(sp.texts.slopes, lifts: false)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 14)
             }
@@ -69,27 +73,74 @@ struct BoardList: View {
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    @ViewBuilder private func list(_ title: String, _ rows: [BoardRow]) -> some View {
+    @ViewBuilder private func list(_ title: String, lifts: Bool) -> some View {
+        let rows = board.rows(lifts: lifts, now: now, sp: sp)
         if !rows.isEmpty {
-            Text(title.uppercased()).font(.body(12, .heavy)).tracking(1.2).foregroundStyle(.secondary)
-                .padding(.top, 10).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.id) { r in
-                HStack(spacing: 10) {
-                    Circle().fill(dot(r.status)).frame(width: 10, height: 10)
-                    let name = Text(r.name).font(.body(15, .semibold)).foregroundStyle(Color.brandInk).fitLines(nil)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    let words = Text(r.words).font(.body(14, .semibold)).foregroundStyle(.secondary)
-                    // At large text the word goes under the name: side by side, both would break inside words.
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 1) { name; words.fitLines(nil) }
-                    } else {
-                        name
-                        words.multilineTextAlignment(.trailing).fitLines(nil)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title.uppercased()).font(.body(12, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+                    .padding(.top, 10).padding(.bottom, 4).accessibilityAddTraits(.isHeader).id(Self.anchor(lifts: lifts))
+                ForEach(rows, id: \.id) { r in
+                    WayLine(name: r.name, words: r.words, dot: dot(r.status), sp: sp, go: r.way.map { w in { pick(w, r) } })
                 }
-                .padding(.vertical, 7)
-                .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+/// Every lift's hours, under the resort's own on its page. A tap opens the lift on the map.
+struct HoursList: View {
+    let rows: [HoursRow]
+    let sp: Speech
+    var pick: (_ way: String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows, id: \.id) { r in
+                WayLine(name: r.name, words: r.words, dot: nil, sp: sp, go: r.way.map { w in { pick(w) } })
+            }
+        }
+    }
+}
+
+/// A slope or lift by name and what's said about it. With [go], it's a button with a chevron; without (it isn't on our
+/// map), plain text.
+private struct WayLine: View {
+    let name: String
+    let words: String
+    let dot: Color?
+    let sp: Speech
+    let go: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if let go {
+            Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); go() } label: { line } // usage: resort_way, by the resort page
+                .buttonStyle(TilePress())
+                .accessibilityHint(sp.texts.showOnMap)
+                .accessibilityIdentifier("wayLine")
+        } else {
+            line.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var line: some View {
+        HStack(spacing: 10) {
+            if let dot { Circle().fill(dot).frame(width: 10, height: 10) }
+            let name = Text(self.name).font(.body(15, .semibold)).foregroundStyle(Color.brandInk).fitLines(nil)
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            let words = Text(self.words).font(.body(14, .semibold)).foregroundStyle(.secondary)
+            // At large text the word goes under the name: side by side, both would break inside words.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 1) { name; words.multilineTextAlignment(.leading).fitLines(nil) }
+            } else {
+                name
+                words.multilineTextAlignment(.trailing).fitLines(nil)
+            }
+            // Kept clear on a line that opens nothing, so the words stay in one column.
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                .opacity(go == nil ? 0 : 1).accessibilityHidden(true)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, an iPhone SE splits "Neurautabfah-rt"
+        .padding(.vertical, 6).frame(minHeight: 48).contentShape(Rectangle())
     }
 }

@@ -4,6 +4,7 @@ package app.pistio.android.ui
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.ExperimentalMaterial3Api
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -34,9 +35,9 @@ fun MoreScreen(vm: AppViewModel) {
     var contributing by remember { mutableStateOf(false) }
     val sp = vm.container.speech()
     var problem by remember { mutableStateOf(false) }
-    if (contributing) { ContributeScreen(vm, onBack = { contributing = false }); return }
+    if (contributing) { ContributeScreen(vm, onBack = { Usage.tap("contribute_back"); contributing = false }); return }
     var notifications by remember { mutableStateOf(false) }
-    if (notifications) { NotificationsScreen(vm, onBack = { notifications = false }); return }
+    if (notifications) { NotificationsScreen(vm, onBack = { Usage.tap("notifications_back"); notifications = false }); return }
     Column(Modifier.fillMaxSize()) {
         HeroHeader(sp.texts.pistio, sp.texts.settingsCommunity)
         SettingsSheet(vm) {
@@ -44,17 +45,17 @@ fun MoreScreen(vm: AppViewModel) {
                 supportingContent = { Text(sp.texts.chooseWhatPistioTellsYou) },
                 leadingContent = { Icon(Icons.Filled.Notifications, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { notifications = true })
+                modifier = Modifier.clickable { Usage.tap("notifications"); notifications = true })
             ListItem(headlineContent = { Text(sp.texts.improveTheMap) },
                 supportingContent = { Text(sp.texts.reportClosuresAndQueuesName) },
                 leadingContent = { Icon(Icons.Filled.Map, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { contributing = true })
+                modifier = Modifier.clickable { Usage.tap("improve_the_map"); contributing = true })
             ListItem(headlineContent = { Text(sp.texts.reportAProblem) },
                 supportingContent = { Text(sp.texts.wrongMapDangerOffensiveContent) },
                 leadingContent = { Icon(Icons.Filled.Flag, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
-                modifier = Modifier.clickable { problem = true })
+                modifier = Modifier.clickable { Usage.tap("report_problem"); problem = true })
             HorizontalDivider()
         }
     }

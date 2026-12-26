@@ -51,6 +51,7 @@ struct StartPanel: View {
             if !stacked { Spacer(minLength: 0) }
             // A glowing ring around a gradient disc: the one thing to press.
             Button {
+                Analytics.tap("start_day")
                 model.autoResort.dismissWelcome()
                 model.recorder.startRecording()
                 // Developer demo (launch with -demoDay YES): a made-up morning on the open map; adding

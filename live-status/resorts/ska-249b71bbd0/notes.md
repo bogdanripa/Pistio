@@ -103,7 +103,7 @@ Sent to the operator by a person on 2026-12-24. No answer yet: don't send it aga
 > Vă mulțumim și vă dorim un sezon frumos!
 
 ## Message to Unde Schiem
-A draft, not sent. The same question can go to InfoAlpin, whose page we read now: an address with each status and its time would be better.
+Sent by a person on 2026-12-25, asking about Azuga and Poiana Brașov too. No answer yet: don't send it again. The same question can go to InfoAlpin, whose page we read now: an address with each status and its time would be better.
 
 > Bună ziua,
 >

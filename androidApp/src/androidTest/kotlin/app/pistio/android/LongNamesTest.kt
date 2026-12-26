@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Long names at the largest font scale (2.0), in English and Romanian: nothing that names a place or a person may be
+ * Long names at the largest font scale (2.0), in one language ([T.lang]): nothing that names a place or a person may be
  * cut off (iPhone parity: PistioUITests/LongNamesUITests).
  *
  * How a cut is found: every Text on screen answers `GetTextLayoutResult`; a text that was ellipsized
@@ -38,6 +38,7 @@ class LongNamesTest {
     @get:Rule val failShot = FailShot()
 
     private val mayrhofen = Coordinate(47.1640, 11.8420)
+    private val lang = T.lang
     private val longMe = "Alexandru-Constantin Popescu-Ionescu"
 
     @Before fun bigText() {
@@ -51,12 +52,7 @@ class LongNamesTest {
         T.shell("setprop debug.pistio.demogroup 0")
     }
 
-    @Test fun skiScreenAndSlopeSheet_en() = skiAndSlope("en")
-    @Test fun skiScreenAndSlopeSheet_ro() = skiAndSlope("ro")
-    @Test fun friendsGroup_en() = friendsGroup("en")
-    @Test fun friendsGroup_ro() = friendsGroup("ro")
-
-    private fun start(lang: String, at: Coordinate = mayrhofen): ActivityScenario<MainActivity> {
+    private fun start(at: Coordinate = mayrhofen): ActivityScenario<MainActivity> {
         T.ready(name = longMe, at = at)
         T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
         val s = T.launch()
@@ -64,8 +60,8 @@ class LongNamesTest {
         return s
     }
 
-    private fun skiAndSlope(lang: String) {
-        val s = start(lang)
+    @Test fun skiScreenAndSlopeSheet() {
+        val s = start()
         rule.waitFor(hasTestTag("start_panel"), 120_000)
         rule.waitForIdle()
         T.shot("longnames-ski-$lang")
@@ -86,10 +82,10 @@ class LongNamesTest {
         s.close()
     }
 
-    private fun friendsGroup(lang: String) {
+    @Test fun friendsGroup() {
         T.shell("setprop debug.pistio.demogroup 1")
-        val s = start(lang)
-        rule.tapText(if (lang == "ro") "Prieteni" else "Friends")
+        val s = start()
+        rule.tapText(app.pistio.core.i18n.Lang.fromTag(lang).texts.friends)
         rule.waitFor(hasTestTag("group_row"), 20_000)
         Thread.sleep(7_000) // the demo group is set again after the launch sync
         T.shot("longnames-friends-$lang")

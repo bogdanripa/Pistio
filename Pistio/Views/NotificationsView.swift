@@ -30,7 +30,7 @@ struct NotificationsView: View {
                             UserDefaults.standard.set(true, forKey: "notifyFriendDaysSynced")
                         }
                         if on { model.askForNotificationsIfNeeded() }
-                        Task { await store.set(k, on) }
+                        store.set(k, on)
                     })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(k.title(lang: sp.lang))
@@ -43,10 +43,7 @@ struct NotificationsView: View {
             } header: {
                 Text(sp.texts.tellMeAbout)
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(NotifyType.companion.needHelpNote(lang: sp.lang))
-                    if store.failed { Text(sp.texts.couldntSaveThatTryAgain).foregroundStyle(.red) }
-                }
+                Text(NotifyType.companion.needHelpNote(lang: sp.lang))
             }
         }
         .navigationTitle(sp.texts.notifications)

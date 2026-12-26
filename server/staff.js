@@ -1,7 +1,7 @@
 // Staff: who may use the pages under /admin (static files, site/admin) and what those pages fetch under /api/admin.
 // Sign-in is a Google account; the signed ID token is the cookie and is checked again on every request. No Pistio
 // account is made. Events: EVENTS_STAFF (comma-separated; ANALYTICS_EMAIL when unset). Analytics and moderation (closed
-// slopes and lifts, webcams, reported messages, problem reports): ANALYTICS_EMAIL.
+// slopes and lifts, webcams, reported messages, problem reports, campaign links): ANALYTICS_EMAIL.
 // Partners sign in the same way at /partners (partners.js), with a cookie of their own.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,8 +11,9 @@ export const STAFF_API = '/api/admin';
 const COOKIE = '__Secure-pistioStaff';
 const ORIGIN = 'https://pistioapp.com';
 /** Pages by the address people type or bookmarked: without the slash. */
-const PAGES = { '/admin': '/admin/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/',
-  '/admin/closed': '/admin/closed/', '/admin/found': '/admin/found/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/' };
+const PAGES = { '/admin': '/admin/', '/admin/map': '/admin/map/', '/admin/events': '/admin/events/', '/admin/analytics': '/admin/analytics/',
+  '/admin/closed': '/admin/closed/', '/admin/found': '/admin/found/', '/admin/webcams': '/admin/webcams/', '/admin/messages': '/admin/messages/', '/admin/problems': '/admin/problems/',
+  '/admin/campaigns': '/admin/campaigns/' };
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
@@ -25,7 +26,7 @@ export const desk = ({ HttpError, readJson }, { list: all, decide }) => async (r
   return json(await decide(body));
 };
 
-/** What to call the ski areas of the catalog: name(id), and near(lat, lon), the closest one within 15 km or null. */
+/** The ski areas of the catalog: name(id); place(id), its { name, lat, lon } or undefined; nearest(lat, lon), the id of the closest one within 15 km or null; near(lat, lon), that one's name. */
 export function resortNames() {
   let areas = null;
   const load = () => {
@@ -37,13 +38,16 @@ export function resortNames() {
     areas.set('poiana-brasov', { name: 'Poiana Brașov', lat: 45.587, lon: 25.55 });
     return areas;
   };
+  const nearest = (lat, lon) => {
+    let best = null, far = 15000;
+    for (const [id, a] of load()) { const d = distanceM({ lat, lon }, a); if (a.name && d < far) { far = d; best = id; } }
+    return best;
+  };
   return {
     name: (id) => load().get(id)?.name || id,
-    near: (lat, lon) => {
-      let best = null, far = 15000;
-      for (const a of load().values()) { const d = distanceM({ lat, lon }, a); if (a.name && d < far) { far = d; best = a.name; } }
-      return best;
-    },
+    place: (id) => load().get(id),
+    nearest,
+    near: (lat, lon) => load().get(nearest(lat, lon))?.name ?? null,
   };
 }
 

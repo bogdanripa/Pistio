@@ -29,9 +29,11 @@ class SocialBookTest {
     }
 
     private val saved = Saved()
+    /** What waits for the server, as the phone's upload queue keeps it. */
+    private val waiting = mutableListOf<String>()
     private fun book(madeUp: FriendRequests? = null): SocialBook {
         lateinit var b: SocialBook
-        b = SocialBook(saved.graph, saved.requests, saved.days, saved.mode, madeUp) {
+        b = SocialBook(saved.graph, saved.requests, saved.days, saved.mode, madeUp, { waiting.toList() }, { waiting += it }) {
             when (it) {
                 SocialBook.Part.GRAPH -> saved.graph = b.graphJson
                 SocialBook.Part.REQUESTS -> saved.requests = b.requestsJson
@@ -106,7 +108,7 @@ class SocialBookTest {
     fun requestsICanAnswerCancelAndSend() {
         val b = book()
         b.sync(social(incoming = filip), b.account)
-        b.answered(b.requests.incoming[0])
+        b.answered(b.requests.incoming[0], accept = true)
         assertTrue(b.requests.incoming.isEmpty())
         val out = FriendRequest("r2", to = RequestPerson("dan", "Dan"))
         b.sent(SendRequestReply("sent", out), "{}", b.account)
@@ -115,6 +117,7 @@ class SocialBookTest {
         assertTrue(b.requests.outgoing.isEmpty())
         b.sent(SendRequestReply("accepted"), social(friend("dan", "request")), b.account)
         assertTrue(b.graph.isFriend("dan"))
+        waiting.clear()
         b.reply("""{"incoming":[$filip]}""", b.account)
         assertTrue(b.graph.isFriend("dan"), "a reply without friends leaves them alone")
         assertEquals(1, b.requests.incoming.size)
@@ -172,8 +175,60 @@ class SocialBookTest {
         val b = book(FriendRequests(incoming = listOf(FriendRequest("fake"))))
         b.sync(social(incoming = filip), b.account)
         assertEquals(listOf("fake"), b.requests.incoming.map { it.id })
-        b.answered(b.requests.incoming[0])
+        b.answered(b.requests.incoming[0], accept = true)
         assertTrue(b.requests.incoming.isEmpty())
         assertNull(saved.requests)
+    }
+
+    @Test
+    fun whatIDidStaysDoneUntilTheServerHearsIt() {
+        val b = book()
+        val said = social(friend("ana"), friend("bob"), incoming = filip)
+        b.sync(said, b.account)
+        b.removeFriend("ana")
+        b.block(RequestPerson("bob", "Bob"))
+        b.renameGroup("g", "Trip")
+        b.removeMember("g", "dan")
+        b.answered(b.requests.incoming[0], accept = true)
+        assertEquals(5, waiting.size)
+        // The server hasn't heard any of it.
+        repeat(2) {
+            assertTrue(b.graph.friends.isEmpty())
+            assertEquals(listOf("bob"), b.blocked.map { it.id })
+            assertEquals("Trip", b.graph.groups[0].name)
+            assertEquals(listOf("me", "ana"), b.graph.groups[0].memberIds)
+            assertTrue(b.requests.incoming.isEmpty())
+            b.sync(said, b.account)
+        }
+        assertEquals("Filip", b.wentThrough(waiting.last(), ok = true))
+        assertNull(b.wentThrough(waiting.last(), ok = false))
+        assertNull(b.wentThrough(waiting.first(), ok = true))
+        // It refused them: what it says is true again.
+        waiting.clear()
+        b.sync(said, b.account)
+        assertEquals(listOf("ana", "bob"), b.graph.friends.map { it.id })
+        assertTrue(b.blocked.isEmpty())
+    }
+
+    @Test
+    fun nothingWaitsForAGroupTheServerDoesntHaveOrForDemos() {
+        val b = book()
+        b.sync(social(friend("ana")), b.account)
+        b.createGroup("new", "Trip", "me", "Me", emptyList(), t)
+        b.renameGroup("new", "Ski trip")
+        b.addMembers("new", listOf("ana"))
+        assertEquals("Ski trip" to listOf("me", "ana"), b.pendingGroup("new")!!.let { it.name to it.memberIds })
+        b.leaveGroup("demo-group", t)
+        b.block(RequestPerson("demo-x", "X"))
+        assertEquals(listOf("demo-x"), b.blocked.map { it.id })
+        assertTrue(b.nothingWaiting)
+    }
+
+    @Test
+    fun signingOutForgetsTheBlocksToo() {
+        val b = book()
+        b.block(RequestPerson("bob", "Bob"))
+        b.clear()
+        assertTrue(b.blocked.isEmpty())
     }
 }

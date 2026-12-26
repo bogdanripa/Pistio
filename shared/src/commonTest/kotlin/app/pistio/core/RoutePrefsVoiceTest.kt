@@ -94,4 +94,11 @@ class NearestAreaTest {
         // No answer from OpenStreetMap: the areas Pistio knows still count.
         assertEquals("Poiana Brașov", app.pistio.core.map.ResortFinder.nearest(null, bucharest, app.pistio.core.map.ResortInfo.presets)?.name)
     }
+
+    @Test
+    fun theChoicesReadAsOneLineEach() {
+        val prefs = RoutePreferences(green = SlopeChoice.PREFER_AVOID, red = SlopeChoice.AVOID, black = SlopeChoice.PREFER_AVOID)
+        assertEquals("Rather not green, black · Avoid red", prefs.summary(Speech.EN))
+        assertEquals("Raczej bez: zielone, czarne · Unikaj: czerwone", prefs.summary(Speech(app.pistio.core.i18n.Lang.PL, null)))
+    }
 }

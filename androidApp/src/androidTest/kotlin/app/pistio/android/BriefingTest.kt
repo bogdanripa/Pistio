@@ -34,12 +34,11 @@ class BriefingTest {
 
     @After fun normalText() { T.shell("settings put system font_scale 1.0"); Locale.setDefault(phoneLocale) }
 
-    @Test fun todayNextToYesterday_en() = page("en", "1.0")
-    @Test fun todayNextToYesterday_ro() = page("ro", "1.0")
-    @Test fun todayNextToYesterday_largestText_en() = page("en", "2.0")
-    @Test fun todayNextToYesterday_largestText_ro() = page("ro", "2.0")
+    @Test fun todayNextToYesterday() = page("1.0")
+    @Test fun todayNextToYesterday_largestText() = page("2.0")
 
-    private fun page(lang: String, scale: String) {
+    private fun page(scale: String) {
+        val lang = T.lang
         T.shell("settings put system font_scale $scale")
         T.ready(at = T.POIANA)
         T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }

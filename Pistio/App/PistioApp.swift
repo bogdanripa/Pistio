@@ -44,6 +44,10 @@ struct PistioApp: App {
     @Environment(\.scenePhase) private var scenePhase
     /// The in-app splash ("powered by La Monitori") on a cold start only.
     @State private var splash = true
+    /// It wasn't on screen (or never was yet): coming back from a system question or the app switcher is the same visit.
+    @State private var left = true
+    /// The first questions closed just now: a double tap on their last button must not press what appears under it.
+    @State private var settling = false
 
     var body: some Scene {
         WindowGroup {
@@ -72,8 +76,19 @@ struct PistioApp: App {
                         }
                 }
             }
+            .overlay {
+                if settling {
+                    // usage: takes the second half of a double tap, nothing to log
+                    Color.clear.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea().accessibilityHidden(true)
+                }
+            }
             .environment(model)
             .task { await model.start() }
+            .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed) { _, answered in
+                guard answered else { return }
+                settling = true
+                Task { try? await Task.sleep(for: .seconds(0.5)); settling = false }
+            }
             .onChange(of: model.account.account?.id) { _, _ in
                 // Use the Google first name until the skier picks their own.
                 if let a = model.account.account, model.settings.displayName == "Me" {
@@ -92,20 +107,25 @@ struct PistioApp: App {
             .onChange(of: model.notificationSettings.prefs.briefing) { _, _ in model.stays.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 model.friends.foreground = phase == .active
-                if phase == .active { Analytics.foreground(); model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront(); model.presence.checkHere() }
-                if phase == .background { Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState(); DayBackupStore.schedule() }
+                if phase == .active { if left { left = false; Analytics.foreground() }; model.presence.logAccess(); model.recorder.appBecameActive(); model.cameToFront(); model.presence.checkHere() }
+                if phase == .background { left = true; Analytics.background(); model.recorder.appLeftForeground(); model.logBackgroundState(); DayBackupStore.schedule() }
                 if phase != .inactive { model.friendNudgeIfReady?.refresh() }
                 // Bump to add a friend: only while the app is on screen.
                 if phase != .inactive { BumpToFriend.shared.scene(active: phase == .active) }
             }
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
-                if model.account.handle(url) || model.openInvite(url) || model.openEvent(url) { return }
-                model.importer.enqueue(urls: [url])
+                if model.account.handle(url) { return }
+                let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : "file"
+                Diag.log("ui", "link_opened", ["kind": kind, "signed_in": model.account.account != nil])
+                if kind == "file" { model.importer.enqueue(urls: [url]) }
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 // Universal link https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) (needs apple-app-site-association on the domain).
-                if let url = activity.webpageURL { _ = model.openInvite(url) || model.openEvent(url) }
+                if let url = activity.webpageURL {
+                    let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : "other"
+                    Diag.log("ui", "link_opened", ["kind": kind, "signed_in": model.account.account != nil])
+                }
             }
         }
     }
@@ -119,7 +139,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         let sp = model.speech
-        TabView(selection: $model.selectedTab) {
+        TabView(selection: Binding(get: { model.selectedTab }, set: { Analytics.tap("tab", ["tab": "\($0)"]); model.selectedTab = $0 })) {
             SkiView()
                 .tabItem { Label(sp.texts.ski, systemImage: "figure.skiing.downhill") }
                 .tag(AppModel.Tab.ski)

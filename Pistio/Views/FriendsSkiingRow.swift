@@ -43,7 +43,7 @@ struct FriendsSkiingRow: View {
 
     var body: some View {
         let line = FriendsSkiing.shared.line(names: skiing.map(\.name), sp: model.speech)
-        Button { onTap(skiing) } label: {
+        Button { Analytics.tap("friends_skiing"); onTap(skiing) } label: {
             HStack(spacing: 10) {
                 HStack(spacing: -10) {
                     ForEach(skiing.prefix(3)) { f in

@@ -7,7 +7,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -103,6 +105,7 @@ fun SkiScreen(vm: AppViewModel) {
     val leaderId = shareView.following?.takeIf { !it.ended }?.owner?.id
     val sp = vm.container.speech()
     var showSearch by remember { mutableStateOf(false) }
+    var searchStart by remember { mutableStateOf(SearchFilter.ALL) }
     var showRoute by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<BoundingBox?>(null) }
     /** The location button's pending fix: a tap on the Exploring card cancels it, so it can't pull the camera to me after. */
@@ -183,6 +186,28 @@ fun SkiScreen(vm: AppViewModel) {
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
     LaunchedEffect(selectedWayState?.id) { selectedWayState?.let { focus = BoundingBox.enclosing(it.geometry) } }
+    // Tapped on a resort page: its card or list, once that area's map is here.
+    val wanted by vm.wantedOnMap.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted, map?.id) {
+        val w = wanted ?: return@LaunchedEffect
+        if (map == null || map.id != w.area) return@LaunchedEffect
+        kotlinx.coroutines.delay(300) // the page has gone, and the camera is on the area
+        vm.wantedOnMap.value = null
+        val waited = Time.now() - w.at
+        val data = mapOf("area" to w.area, "wait_ms" to (waited * 1000).toInt())
+        // The map took minutes, or a route is being planned by now: a card out of nowhere would only be in the way.
+        if (waited >= 60 || plan != null) {
+            app.pistio.android.Diag.log("explore", "wanted_dropped", data + ("reason" to if (waited >= 60) "late" else "preview"))
+        } else if (w.way != null) {
+            val way = map.ways[w.way]
+            app.pistio.android.Diag.log("explore", "wanted_way", data + mapOf("way" to w.way, "found" to (way != null)), if (way == null) "warn" else "info")
+            if (way != null) { vm.selectedPoi.value = null; vm.selectedWay.value = way }
+        } else {
+            app.pistio.android.Diag.log("explore", "wanted_list", data + ("of" to if (w.lifts) "lifts" else "slopes"))
+            searchStart = if (w.lifts) SearchFilter.LIFTS else SearchFilter.SLOPES
+            showSearch = true
+        }
+    }
     val nearbyPanel by vm.navigator.nearbyPanel.collectAsStateWithLifecycle()
     LaunchedEffect(nearbyPanel) {
         val p = nearbyPanel ?: return@LaunchedEffect
@@ -309,10 +334,11 @@ fun SkiScreen(vm: AppViewModel) {
     // A fix still on its way mustn't pull the camera from under the pin.
     LaunchedEffect(plan == null) { if (plan != null) locateJob?.cancel() }
     Box(Modifier.fillMaxSize()) {
-        SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { if (plan == null) { vm.selectedPoi.value = it; vm.selectedWay.value = null } },
-            onWayTap = { if (plan == null) { vm.selectedWay.value = it; vm.selectedPoi.value = null } },
-            onFriendTap = { friendSheet = it },
-            onAreaTap = { id -> areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
+        SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { if (plan == null) { Usage.tap("map", mapOf("poi" to it.id)); vm.selectedPoi.value = it; vm.selectedWay.value = null } },
+            onWayTap = { if (plan == null) { Usage.tap("map", mapOf("way" to it.id)); vm.selectedWay.value = it; vm.selectedPoi.value = null } },
+            onFriendTap = { Usage.tap("map_friend"); friendSheet = it },
+            onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
+            onMoved = { if (plan == null) Usage.mapMoved(it) },
             onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
 
         val previewing = plan
@@ -327,7 +353,7 @@ fun SkiScreen(vm: AppViewModel) {
                 status = { SearchStatus(vm, sp) },
                 hint = if (map != null) remember(map.id, board, minute) { app.pistio.core.conditions.AreaCounts.of(map, board, Time.now()) }.label(sp) else null,
                 onClick = {
-                    if (map != null) showSearch = true
+                    if (map != null) { Usage.tap("top_search"); searchStart = SearchFilter.ALL; showSearch = true }
                     else {
                         app.pistio.android.Usage.tap("topbar_search_areas")
                         vm.exploreSearchFocus.value = true
@@ -335,25 +361,31 @@ fun SkiScreen(vm: AppViewModel) {
                     }
                 },
                 onLocate = {
-                    app.pistio.android.Diag.log("ui", "tap", mapOf("control" to "my_location", "exploring" to (map != null && !atArea)))
+                    Usage.tap("my_location", mapOf("exploring" to (map != null && !atArea)))
                     // Exploring or away: back to where I am (out of Explore, the away card or my resort). At my resort: follow.
                     if (browsing || !atArea) backToMe()
                     else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
-            if (map != null && !drawerFull) openInfo?.let { info -> ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true } }
+            if (map != null && !drawerFull) openInfo?.let { info ->
+                // Half under the drawer it's only a sliver: not drawn, its place kept.
+                var ends by remember { mutableFloatStateOf(0f) }
+                Box(Modifier.onGloballyPositioned { ends = it.positionInRoot().y + it.size.height }.graphicsLayer { alpha = if (ends > panelStarts + 8.dp.toPx()) 0f else 1f }) {
+                    ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true }
+                }
+            }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
             if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkiModeChip(vm)
                 // Things to do here: only when I'm here (not exploring another area, not away).
-                if (onLocation) ReportChip(sp.texts.report) { reporting = true }
-                if (onLocation) MapChip(sp.texts.toilets, Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
-                if (onLocation) MapChip(sp.texts.food, Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
+                if (onLocation) ReportChip(sp.texts.report) { Usage.tap("report"); reporting = true }
+                if (onLocation) MapChip("nearby_toilets", sp.texts.toilets, Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
+                if (onLocation) MapChip("nearby_food", sp.texts.food, Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
                 if (onLocation && group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
-                    MapChip(sp.texts.waitForGroup, Icons.Filled.Groups) { vm.waitForGroup() }
+                    MapChip("wait_for_group", sp.texts.waitForGroup, Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
             if (map != null || browsing) AreaLoadingChip(vm, sp)
@@ -372,7 +404,8 @@ fun SkiScreen(vm: AppViewModel) {
                         modifier = Modifier.align(Alignment.BottomStart).padding(end = 68.dp).fillMaxWidth()
                             .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
                 }
-                VoiceButton(vm, Modifier.align(Alignment.BottomEnd))
+                // A little smaller where 56 dp would reach over the chips.
+                VoiceButton(vm, Modifier.align(Alignment.BottomEnd), small = panelStarts - topEnds < with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() })
             }
             // Its top is also the top of whatever is under it: this column is there even when it's empty (then its bounds
             // are all zero, so its position is what counts).
@@ -417,7 +450,7 @@ fun SkiScreen(vm: AppViewModel) {
 
     if (showSearch && map != null) {
         ModalBottomSheet(onDismissRequest = { showSearch = false }) {
-            SlopeSearch(vm, onShow = { way ->
+            SlopeSearch(vm, searchStart, onShow = { way ->
                 showSearch = false
                 vm.selectedWay.value = way
                 focus = BoundingBox.enclosing(way.geometry)
@@ -460,9 +493,9 @@ fun SkiScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { vm.navigator.answerAnyway(false) },
             text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
-            confirmButton = { androidx.compose.material3.Button(onClick = { vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
+            confirmButton = { androidx.compose.material3.Button(onClick = { Usage.tap("go_anyway"); vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
-            dismissButton = { TextButton(onClick = { vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
+            dismissButton = { TextButton(onClick = { Usage.tap("dont_go_there"); vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
         )
     }
     // A route picked on screen opens as an itinerary first (time, distance, steps, Go).
@@ -490,7 +523,7 @@ fun SkiScreen(vm: AppViewModel) {
                 app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
                 }
-                if (r.awaitingStart) androidx.compose.material3.Button(onClick = { vm.startRoute(); showRoute = false },
+                if (r.awaitingStart) androidx.compose.material3.Button(onClick = { Usage.tap("route_go"); vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp), // gloves
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
@@ -519,6 +552,7 @@ fun SkiScreen(vm: AppViewModel) {
 @Composable
 private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false,
                        status: @Composable () -> Unit = {}) {
+    // usage: logged by the caller
     Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -531,6 +565,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 status()
             }
+            // usage: logged by the caller
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Brand.Blue) }
         }
     }
@@ -539,6 +574,7 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
 /** The Waze-style report button: warm and loud against the cold map so it's easy to find with gloves on. */
 @Composable
 private fun ReportChip(label: String, onClick: () -> Unit) {
+    // usage: logged by the caller
     AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) },
         leadingIcon = { Icon(Icons.Filled.Campaign, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFC2410C), labelColor = Color.White, leadingIconContentColor = Color.White),
@@ -546,8 +582,8 @@ private fun ReportChip(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MapChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    AssistChip(onClick = onClick, label = { Text(label, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
+private fun MapChip(control: String, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    AssistChip(onClick = { Usage.tap(control); onClick() }, label = { Text(label, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
 }
@@ -567,7 +603,7 @@ private fun NearbyBanner(vm: AppViewModel) {
     val alert by vm.container.nearby.last.collectAsStateWithLifecycle()
     val a = alert ?: return
     LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(20_000); vm.container.nearby.dismiss() }
-    Surface(Modifier.fillMaxWidth().clickable { vm.container.nearby.dismiss() }, shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+    Surface(Modifier.fillMaxWidth().clickable { Usage.tap("nearby_banner_close"); vm.container.nearby.dismiss() }, shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
         color = Color.Transparent) {
         Row(Modifier.background(Brand.glow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {

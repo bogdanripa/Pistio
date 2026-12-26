@@ -1,5 +1,6 @@
 package app.pistio.android.ui
 
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -67,6 +68,7 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
             // All three as tall as the tallest: with two lines in the middle one only, it stuck out of the row.
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Min)) {
                 SlopeChoice.entries.forEachIndexed { i, c ->
+                    // usage: logged as ui/setting
                     SegmentedButton(value == c, { set(c) }, SegmentedButtonDefaults.itemShape(i, SlopeChoice.entries.size), Modifier.fillMaxHeight(),
                         // The colour says which one; the check mark took the room of the words.
                         // Two lines at large text ("Rather / not"): on one line it shrank to half the size of its neighbours.
@@ -98,7 +100,7 @@ internal fun LevelScreen(vm: AppViewModel) {
         Ability.entries.forEach { a ->
             val on = s.ability == a
             Column(Modifier.fillMaxWidth().background(if (on) Brand.Blue.copy(alpha = 0.12f) else Brand.Powder, RoundedCornerShape(16.dp))
-                .clickable { vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
+                .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
                 Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                 Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
             }
@@ -106,6 +108,7 @@ internal fun LevelScreen(vm: AppViewModel) {
         Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, modifier = Modifier.padding(top = 6.dp))
         RoutePrefsRows(vm)
         Button({
+            Usage.tap("onboarding_done", mapOf("country" to (country != null)))
             if (name.save(vm)) {
                 country?.let { vm.container.events.liveIn(it, "onboarding") }
                 vm.settings.update { it.copy(askedLevel = true) }
@@ -113,7 +116,7 @@ internal fun LevelScreen(vm: AppViewModel) {
         }, Modifier.fillMaxWidth().height(50.dp),
             enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(texts.done) }
-        TextButton({ name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Color(0xFF5B6475)) }
+        TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Color(0xFF5B6475)) }
     }
 }
 
@@ -183,7 +186,7 @@ internal fun ConfirmNameScreen(vm: AppViewModel) {
         Text(sp.texts.itIsThisYourName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Navy)
         Text(sp.texts.itsHowFriendsFindYou, color = Color(0xFF5B6475))
         NameField(vm, name)
-        Button({ name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null && !checking,
+        Button({ Usage.tap("confirm_name_done"); name.save(vm) }, Modifier.fillMaxWidth().height(50.dp), enabled = name.problem == null && !checking,
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.continueLabel) }
     }
 }

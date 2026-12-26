@@ -42,11 +42,31 @@ class LiveBoardTest {
         assertNotNull(LiveBoard.parse(body(items.toList(), updated, hours = hours, more = more)))
 
     @Test
-    fun theListStartsWithWhatIsNotOpenInTheResortsOwnOrder() {
+    fun theListStartsWithTheSmallerGroupInTheResortsOwnOrder() {
+        fun names(vararg items: String) = board(*items).rows(lifts = true, now = now, sp = Speech.EN).joinToString("") { it.name }
+        fun open(n: String) = item(n, n, "lift", "open", emptyList())
+        fun closed(n: String) = item(n, n, "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}""")
+        // One open among many closed is what people look for, and so is one closed among many open.
+        assertEquals("CABD", names(closed("A"), closed("B"), open("C"), closed("D")))
+        assertEquals("BACD", names(open("A"), closed("B"), open("C"), open("D")))
         val b = board(item("1", "A", "lift", "open", emptyList()), item("2", "B", "lift", "unknown", emptyList()), item("3", "C", "lift", "scheduled", emptyList()),
             item("4", "D", "lift", "hold", emptyList(), ""","closedUntil":${now + 3600}"""), item("5", "E", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""),
             item("6", "F", "lift", "open", emptyList()), item("7", "G", "lift", "closed", emptyList(), ""","closedUntil":${now + 3600}"""))
-        assertEquals(listOf("E", "G", "D", "C", "A", "F", "B"), b.rows(lifts = true, now = now, sp = Speech.EN).map { it.name })
+        assertEquals(listOf("A", "F", "C", "D", "E", "G", "B"), b.rows(lifts = true, now = now, sp = Speech.EN).map { it.name })
+    }
+
+    @Test
+    fun aLineOpensItsPieceOnTheMapAndTheHoursNameEveryLift() {
+        val b = board(item("f", "Fortini", "lift", "open", listOf(fortini.id, "other")), item("x", "New lift", "lift", "open", emptyList()),
+            item("u", "Ursul", "lift", "closed", listOf(ursul.id), ""","closedUntil":${now + 3600}"""), item("s", "53", "slope", "open", listOf(red.id)),
+            hours = """{"area":"08:30-16:30","lifts":{"f":"08:00-17:00"},"until":"2027-04-30"}""")
+        assertEquals(mapOf("f" to fortini.id, "x" to null, "u" to ursul.id), b.rows(lifts = true, now = now, sp = Speech.EN).associate { it.id to it.way })
+        // The same from home, where the map isn't loaded.
+        for (m in listOf(map, null)) assertEquals(listOf("Fortini 08:00–17:00 ${fortini.id}", "New lift 08:30–16:30 null", "Ursul Closed ${ursul.id}"),
+            LiftHours.today("sample", m, now, TimeZone.UTC, b).rows(now, Speech.EN).map { "${it.name} ${it.words} ${it.way}" })
+        // Nobody has said any hours: nothing to list. Another ski area's list counts for nothing.
+        assertEquals(emptyList(), LiftHours.today("sample", null, now, TimeZone.UTC, board(item("f", "Fortini", "lift", "open", listOf(fortini.id)))).rows(now, Speech.EN))
+        assertEquals(emptyList(), LiftHours.today("other", null, now, TimeZone.UTC, b).rows(now, Speech.EN))
     }
 
     @Test
@@ -124,6 +144,11 @@ class LiveBoardTest {
         val b = board(closedRed(), item("s2", "7", "slope", "open", emptyList()), item("s3", "9", "slope", "unknown", emptyList()), item("f", "Fortini", "lift", "unknown", listOf(fortini.id)))
         assertEquals(1 to 3, b.count(lifts = false, now = now))
         assertNull(b.count(lifts = true, now = now))
+        // Sinaia on 2026-12-26: four lifts closed, four not known. "0/4 running" would be wrong.
+        val some = board(closedRed(), item("s2", "7", "slope", "open", emptyList()), item("a", "A", "lift", "closed", emptyList()), item("b", "B", "lift", "unknown", emptyList()))
+        assertNull(some.count(lifts = true, now = now))
+        assertEquals(AreaCounts(2, 1, 2, null), AreaCounts.known(null, some, now))
+        assertNull(AreaCounts.known(null, some, now + 4 * 3600))
         val drawn = AreaCounts.of(map)
         assertEquals(AreaCounts(3, 1, drawn.lifts, drawn.liftsOpen), AreaCounts.of(map, b, now))
         assertEquals(drawn, AreaCounts.of(map, b, now + 4 * 3600))

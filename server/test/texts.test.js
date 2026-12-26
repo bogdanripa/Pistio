@@ -2,22 +2,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { texts } from '../texts.js';
+import { LANGUAGES, texts } from '../texts.js';
 import { CODES, groupText, messageText } from '../messages.js';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const en = JSON.parse(read('strings/en.json'));
-const ro = JSON.parse(read('strings/ro.json'));
 const slots = (s) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 
-test('both languages have the same texts and fill in the same names', () => {
-  assert.deepEqual(Object.keys(ro), Object.keys(en));
-  for (const key of Object.keys(en)) assert.deepEqual(slots(ro[key]), slots(en[key]), key);
+test('all languages have the same texts and fill in the same names', () => {
+  for (const lang of LANGUAGES) {
+    const file = JSON.parse(read(`strings/${lang}.json`));
+    assert.deepEqual(Object.keys(file), Object.keys(en), lang);
+    for (const key of Object.keys(en)) assert.deepEqual(slots(file[key]), slots(en[key]), `${lang} ${key}`);
+  }
 });
 
 test('fills in names, and speaks English for a language we do not have', () => {
   assert.equal(texts('ro')('freshSnow', { cm: 20, place: 'Sinaia' }), '20 cm de zăpadă proaspătă la Sinaia');
-  assert.equal(texts('de')('someone'), 'Someone');
+  assert.equal(texts('de')('someone'), 'Jemand');
+  assert.equal(texts('es')('someone'), 'Someone');
   assert.equal(texts(null)('someone'), 'Someone');
   assert.throws(() => texts('ro')('nope'));
 });
@@ -29,7 +32,7 @@ test('every text the code asks for by name exists', () => {
 });
 
 test('every quick message has its words, for one friend and for a group', () => {
-  for (const code of CODES) for (const lang of ['en', 'ro']) for (const place of [null, 'Fortini']) {
+  for (const code of CODES) for (const lang of LANGUAGES) for (const place of [null, 'Fortini']) {
     for (const words of [messageText, groupText]) {
       const said = words({ code, place, placeKind: 'way', etaMin: 5 }, lang);
       assert.ok(said && !said.includes('{'), `${lang} ${code}: ${said}`);

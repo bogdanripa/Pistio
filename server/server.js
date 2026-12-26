@@ -13,6 +13,7 @@ import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
 import { VISITS_SCHEMA, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
+import { userMapReport } from './usermap.js';
 import pg from 'pg';
 import nodemailer from 'nodemailer';
 import { createOverpass, OVERPASS_SCHEMA, PRESETS } from './overpass.js';
@@ -51,7 +52,7 @@ import { LIVE_SCHEMA, liveRoutes } from './live.js';
 import { loadConnectors } from './liveparse.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
-import { MODERATION_SCHEMA, moderationRoutes } from './moderation.js';
+import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
 import { RECEIPT_SCHEMA, receiptRoutes } from './receipts.js';
@@ -59,11 +60,13 @@ import { TELEMETRY_SCHEMA, purgeTelemetry } from './telemetry.js';
 import { HttpError, RAW, clientIp, now, readJson, send, sha256, str } from './http.js';
 import { GOOGLE_WEB_CLIENT, appleRefreshToken, appleRevoke, verifyAny } from './idtokens.js';
 import { PIC, userRoutes } from './accounts.js';
+import { signupNotice } from './signups.js';
 import { inviteRoutes } from './invites.js';
 import { areaDataRoutes } from './areadata.js';
 import { locationRoutes } from './locations.js';
 import { shareRoutes } from './shares.js';
 import { siteRoutes } from './site.js';
+import { CAMPAIGNS_SCHEMA, campaignRoutes } from './campaigns.js';
 
 // --- App links (served by the backend so they get application/json, which the static host can't
 // give a file with no extension) ------------------------------------------------------------------
@@ -220,6 +223,7 @@ export function createApp({
   eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
   partnerLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), // a festival's concerts, one after the other
   eventOptions = {},
+  signupOptions = {},
   env = process.env,
   backupStore = createStore(env),
 }) {
@@ -239,7 +243,7 @@ export function createApp({
               json_agg(json_build_object('id', u.id, 'name', u.name, 'picture', ${PIC('u')}) ORDER BY m2.joined_at NULLS FIRST, m2.user_id) AS members
          FROM group_members m JOIN ski_groups g ON g.id = m.group_id
          JOIN group_members m2 ON m2.group_id = g.id JOIN users u ON u.id = m2.user_id
-        WHERE m.user_id = $1
+        WHERE m.user_id = $1 AND ${NOT_BLOCKED('$1', 'm2.user_id')}
         GROUP BY g.id`, [me]);
     return {
       friends: friends.rows.map((f) => ({
@@ -248,7 +252,7 @@ export function createApp({
       groups: groups.rows.map((g) => ({
         id: g.id, name: g.name, ownerId: g.owner_id, memberIds: g.member_ids,
         createdAt: g.created_at, expiresAt: g.expires_at ?? undefined, hasLink: g.has_link,
-        // Names for members who aren't my friends (the group view shows everyone).
+        // Names for members who aren't my friends (the group view shows everyone, except who I blocked or who blocked me).
         members: g.members.map((m) => ({ id: m.id, name: m.name, picture: m.picture || undefined })),
       })),
     };
@@ -320,10 +324,14 @@ export function createApp({
     waiting: async () => await foundSlopes.staff.waiting() + await foundPlaces.staff.waiting(),
   };
   const desks = { closed: closedWays.staff, found, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
+  const campaigns = campaignRoutes({ q });
   const overview = overviewReport(q, latestApk);
+  const userMap = userMapReport(q, resorts);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
+    map: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await userMap()) },
+    campaigns: { role: 'moderation', handle: desk({ HttpError, readJson }, campaigns.staff) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
     ...Object.fromEntries(Object.entries(desks).map(([name, d]) => [name, { role: 'moderation', handle: desk({ HttpError, readJson }, d) }])),
     waiting: { handle: async (_req, _res, _rest, _email, json, may) => {
@@ -340,7 +348,8 @@ export function createApp({
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
 
-  const users = userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes });
+  const users = userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes,
+    onSignup: signupNotice({ q, env, ...signupOptions }) });
 
   const routes = {
     ...sessions.routes,
@@ -350,6 +359,7 @@ export function createApp({
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
     ...shareRoutes({ q, places }).routes,
     ...siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }).routes,
+    ...campaigns.routes,
     ...requests.routes,
     ...backup.routes,
     ...groups.routes,
@@ -400,7 +410,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) };
+    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) || campaigns.open.has(key) };
   });
 
   // Sweeps (phones don't poll). [sweepMs] 0 in the tests: none.
@@ -485,7 +495,7 @@ export async function migrate(pool) {
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
-  await pool.query(VISITS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
+  await pool.query(VISITS_SCHEMA); await pool.query(CAMPAIGNS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
@@ -532,7 +542,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     }, { first: 0 });
     // Beta sign-ups are kept at most 12 months (privacy policy, section 12).
     daily('testflight cleanup', () => query(`DELETE FROM testflight_requests WHERE created_at < now() - interval '12 months'`));
-    // Diagnostic logs 14 days, raw lift-queue samples 120 days, a last shared position 2 days.
+    // Diagnostic logs 90 days, raw lift-queue samples 120 days, a last shared position 2 days.
     daily('telemetry cleanup', async () => {
       await purgeTelemetry(query);
       await query(`UPDATE locations SET lat = 0, lon = 0, alt = NULL, way = NULL, heading = NULL, still_since = NULL, seen_at = NULL

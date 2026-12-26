@@ -13,17 +13,19 @@ export const PIC = (u) => `CASE WHEN ${u}.photo_version IS NOT NULL THEN '/api/p
 export const NO_NAME = 'Skier';
 const MAX_PHOTO = 400 * 1024;
 
-export function userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes }) {
+export function userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes, onSignup = () => {} }) {
   /** The account row for whoever signed in (Google or Apple), made on first sign-in: in the app, or on an invite page. */
-  async function saveUser(who, sentName) {
+  async function saveUser(who, sentName, { web = false } = {}) {
     const name = sentName || who.name;
-    return q(
+    const saved = await q(
       `INSERT INTO users (id, name, picture, email_hash) VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET name = CASE WHEN users.name = '${NO_NAME}' THEN EXCLUDED.name ELSE users.name END,
                                       picture = COALESCE(EXCLUDED.picture, users.picture),
                                       email_hash = COALESCE(EXCLUDED.email_hash, users.email_hash), updated_at = now()
        RETURNING name, xmax <> 0 AS existed`,
       [who.id, name, who.picture, emailHash(who.email, env.EMAIL_HASH_SALT || '')]);
+    if (!saved.rows[0].existed) onSignup(who.id, { web });
+    return saved;
   }
 
   /**

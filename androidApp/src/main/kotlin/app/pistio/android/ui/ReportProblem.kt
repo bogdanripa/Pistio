@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pistio.android.AppViewModel
 import app.pistio.android.BuildConfigShim
+import app.pistio.android.Usage
 import app.pistio.android.data.Connectivity
 import app.pistio.core.Time
 import app.pistio.core.community.ClosedAnswer
@@ -112,7 +113,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                 color = MaterialTheme.colorScheme.onSurface)
             // Large text: the name goes on a line of its own.
             if (way != null) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(sp.texts.about, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sp.texts.aboutPart.trim(), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 WayBadge(way, sp)
             } else poi?.let {
                 Text(sp.texts.aboutPart + sp.poiName(it, vm.map), style = MaterialTheme.typography.bodyMedium,
@@ -133,18 +134,18 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
                     }
                 }
             }
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            Button(onClick = { Usage.tap("problem_done"); onDone() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.done, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
             return@Column
         }
         fun tick() = haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         kinds.forEach { k ->
-            ProblemChoice(k.icon, k.label(sp), k.hint(sp), kind == k, danger = k == ProblemKind.DANGER) { kind = k; closed = false; tick() }
+            ProblemChoice(k.icon, k.label(sp), k.hint(sp), kind == k, danger = k == ProblemKind.DANGER) { Usage.tap("problem_kind", mapOf("kind" to k.name)); kind = k; closed = false; tick() }
             if (k == ProblemKind.MAP_WRONG && way != null) {
                 if (ClosedForGood.about(way, said) == null) {
                     ProblemChoice(Icons.Filled.Block, sp.texts.closedForGood, sp.texts.closedForGoodInvite, closed,
-                        Modifier.testTag("closed_for_good_choice")) { kind = null; closed = true; tick() }
+                        Modifier.testTag("closed_for_good_choice")) { Usage.tap("problem_kind", mapOf("kind" to "closed_for_good")); kind = null; closed = true; tick() }
                 } else closedForGood(way) // someone said so already: what's known, and my answer
             }
         }
@@ -153,6 +154,7 @@ fun ReportProblemSheet(vm: AppViewModel, way: MapWay? = null, poi: PointOfIntere
             placeholder = { Text(sp.texts.tellUsMoreOptional) })
         Button(enabled = kind != null || closed, modifier = Modifier.fillMaxWidth().testTag("send_report").heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue), onClick = {
+            Usage.tap("problem_send", mapOf("kind" to kind?.name, "closed" to closed))
             if (closed && way != null) {
                 say(way, ClosedAnswer.CLOSED)
                 sent = true
@@ -195,6 +197,7 @@ private fun ProblemChoice(icon: ImageVector, label: String, hint: String, select
     val shape = RoundedCornerShape(18.dp)
     Row(modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
         .border(if (selected) 2.dp else 1.dp, if (selected) Brand.Blue else MaterialTheme.colorScheme.outlineVariant, shape)
+        // usage: logged by the caller
         .selectable(selected, onClick = pick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).background(if (selected) Brand.Blue else Brand.Blue.copy(alpha = 0.1f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center) {

@@ -50,19 +50,31 @@ final class Connectivity {
 /// messages to friends tapped without signal. Saved on the
 /// phone after every change, so a relaunch neither loses nor repeats them. A batch goes about once an hour, at
 /// "Finish day", or right away for live data, and only when online; failures back off (1 min to 30 min).
+///
+/// A second one holds what I did (`actions`: remove a friend, leave a group, "How is it?", a notification switch): the app
+/// shows it at once and never waits for the server. Apart, so none of them can hold up a "Need help".
 @MainActor
 final class UploadStore {
-    private let queue = UploadQueue(intervalS: 3600, maxItems: 1000, maxAgeS: 12 * 3600)
+    private let queue: UploadQueue
     private let server: PistioServer
-    private var file: URL { FileStore.directory("sync").appendingPathComponent("uploads.json") }
+    private let name: String
+    private var file: URL { FileStore.directory("sync").appendingPathComponent(name) }
     private var draining = false
     /// The batch on its way.
     private var drain: Task<Void, Never>?
     /// Each upload's answer (HTTP status, 0 for none), for whoever queued it (quick messages mark theirs sent).
     var onResult: ((Upload, Int) -> Void)?
+    /// Before one goes out.
+    var before: ((Upload) async -> Void)?
 
-    init(server: PistioServer) {
+    static func actions(_ server: PistioServer) -> UploadStore {
+        UploadStore(server: server, name: "actions.json", maxAgeS: UploadQueue.companion.KEEP_ACTIONS_S)
+    }
+
+    init(server: PistioServer, name: String = "uploads.json", maxAgeS: Double = 12 * 3600) {
         self.server = server
+        self.name = name
+        queue = UploadQueue(intervalS: 3600, maxItems: 1000, maxAgeS: maxAgeS)
         queue.load(s: FileStore.readText(file))
         Connectivity.shared.onBackOnline.append { [weak self] in self?.tick() }
         // One look a minute is enough: the queue itself decides whether anything is due (nothing runs offline).
@@ -80,6 +92,22 @@ final class UploadStore {
         _ = queue.add(kind: kind, body: body, now: Date().epoch, urgent: urgent)
         save()
         tick()
+    }
+
+    /// Something I did, as the call it takes (a POST).
+    func add(_ call: ServerCall) {
+        _ = queue.add(call: call, now: Date().epoch)
+        save()
+        tick()
+    }
+
+    /// What waits under [kind], oldest first.
+    func bodies(_ kind: String) -> [String] { queue.bodies(kind: kind) }
+
+    /// Signed out: nothing of it goes out any more.
+    func clear() {
+        queue.drop(kinds: Set(queue.kinds))
+        save()
     }
 
     /// Signed out: what these [kinds] still had to send goes.
@@ -102,7 +130,11 @@ final class UploadStore {
         drain = Task {
             var sent = 0, through = true
             for u in batch where queue.has(u: u) {
-                let status = await server.post(path: Self.path(u.kind), body: u.body)
+                await before?(u)
+                guard queue.has(u: u) else { continue }
+                // One this version can't read any more counts as refused.
+                var status = 400
+                if let call = UploadQueue.companion.call(u: u) { status = await server.send(call) }
                 let go = queue.result(u: u, status: Int32(status), now: Date().epoch)
                 onResult?(u, status)
                 if (200..<300).contains(status) { sent += 1 }
@@ -130,11 +162,4 @@ final class UploadStore {
     }
 
     private func save() { FileStore.writeText(queue.encode(), to: file) }
-
-    private static func path(_ kind: String) -> String {
-        switch kind {
-        case UploadQueue.companion.KIND_QUEUES: return "/api/queues"
-        default: return "/api/\(kind)"
-        }
-    }
 }

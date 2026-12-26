@@ -36,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -63,11 +64,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.Time
 import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.community.ClosedForGood
@@ -154,7 +157,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 // Large text: the name gets the card's whole width, under the badge (and clear of Close), and comes first.
                 if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     badge()
-                    WholeWordsTitle(d.title.uppercase())
+                    WholeWords(d.title.uppercase(), CardTitle, Modifier.semantics { heading() })
                     facts()
                     called()
                 } else Row(verticalAlignment = Alignment.Top) {
@@ -162,7 +165,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f).padding(end = 60.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { // clear of the white stripe
                         facts()
-                        WholeWordsTitle(d.title.uppercase())
+                        WholeWords(d.title.uppercase(), CardTitle, Modifier.semantics { heading() })
                         called()
                     }
                 }
@@ -175,7 +178,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
-            IconButton(onClick = onDone, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+            IconButton(onClick = { Usage.tap("way_close"); onDone() }, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                 .semantics { contentDescription = SlopeCard.close(sp) }.testTag("way_close")) {
                 Box(Modifier.size(32.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -209,12 +212,14 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = if (afar) 80.dp else 104.dp).clip(RoundedCornerShape(20.dp))
                             .background(if (primary) Brand.Blue else MaterialTheme.colorScheme.surface)
                             .border(2.dp, if (primary) Color.Transparent else Brand.Blue, RoundedCornerShape(20.dp))
-                            .clickable { vm.navigateTo(way, end); onDone() }
+                            .clickable { Usage.tap("way_take_me", mapOf("end" to end.name)); vm.navigateTo(way, end); onDone() }
                             .padding(16.dp).testTag(if (end == WayEnd.TOP) "take_me_top" else "take_me_bottom"),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(if (end == WayEnd.TOP) Icons.Filled.Landscape else Icons.Filled.SouthEast, null, tint = fg, modifier = Modifier.size(26.dp))
                             Text(label.uppercase(), color = fg, fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 36.sp)
-                            if (time != null) Text(time, color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            // Half a phone wide: "remontées" would break at the largest text.
+                            if (time != null) WholeWords(time, TextStyle(color = fg.copy(alpha = 0.85f), fontFamily = PistioType.Body,
+                                fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp))
                         }
                     }
                 }
@@ -223,6 +228,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             if (canReport) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { CardHeading(SlopeCard.howIsIt(sp)) }
+                    Spacer(Modifier.width(8.dp))
                     Text(SlopeCard.oneTap(sp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val haptic = LocalHapticFeedback.current
@@ -233,6 +239,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         pair.forEach { k ->
                             val on = LiveReports.mine(all, vm.userId, map.id, way.id, k, now) != null
                             ReportLine(k, sp, on = on, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                Usage.tap("live_report", mapOf("kind" to k.name, "way" to way.id))
                                 if (!on) {
                                     vm.submit(k, way, "")
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -272,7 +279,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         ways.groupBy { sp.shortName(it) }.forEach { (name, same) ->
                             val w = same.first()
                             Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface)
-                                .clickable { onPick(w) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .clickable { Usage.tap("way_other", mapOf("way" to w.id)); onPick(w) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 MiniBadge(w)
                                 Spacer(Modifier.width(8.dp))
                                 Text(if (same.size > 1) "$name ×${same.size}" else name, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold,
@@ -288,7 +295,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)) {
                     d.huts.take(5).forEachIndexed { i, p ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp))
-                        Row(Modifier.fillMaxWidth().clickable { onPoi(p) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { Usage.tap("way_place", mapOf("poi" to p.id)); onPoi(p) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(sp.poiName(p, vm.map), style = MaterialTheme.typography.titleSmall)
                                 Text(listOfNotNull(
@@ -309,9 +316,9 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 HorizontalDivider()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FooterLink(SlopeCard.nickname(sp)) { naming = true }
-                    FooterLink(SlopeCard.fixMap(sp)) { correcting = true }
-                    FooterLink(SlopeCard.problem(sp)) { problem = true }
+                    FooterLink("way_nickname", SlopeCard.nickname(sp)) { naming = true }
+                    FooterLink("way_fix_map", SlopeCard.fixMap(sp)) { correcting = true }
+                    FooterLink("report_problem", SlopeCard.problem(sp)) { problem = true }
                 }
                 thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
                 Text(sp.texts.map + when (way.provenance) {
@@ -330,7 +337,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
         title = { Text(sp.texts.correct(sp.shortName(way))) },
         text = { CorrectionForm(way) { kind, value -> vm.submit(kind, way, value); correcting = false
             thanks = sp.texts.thanksWeCheckItBefore } },
-        confirmButton = {}, dismissButton = { TextButton(onClick = { correcting = false }) { Text(sp.texts.cancel) } },
+        confirmButton = {}, dismissButton = { TextButton(onClick = { Usage.tap("correction_cancel"); correcting = false }) { Text(sp.texts.cancel) } },
     )
 }
 
@@ -374,7 +381,7 @@ private fun ReportLine(k: ContributionKind, sp: Speech, on: Boolean, modifier: M
     Row(modifier.scale(if (on) 1.03f else 1f).heightIn(min = 60.dp).clip(shape)
         .background(if (on) k.reportColor else MaterialTheme.colorScheme.surface)
         .border(if (on) 3.dp else 0.dp, if (on) Brand.Night else Color.Transparent, shape)
-        .clickable(onClick = onTap)
+        .clickable(onClick = onTap) // usage: logged by the caller
         .semantics { contentDescription = title; if (on) stateDescription = sp.texts.sent }
         .testTag("slope_report_${k.name}")
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -410,19 +417,22 @@ private fun MiniBadge(way: MapWay) {
 }
 
 @Composable
-private fun FooterLink(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+private fun FooterLink(control: String, text: String, onClick: () -> Unit) {
+    TextButton(onClick = { Usage.tap(control); onClick() }, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
-/** The card's name, 30 sp, a little smaller when a long word (PANORAMAABFAHRT) would otherwise break mid-word. */
+/** The card's name. */
+private val CardTitle = TextStyle(color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 32.sp)
+
+/** A text that gets a little smaller when a long word (PANORAMAABFAHRT) would otherwise break mid-word. */
 @Composable
-private fun WholeWordsTitle(text: String) {
+private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier) {
     var scale by remember(text) { mutableStateOf(1f) }
     var ready by remember(text) { mutableStateOf(false) }
-    Text(text, color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp * scale, lineHeight = 32.sp * scale,
-        modifier = Modifier.semantics { heading() }.drawWithContent { if (ready) drawContent() },
+    Text(text, style = LocalTextStyle.current.merge(style), fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
         onTextLayout = { r ->
             val split = (0 until r.lineCount - 1).any { i ->
                 val e = r.getLineEnd(i)

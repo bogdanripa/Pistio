@@ -3,11 +3,12 @@ import UIKit
 import Shared
 
 /// The screen tour (ScreenTourUITests) changes the running app from outside, so one walk photographs every screen in
-/// both languages without starting again: `app.pistio.tour.<switch>`, a Darwin notification.
+/// more than one language without starting again: `app.pistio.tour.<switch>`, a Darwin notification.
 /// Debug builds started with `-tourLang en` only.
 @MainActor
 enum TourSwitches {
-    static let names = ["en", "ro", "still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup", "reelsay", "reelgo", "reelhush", "reelcard", "reelpin0", "reelpin1"]
+    private static let languages = Lang.entries.map(\.tag)
+    static let names = languages + ["still", "moving", "newslopes", "ownplace", "reelfriend", "reelgroup", "reelsay", "reelgo", "reelhush", "reelcard", "reelpin0", "reelpin1"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -25,7 +26,7 @@ enum TourSwitches {
 
     private static func turn(_ which: String) {
         switch which {
-        case "en", "ro": AppModel.shared.settings.language = which
+        case _ where languages.contains(which): AppModel.shared.settings.language = which
         // Sheets and pages come and go at once: a third of the tour was waiting for them to stop moving.
         case "still": UIView.setAnimationsEnabled(false)
         case "moving": UIView.setAnimationsEnabled(true)

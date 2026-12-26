@@ -30,9 +30,9 @@ private struct RequestAlertHost: View {
                                                 model.social.putOff.insert(r.id)
                                             }
                                         })) {
-                Button(FriendRequestPrompt.shared.accept(lang: lang)) { if let r = ask { model.social.answer(r, accept: true, lang: lang) } }
-                Button(FriendRequestPrompt.shared.decline(lang: lang), role: .destructive) { if let r = ask { model.social.answer(r, accept: false, lang: lang) } }
-                Button(FriendRequestPrompt.shared.later(lang: lang), role: .cancel) {}
+                Button(FriendRequestPrompt.shared.accept(lang: lang)) { Analytics.tap("request_accept", ["from": "prompt"]); if let r = ask { model.social.answer(r, accept: true, lang: lang) } }
+                Button(FriendRequestPrompt.shared.decline(lang: lang), role: .destructive) { Analytics.tap("request_decline", ["from": "prompt"]); if let r = ask { model.social.answer(r, accept: false, lang: lang) } }
+                Button(FriendRequestPrompt.shared.later(lang: lang), role: .cancel) { Analytics.tap("request_later", ["from": "prompt"]) }
             } message: {
                 Text(FriendRequestPrompt.shared.message(name: name, lang: lang))
             }
@@ -40,7 +40,7 @@ private struct RequestAlertHost: View {
                 Color.clear.alert(model.social.requestNote ?? "",
                                   isPresented: Binding(get: { model.social.requestNote != nil && ask == nil },
                                                        set: { if !$0 { model.social.requestNote = nil } })) {
-                    Button("OK", role: .cancel) {}
+                    Button("OK", role: .cancel) { Analytics.tap("request_note_ok") }
                 }
             }
     }
@@ -74,14 +74,14 @@ private struct AcceptedBanner: View {
                 Text(FriendRequestPrompt.shared.acceptedMessage(lang: lang)).font(.body(12)).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
             }
             Spacer(minLength: 0)
-            Button { model.social.acceptedSeen(request) } label: { Image(systemName: "xmark").foregroundStyle(.white.opacity(0.8)) }
+            Button { Analytics.tap("accepted_banner_close"); model.social.acceptedSeen(request) } label: { Image(systemName: "xmark").foregroundStyle(.white.opacity(0.8)) }
                 .accessibilityLabel("OK")
         }
         .padding(12)
         .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
         .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(radius: 8, y: 3)
-        .onTapGesture { model.selectedTab = .friends; model.social.acceptedSeen(request) }
+        .onTapGesture { Analytics.tap("accepted_banner"); model.selectedTab = .friends; model.social.acceptedSeen(request) }
         .task(id: request.id) {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }
@@ -111,14 +111,14 @@ private struct FriendDayBanner: View {
                 Text(FriendDayStart.shared.message(lang: lang)).font(.body(12)).foregroundStyle(.white.opacity(0.8))
             }
             Spacer(minLength: 0)
-            Button { model.social.friendDaysSeen(starts) } label: { Image(systemName: "xmark").foregroundStyle(.white.opacity(0.8)) }
+            Button { Analytics.tap("friend_day_banner_close"); model.social.friendDaysSeen(starts) } label: { Image(systemName: "xmark").foregroundStyle(.white.opacity(0.8)) }
                 .accessibilityLabel("OK")
         }
         .padding(12)
         .background(Color.brandNavy, in: RoundedRectangle(cornerRadius: 16))
         .compositingGroup() // the shadow of the shape only, not of the words on it
         .shadow(radius: 8, y: 3)
-        .onTapGesture { model.selectedTab = .ski; model.social.friendDaysSeen(starts) }
+        .onTapGesture { Analytics.tap("friend_day_banner"); model.selectedTab = .ski; model.social.friendDaysSeen(starts) }
         .task(id: starts.map(\.id).joined()) {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "fakeFriendRequests") { return }
@@ -145,9 +145,9 @@ struct FriendRequestsSection: View {
                         Avatar(name: name, picture: r.from?.picture, size: 38)
                         Text(FriendRequestPrompt.shared.title(name: name, lang: lang)).fontWeight(.medium).lineLimit(2)
                         Spacer()
-                        Button(FriendRequestPrompt.shared.accept(lang: lang)) { model.social.answer(r, accept: true, lang: lang) }
+                        Button(FriendRequestPrompt.shared.accept(lang: lang)) { Analytics.tap("request_accept", ["from": "list"]); model.social.answer(r, accept: true, lang: lang) }
                             .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
-                        Button { model.social.answer(r, accept: false, lang: lang) } label: { Image(systemName: "xmark") }
+                        Button { Analytics.tap("request_decline", ["from": "list"]); model.social.answer(r, accept: false, lang: lang) } label: { Image(systemName: "xmark") }
                             .buttonStyle(.bordered)
                             .accessibilityLabel(FriendRequestPrompt.shared.decline(lang: lang))
                     }
@@ -161,7 +161,7 @@ struct FriendRequestsSection: View {
                             Text(FriendRequestPrompt.shared.waiting(name: name, lang: lang)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button(FriendRequestPrompt.shared.cancel(lang: lang)) { model.social.cancel(r) }
+                        Button(FriendRequestPrompt.shared.cancel(lang: lang)) { Analytics.tap("request_cancel"); model.social.cancel(r) }
                             .buttonStyle(.borderless).font(.callout)
                     }
                 }
@@ -199,6 +199,7 @@ struct FindFriendSheet: View {
                 if email {
                     Section {
                         Button {
+                            Analytics.tap("find_friend_by_email")
                             send(toId: nil, email: query.trimmingCharacters(in: .whitespaces))
                         } label: {
                             Label(sp.texts.sendAFriendRequestTo(query: query.trimmingCharacters(in: .whitespaces)),
@@ -224,7 +225,7 @@ struct FindFriendSheet: View {
                             if p.requested || sentTo.contains(p.id) {
                                 Text(FriendCard.shared.requestSent(sp: sp)).font(.caption).foregroundStyle(.secondary)
                             } else {
-                                Button(sp.texts.add) { send(toId: p.id, email: nil, name: p.name) }
+                                Button(sp.texts.add) { Analytics.tap("find_friend_add"); send(toId: p.id, email: nil, name: p.name) }
                                     .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                                     .disabled(sending != nil)
                             }
@@ -236,7 +237,7 @@ struct FindFriendSheet: View {
                     Text(sp.texts.fromTheLastTwoWeeks)
                 }
                 Section {
-                    Button { dismiss(); onInviteLink() } label: {
+                    Button { Analytics.tap("find_friend_send_link"); dismiss(); onInviteLink() } label: {
                         Label(sp.texts.sendAnInviteLinkInstead, systemImage: "square.and.arrow.up")
                     }
                 }
@@ -247,7 +248,7 @@ struct FindFriendSheet: View {
             .autocorrectionDisabled()
             .navigationTitle(sp.texts.findAFriend)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.close) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.close) { Analytics.tap("find_friend_close"); dismiss() } } }
             .task(id: email ? "" : query) {
                 // A short pause while typing, then ask the server (it filters by name).
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
@@ -274,8 +275,6 @@ struct FindFriendSheet: View {
 /// Friends tab, at the end: people I blocked, to unblock them. Not there when I blocked nobody.
 struct BlockedSection: View {
     @Environment(AppModel.self) private var model
-    @State private var failed = false
-
     var body: some View {
         let sp = model.speech
         let blocked = model.social.blocked
@@ -286,7 +285,7 @@ struct BlockedSection: View {
                         Avatar(name: p.name, picture: p.picture, size: 38, ring: .gray, ringWidth: 2)
                         Text(p.name).font(.body(16, .bold)).foregroundStyle(CardColor.ink).fitLines(2)
                         Spacer(minLength: 8)
-                        Button { Task { failed = !(await model.social.unblock(p)) } } label: {
+                        Button { Analytics.tap("unblock"); model.social.unblock(p) } label: {
                             Text(FriendCard.shared.unblock(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
                                 .frame(minHeight: 48).contentShape(Rectangle())
                         }
@@ -297,7 +296,7 @@ struct BlockedSection: View {
             } header: {
                 FriendCardHeading(text: FriendCard.shared.blockedTitle(sp: sp)).textCase(nil)
             } footer: {
-                Text(failed ? FriendCard.shared.offline(sp: sp) : FriendCard.shared.unblockNote(sp: sp))
+                Text(FriendCard.shared.unblockNote(sp: sp))
             }
         }
     }

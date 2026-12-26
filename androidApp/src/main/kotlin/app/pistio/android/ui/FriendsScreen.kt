@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
@@ -120,6 +121,7 @@ fun FriendsScreen(vm: AppViewModel) {
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
+            Usage.tap("pull_to_refresh")
             refreshing = true
             refreshScope.launch { runCatching { vm.container.refreshFriends(null) }; refreshing = false }
         },
@@ -133,7 +135,7 @@ fun FriendsScreen(vm: AppViewModel) {
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
                 EvenButtons(Modifier.padding(top = 14.dp, end = 8.dp)) {
                     InviteButton(vm, sp, null, Modifier.heightIn(min = 48.dp), primary = true, onShake = { shaking = true })
-                    Button(onClick = { meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
+                    Button(onClick = { Usage.tap("meet_up"); meetUp = true }, modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22376B), contentColor = Color.White)) {
                         Text(GroupChat.meetUp(sp), fontWeight = FontWeight.Bold)
                     }
@@ -151,7 +153,8 @@ fun FriendsScreen(vm: AppViewModel) {
                         Text(s.title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
                         Text(s.text, style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
-                            if (crew != null) vm.social.addMembers(crew, s.friendIds, sp.lang)
+                            Usage.tap("start_crew")
+                            if (crew != null) vm.social.addMembers(crew, s.friendIds)
                             else vm.social.createGroup(s.groupName, s.friendIds, vm.userId, vm.settings.current.displayName, activate = true)
                         }) {
                             Text(if (crew == null) sp.texts.startACrew else sp.texts.addToTheCrew)
@@ -160,9 +163,10 @@ fun FriendsScreen(vm: AppViewModel) {
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { FriendCardHeading(sp.texts.groups) }
-                TextButton(onClick = { newGroup = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(sp.texts.aNewGroup) }
+            // At large text the button goes under the heading, so "Groupes" isn't split.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.align(Alignment.CenterVertically)) { FriendCardHeading(sp.texts.groups) }
+                TextButton(onClick = { Usage.tap("new_group"); newGroup = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(sp.texts.aNewGroup) }
             }
             if (groups.isEmpty()) Text(sp.texts.yourCrewForTheTrip,
                 style = MaterialTheme.typography.bodySmall)
@@ -203,7 +207,7 @@ fun FriendsScreen(vm: AppViewModel) {
 
             Text(sp.texts.whileYouSkiFriendsAtThe,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
-            if (!settings.shareLiveLocation) Button(onClick = { vm.settings.update { it.copy(shareLiveLocation = true) } }) {
+            if (!settings.shareLiveLocation) Button(onClick = { Usage.tap("share_my_live_location"); vm.settings.update { it.copy(shareLiveLocation = true) } }) {
                 Text(sp.texts.shareMyLiveLocation)
             }
             Spacer(Modifier.heightIn(min = 24.dp))
@@ -224,11 +228,11 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
     // Adding a friend: shake phones if they're right here, otherwise (and always) a link.
     val onClick: () -> Unit = { if (group == null) { askNearby = true } else { shareLink() } }
     if (primary) {
-        Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+        Button(onClick = { Usage.tap("add_friend"); onClick() }, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
             Icon(Icons.Filled.PersonAdd, null); Text("  " + sp.texts.addAFriend, fontWeight = FontWeight.Bold)
         }
     } else {
-        TextButton(onClick = onClick, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.texts.invite) }
+        TextButton(onClick = { Usage.tap("invite"); onClick() }, modifier = modifier) { Icon(Icons.Filled.Share, null); Text("  " + sp.texts.invite) }
     }
     if (askNearby) AlertDialog(onDismissRequest = { askNearby = false },
         title = { Text(sp.texts.itIsYourFriendNextTo) },
@@ -236,13 +240,13 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
         // Three answers of the same size, one under the other: they never fit side by side.
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { askNearby = false; onShake() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Button(onClick = { Usage.tap("add_friend_shake"); askNearby = false; onShake() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(sp.texts.yesShakePhones, fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(onClick = { askNearby = false; finding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { Usage.tap("add_friend_find"); askNearby = false; finding = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(sp.texts.noFindThemOnPistio)
                 }
-                OutlinedButton(onClick = { askNearby = false; shareLink() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { Usage.tap("add_friend_link"); askNearby = false; shareLink() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(sp.texts.noSendALink)
                 }
             }
@@ -254,6 +258,7 @@ fun InviteButton(vm: AppViewModel, sp: Speech, group: SkiGroup?, modifier: Modif
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> Unit) {
+    TrackScreen("nickname")
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val aliases by vm.social.aliases.collectAsStateWithLifecycle()
     // From the names as they are now: [sp] was made before the last change to them.
@@ -271,8 +276,8 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                     placeholder = { Text(sp.texts.n1TheYellowBubble) })
                 Text(sp.texts.whoUsesThisName, style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(groupId == null, { groupId = null }, { Text(sp.texts.justMeTitle) })
-                    groups.forEach { g -> FilterChip(groupId == g.id, { groupId = g.id }, { Text(g.name) }) }
+                    FilterChip(groupId == null, { Usage.tap("invite_for", mapOf("group" to false)); groupId = null }, { Text(sp.texts.justMeTitle) })
+                    groups.forEach { g -> FilterChip(groupId == g.id, { Usage.tap("invite_for", mapOf("group" to true)); groupId = g.id }, { Text(g.name) }) }
                 }
                 if (existing.isNotEmpty()) {
                     Text(sp.texts.alreadyCalled, style = MaterialTheme.typography.labelMedium)
@@ -281,7 +286,7 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // Mine: a tap puts it in the field above to change it, the x removes it.
                             Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                                .clickable(enabled = mine) { editing = a.id; phrase = a.phrase; groupId = a.groupId }, verticalArrangement = Arrangement.Center) {
+                                .clickable(enabled = mine) { Usage.tap("nickname_edit"); editing = a.id; phrase = a.phrase; groupId = a.groupId }, verticalArrangement = Arrangement.Center) {
                                 Text("“${a.phrase}”", fontWeight = FontWeight.Bold, color = if (editing == a.id) Brand.Blue else MaterialTheme.colorScheme.onSurface)
                                 Text(listOfNotNull(
                                     if (a.scope == AliasScope.PERSONAL) sp.texts.justMe else graph.groups.firstOrNull { it.id == a.groupId }?.name ?: sp.texts.group,
@@ -289,6 +294,7 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (mine) IconButton(onClick = {
+                                Usage.tap("nickname_remove")
                                 vm.social.removeAlias(a.id)
                                 if (editing == a.id) { editing = null; phrase = "" }
                             }) { Icon(Icons.Filled.Close, sp.texts.remove) }
@@ -300,13 +306,14 @@ fun NicknameDialog(vm: AppViewModel, sp: Speech, way: MapWay, onDismiss: () -> U
         },
         confirmButton = {
             TextButton(enabled = phrase.isNotBlank(), onClick = {
+                Usage.tap("nickname_save")
                 val m = vm.map ?: return@TextButton
                 editing?.let { vm.social.removeAlias(it) }
                 vm.social.addAlias(m.id, way.id, phrase, if (groupId == null) AliasScope.PERSONAL else AliasScope.GROUP, groupId, vm.userId, vm.settings.current.displayName)
                 onDismiss()
             }) { Text(sp.texts.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("nickname_cancel"); onDismiss() }) { Text(sp.texts.cancel) } })
 }
 
 /** Shown once after opening someone's invite link. */
@@ -328,12 +335,12 @@ fun InviteWelcomeDialog(vm: AppViewModel) {
         },
         confirmButton = {
             if (joined && !settings.shareLiveLocation) {
-                TextButton(onClick = { vm.settings.update { it.copy(shareLiveLocation = true) }; vm.social.welcome.value = null }) {
+                TextButton(onClick = { Usage.tap("invite_share_location"); vm.settings.update { it.copy(shareLiveLocation = true) }; vm.social.welcome.value = null }) {
                     Text(sp.texts.shareMyLocation)
                 }
-            } else TextButton(onClick = { vm.social.welcome.value = null }) { Text("OK") }
+            } else TextButton(onClick = { Usage.tap("invite_ok"); vm.social.welcome.value = null }) { Text("OK") }
         },
         dismissButton = if (joined && !settings.shareLiveLocation) {
-            { TextButton(onClick = { vm.social.welcome.value = null }) { Text(sp.texts.notNow) } }
+            { TextButton(onClick = { Usage.tap("invite_not_now"); vm.social.welcome.value = null }) { Text(sp.texts.notNow) } }
         } else null)
 }

@@ -31,6 +31,9 @@ data class HoursToday(val hours: DayHours?, val source: HoursSource) {
     val closed: Boolean get() = hours == null && source != HoursSource.UNKNOWN
 }
 
+/** One lift's hours today on the resort page ("08:00–17:00", or "Closed"). [way]: its piece on our map, null when it isn't on it. */
+data class HoursRow(val id: String, val name: String, val words: String, val way: String?)
+
 /**
  * The opening and closing times of a ski area and of each of its lifts, for one day. A lift without its own hours
  * follows the ski area; an area nobody gave hours for follows its lifts; else they are unknown and said to be.
@@ -43,7 +46,8 @@ class LiftHours private constructor(
     board: LiveBoard?,
 ) {
     /** What the resort's status page goes by, while it's good. */
-    private val posted = board?.takeIf { it.area == areaId }?.hours?.takeIf { date <= it.until }
+    private val said = board?.takeIf { it.area == areaId }
+    private val posted = said?.hours?.takeIf { date <= it.until }
     private val official = ResortHours.of(areaId)
 
     /** The whole ski area's hours today. */
@@ -127,6 +131,23 @@ class LiftHours private constructor(
             resort.source == HoursSource.RESORT -> sp.texts.resortLiftsRun(h)
             else -> sp.texts.resortMostLiftsRun(h)
         }
+    }
+
+    /**
+     * Every lift's hours, for the resort page: the lifts the resort lists, in its order; without a list, the map's by
+     * name. A lift the resort closed today says so instead of its hours. Lifts nobody has hours for are left out.
+     */
+    fun rows(now: Double, sp: Speech): List<HoursRow> {
+        fun words(t: HoursToday) = t.hours?.label ?: if (t.closed) sp.texts.boardClosed else null
+        val listed = said?.items.orEmpty().filter { it.isLift }
+        if (said != null && listed.isNotEmpty()) return listed.mapNotNull { i ->
+            // Without the map, its hours come from the status page or by its name.
+            val t = i.ways.firstNotNullOfOrNull { own[it] ?: posted?.lifts?.get(it)?.let { h -> HoursToday(h, HoursSource.LIFT) } }
+                ?: today(official?.lifts?.get(Places.fold(i.name)), HoursSource.LIFT) ?: resort
+            (if (said.isClosed(i, now)) said.words(i, now, sp) else words(t))?.let { HoursRow(i.id, i.name, it, i.ways.firstOrNull()) }
+        }
+        return map?.ways?.values.orEmpty().filter { it.isLift && it.isNamed && !it.closedForGood }.distinctBy { sp.shortName(it) }
+            .mapNotNull { w -> words(of(w))?.let { HoursRow(w.id, sp.shortName(w), it, w.id) } }.sortedBy { it.name }
     }
 
     /** Lifts with hours of their own, for the logs. */

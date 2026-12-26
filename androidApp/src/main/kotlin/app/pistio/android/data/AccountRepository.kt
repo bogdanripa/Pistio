@@ -48,7 +48,10 @@ class AccountRepository(private val context: Context) {
 
     /** Shows Google's account picker. [activityContext] must be an Activity. */
     suspend fun signIn(activityContext: Context): Result<Account> {
-        if (!isConfigured) return Result.failure(IllegalStateException(texts.googleSignInIsntConfigured))
+        if (!isConfigured) {
+            app.pistio.android.Diag.log("auth", "google_failed", mapOf("why" to "not_configured"), "error")
+            return Result.failure(IllegalStateException(texts.googleSignInIsntConfigured))
+        }
         return try {
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
@@ -56,13 +59,16 @@ class AccountRepository(private val context: Context) {
             val credential = CredentialManager.create(activityContext).getCredential(activityContext, request).credential
             val googleTypes = setOf(GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL, GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL)
             if (credential !is CustomCredential || credential.type !in googleTypes) {
+                app.pistio.android.Diag.log("auth", "google_failed", mapOf("why" to "credential_type"), "error")
                 return Result.failure(IllegalStateException("Unexpected credential type"))
             }
             val google = GoogleIdTokenCredential.createFrom(credential.data)
             idToken = google.idToken
             val account = GoogleIdToken.account(google.idToken, Time.now())
                 ?.let { it.copy(name = it.name ?: google.displayName, pictureUrl = it.pictureUrl ?: google.profilePictureUri?.toString()) }
-                ?: return Result.failure(IllegalStateException(texts.couldntReadTheGoogleAccount))
+                ?: return Result.failure<Account>(IllegalStateException(texts.couldntReadTheGoogleAccount)).also {
+                    app.pistio.android.Diag.log("auth", "google_failed", mapOf("why" to "no_token"), "error")
+                }
             save(account)
             app.pistio.android.Diag.log("auth", "google_ok")
             Result.success(account)
@@ -190,6 +196,7 @@ class AccountRepository(private val context: Context) {
     val signInNote = MutableStateFlow<String?>(null)
 
     suspend fun signOut() {
+        app.pistio.android.Diag.log("account", "signed_out")
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
         idToken = null
         val push = forgetPush()

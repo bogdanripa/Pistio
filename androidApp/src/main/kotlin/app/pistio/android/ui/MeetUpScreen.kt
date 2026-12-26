@@ -2,6 +2,7 @@
 
 package app.pistio.android.ui
 
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
@@ -128,7 +129,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(texts.meetUp) }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = b) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, texts.back) } } })
+        TopAppBar(title = { Text(texts.meetUp) }, navigationIcon = { onBack?.let { b -> androidx.compose.material3.IconButton(onClick = { Usage.tap("meet_up_back"); b() }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, texts.back) } } })
         if (map == null) {
             EmptyPage(texts.noSkiAreaLoaded, texts.opensWhenYoureAtA, Modifier.fillMaxSize())
             return
@@ -139,7 +140,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 SectionTitle(texts.whosMeeting)
                 Text("${settings.displayName} ${texts.you2} · ${settings.ability.label}")
                 friends.forEach { f ->
-                    Row(Modifier.fillMaxWidth().clickable { if (f.id in selected) selected.remove(f.id) else selected.add(f.id) }.padding(vertical = 8.dp),
+                    Row(Modifier.fillMaxWidth().clickable { Usage.tap("meet_up_friend", mapOf("on" to (f.id !in selected))); if (f.id in selected) selected.remove(f.id) else selected.add(f.id) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (f.id in selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null)
                         Spacer(Modifier.width(10.dp))
@@ -164,14 +165,15 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                     )
                     ExposedDropdownMenu(expanded, { expanded = false }) {
-                        DropdownMenuItem({ Text(texts.recommendTheBestSpot) }, { destination = null; expanded = false })
+                        DropdownMenuItem({ Text(texts.recommendTheBestSpot) }, { Usage.tap("meet_up_point", mapOf("poi" to null)); destination = null; expanded = false })
                         map.pointsOfInterest.forEach { poi ->
-                            DropdownMenuItem({ Text(vm.container.speech().poiName(poi, map)) }, { destination = poi.id; expanded = false })
+                            DropdownMenuItem({ Text(vm.container.speech().poiName(poi, map)) }, { Usage.tap("meet_up_point", mapOf("poi" to poi.id)); destination = poi.id; expanded = false })
                         }
                     }
                 }
                 Button(
                     onClick = {
+                        Usage.tap("meet_up_plan", mapOf("friends" to selected.size))
                         val p = planner() ?: return@Button
                         alerts = emptyList()
                         val dest = destination
@@ -190,7 +192,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 if (options.isNotEmpty()) {
                     SectionTitle(texts.suggestedMeetingPoints)
                     options.forEach { o ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { plan = o; options = emptyList() }) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { Usage.tap("meet_up_option"); plan = o; options = emptyList() }) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(o.meetingName, style = MaterialTheme.typography.titleSmall)
                                 Text(texts.everyoneThereIn + " ${Format.duration(o.latestArrival)}", style = MaterialTheme.typography.bodySmall)
@@ -217,7 +219,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 var expandedId by remember { mutableStateOf<String?>(null) }
                 participants().forEach { p ->
                     val r = current.routes[p.id] ?: return@forEach
-                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { expandedId = if (expandedId == p.id) null else p.id }) {
+                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { Usage.tap("meet_up_details"); expandedId = if (expandedId == p.id) null else p.id }) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).background(colorOf(p.id), CircleShape))
@@ -235,18 +237,19 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
                     current.routes[ME]?.let { mine ->
-                        Button(onClick = { vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
-                            Text(texts.navigateMeThere)
+                        Button(onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth()) {
+                            Text(texts.takeMeThere)
                         }
                     }
                     OutlinedButton(onClick = {
+                        Usage.tap("meet_up_other_place")
                         val p = planner() ?: return@OutlinedButton
                         val better = p.recommend(participants()).firstOrNull { it.meetingNode != current.meetingNode }
                         if (better != null && better.latestArrival + 120 < current.latestArrival) {
                             options = listOf(better); plan = null; alerts = emptyList()
                         } else alerts = listOf(texts.itIsStillTheQuickestPlace(current.meetingName)) + alerts
                     }, Modifier.fillMaxWidth()) { Text(texts.suggestADifferentMeetingPoint) }
-                    TextButton(onClick = { plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { Usage.tap("meet_up_end"); plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) {
                         Text(texts.endMeetUp, color = Color(0xFFD32F2F))
                     }
                 }

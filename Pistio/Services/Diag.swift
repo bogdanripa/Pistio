@@ -5,10 +5,11 @@ import Shared
 /// Diagnostic logging: structured events kept on disk and sent in batches every minute and when the app goes
 /// to the background. Offline, or before the server knows /api/logs (404), they simply wait. No GPS tracks
 /// (positions only rounded to ~100 m), no tokens or emails (see `Telemetry`). A crash is written to disk as
-/// it happens and sent on the next launch.
+/// it happens and sent on the next launch. The main thread never waits for any of it.
 enum Diag {
     private static let buffer = LogBuffer(max: 5000)
-    private static let queue = DispatchQueue(label: "app.pistio.diag")
+    /// Little work, but never at a low priority: see `TaskPriority.sharedCode`.
+    private static let queue = DispatchQueue(label: "app.pistio.diag", qos: .userInitiated)
     private static var server: PistioServer?
     private static var deviceId = "unknown"
     /// The ski area the app is at, for every event.
@@ -34,7 +35,8 @@ enum Diag {
         self.server = server
         self.deviceId = deviceId
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        queue.sync { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
+        // Whatever is logged from here on waits its turn behind this.
+        queue.async { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
         if let crash = try? String(contentsOf: crashFile, encoding: .utf8) {
             log("crash", "previous_run", ["trace": crash], level: "error")
             try? FileManager.default.removeItem(at: crashFile)
@@ -56,16 +58,29 @@ enum Diag {
                 signal(s, SIG_DFL); raise(s)
             }
         }
-        log("app", "start", ["device": UIDevice.current.model, "ios": UIDevice.current.systemVersion])
-        Task.detached(priority: .background) {
+        let known = UserDefaults.standard
+        let fresh = known.object(forKey: firstOpenKey) == nil && known.string(forKey: "account") == nil && known.string(forKey: "ability") == nil
+        if known.object(forKey: firstOpenKey) == nil { known.set(Date().epoch, forKey: firstOpenKey); known.set(fresh, forKey: freshKey) }
+        log("app", "start", ["device": UIDevice.current.model, "ios": UIDevice.current.systemVersion, "fresh": fresh,
+                             "signed_in": known.string(forKey: "account") != nil, "language": phoneLanguageTag,
+                             "low_power": ProcessInfo.processInfo.isLowPowerModeEnabled])
+        Task.detached(priority: .sharedCode) {
             while true {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
-                if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush() }
+                if foreground || Date().timeIntervalSince(lastFlush) > 15 * 60 { await flush(slowly: foreground) }
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             log("app", "background")
-            Task { await flush() }
+            // iOS stops the app within seconds: this asks for the time to send, so someone who never comes back still reports.
+            Task { @MainActor in
+                var id = UIBackgroundTaskIdentifier.invalid
+                let end = { UIApplication.shared.endBackgroundTask(id); id = .invalid }
+                id = UIApplication.shared.beginBackgroundTask(withName: "logs") { end() }
+                try? await Task.sleep(for: .milliseconds(300)) // the visit's own summary is logged just after this
+                await flush()
+                if id != .invalid { end() }
+            }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             log("app", "foreground")
@@ -85,20 +100,40 @@ enum Diag {
             case let some?: return "\(some)"
             }
         }
-        let e = Telemetry.shared.event(ts: Date().timeIntervalSince1970, level: level, category: category, event: event,
-                                       area: area(), data: clean)
+        if let step = FirstSteps.shared.of(category: category, event: event, data: clean) { first(step) }
+        let ts = Date().timeIntervalSince1970, place = Diag.area()
         queue.async {
-            buffer.add(e: e)
-            // On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process.
-            guard !saveScheduled else { return }
-            saveScheduled = true
-            queue.asyncAfter(deadline: .now() + 5) {
-                saveScheduled = false
-                try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
-            }
+            buffer.add(e: Telemetry.shared.event(ts: ts, level: level, category: category, event: event, area: place, data: clean))
+            saveSoon()
+        }
+    }
+
+    /// On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process. On `queue`.
+    private static func saveSoon() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        queue.asyncAfter(deadline: .now() + Double(LogBuffer.companion.saveDelay(size: buffer.size))) {
+            saveScheduled = false
+            try? buffer.encode().write(to: file, atomically: true, encoding: .utf8)
         }
     }
     private static var saveScheduled = false
+    private static let firstOpenKey = "firstOpenAt", freshKey = "firstOpenFresh", stepsKey = "firstSteps"
+
+    /// The first time this install gets this far (`FirstSteps`): once, with how long it took. `fresh`: installed with this,
+    /// not updated from a build that didn't count yet.
+    private static func first(_ step: String) {
+        queue.async {
+            let known = UserDefaults.standard
+            let done = known.stringArray(forKey: stepsKey) ?? []
+            guard !done.contains(step) else { return }
+            known.set(done + [step], forKey: stepsKey)
+            let since = Date().epoch - known.double(forKey: firstOpenKey)
+            DispatchQueue.main.async {
+                log(FirstSteps.shared.CATEGORY, "step", ["step": step, "since_open_s": Int(since), "fresh": known.bool(forKey: freshKey), "nth": done.count + 1])
+            }
+        }
+    }
 
     static func error(_ category: String, _ event: String, _ error: Error, _ data: [String: Any?] = [:]) {
         var d = data
@@ -112,19 +147,34 @@ enum Diag {
     }
 
     /// Sends what's waiting, one batch at a time. A batch leaves the buffer only after a 2xx, and the buffer is
-    /// saved right after each one, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
-    static func flush() async {
+    /// saved after it, so neither a retry nor a relaunch sends it again (the server drops repeats by id too).
+    /// [slowly], while the app is on screen: a few at a time, with a rest in between. In the background all at once, so
+    /// the phone can go back to sleep.
+    static func flush(slowly: Bool = false) async {
         guard let server else { return }
         lastFlush = Date()
+        var waited = 0
         while true {
+            // The app may leave the screen half way: the rest then goes without a pause.
+            let slow = slowly && foreground
             // Empty when nothing waits or another flush has a batch out: never two sends at once.
-            let batch = queue.sync { buffer.claim(n: 100) }
-            if batch.isEmpty { break }
+            let (batch, left) = queue.sync { (buffer.claim(n: slow ? LogBuffer.companion.SLOW_BATCH : 100), buffer.size) }
+            if batch.isEmpty {
+                // Leaving the app while a small batch is out: wait for it (at most 10 s), then send what's left.
+                guard !slowly, left > 0, waited < 20 else { break }
+                waited += 1
+                try? await Task.sleep(for: .milliseconds(500))
+                continue
+            }
             let body = Telemetry.shared.logsBody(events: batch, deviceId: deviceId, platform: "ios", appVersion: version, build: build)
             let ok = await server.postLogs(body)
-            queue.sync { ok ? buffer.sent(batch: batch) : buffer.failed(batch: batch) }
-            save()
+            queue.sync {
+                if ok { buffer.sent(batch: batch) } else { buffer.failed(batch: batch) }
+                if slow { saveSoon() }
+            }
+            if !slow { save() }
             if !ok { break }
+            if slow { try? await Task.sleep(for: .seconds(Int(LogBuffer.companion.SLOW_REST))) }
         }
     }
 }

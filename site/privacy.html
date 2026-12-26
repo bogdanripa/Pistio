@@ -29,7 +29,7 @@
 </section>
 
 <article class="doc">
-  <p class="updated">Effective 24 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
+  <p class="updated">Effective 25 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
 
   <div class="tldr">
     <h3>The short version</h3>
@@ -37,7 +37,7 @@
       <li>Your ski days live <b>on your phone</b>. When you're signed in, we keep a <b>private backup copy</b>, so you get them back on a new phone. Only you can see it, and it goes when you delete the day or your account.</li>
       <li>Pistio uses your location in the background <b>only if you turn on</b> ski-day reminders or friend alerts, and you can turn them off at any time.</li>
       <li>Your live location goes only to <b>your Pistio friends and crew who are at the same ski area as you</b>, and nobody else sees it. From build 41 of the app, it's sent only while you're inside a ski area, and not at all if you have no friends on Pistio. It's on by default, because finding each other is the point, and one tap turns it off.</li>
-      <li>No ads. We don't sell your data, and we don't track you across other apps or websites.</li>
+      <li>No ads in the apps. We don't sell your data, and the apps don't track you across other apps or websites. On our homepage, Meta's ad cookies load <b>only if you allow them</b>.</li>
     </ul>
   </div>
 
@@ -69,7 +69,7 @@
     <li>Also from build 41: if you have <b>no friends on Pistio and nobody else in your groups</b>, your live location is not sent at all. While sharing is on, we then receive <b>one position per ski day</b>, so we know which ski area you skied at that day. We use it to suggest people you skied near, and for the fresh snow and season opening notifications. Only if you send a "How is it?" report do we also get where you were at that moment.</li>
     <li>Only people who are your Pistio friends or in a group with you can see it, and <b>only while they are at the same ski area as you</b>. Joining a group (picked by a member, or through the group's link) means its members see you at the same ski area even if you aren't friends; leave the group and they no longer do. Choosing a group on the Ski screen only changes who <i>you</i> see. Our servers check this every time: a friend at home or at another resort gets nothing, not even "location paused". The check goes by the position the other phone sends, so our servers also limit how many different places one account can ask about in a day.</li>
     <li>You can <b>turn sharing off with one tap</b> in the Friends tab, at any time. Your friends then see "location paused", not your position.</li>
-    <li>Our servers keep your shared location only as long as needed to show it to your friends. We also count how many people sharing live are skiing at each area right now, to decide how many skiers must confirm a report; that is a number only. Personal invite links expire after 7 days. A group's link works until the group's creator turns it off or replaces it, or the group ends.</li>
+    <li>Our servers keep your shared location only as long as needed to show it to your friends. We also count how many people sharing live are skiing at each area right now, to decide how many skiers must confirm a report; that is a number only. We also count how many people are skiing, or last skied, at each ski area. The Pistio team sees these numbers on a map: not who, and not anyone's position. Personal invite links expire after 7 days. A group's link works until the group's creator turns it off or replaces it, or the group ends.</li>
     <li>Group members get a notification when someone joins, leaves or is removed (with that person's name and the group's name).</li>
   </ul>
 
@@ -109,7 +109,7 @@
   </ul>
 
   <h3>6. Voice</h3>
-  <p>If you allow the microphone, you can talk to Pistio ("take me to slope 32"). Speech is turned into text <b>on your device</b> where your phone supports it. Where it doesn't, your phone's speech service (Apple or Google) may process the audio under its own privacy terms. Pistio does not record or store your voice, and does not send it to us. The <b>words</b> it understood (for example "take me to slope 32"), and what it did with them, are part of the diagnostic logs (section 9): we use them to teach Pistio what skiers ask for, and delete them after 14 days. Siri requests are handled by Apple.</p>
+  <p>If you allow the microphone, you can talk to Pistio ("take me to slope 32"). Speech is turned into text <b>on your device</b> where your phone supports it. Where it doesn't, your phone's speech service (Apple or Google) may process the audio under its own privacy terms. Pistio does not record or store your voice, and does not send it to us. The <b>words</b> it understood (for example "take me to slope 32"), and what it did with them, are part of the diagnostic logs (section 9): we use them to teach Pistio what skiers ask for, and delete them after 90 days. Siri requests are handled by Apple.</p>
 
   <h3>7. Map contributions and reports</h3>
   <p>You can improve the map: name a slope, report a closure, mark whether a hut's toilets are at slope level, add a landmark, or create nicknames for lifts and slopes. You can also report a problem with the map, with someone else's contribution, or with the app. If you add a slope or lift the map misses, the line you skied or rode on it is sent with your report, so we can draw it for everyone. If you add a restaurant, a bar or toilets the map misses (from build 51), <b>the spot where you stand</b> is sent with it, as that is where the place goes.</p>
@@ -128,16 +128,18 @@
   <p>Your phone also works out your typical speed on each slope colour and on the flat from your recorded days. Apart from the diagnostic logs (section 9), these numbers stay on your phone unless you turn on <b>Count my pace in the median</b> in Settings, which is off by default. With it on, and when you're signed in, your phone sends those few numbers, with how long you skied each colour, to our servers. We don't get where or when you skied with them. About once a week we work out the median over all skiers, and the app shows your pace against it. We only work out a median from at least five skiers, and other skiers never see your numbers or your name. We keep only your latest numbers, with your account ID, and delete them when you switch it off (the next time your phone reaches our servers), when you delete your account, or after a year without an update.</p>
 
   <h3>9. Diagnostic logs</h3>
-  <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens and features you use, the words of what you ask Pistio by voice (never the sound), errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved, the estimated and actual times, and how fast you ski compared with your level. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>14 days</b> and then deleted, and are seen only by the Pistio team.</p>
+  <p>To fix bugs and make routes and arrival times more accurate, the apps send us usage and technical logs: what happened (for example "route calculated", "ski area loaded", "sign-in failed"), which screens, buttons and settings you use, the words of what you ask Pistio by voice (never the sound), errors and crash reports, when, the app version and device type, a random ID for your installation, and your account ID when you're signed in. Logs about routes include the slopes and lifts involved, the estimated and actual times, and how fast you ski compared with your level. They <b>don't contain your GPS track</b>; where a position is needed it is rounded to about 100 metres. They never contain passwords, sign-in tokens or your email address. Logs are kept for <b>90 days</b> and then deleted, and are seen only by the Pistio team.</p>
 
   <h3>10. Notifications</h3>
   <p>If you allow notifications, Pistio uses them for start and finish reminders, welcomes, friend alerts and your live recording. Those are created by the app on your phone. The 7 AM weather notification and friend, message, group, snow, season and event notices come from our servers through Apple or Google.</p>
 
-  <h3>11. This website</h3>
-  <p>This site has no ads or trackers, and sets no cookies unless you sign in at pistioapp.com/partners (see <a href="#events">Events</a>). We and our host count visits using a cookieless, salted hash of your IP address and browser type, so we can see how many people visit without identifying you. Ours counts each visitor once a day on the home, invite, support, privacy and terms pages. The hash changes every day, so we can't tell if you come back on another day. We delete the hashes the next day and keep only the daily total. The site's fonts and images may be delivered by the jsDelivr content network, which receives your IP address to send them (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr privacy policy</a>).</p>
+  <h3 id="website">11. This website</h3>
+  <p>This site shows no ads. It sets no cookies unless you sign in at pistioapp.com/partners (see <a href="#events">Events</a>) or allow ad cookies on our homepage.</p>
+  <p><b>Ad cookies, only if you allow them.</b> We advertise Pistio on Facebook and Instagram. If you tap Allow on our homepage, it loads the Meta Pixel. Meta then sets cookies and receives your IP address, your browser type, the address of the page with what the ad added to it, that you opened the page, and whether you tapped through to the App Store or Google Play. We use it to see which ads bring people to Pistio and to show our ads to people who may like it. Meta can link it to your Facebook or Instagram account and uses it as its <a href="https://www.facebook.com/privacy/policy/">privacy policy</a> says. Nothing goes to Meta before you allow it. To change your mind, use Ad cookies at the bottom of the homepage: if you say no, the page stops sending to Meta and deletes its cookies from this site. The apps have no Meta Pixel.</p>
+  <p> We and our host count visits using a cookieless, salted hash of your IP address and browser type, so we can see how many people visit without identifying you. Ours counts each visitor once a day on the home, invite, support, privacy and terms pages. The hash changes every day, so we can't tell if you come back on another day. We delete the hashes the next day and keep only the daily total. Some links to this site, the ones that start with pistioapp.com/c-, also count how many times they are opened each day. That is only a number, with nothing about who opened them. The site's fonts and images may be delivered by the jsDelivr content network, which receives your IP address to send them (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net">jsDelivr privacy policy</a>).</p>
 
   <h3 id="testflight">12. Beta sign-up and downloads</h3>
-  <p>Pistio comes from the App Store on iPhone and from Google Play on Android, and our site collects nothing to get you there. If you signed up for one of the earlier betas, we used your email only to invite you in Apple's TestFlight or Google Play's testing list. We don't send you marketing and don't share it with anyone else.</p>
+  <p>Pistio comes from the App Store on iPhone and from Google Play on Android, and our site needs nothing from you to get you there. If you signed up for one of the earlier betas, we used your email only to invite you in Apple's TestFlight or Google Play's testing list. We don't send you marketing and don't share it with anyone else.</p>
 
   <h3 id="events">13. Events</h3>
   <p>The Events tab, from build 47 of the app, lists events for skiers:</p>
@@ -159,6 +161,7 @@
     <li><b>Google Play</b>: where you install Pistio on Android; if you joined the Android beta, we entered your Google account email in the Google Play Console. <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
     <li><b>Email delivery</b>: beta requests reach us by email, so our email provider handles the address you gave us.</li>
     <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps and the spoken voice the apps download, and carries the traffic between the apps and our servers. When the app downloads one of them, Cloudflare receives your IP address and which map or voice file it is. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
+    <li><b>Meta</b>: when you make an account, our team gets a WhatsApp message with your name and whether you signed in with Google or Apple, so we know someone new joined. Meta also gets data from our homepage, but only if you allow ad cookies there, see <a href="#website">This website</a>. <a href="https://www.facebook.com/privacy/policy/">Meta's privacy policy</a>.</li>
     <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, messages, shared location and contributions.</li>
   </ul>
   <p>We don't use advertising networks or third-party analytics in the apps, and we don't sell or rent your personal data.</p>
@@ -166,9 +169,9 @@
   <h2>Legal bases (EU/UK users)</h2>
   <ul>
     <li><b>Contract</b>: to provide the features you use (your account, recording, the backup of your ski days, navigation, and sharing your location with your Pistio friends while you ski, which you can turn off).</li>
-    <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow, and counting your pace in the median, which you turn on yourself. You can withdraw it at any time in the app or your phone's settings.</li>
+    <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow, and counting your pace in the median, which you turn on yourself. You can withdraw it at any time in the app or your phone's settings. Ad cookies on our homepage also need your consent, and Ad cookies at the bottom of that page withdraws it.</li>
     <li><b>Your request</b>: the beta sign-up, which we use only to invite you.</li>
-    <li><b>Legitimate interests</b>: live lift waits and finding slopes our map misses (you can switch both off), diagnostic logs, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
+    <li><b>Legitimate interests</b>: live lift waits and finding slopes our map misses (you can switch both off), diagnostic logs, telling our team when someone new joins, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
   </ul>
 
   <h2>How long we keep it</h2>
@@ -182,7 +185,7 @@
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
     <li>Stretches skied off our map are deleted once we've decided about them, and after 12 months at most.</li>
     <li>Live reports are deleted within about a day of expiring. What you said is closed for good is deleted after 12 months.</li>
-    <li>Diagnostic logs are deleted after 14 days, and lift-wait measurements after 120 days.</li>
+    <li>Diagnostic logs are deleted after 90 days, and lift-wait measurements after 120 days.</li>
     <li>Your pace numbers are replaced each time your phone sends new ones, and deleted after a year without an update.</li>
     <li>If you don't use Pistio on a phone for 400 days, that phone's sign-in stops working and we delete it.</li>
     <li>Beta sign-ups are deleted within 12 months, or sooner if you ask.</li>

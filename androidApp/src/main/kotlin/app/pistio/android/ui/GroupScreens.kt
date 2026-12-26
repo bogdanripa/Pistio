@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
+import app.pistio.android.Usage
 import app.pistio.core.Time
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Bond
@@ -75,14 +76,14 @@ fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
     TrackScreen("group_chat")
     var page by rememberSaveable(groupId) { mutableStateOf(false) }
     var card by remember { mutableStateOf<String?>(null) }
-    BackHandler { if (page) page = false else onBack() }
+    BackHandler { Usage.tap("system_back", mapOf("from" to "group")); if (page) page = false else onBack() }
     LightStatusBarIcons()
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     val sp = vm.container.speech()
     val g = graph.activeGroups(Time.now()).firstOrNull { it.id == groupId }
     if (g == null) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
+            IconButton(onClick = { Usage.tap("group_chat_back"); onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
             Text(sp.texts.youreNoLongerInThis, Modifier.padding(16.dp))
         }
         return
@@ -173,7 +174,7 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
         scope.launch {
             val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-            app.pistio.android.Usage.tap("group_share")
+            Usage.shareOpened("group")
             context.startActivity(Intent.createChooser(send, sp.texts.shareTheGroupLink))
         }
     }
@@ -211,25 +212,25 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
         ), Modifier.navigationBarsPadding(),
     )
     if (adding) FriendPickerDialog(vm, sp, sp.texts.addTo(g.name), sp.texts.add, g.memberIds.toSet(),
-        onDismiss = { adding = false }) { vm.social.addMembers(g, it, sp.lang); adding = false }
+        onDismiss = { adding = false }) { vm.social.addMembers(g, it); adding = false }
     if (renaming) {
         var name by remember { mutableStateOf(g.name) }
         AlertDialog(onDismissRequest = { renaming = false }, title = { Text(sp.texts.renameTheGroup) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.social.rename(g, name.trim(), sp.lang); renaming = false }) { Text(sp.texts.save) } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(sp.texts.cancel) } })
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { Usage.tap("group_rename_save"); vm.social.rename(g, name.trim()); renaming = false }) { Text(sp.texts.save) } },
+            dismissButton = { TextButton(onClick = { Usage.tap("group_rename_cancel"); renaming = false }) { Text(sp.texts.cancel) } })
     }
     removing?.let { m ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text(sp.texts.removeFromTheGroup(m.name)) },
-            confirmButton = { TextButton(onClick = { removing = null; vm.social.removeMember(g, m.id, sp.lang) }) { Text(sp.texts.removeFromGroup, color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(sp.texts.cancel) } })
+            confirmButton = { TextButton(onClick = { Usage.tap("member_remove_confirm"); removing = null; vm.social.removeMember(g, m.id) }) { Text(sp.texts.removeFromGroup, color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { Usage.tap("member_remove_cancel"); removing = null }) { Text(sp.texts.cancel) } })
     }
     if (leaving) AlertDialog(onDismissRequest = { leaving = false }, title = { Text(sp.texts.leave(g.name)) },
-        confirmButton = { TextButton(onClick = { leaving = false; vm.social.leaveGroup(g.id); onLeft() }) { Text(sp.texts.leaveTitle, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { leaving = false }) { Text(sp.texts.cancel) } })
+        confirmButton = { TextButton(onClick = { Usage.tap("group_leave_confirm"); leaving = false; vm.social.leaveGroup(g.id); onLeft() }) { Text(sp.texts.leaveTitle, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("group_leave_cancel"); leaving = false }) { Text(sp.texts.cancel) } })
     note?.let { n ->
         AlertDialog(onDismissRequest = { vm.social.groupNote.value = null }, text = { Text(n) },
-            confirmButton = { TextButton(onClick = { vm.social.groupNote.value = null }) { Text("OK") } })
+            confirmButton = { TextButton(onClick = { Usage.tap("group_note_ok"); vm.social.groupNote.value = null }) { Text("OK") } })
     }
 }
 
@@ -243,15 +244,16 @@ internal fun members(vm: AppViewModel, g: SkiGroup): List<GroupMember> =
 @Composable
 fun FriendPickerDialog(vm: AppViewModel, sp: Speech, title: String, action: String, exclude: Set<String>,
                        onDismiss: () -> Unit, onPick: (List<String>) -> Unit) {
+    TrackScreen("friend_picker")
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     var picked by remember { mutableStateOf(setOf<String>()) }
     val friends = graph.friends.filter { it.id !in exclude }.sortedBy { it.name }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
         text = { FriendChecklist(sp, friends.map { GroupMember(it.id, it.name, it.picture) }, picked) { picked = it } },
-        confirmButton = { TextButton(enabled = picked.isNotEmpty(), onClick = { onPick(picked.toList()) }) {
+        confirmButton = { TextButton(enabled = picked.isNotEmpty(), onClick = { Usage.tap("pick_friends_done", mapOf("n" to picked.size)); onPick(picked.toList()) }) {
             Text(if (picked.isEmpty()) action else "$action (${picked.size})")
         } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("pick_friends_cancel"); onDismiss() }) { Text(sp.texts.cancel) } })
 }
 
 @Composable
@@ -261,11 +263,11 @@ private fun FriendChecklist(sp: Speech, people: List<GroupMember>, picked: Set<S
             style = MaterialTheme.typography.bodySmall)
         people.forEach { p ->
             val on = p.id in picked
-            Row(Modifier.fillMaxWidth().clickable { onChange(if (on) picked - p.id else picked + p.id) }.padding(vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().clickable { Usage.tap("pick_friend", mapOf("on" to !on)); onChange(if (on) picked - p.id else picked + p.id) }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 PersonAvatar(p.name, p.picture, 34)
                 Text(p.name, Modifier.weight(1f).padding(start = 12.dp))
-                Checkbox(on, { onChange(if (on) picked - p.id else picked + p.id) })
+                Checkbox(on, { Usage.tap("pick_friend", mapOf("on" to !on)); onChange(if (on) picked - p.id else picked + p.id) })
             }
         }
     }
@@ -274,6 +276,7 @@ private fun FriendChecklist(sp: Speech, people: List<GroupMember>, picked: Set<S
 /** A new lasting group: a name and friends from my list (more can join later by link). */
 @Composable
 fun NewGroupDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, onCreated: (String) -> Unit) {
+    TrackScreen("new_group")
     val graph by vm.social.graph.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(setOf<String>()) }
@@ -290,10 +293,11 @@ fun NewGroupDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, onCreate
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = {
+                Usage.tap("new_group_create", mapOf("members" to picked.size))
                 onCreated(vm.social.createGroup(name.trim(), picked.toList(), vm.userId, vm.settings.current.displayName))
             }) { Text(sp.texts.create) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(sp.texts.cancel) } })
+        dismissButton = { TextButton(onClick = { Usage.tap("new_group_cancel"); onDismiss() }) { Text(sp.texts.cancel) } })
 }
 
 /** On the Ski screen: "Friends nearby" or one group. Only when I'm in a group. */
@@ -309,7 +313,7 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
     Column(modifier) {
         // Same shape and height as the other chips in its row (Report, Toilets, Food).
         val ink = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface
-        androidx.compose.material3.AssistChip(onClick = { open = true },
+        androidx.compose.material3.AssistChip(onClick = { Usage.tap("mode_open"); open = true },
             label = { Text(current?.name ?: sp.texts.friendsNearbyFilter, fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false) },
             leadingIcon = { Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null, Modifier.size(18.dp)) },
             colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
@@ -318,11 +322,11 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(text = { Text(sp.texts.friendsNearbyFilter) },
                 leadingIcon = { if (current == null) Icon(Icons.Filled.Check, null) else Icon(Icons.Filled.People, null) },
-                onClick = { vm.social.choose(null); open = false })
+                onClick = { Usage.tap("mode_friends_nearby"); vm.social.choose(null); open = false })
             groups.forEach { g ->
                 DropdownMenuItem(text = { Text(g.name) },
                     leadingIcon = { if (current?.id == g.id) Icon(Icons.Filled.Check, null) else Icon(Icons.Filled.Groups, null) },
-                    onClick = { vm.social.choose(g.id); open = false })
+                    onClick = { Usage.tap("mode_group"); vm.social.choose(g.id); open = false })
             }
         }
     }

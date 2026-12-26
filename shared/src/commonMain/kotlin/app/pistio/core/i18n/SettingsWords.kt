@@ -1,5 +1,7 @@
 package app.pistio.core.i18n
 
+import kotlinx.datetime.LocalDate
+
 /** Settings, once for both apps. */
 object SettingsWords {
     fun title(sp: Speech) = sp.texts.settings
@@ -49,8 +51,8 @@ object SettingsWords {
 
     fun voice(sp: Speech) = sp.texts.voice
     fun guidance(sp: Speech) = sp.texts.spokenGuidance
-    /** In both languages: whoever can't read the one on screen must still find it. */
-    const val LANGUAGE = "Language · Limba"
+    /** In English next to the skier's own: whoever can't read the one on screen must still find it. */
+    fun language(sp: Speech) = listOf("Language", sp.texts.languageTitle).distinct().joinToString(" · ")
     fun phoneDefault(sp: Speech) = sp.texts.phoneDefault
     fun voiceHelp(sp: Speech) = sp.texts.quietUntilAJunctionOr
     /** The phone's own voices only: Pistio never downloads one. */
@@ -86,6 +88,12 @@ object SettingsWords {
     // The Founding Skier badge.
     fun badges(sp: Speech) = sp.texts.myBadges
     fun badgeFree(sp: Speech) = sp.texts.freeForLife
+    /** "Free for life · 20 December 2026", from the server's "2026-12-20". */
+    fun badgeEarned(on: String, sp: Speech): String {
+        val d = runCatching { LocalDate.parse(on) }.getOrNull() ?: return "${badgeFree(sp)} · $on"
+        val dot = if (sp.lang == Lang.DE) "." else ""
+        return "${badgeFree(sp)} · ${d.dayOfMonth}$dot ${sp.texts.monthNames.split(' ')[d.monthNumber - 1]} ${d.year}"
+    }
     fun badgeDays(sp: Speech) = sp.texts.recordedSkiDays
     /** Counts friends who came through my invite and have skied a day, not invites sent. */
     fun badgeFriends(sp: Speech) = sp.texts.invitedFriendsWhoSkiedA

@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -94,6 +97,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pistio.android.AppViewModel
+import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.Itinerary
@@ -153,7 +157,7 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         p.wayId?.let { id -> vm.selectedWay.value = map?.ways?.get(id) }
         p.poiId?.let { id -> vm.selectedPoi.value = map?.pointsOfInterest?.firstOrNull { it.id == id } }
     }
-    BackHandler { if (p.step == PreviewStep.ASK) cancel() else preview.back() }
+    BackHandler { Usage.previewTap("system_back"); if (p.step == PreviewStep.ASK) cancel() else preview.back() }
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag("route_preview")) {
         val density = LocalDensity.current
@@ -224,8 +228,10 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
         val route = p.route
         if (steps && route != null) {
             var focused by remember(route) { mutableStateOf<Int?>(null) }
-            // Half the screen has no room for a step under the heading at the largest sizes.
-            var tall by remember { mutableStateOf(sheets.fontScale > 1.3f) }
+            // Half the screen has no room for a step under the heading at the largest sizes. The phone's own size: the sheet
+            // follows it, while the Ski screen under it stops growing sooner.
+            val textSize = LocalConfiguration.current.fontScale
+            var tall by remember { mutableStateOf(textSize > 1.3f) }
             // Reading on keeps the map above the steps: only the handle, pulled up, makes the sheet taller. (Half open, Material's
             // own sheet grows with the first scroll, so it's always fully open here and the list has the height.)
             val room by animateDpAsState(LocalConfiguration.current.screenHeightDp.dp * (if (tall) 0.9f else 0.5f) - 48.dp, label = "steps")
@@ -268,7 +274,7 @@ private fun StepsHandle(sp: Speech, onClose: () -> Unit, onUp: () -> Unit) {
         }
     }, contentAlignment = Alignment.Center) {
         BottomSheetDefaults.DragHandle()
-        IconButton(onClose, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
+        IconButton({ Usage.previewTap("preview_steps_close"); onClose() }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("preview_steps_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
     }
 }
 
@@ -308,7 +314,7 @@ private fun MapButtons(sp: Speech, arrows: Boolean, onArrows: () -> Unit, onZoom
 
 @Composable
 private fun MapButton(icon: ImageVector, says: String, tag: String, on: Boolean = false, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Brand.Teal else Brand.Navy.copy(alpha = 0.88f)).clickable(onClick = onClick).testTag(tag)
+    Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) Brand.Teal else Brand.Navy.copy(alpha = 0.88f)).clickable { Usage.previewTap(tag); onClick() }.testTag(tag)
         .semantics { contentDescription = says; role = Role.Button }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = if (on) Brand.Navy else Color.White, modifier = Modifier.size(24.dp))
     }
@@ -356,7 +362,7 @@ private fun ColumnScope.Pick(sp: Speech, p: PreviewState, startOnly: Boolean, on
 
 /** The X in the panel's top corner. */
 @Composable
-private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
+private fun CloseCorner(sp: Speech, onClick: () -> Unit) = IconButton({ Usage.previewTap("preview_close"); onClick() }, Modifier.offset(x = 10.dp, y = (-10).dp).testTag("preview_close")) {
     Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
         Icon(Icons.Filled.Close, sp.texts.close, Modifier.size(20.dp), tint = Color.White)
     }
@@ -405,12 +411,20 @@ private fun ColumnScope.Show(vm: AppViewModel, sp: Speech, p: PreviewState, onSt
         p.liveNote(sp)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.testTag("preview_live_note")) }
         if (p.arrived) Text(sp.texts.previewYoureHere, style = MaterialTheme.typography.titleSmall, color = Brand.Teal)
     }
-    // Never scrolled away: it's what they compare with.
-    IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
+    // Never scrolled away: it's what they compare with. No way there with closures counted: the big button turns it back on.
+    if (p.problem != PreviewProblem.CLOSED_NOW) IgnoreClosed(sp, p.ignoreClosed, preview::ignoreClosed)
     Spacer(Modifier.size(8.dp))
     // The next thing they'd want: the real way, now that they're here; the way out of a problem; the steps.
     // Another start is offered only where this one leads nowhere.
     val fixesItself = p.problem == PreviewProblem.SAME_PLACE || p.problem == PreviewProblem.NO_WAY
+    // Side by side on a short phone, where one under the other leaves only a strip of map.
+    if (p.problem == null && !p.arrived && p.routes.size > 1 && LocalConfiguration.current.screenHeightDp < 700 && LocalDensity.current.fontScale < 1.15f) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Primary(sp.texts.previewShowSteps, "preview_show_steps", Modifier.weight(1f).fillMaxHeight(), route != null, onSteps)
+            Second(sp.texts.previewOtherWay, "preview_other_way", Modifier.weight(1f).fillMaxHeight()) { preview.choose((p.chosen + 1) % p.routes.size) }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (p.arrived) Primary(sp.texts.previewNavigateNow, "preview_navigate", onClick = vm::navigateFromPreview)
         when {
@@ -430,17 +444,18 @@ private fun Warning(text: String, tag: String) = Text("⚠ $text", style = Mater
 /** The whole row is the switch. */
 @Composable
 private fun IgnoreClosed(sp: Speech, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).testTag("preview_ignore_closed"),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = { Usage.previewTap("preview_ignore_closed"); onChange(it) }).testTag("preview_ignore_closed"),
         verticalAlignment = Alignment.CenterVertically) {
         Text(sp.texts.previewIgnoreClosed, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        // usage: the row is the switch
         Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Navy,
             uncheckedTrackColor = Color.White.copy(alpha = 0.12f), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.White.copy(alpha = 0.6f)))
     }
 }
 
 @Composable
-private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), enabled = enabled,
+private fun Primary(label: String, tag: String, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true, onClick: () -> Unit) =
+    Button({ Usage.previewTap(tag); onClick() }, modifier.heightIn(min = 56.dp).testTag(tag), enabled = enabled,
         colors = ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy,
             disabledContainerColor = Color.White.copy(alpha = 0.16f), disabledContentColor = Color.White.copy(alpha = 0.6f))) {
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -448,5 +463,5 @@ private fun Primary(label: String, tag: String, enabled: Boolean = true, onClick
 
 @Composable
 private fun Second(label: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
+    OutlinedButton({ Usage.previewTap(tag); onClick() }, modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled, border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(label, fontWeight = FontWeight.Bold) }

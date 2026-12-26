@@ -10,7 +10,8 @@ www.ischgl.com, the resort's official site, whose list has the lifts of both sid
   How often it moves wasn't seen. The older of the two lists' times is used.
 - Words: there are none, only icons. A tick (`status-icon--open`) is open, a cross (`status-icon--closed`) closed. Any other is unknown. No
   sign for wind or "opens later" was seen, so such lifts are probably just crosses.
-- What it says in the evening and at night wasn't seen.
+- After closing time it keeps the day's ticks for a while, under a time that moves on: at 16:45 on 2026-12-25 it still had 43 of 46 lifts open.
+  The server doesn't believe that (`hours`). What it says later in the evening wasn't seen.
 - Ids: a lift's own code; for a slope the id its map button uses (`R_32713`) with the slope's number, as 14 and 21 have the same id there.
 - Terms: robots.txt closes only `pimcore_preview`, `ajaxRequestType`, `map-poi-json` and `datefrom` addresses, none of which we use. A
   search of the imprint for copyright, permission and automated reading found nothing.

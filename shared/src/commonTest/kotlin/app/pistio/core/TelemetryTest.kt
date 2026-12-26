@@ -2,13 +2,16 @@ package app.pistio.core
 
 import app.pistio.core.activity.LiftQueue
 import app.pistio.core.routing.RoutingConditions
+import app.pistio.core.telemetry.FirstSteps
 import app.pistio.core.telemetry.LogBuffer
 import app.pistio.core.telemetry.Telemetry
+import app.pistio.core.telemetry.UsageTrail
 import app.pistio.core.telemetry.withLiveWaits
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TelemetryTest {
@@ -33,6 +36,28 @@ class TelemetryTest {
     }
 
     @Test
+    fun writtenTheQuickWayItReadsTheSame() {
+        val events = listOf(
+            Telemetry.event(1766671385.123, "info", "ui", "tap", "ska-1", mapOf("open" to true, "n" to 3, "km" to 2.5, "none" to null,
+                "text" to "a \"quoted\"\n\\ line, é", "list" to listOf(1, "two"))),
+            Telemetry.event(2.0, "warn", "app", "bare", null, emptyMap()),
+        )
+        val serializer = kotlinx.serialization.builtins.ListSerializer(app.pistio.core.telemetry.LogEvent.serializer())
+        assertEquals(events, kotlinx.serialization.json.Json.decodeFromString(serializer, LogBuffer.encode(events)))
+        assertEquals(kotlinx.serialization.json.Json.encodeToString(serializer, events), LogBuffer.encode(events))
+        assertTrue(Telemetry.logsBody(events, "d", "ios", "1", "7").endsWith("\"events\":" + LogBuffer.encode(events) + "}"))
+    }
+
+    @Test
+    fun whatAnEarlierRunLeftGoesBeforeWhatWasLoggedMeanwhile() {
+        fun e(name: String) = Telemetry.event(0.0, "info", "app", name, null, emptyMap())
+        val b = LogBuffer(max = 4)
+        b.add(e("new1")); b.add(e("new2"))
+        b.load(LogBuffer.encode(listOf(e("old1"), e("old2"), e("old3"))))
+        assertEquals(listOf("old2", "old3", "new1", "new2"), b.batch().map { it.event })
+    }
+
+    @Test
     fun aBatchIsSentOnceAndOnlyItsEventsGo() {
         val b = LogBuffer(max = 3)
         repeat(3) { b.add(Telemetry.event(it.toDouble(), "info", "app", "e$it", null, emptyMap())) }
@@ -54,6 +79,49 @@ class TelemetryTest {
         assertTrue(Telemetry.logsBody(next, "d", "ios", "1", "7").contains("\"id\":\"${next[0].id}\""))
         val again = LogBuffer().also { it.load(b.encode()) }
         assertEquals(next.map { it.id }, again.batch().map { it.id })
+        // Written from a copy, while more arrives.
+        val copy = b.snapshot()
+        b.add(Telemetry.event(5.0, "info", "app", "e5", null, emptyMap()))
+        assertEquals(next.map { it.id }, LogBuffer().also { it.load(LogBuffer.encode(copy)) }.batch().map { it.id })
+    }
+
+    @Test
+    fun aVisitSaysWhichScreensAndControlsWereUsedAndWhereItEnded() {
+        val t = UsageTrail()
+        assertNull(t.sessionEnded(1.0))
+        t.sessionStarted(100.0)
+        assertEquals(mapOf<String, Any>("name" to "sign_in", "from" to ""), t.opened("sign_in", 100.0))
+        assertEquals(mapOf<String, Any>("control" to "sign_in_google", "screen" to "sign_in"), t.tap("signInGoogle"))
+        assertEquals(20, t.closed("sign_in", 120.0)?.get("duration_s"))
+        // The first screen is gone before the next one opens: that's still where it came from.
+        assertEquals("sign_in", t.opened("tab_ski", 121.0)["from"])
+        // A sheet over it, and back.
+        assertEquals("tab_ski", t.opened("settings", 130.0)["from"])
+        assertEquals("settings", t.screen)
+        t.closed("settings", 140.0)
+        assertEquals("tab_ski", t.tap("start")["screen"])
+        assertNull(t.closed("settings", 141.0))
+        assertEquals(mapOf<String, Any>("duration_s" to 60, "screens" to 3, "taps" to 2, "last" to "tab_ski"), t.sessionEnded(160.0))
+        assertNull(t.sessionEnded(161.0))
+    }
+
+    @Test
+    fun theFirstStepsComeFromTheEventsThatAreLoggedAnyway() {
+        assertEquals("opened", FirstSteps.of("app", "start", emptyMap()))
+        assertEquals("signed_in", FirstSteps.of("auth", "google_ok", emptyMap()))
+        assertNull(FirstSteps.of("auth", "google_failed", emptyMap()))
+        // Swift's yes and no arrive as numbers or as booleans.
+        assertEquals("location_allowed", FirstSteps.of("permission", "location_result", mapOf("granted" to 1)))
+        assertEquals("location_refused", FirstSteps.of("permission", "location_result", mapOf("granted" to false)))
+        assertNull(FirstSteps.of("auth", "server_session", mapOf("ok" to false)))
+        assertEquals("at_ski_area", FirstSteps.of("area", "arrived", mapOf("area" to "madonna")))
+        assertEquals("friend_invited", FirstSteps.of("share_sheet", "invite", emptyMap()))
+        assertNull(FirstSteps.of("share_sheet", "badge", emptyMap()))
+        assertEquals("friend_invited", FirstSteps.of("share_sheet", "opened", mapOf("what" to "invite")))
+        assertNull(FirstSteps.of("share_sheet", "opened", mapOf("what" to "event")))
+        assertNull(FirstSteps.of("ui", "tap", mapOf("control" to "start")))
+        // The step itself is not a step.
+        assertNull(FirstSteps.of(FirstSteps.CATEGORY, "step", mapOf("step" to "opened")))
     }
 
     @Test

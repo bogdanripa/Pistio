@@ -497,7 +497,7 @@ final class LocationRecorder: NSObject {
         let map = currentMap()
         let previous = stateHold.raw
         let now = Date().epoch
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .sharedCode) { [weak self] in
             let analysis = PistioCore.shared.analyseLive(points: snapshot, map: map, previous: previous, now: now)
             await MainActor.run {
                 guard let self else { return }
@@ -551,6 +551,11 @@ final class LocationRecorder: NSObject {
     }
 
     fileprivate func updateAuthorization(_ status: CLAuthorizationStatus) {
+        // The answer to the question, or a change made in the phone's Settings.
+        if status != authorization, status != .notDetermined {
+            Diag.log("permission", "location_result", ["granted": status == .authorizedWhenInUse || status == .authorizedAlways, "always": status == .authorizedAlways,
+                                                       "precise": manager.accuracyAuthorization == .fullAccuracy, "from": authorization == .notDetermined ? "ask" : "settings"])
+        }
         authorization = status
         if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
             startMonitoring()

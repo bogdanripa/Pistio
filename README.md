@@ -45,7 +45,7 @@ PISTIO_OSM_JSON=/path/to/resort.json ./gradlew :shared:jvmTest --tests '*RealDat
 | `routing` | Ability-aware time-based router, Smart Meet Up planner (minimises the latest arrival), route deviation / ETA-change detection |
 | `community` | Contributions (permanent facts vs expiring reports), `ModerationPolicy`, `ContributionBook`, applying verified edits to map and routing |
 | `guidance` | Turn-by-turn maneuvers from a route (keep left/right, which lift and on which side, bubble/seats, community landmarks) and `VoiceGuide`, which decides *when* to speak |
-| `voice` | Voice command parser, English and Romanian ("take me to slope 32", "top of Kanzel", "how long", "mute") |
+| `voice` | Voice command parser, in every language of the app ("take me to slope 32", "top of Kanzel", "how long", "mute") |
 | `group` | **Regroup** ("where is everyone?"): who's here, coming, took a wrong turn, stopped, or lost signal; time until the group is together; a better meeting point if someone went the wrong way. `DemoGroup` simulates friends until the backend exists |
 | `account`, `watch` | Google ID token → `Account`; phone → watch state (`WatchState`) |
 | `PistioJson`, `PistioCore` | One on-disk JSON format for both apps; Swift-friendly entry points (Objective-C export has no default arguments) |
@@ -68,7 +68,7 @@ You can talk to Pistio from the mic button, a **headset button** while guiding, 
 **Siri** ("Hey Siri, navigate with Pistio" → "Where to?"). Speech recognition runs on the device where the
 language supports it. Guidance audio ducks music, and a speaker button mutes it.
 
-Besides places, food and toilets, it answers (English and Romanian):
+Besides places, food and toilets, it answers, in every language of the app:
 
 - "Which lift has the shortest queue?", "how long is the queue at Fortini?", "is the Fortini chair open?",
   "when do the lifts close?" (what skiers measured or reported, and the lift hours; it says so when it doesn't know)
@@ -199,6 +199,10 @@ reach the server. It knows only the home country, and uses it for "new event" pu
   add theirs at `/partners/` (`site/partners`, `server/partners.js`), and staff approve them or send them back. `/add-event` leads there.
 - **Staff tabs:** the bar is drawn by `site/admin/staff.js` (`TABS`); a new tab is a line there, a page, and a part in `server/server.js`
   (`staffRoutes`). Pages that are a list and a decision share `site/admin/desk.js` and `desk` in `server/staff.js`.
+- **Map of skiers**, `/admin/map/` (`server/usermap.js`): live and last seen, as numbers per ski area, never who or where exactly, as the privacy page says. Drawn with Leaflet over our
+  own country outlines (`world.json`, Natural Earth), so no map service learns where our skiers are.
+- **Campaign links**, `pistioapp.com/c-<code>` (`server/campaigns.js`): any code works at once, opens the homepage and counts a click. Names and numbers are at
+  `/admin/campaigns/`. Link previews and robots don't count.
 - **Server env:** `EVENTS_STAFF` (emails that may open the staff page, comma separated; else `ANALYTICS_EMAIL`),
   `EVENTS_APPROVAL=off` (what partners send in goes live without staff).
 - **Screenshots:** `-demoEvents list|none|failed` on iPhone, `adb shell setprop debug.pistio.demoevents list` on Android.
@@ -288,18 +292,23 @@ Matching ignores case, Romanian diacritics, articles, and "N 1" vs "N1".
 
 ## Languages
 
-Pistio is in **English and Romanian**, both what it says and what it shows: the apps, the watches, the
-permission prompts and the website. It follows the phone's language, or the choice in Settings → Voice → Language.
+Pistio is in **English, Romanian, Italian, Polish, French and German**, both what it says and what it shows: the
+apps, the watches, the notifications and the permission prompts. The website is in English. It follows the phone's language, or the choice in Settings → Voice → Language.
 Romanian talks like a friend: always "tu", short, and with the English words skiers use anyway (friends, live, offline):
 
 > "În 200 de metri, ia telescaunul Fortini, pe stânga. Are 6 locuri și cupolă."
 > "Sus, ține stânga spre pârtia roșie 53, Lupului."
 > "Ultima locație de la Dan: acum 11 minute, pe pârtia roșie 53, Lupului."
 
-Text-to-speech uses the best English or Romanian voice installed on the phone, and recognition listens in the chosen language. Commands are
-understood in both languages either way. Siri has no Romanian, so its phrases are English only.
+The other languages talk the same way ("tu", "ty", "du"). Slope and lift names come with every gender and case, so
+sentences go around them: a colon in Polish ("wsiądź: krzesełko Fortini"), no article in German ("Links halten auf rote
+Piste 53"). Of two words that say the same, take the shorter one: German and French are long, and the screens are small.
 
-Every text lives in **`shared/strings/en.json`** and **`ro.json`**, used by both apps and the watches:
+Text-to-speech uses the phone's best voice for the language, and recognition listens in the chosen language. English and
+Romanian requests are understood directly; the others are reworded in English first (`SpokenRequests.kt`). Siri's phrases
+are English only.
+
+Every text lives in **`shared/strings/<language>.json`**, used by both apps and the watches:
 
 ```json
 "hAgo": "{m} h ago",
@@ -310,13 +319,14 @@ The build (`generateTexts` in `shared/build.gradle.kts`) turns the files into ty
 `texts.close`, `texts.runsCount(3)` or, where a language is passed in, `sp.texts.close`. A text missing in one
 language stops the build.
 
-- **New or changed text:** edit both files. Keep the names in `{braces}`; they can move. In Kotlin, pass two or more by
+- **New or changed text:** edit every language's file. Keep the names in `{braces}`; they can move. In Kotlin, pass two or more by
   name (`texts.liftWithName(name = …, lift = …)`), as their order follows the English text.
-- **New language:** add its file, its name in `generateTexts` and `Lang`, and its plural rule in `Plural.kt`. iOS only
+- **New language:** add its file, its name in `generateTexts` and `Lang`, its plural rule in `Plural.kt` and what skiers
+  ask in `SpokenRequests.kt`, and the same in `WatchTexts.swift` and `server/texts.js`. iOS only
   reports a phone's language if the app declares it, so it also goes in `CFBundleLocalizations` in `project.yml`, with
   its permission prompts in `Resources/<lang>.lproj/InfoPlist.strings`.
 
-The server's notifications work the same way, from `server/strings/en.json` and `ro.json` (`server/texts.js`).
+The server's notifications work the same way, from `server/strings/<language>.json` (`server/texts.js`).
 
 ## Watches
 
@@ -445,7 +455,7 @@ rate-limited the build machine. Either works; reorder if you prefer.
 | One-tap slope and lift reports | Shared across a resort with confirmation, dispute, withdrawal and expiry |
 | “What is this called?” prompts, corrections, verification queue | Local only |
 | Google sign-in (only method) | ✅ both apps — needs your OAuth clients; ⚠️ backend token verification still to build |
-| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ English + Romanian |
+| Voice guidance (Waze-style), voice requests, headset button, Siri | ✅ all six languages (Siri: English) |
 | Invites (friends straight away), trip groups, nicknames for lifts/slopes | ✅ on the device; ⚠️ the inviter's side, signed links and group-nickname sync need the backend |
 | Wear OS + Apple Watch companions | ✅ instruction, haptics, dictation, record/stop |
 | Regroup: everyone coming, wrong turns, long stops, lost signal, time until together | ✅ logic + UI on phones and watches; ⚠️ demo friends until the live-location backend exists |

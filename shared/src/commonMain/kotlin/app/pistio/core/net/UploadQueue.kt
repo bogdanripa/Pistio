@@ -1,5 +1,6 @@
 package app.pistio.core.net
 
+import app.pistio.core.social.SocialChange
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
@@ -72,6 +73,17 @@ class UploadQueue(
         return u
     }
 
+    /** A POST to /api/…, by its address; [call] makes the same call again. */
+    fun add(call: ServerCall, now: Double): Upload {
+        require(call.method == "POST") { call.path }
+        return add(call.path.removePrefix("/api/"), call.body ?: "{}", now, urgent = true)
+    }
+
+    /** What waits under [kind], oldest first. */
+    fun bodies(kind: String): List<String> = items.filter { it.kind == kind }.map { it.body }
+
+    val kinds: Set<String> get() = items.map { it.kind }.toSet()
+
     /** Signed out: these [kinds] were the account's and must not go out under the next one. */
     fun drop(kinds: Set<String>) { items.removeAll { it.kind in kinds } }
 
@@ -91,7 +103,11 @@ class UploadQueue(
 
     /** Starts a drain: drops what's too old, returns the rest, oldest first. */
     fun begin(now: Double): List<Upload> {
-        items.removeAll { now - it.createdAt > if (it.kind == KIND_FOUND_RUNS) KEEP_FOUND_S else maxAgeS }
+        items.removeAll { now - it.createdAt > when (it.kind) {
+            KIND_FOUND_RUNS -> KEEP_FOUND_S
+            KIND_HOW_IS_IT -> KEEP_HOW_IS_IT_S
+            else -> maxAgeS
+        } }
         draining = true
         roundFailed = false
         return items.toList()
@@ -103,7 +119,11 @@ class UploadQueue(
      */
     fun result(u: Upload, status: Int, now: Double): Boolean = when (outcome(status)) {
         UploadOutcome.SENT, UploadOutcome.DROPPED -> { items.removeAll { it.id == u.id }; true }
-        UploadOutcome.RETRY_LATER -> { roundFailed = true; backoff.failed(now); false }
+        UploadOutcome.RETRY_LATER -> {
+            // The server trips over this one: the others go first next time.
+            if (status == 500 && items.removeAll { it.id == u.id }) items.addLast(u)
+            roundFailed = true; backoff.failed(now); false
+        }
         UploadOutcome.SIGNED_OUT -> { roundFailed = true; false }
     }
 
@@ -138,6 +158,20 @@ class UploadQueue(
         /** Stretches skied off the map ([app.pistio.core.community.NewSlopes]) → POST /api/found-runs. Not live: they can wait. */
         const val KIND_FOUND_RUNS = "found-runs"
         private const val KEEP_FOUND_S = 30 * 86400.0
+        /** "How is it?" from where I stood ([ServerApi.reportCondition]). The server shows none older than this. */
+        const val KIND_HOW_IS_IT = "conditions/reports"
+        private const val KEEP_HOW_IS_IT_S = 3 * 3600.0
+        /** One notification switch ([ServerApi.setNotificationPref]). */
+        const val KIND_SWITCH = "notifications"
+        /** How long the skier's own actions wait for a signal. */
+        const val KEEP_ACTIONS_S = 30 * 86400.0
+
+        /** The call [u] is waiting for. Null: this version can't read it, so it can go. */
+        fun call(u: Upload): ServerCall? = when (u.kind) {
+            SocialChange.KIND -> SocialChange.decode(u.body)?.call()
+            KIND_SWITCH -> ServerCall("PUT", "/api/notifications", u.body)
+            else -> ServerCall("POST", "/api/" + u.kind, u.body)
+        }
 
         fun outcome(status: Int): UploadOutcome = when {
             status in 200..299 -> UploadOutcome.SENT

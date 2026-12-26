@@ -299,6 +299,20 @@ test('a third party without a time: yesterday\'s open lifts are not known until 
   connectors.set('ska-x', connector('v3')); await at(48 + 8, 0); assert.deepEqual(await now(), ['open,open,open', 2]);
 });
 
+test('a third party without a time: the same lifts as yesterday count from 10:00, also with only guests in the village', async () => {
+  connectors.set('ska-x', { ...connector('v2'), spec: { ...SPEC, thirdParty: 'Ski Portal' } });
+  const read = async (h, m) => { t = rome(h, m); await pool.query('UPDATE resort_stays SET seen_at = $1', [t]); const n = fetched; await app.live.tick(); return [fetched - n, !!(await area())?.snapshot?.carried]; };
+  await skiing(); await at(16, 0); await pool.query('DELETE FROM locations'); await staying();
+  assert.deepEqual(await read(24 + 8, 0), [1, true]);
+  assert.deepEqual(await read(24 + 9, 15), [1, true]);
+  assert.deepEqual(await read(24 + 9, 59), [0, true]);
+  assert.deepEqual(await read(24 + 10, 0), [1, false]);
+  assert.deepEqual(await read(24 + 10, 30), [0, false]);
+  // The next morning starts anew. A skier's first look of the day, at noon, is believed at once.
+  assert.deepEqual(await read(48 + 8, 0), [1, true]);
+  await skiing(); await at(72 + 12, 0); assert.equal((await area()).snapshot.carried, undefined);
+});
+
 test('a thousand skiers there: one request', async () => {
   connectors.set('ska-x', connector());
   await pool.query(`INSERT INTO users (id, name) SELECT 'google:k' || n, 'k' FROM generate_series(1, 1000) n`);
@@ -355,9 +369,12 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.equal(all(16, 30), 'open,closed,unknown'); assert.equal(at(16, 30)[1].opens, '08:30');
   assert.equal(all(17, 0), 'closed,closed,unknown');
   assert.equal(all(20, 0, {}, { checkedAt: rome(20) }), 'closed,closed,unknown');
-  // The resort itself said so after closing time: an evening session. A third party's word isn't enough for that.
-  assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'open,open,open');
-  assert.equal(all(20, 0, {}, { updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  // The resort itself said so after closing time, with the other lifts closed: an evening session. A third party's word isn't enough for that.
+  const evening = { items: snapshot.items.with(0, { ...snapshot.items[0], status: 'closed' }) };
+  assert.equal(all(20, 0, {}, { ...evening, updatedAt: rome(19) }), 'closed,open,open');
+  assert.equal(all(20, 0, {}, { ...evening, updatedAt: rome(19), thirdParty: 'P' }), 'closed,closed,unknown');
+  // Ischgl, 25 December 2026, 16:45: the time moves on by itself, and every lift still says open.
+  assert.equal(all(16, 46, {}, { updatedAt: rome(16, 45) }), 'open,closed,unknown'); assert.equal(all(20, 0, {}, { updatedAt: rome(19) }), 'closed,closed,unknown');
   assert.equal(all(33, 0), 'unknown,unknown,unknown'); assert.equal(all(33, 0, { hours: null }), 'unknown,unknown,unknown');
   assert.equal(all(20, 0, { hours: null }), 'open,open,open');
   assert.equal(all(20, 0, { hours: { ...hours, until: '2026-12-21' } }), 'open,open,open');

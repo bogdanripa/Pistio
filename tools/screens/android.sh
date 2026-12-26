@@ -4,7 +4,7 @@
 # one), one page of pictures each.
 #   tools/screens/android.sh                       # everything, into build/screens/android-<time>
 #   PHONES=small LANGS=ro tools/screens/android.sh
-#   ONLY="05 09b" tools/screens/android.sh         # some stops, by number
+#   ONLY="05 09b" tools/screens/android.sh         # some stops, by number: tools/screens/touched.py picks them
 # Exit code 1 when the tour found a cut text, uneven buttons or a missing screen. Look at the pages either way.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -12,9 +12,11 @@ export ADB=${ADB:-$(command -v adb || echo ~/Library/Android/sdk/platform-tools/
 OUT=${OUT:-$PWD/build/screens/android-$(date +%m%d-%H%M%S)}
 mkdir -p "$OUT"
 TESTS=
+[ "${ONLY:-}" != all ] || ONLY=
 for o in ${ONLY:-}; do
   o=${o#t}
-  names=$(grep -oE "fun t$o[A-Za-z0-9_]*" androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt | sed 's/fun //')
+  # 05 is t05_friends, not t05b_shakeLargestText.
+  names=$(grep -oE "fun t[0-9][A-Za-z0-9_]*" androidApp/src/androidTest/kotlin/app/pistio/android/ScreenTourTest.kt | sed 's/fun //' | grep -E "^t$o(_|$)")
   [ -n "$names" ] || { echo "No stop $o in the tour"; exit 2; }
   for n in $names; do TESTS+="${TESTS:+,app.pistio.android.}ScreenTourTest#$n"; done
 done

@@ -3,6 +3,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
@@ -80,7 +81,8 @@ private fun LiveStat(value: String, unit: String, label: String, modifier: Modif
             if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 color = color.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
         }
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
+        // The gap keeps "PRZEWYŻSZENIE" off its neighbour.
+        FitText(label.uppercase(), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
             color = Color.White.copy(alpha = 0.6f), maxLines = 1)
     }
 }
@@ -128,7 +130,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
     NightPanel(fill = stop == 2) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            onClickLabel = sp.texts.showMoreOrLess) { onStop((stop + 1) % 3) }.testTag("drawer_handle"),
+            onClickLabel = sp.texts.showMoreOrLess) { Usage.tap("drawer_handle"); onStop((stop + 1) % 3) }.testTag("drawer_handle"),
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(44.dp, 5.dp).background(Color.White.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         }
@@ -237,7 +239,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
                     Text(if (s.isPaused) sp.texts.resume else sp.texts.pause)
                 }
                 // Once a day, and never by accident: plain words beside Pause, not a second loud button.
-                TextButton(onClick = { confirm = true }, Modifier.weight(1f).heightIn(min = 52.dp),
+                TextButton(onClick = { Usage.tap("finish"); confirm = true }, Modifier.weight(1f).heightIn(min = 52.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.85f))) {
                     FitText(sp.texts.finishSkiDay, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
@@ -250,14 +252,14 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
         title = { Text(sp.texts.finishYourSkiDay) },
         text = { Text(sp.texts.itsSavedToYourLogbook) },
         confirmButton = { TextButton(onClick = { app.pistio.android.Usage.tap("finish", mapOf("points" to vm.tracker.state.value.pointCount)); confirm = false; vm.container.finishByHand() }) { Text(sp.texts.finish) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(sp.texts.keepRecording) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("finish_keep_recording"); confirm = false }) { Text(sp.texts.keepRecording) } },
     )
     if (confirmUndo) AlertDialog(
         onDismissRequest = { confirmUndo = false },
         title = { Text(sp.texts.dropThisRecording) },
         text = { Text(sp.texts.whatsRecordedSoFarIsnt) },
-        confirmButton = { TextButton(onClick = { confirmUndo = false; vm.container.presence.undoAutoStart("app") }) { Text(sp.texts.dropIt) } },
-        dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text(sp.texts.keepRecording) } },
+        confirmButton = { TextButton(onClick = { Usage.tap("undo_day_confirm"); confirmUndo = false; vm.container.presence.undoAutoStart("app") }) { Text(sp.texts.dropIt) } },
+        dismissButton = { TextButton(onClick = { Usage.tap("undo_day_keep_recording"); confirmUndo = false }) { Text(sp.texts.keepRecording) } },
     )
 }
 
@@ -270,7 +272,7 @@ private fun StartedByItself(sp: Speech, onUndo: () -> Unit) {
             Text(sp.texts.startedByItself, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
                 color = Color.White.copy(alpha = 0.85f), modifier = Modifier.testTag("started_by_itself"))
         }
-        TextButton(onClick = onUndo, Modifier.heightIn(min = 48.dp).testTag("undo_auto_start"),
+        TextButton(onClick = { Usage.tap("undo_day"); onUndo() }, Modifier.heightIn(min = 48.dp).testTag("undo_auto_start"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
             Text(sp.texts.undo, color = Brand.Teal, fontWeight = FontWeight.ExtraBold)
         }

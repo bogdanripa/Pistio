@@ -1,6 +1,7 @@
 package app.pistio.android.ui
 
 import androidx.compose.material.icons.filled.Landscape
+import app.pistio.android.Usage
 import app.pistio.android.data.texts
 import app.pistio.android.data.AppLanguage
 import androidx.compose.foundation.background
@@ -182,7 +183,9 @@ fun BigStat(value: String, label: String, modifier: Modifier = Modifier, color: 
 }
 
 object Format {
-    fun distance(m: Double) = if (m >= 1000) "%.1f km".format(m / 1000) else "${m.roundToInt()} m"
+    /** With the decimal point of the app's language, which can differ from the phone's. */
+    private fun kilometres(m: Double) = "%.1f".format(java.util.Locale.ROOT, m / 1000).replace(".", AppLanguage.lang.texts.decimalSeparator)
+    fun distance(m: Double) = if (m >= 1000) "${kilometres(m)} km" else "${m.roundToInt()} m"
     fun speed(mps: Double) = "${(mps * 3.6).roundToInt()} km/h"
     /** Elapsed time as a stopwatch: 0:42, 1:05:09. */
     fun clock(seconds: Double): String {
@@ -202,7 +205,7 @@ object Format {
         .withLocale(java.util.Locale.forLanguageTag(AppLanguage.lang.tag))
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
     fun speedNumber(mps: Double): String = "%.0f".format(mps * 3.6)
-    fun distanceNumber(m: Double): String = if (m >= 1000) "%.1f".format(m / 1000) else "${m.roundToInt()}"
+    fun distanceNumber(m: Double): String = if (m >= 1000) kilometres(m) else "${m.roundToInt()}"
     fun distanceUnit(m: Double): String = if (m >= 1000) "km" else "m"
     fun time(epoch: Double): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         .format(Instant.ofEpochMilli((epoch * 1000).toLong()).atZone(zone))
@@ -299,7 +302,7 @@ fun RouteSteps(route: Route, ways: Map<String, MapWay> = emptyMap(), focus: Int?
                 Modifier.fillMaxWidth()
                     .then(if (onAway != null) Modifier.background(androidx.compose.material3.BottomSheetDefaults.ContainerColor) else Modifier)
                     .background(if (selected) Brand.Blue.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
-                    .then(if (onFocus != null) Modifier.clickable { onFocus(if (selected) null else i) } else Modifier)
+                    .then(if (onFocus != null) Modifier.clickable { Usage.tap("day_entry"); onFocus(if (selected) null else i) } else Modifier)
                     .padding(horizontal = 6.dp, vertical = if (walk) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -421,6 +424,12 @@ fun EmptyPage(title: String, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** A space with no width: a line may end there. */
+private const val HYPHEN_BREAK = '\u200B'
+
+/** Android doesn't end a line at a hyphen inside a word, so "Alexandru-Constantin" broke as "Alexandru-Const/antin". */
+fun String.breaksAtHyphens(): String = replace(Regex("(?<=\\p{L})-(?=\\p{L})"), "-$HYPHEN_BREAK")
+
 /**
  * A name that must be read whole (resorts, slopes, lifts, people): up to [maxLines] lines, shrinking step by step
  * down to [minScale] of its size before it would be cut; only then an ellipsis. Use it instead of `maxLines = 1`
@@ -458,7 +467,7 @@ fun FitText(
             // A word that doesn't fit its line would be split ("Constanti/n"): smaller first. After a space or a hyphen is fine.
             val split = (0 until r.lineCount - 1).any { i ->
                 val e = r.getLineEnd(i)
-                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-'
+                e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-' && text[e - 1] != HYPHEN_BREAK
             }
             if ((r.hasVisualOverflow || split) && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
         },

@@ -118,6 +118,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         container.autoResort.explore(info)
     }
 
+    /** Tapped on a resort page: that slope's or lift's card on the map, or ([way] null) the list of slopes or lifts. */
+    data class WantedOnMap(val area: String, val way: String?, val lifts: Boolean, val at: Double = Time.now())
+
+    /** Waits for the area's map to open; the Ski screen then shows it. */
+    val wantedOnMap = MutableStateFlow<WantedOnMap?>(null)
+
+    /** From [info]'s page to its map, straight to what was tapped there. */
+    fun show(info: app.pistio.core.map.ResortInfo, way: String?, lifts: Boolean = false) {
+        if (map?.id == info.id && !container.autoResort.away.value) {
+            // Already on the map: the camera goes straight there, and being at the resort stays that (no visit from afar).
+            resortPage.value = null; showExplore.value = false; tab.value = Tab.SKI
+        } else visit(info)
+        wantedOnMap.value = WantedOnMap(info.id, way, lifts)
+    }
+
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)
     val selectedPoi = MutableStateFlow<app.pistio.core.map.PointOfInterest?>(null)
@@ -129,6 +144,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val userId: String get() = container.userId
 
     init {
+        viewModelScope.launch { selectedWay.collect { w -> if (w != null) Diag.log("ui", "way_opened", mapOf("way" to w.id, "lift" to w.isLift)) } }
         tracker.resumeIfNeeded()
         // The ski area opens from where you are (AutoResort), never from last time.
         viewModelScope.launch { mapState.collect { friends.refresh(it?.first) } }

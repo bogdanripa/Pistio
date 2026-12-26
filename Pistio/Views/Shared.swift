@@ -132,11 +132,11 @@ struct SectionLabel: View {
 
 enum Format {
     static func distance(_ m: Double) -> String {
-        m >= 1000 ? String(format: "%.1f km", m / 1000) : "\(Int(m.rounded())) m"
+        m >= 1000 ? String(format: "%.1f km", locale: locale, m / 1000) : "\(Int(m.rounded())) m"
     }
     static func speed(_ mps: Double) -> String { String(format: "%.0f km/h", mps * 3.6) }
     static func speedNumber(_ mps: Double) -> String { String(format: "%.0f", mps * 3.6) }
-    static func distanceNumber(_ m: Double) -> String { m >= 1000 ? String(format: "%.1f", m / 1000) : "\(Int(m.rounded()))" }
+    static func distanceNumber(_ m: Double) -> String { m >= 1000 ? String(format: "%.1f", locale: locale, m / 1000) : "\(Int(m.rounded()))" }
     static func distanceUnit(_ m: Double) -> String { m >= 1000 ? "km" : "m" }
     static func altitude(_ m: Double?) -> String { m.map { "\(Int($0.rounded())) m" } ?? "–" }
     static func duration(_ s: TimeInterval) -> String {
@@ -498,6 +498,7 @@ struct PisteLabels: MapContent {
             Annotation("", coordinate: l.at, anchor: .center) {
                 PisteLabelView(label: l)
                     .offset(y: l.offsetY)
+                    // usage: logged by the caller
                     .onTapGesture { if let id = l.poiId { onPoi(id) } else if let id = l.wayId { onWay(id) } }
             }
             .annotationTitles(.hidden)
@@ -640,13 +641,13 @@ struct RouteStepsView: View {
         ForEach(Array(legs.enumerated()), id: \.offset) { i, leg in
             let selected = focus?.wrappedValue == i
             if let focus {
-                Button { withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
+                Button { Analytics.tap("route_leg", ["leg": i, "open": !selected]); withAnimation { focus.wrappedValue = selected ? nil : i } } label: { LegRow(leg: leg, selected: selected, closedNow: closedNow?(leg) ?? false) }
                     .buttonStyle(.plain)
                     .listRowBackground(selected ? Color.brandBlue.opacity(0.10) : Color(uiColor: .secondarySystemGroupedBackground))
                     .accessibilityHint(selected ? texts.showsTheWholeRoute : texts.showsThisPartOnThe)
                     .accessibilityIdentifier(leg.kind == .walk ? "stepWalk" : "step")
                     .swipeActions(edge: .trailing) {
-                        if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { away(leg) }.tint(.red) }
+                        if let away, leg.kind != .walk { Button(model.speech.texts.notHere) { Analytics.tap("not_here", ["from": "route"]); away(leg) }.tint(.red) }
                     }
             } else {
                 LegRow(leg: leg, selected: false)
@@ -668,6 +669,7 @@ struct LegRow: View {
                     Text("\(leg.title) \(Format.distance(leg.distance))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(leg.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandNavy)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility4) // bigger, an iPhone SE splits "Tappenalmbah-n"
                     Text(leg.rideLine(sp: AppModel.shared.speech) ?? (leg.kind == .ride ? texts.ride + " · \(Format.duration(leg.duration))"
                          : "\(Format.distance(leg.distance)) · \(Format.duration(leg.duration))"))
                         .font(.caption).foregroundStyle(.secondary)

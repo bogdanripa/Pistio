@@ -1,5 +1,9 @@
 package app.pistio.core
 
+import app.pistio.core.social.SocialChange
+import app.pistio.core.notify.NotifyPrefs
+import app.pistio.core.conditions.ReportKind
+import app.pistio.core.net.ServerApi
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.net.UploadOutcome
@@ -132,6 +136,40 @@ class UploadQueueTest {
         assertTrue(r.due(6.0, online = true))
         assertEquals(5.0, r.oldestAt)
         UploadQueue().load("garbage")  // no crash
+    }
+
+    @Test fun actionsWaitWithTheirOwnCall() {
+        val q = queue()
+        val here = TrackPoint(100.0, Coordinate(46.2, 10.8), 2000.0)
+        for (call in listOf(ServerApi.reportCondition(ReportKind.entries[0], here), ServerApi.reportEventMessage("7"))) {
+            val back = UploadQueue.call(q.add(call, 100.0))!!
+            assertEquals(call.method to call.path, back.method to back.path)
+            assertEquals(call.body ?: "{}", back.body)
+        }
+        val off = ServerApi.setNotificationPref("snow", false)
+        assertEquals(off, UploadQueue.call(q.add(UploadQueue.KIND_SWITCH, off.body!!, 100.0, urgent = true)))
+        assertFalse(NotifyPrefs().withWaiting(q.bodies(UploadQueue.KIND_SWITCH)).snow)
+        assertTrue(NotifyPrefs(snow = false).withWaiting(listOf("""{"snow":false}""", """{"snow":true}""", "junk")).snow)
+        val left = SocialChange.LeaveGroup("g")
+        assertEquals(left.call(), UploadQueue.call(q.add(SocialChange.KIND, left.encode(), 100.0)))
+        assertNull(UploadQueue.call(q.add(SocialChange.KIND, "{}", 100.0)))
+    }
+
+    @Test fun howIsItIsOldNewsAfterThreeHours() {
+        val q = UploadQueue(maxAgeS = UploadQueue.KEEP_ACTIONS_S)
+        q.add(UploadQueue.KIND_HOW_IS_IT, "fog", 0.0)
+        q.add("message-reports", "report", 0.0)
+        assertEquals(listOf("report"), q.begin(3 * 3600.0 + 1).map { it.body })
+    }
+
+    @Test fun oneTheServerTripsOverDoesntHoldUpTheRest() {
+        val q = queue()
+        q.add("a", "bad", 0.0, urgent = true)
+        q.add("b", "good", 0.0, urgent = true)
+        val first = q.begin(1.0)[0]
+        assertFalse(q.result(first, 500, 1.0))
+        q.end(1.0)
+        assertEquals(listOf("good", "bad"), q.begin(100.0).map { it.body })
     }
 
     @Test fun oneDrainAtATime() {

@@ -179,6 +179,10 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
     fun wantsReport(now: Now): Boolean =
         now.signedIn && now.sharing && !now.audience && now.dayStart != null && lastPoint != null
 
+    /** Where I am, for "How is it?". Null when the server wouldn't take it: not skiing now, or not sharing my place. */
+    fun reportFrom(now: Now): TrackPoint? =
+        lastPoint?.takeIf { now.signedIn && now.sharing && now.dayStart != null && now.time - it.time < REPORT_FIX_S }
+
     fun reported(status: Int) { if (status in 200..299) placed = true }
 
     /** Signed out: none of my positions waits to be sent. */
@@ -252,6 +256,8 @@ class LiveFriends(sentDay: String?, placed: Boolean, private val save: (sentDay:
         private const val AWAY_RETRY_S = 60.0
         private const val PAUSE_RETRY_S = 14.0
         private const val LATE_S = 120.0
+        /** The server believes a place for half an hour (server/conditions.js, HERE_S). */
+        private const val REPORT_FIX_S = 30 * 60.0
         /** No fix for this long: a break (friends see an old position then, see the apps' isStale). */
         private const val BREAK_S = 180.0
 

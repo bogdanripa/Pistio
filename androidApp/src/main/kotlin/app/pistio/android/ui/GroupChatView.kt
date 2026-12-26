@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.android.Usage
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Bond
@@ -149,11 +150,11 @@ fun GroupChatView(
         LaunchedEffect(s.lines.lastOrNull()?.message?.id, writing, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
         val top: @Composable ColumnScope.() -> Unit = {
             People(s.people, photo, onPerson)
-            if (s.canShow) HeaderButton(Icons.Filled.DownhillSkiing, GroupChat.showOnMap(sp), Modifier.testTag("show_group"), onShow)
+            if (s.canShow) HeaderButton("group_on_map", Icons.Filled.DownhillSkiing, GroupChat.showOnMap(sp), Modifier.testTag("show_group"), onShow)
         }
         Column(Modifier.fillMaxSize()) {
             ChatHeader(s.name, s.here, s.elsewhere, sp, onBack, trailing = {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(HeaderTile).clickable(role = Role.Button, onClick = onMembers)
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(HeaderTile).clickable(role = Role.Button, onClick = { Usage.tap("group_members"); onMembers() })
                     .testTag("group_members").semantics { contentDescription = GroupChat.membersButton(sp) }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Groups, null, Modifier.size(26.dp), tint = Color.White)
                 }
@@ -171,17 +172,17 @@ fun GroupChatView(
                 else if (big) Column(side.heightIn(max = most).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tiles(if (more) s.suggestions else s.suggestions.take(GroupChat.LIKELIEST)) { more = false; onSend(it) }
                     // Side by side they'd split words ("replie/s").
-                    if (s.suggestions.size > GroupChat.LIKELIEST) Tile(if (more) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    if (s.suggestions.size > GroupChat.LIKELIEST) Tile("more_replies", if (more) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         if (more) GroupChat.fewerReplies(sp) else GroupChat.moreReplies(sp), false,
                         Modifier.fillMaxWidth().testTag("more_replies")) { more = !more }
-                    Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
+                    Tile("write_your_own", Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
                 }
                 else if (tight) Row(Modifier.horizontalScroll(rememberScrollState()).then(side).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     s.suggestions.forEach { q -> QuickTile(q, Modifier.fillMaxHeight().testTag("quick_suggestion")) { onSend(q) } }
-                    Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxHeight().testTag("write_your_own"), write)
+                    Tile("write_your_own", Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxHeight().testTag("write_your_own"), write)
                 } else Column(side, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tiles(s.suggestions, onSend)
-                    Tile(Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
+                    Tile("write_your_own", Icons.Filled.Edit, FriendCard.writeYourOwn(sp), false, Modifier.fillMaxWidth().testTag("write_your_own"), write)
                 }
             }
         }
@@ -195,7 +196,7 @@ private fun ChatHeader(name: String, line: String?, elsewhere: Int, sp: Speech, 
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(Brand.Night).statusBarsPadding()
         .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onBack).testTag("back").heightIn(min = 48.dp).padding(horizontal = 11.dp),
+            Row(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = { Usage.tap("group_chat_back"); onBack() }).testTag("back").heightIn(min = 48.dp).padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back, Modifier.size(26.dp), tint = Color.White)
                 if (elsewhere > 0) RedBadge(elsewhere, sp, Modifier.padding(start = 6.dp))
@@ -216,9 +217,9 @@ private fun ChatHeader(name: String, line: String?, elsewhere: Int, sp: Speech, 
 }
 
 @Composable
-private fun HeaderButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun HeaderButton(control: String, icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Row(modifier.padding(start = 8.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HeaderTile)
-        .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        .clickable(role = Role.Button) { Usage.tap(control); onClick() }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(24.dp), tint = Brand.Teal)
         Text(label, Modifier.padding(start = 8.dp), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, lineHeight = 19.sp)
@@ -235,7 +236,7 @@ private fun People(people: List<GroupPerson>, photo: PersonPhoto, onPerson: (Str
         Row(if (people.size > fit) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
             horizontalArrangement = if (people.size > fit) Arrangement.Start else Arrangement.SpaceAround) {
             people.forEach { p ->
-                Column(Modifier.width(w).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onPerson(p.member.id) }.testTag("group_person").padding(horizontal = 3.dp),
+                Column(Modifier.width(w).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { Usage.tap("group_person"); onPerson(p.member.id) }.testTag("group_person").padding(horizontal = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     photo(p.member, 48, if (p.here) Brand.Teal else AwayRing)
                     FitText(FriendsSkiing.firstName(p.member.name), color = Color.White, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
@@ -257,7 +258,7 @@ private fun Lines(lines: List<GroupLine>, sp: Speech, time: (Double) -> String, 
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp).testTag("conversation")) {
         if (!all && lines.size > shown) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(FriendCard.earlier(sp), color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+                modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap("earlier_messages"); all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
         }
         (if (all) lines else lines.takeLast(shown)).forEachIndexed { i, l ->
             key(l.message.id) {
@@ -269,7 +270,7 @@ private fun Lines(lines: List<GroupLine>, sp: Speech, time: (Double) -> String, 
                     else Row(verticalAlignment = Alignment.Bottom) {
                         // The last of their messages in a row has their photo; the target is bigger than it looks.
                         if (l.showPhoto) Box(Modifier.width(40.dp).heightIn(min = 40.dp)
-                            .clickable(role = Role.Button, onClickLabel = l.name) { onPerson(l.message.fromId) }.testTag("message_photo"), contentAlignment = Alignment.BottomStart) {
+                            .clickable(role = Role.Button, onClickLabel = l.name) { Usage.tap("message_photo"); onPerson(l.message.fromId) }.testTag("message_photo"), contentAlignment = Alignment.BottomStart) {
                             photo(l.person, 32, null)
                         } else Spacer(Modifier.width(40.dp))
                         Box(Modifier.weight(1f)) { Bubble(l.message, false, sp, time(l.message.at), onPin) }
@@ -315,19 +316,19 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
         ChatHeader(s.name, null, 0, sp, on.back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             RowCard {
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { on.setOnMap(!s.onMap) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { Usage.tap("group_on_map", mapOf("on" to !s.onMap)); on.setOnMap(!s.onMap) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     RowTitle(GroupChat.skiWithGroup(sp), Modifier.weight(1f).padding(end = 12.dp))
-                    Switch(s.onMap, { on.setOnMap(it) }, Modifier.testTag("ski_with_group"), colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Night))
+                    Switch(s.onMap, { Usage.tap("group_on_map", mapOf("on" to it)); on.setOnMap(it) }, Modifier.testTag("ski_with_group"), colors = SwitchDefaults.colors(checkedTrackColor = Brand.Teal, checkedThumbColor = Brand.Night))
                 }
             }
             val one = LocalDensity.current.fontScale > BIG_TEXT
-            val actions = listOf(Triple(Icons.Filled.Place, GroupChat.meetUp(sp), on.meetUp), Triple(Icons.Filled.Map, FriendCard.showOnMap(sp), on.showOnMap),
-                Triple(Icons.Filled.PersonAdd, GroupChat.addFriends(sp), on.addFriends), Triple(Icons.Filled.Share, GroupChat.shareLink(sp), on.shareLink))
+            val actions = listOf(Triple(Icons.Filled.Place, GroupChat.meetUp(sp), { Usage.tap("meet_up"); on.meetUp() }), Triple(Icons.Filled.Map, FriendCard.showOnMap(sp), { Usage.tap("group_show_on_map"); on.showOnMap() }),
+                Triple(Icons.Filled.PersonAdd, GroupChat.addFriends(sp), { Usage.tap("group_add_friends"); on.addFriends() }), Triple(Icons.Filled.Share, GroupChat.shareLink(sp), { Usage.tap("group_share"); on.shareLink() }))
             val rows = if (one) actions.indices.map { listOf(it) } else FriendCard.tileRows(actions.map { it.second })
             rows.forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.map { actions[it] }.forEach { (icon, label, tap) -> Tile(icon, label, false, Modifier.weight(1f).fillMaxHeight(), tap) }
+                    row.map { actions[it] }.forEach { (icon, label, tap) -> Tile(null, icon, label, false, Modifier.weight(1f).fillMaxHeight(), tap) }
                 }
             }
             Spacer(Modifier.height(2.dp))
@@ -339,13 +340,13 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
                 }
             }
             if (s.owner) RowCard {
-                Plain(sp.texts.rename, Brand.Navy, on.rename)
+                Plain("group_rename", sp.texts.rename, Brand.Navy, on.rename)
                 RowLine()
-                Plain(sp.texts.aNewLinkTheOldOne, Brand.Navy, on.newLink)
-                if (s.hasLink) { RowLine(); Plain(sp.texts.turnOffTheLink, NewInk, on.linkOff) }
+                Plain("group_new_link", sp.texts.aNewLinkTheOldOne, Brand.Navy, on.newLink)
+                if (s.hasLink) { RowLine(); Plain("group_link_off", sp.texts.turnOffTheLink, NewInk, on.linkOff) }
             }
             Text(GroupChat.leave(sp), color = NewInk, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = on.leave)
+                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = { Usage.tap("group_leave"); on.leave() })
                     .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
         }
     }
@@ -354,7 +355,7 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MemberRow(m: MemberLine, sp: Speech, photo: PersonPhoto, on: GroupMembersActions) {
-    Row(Modifier.fillMaxWidth().then(if (m.me) Modifier else Modifier.clickable(role = Role.Button) { on.open(m.member.id) }).testTag("group_member")
+    Row(Modifier.fillMaxWidth().then(if (m.me) Modifier else Modifier.clickable(role = Role.Button) { Usage.tap("group_member"); on.open(m.member.id) }).testTag("group_member")
         .heightIn(min = 64.dp).padding(start = 12.dp, end = if (m.canRemove) 4.dp else 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         photo(m.member, 44, if (m.here) Brand.Teal else AwayRing)
         // "Add friend" goes under a long name instead of squeezing it.
@@ -368,14 +369,14 @@ private fun MemberRow(m: MemberLine, sp: Speech, photo: PersonPhoto, on: GroupMe
                 m.bond == Bond.ASKED -> Text(FriendCard.requestSent(sp), color = Soft, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(vertical = 8.dp))
                 else -> Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(24.dp)).background(Brand.Ice)
-                    .clickable(role = Role.Button) { on.befriend(m.member.id) }.testTag("member_add").heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                    .clickable(role = Role.Button) { Usage.tap("member_add"); on.befriend(m.member.id) }.testTag("member_add").heightIn(min = 48.dp).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
                     Text(if (m.bond == Bond.THEY_ASKED) sp.texts.accept else FriendCard.addFriend(sp), color = Brand.Navy, fontFamily = PistioType.Body,
                         fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
         }
-        if (m.canRemove) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { on.remove(m.member) }
+        if (m.canRemove) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { Usage.tap("member_remove"); on.remove(m.member) }
             .semantics { contentDescription = sp.texts.removeWithName(m.member.name) }, contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Close, null, Modifier.size(20.dp), tint = Soft)
         }
@@ -383,7 +384,7 @@ private fun MemberRow(m: MemberLine, sp: Speech, photo: PersonPhoto, on: GroupMe
 }
 
 @Composable
-private fun Plain(text: String, color: Color, onClick: () -> Unit) = Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp)
+private fun Plain(control: String, text: String, color: Color, onClick: () -> Unit) = Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap(control); onClick() }.heightIn(min = 56.dp)
     .padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
     Text(text, color = color, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp)
 }
@@ -401,12 +402,12 @@ fun RowCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
 fun RowLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 
 @Composable
-private fun RowTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Brand.Navy, fontFamily = PistioType.Body,
-    fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 20.sp)
+private fun RowTitle(text: String, modifier: Modifier = Modifier) = FitText(text.breaksAtHyphens(), modifier, color = Brand.Navy, fontFamily = PistioType.Body,
+    fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, style = TextStyle(lineHeight = 20.sp), maxLines = 6)
 
 /** Under the name; bold while it's a message I haven't seen. A long message ends in "…": the whole one is a tap away. */
 @Composable
-private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text, color = if (unread) Brand.Navy else Soft, fontFamily = PistioType.Body,
+private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text.breaksAtHyphens(), color = if (unread) Brand.Navy else Soft, fontFamily = PistioType.Body,
     fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = lines, overflow = TextOverflow.Ellipsis,
     modifier = Modifier.padding(top = 2.dp))
 
@@ -414,7 +415,7 @@ private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupRow(name: String, faces: List<GroupMember>, onMap: Boolean, detail: String?, unread: Int, sp: Speech, photo: PersonPhoto, onOpen: () -> Unit) {
-    ChatRow(unread, sp, Modifier.testTag("group_row"), onOpen, {
+    ChatRow("group_row", unread, sp, Modifier.testTag("group_row"), onOpen, {
         Box(Modifier.size(56.dp, 50.dp)) {
             faces.getOrNull(0)?.let { photo(it, 32, null) }
             faces.getOrNull(1)?.let { Box(Modifier.align(Alignment.BottomEnd).background(Color.White, CircleShape).padding(2.dp)) { photo(it, 30, null) } }
@@ -432,18 +433,18 @@ fun GroupRow(name: String, faces: List<GroupMember>, onMap: Boolean, detail: Str
 /** A friend in Friends: photo with a teal ring while live, then their unseen message or where they are. */
 @Composable
 fun FriendRow(who: GroupMember, live: Boolean, detail: String?, unread: Int, sp: Speech, photo: PersonPhoto, onOpen: () -> Unit) {
-    ChatRow(unread, sp, Modifier.testTag("friend_row"), onOpen, { photo(who, 48, if (live) Brand.Teal else AwayRing) }) {
+    ChatRow("friend_row", unread, sp, Modifier.testTag("friend_row"), onOpen, { photo(who, 48, if (live) Brand.Teal else AwayRing) }) {
         RowTitle(who.name)
         detail?.let { RowDetail(it, unread > 0) }
     }
 }
 
 @Composable
-private fun ChatRow(unread: Int, sp: Speech, modifier: Modifier, onOpen: () -> Unit, picture: @Composable () -> Unit, words: @Composable ColumnScope.() -> Unit) {
+private fun ChatRow(control: String, unread: Int, sp: Speech, modifier: Modifier, onOpen: () -> Unit, picture: @Composable () -> Unit, words: @Composable ColumnScope.() -> Unit) {
     val taps = remember { MutableInteractionSource() }
     val pressed by taps.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.98f else 1f, label = "row")
-    Row(modifier.fillMaxWidth().scale(scale).clickable(taps, LocalIndication.current, role = Role.Button, onClick = onOpen).heightIn(min = 72.dp)
+    Row(modifier.fillMaxWidth().scale(scale).clickable(taps, LocalIndication.current, role = Role.Button) { Usage.tap(control); onOpen() }.heightIn(min = 72.dp)
         .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         picture()
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp), content = words)

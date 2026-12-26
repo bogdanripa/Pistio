@@ -20,7 +20,7 @@ import { sameWorld } from './rideshare.js';
 import { NOT_BLOCKED } from './moderation.js';
 import { allows } from './notifyprefs.js';
 import { badgeCount } from './groupchat.js';
-import { texts } from './texts.js';
+import { LANGUAGES, texts } from './texts.js';
 import { isZone } from './eventrules.js';
 import { sendEach } from './push.js';
 
@@ -317,7 +317,7 @@ export function friendRequestRoutes(ctx) {
         const platform = b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : null;
         if (!token || !platform || !/^[A-Za-z0-9:_\-.]+$/.test(token)) throw new HttpError(400, 'bad_token');
         const env = platform === 'ios' ? (b.env === 'sandbox' ? 'sandbox' : 'production') : null;
-        const lang = b.lang === 'ro' ? 'ro' : 'en';
+        const lang = LANGUAGES.includes(b.lang) ? b.lang : 'en';
         // Which build and store this phone runs (see versions.js): an update push goes to older ones only.
         const build = Number.isInteger(b.build) && b.build > 0 ? b.build : null;
         // [texts]: this app shows typed messages (messages.js). [chat]: it has group chat and clears the icon's number (groupchat.js).

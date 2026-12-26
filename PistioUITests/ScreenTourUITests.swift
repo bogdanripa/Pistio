@@ -2,17 +2,17 @@ import XCTest
 import CoreLocation
 
 /// A picture of every tab, main sheet, dialog and empty state, for the review every build passes before it is uploaded
-/// (docs/design-system.md, "Screen tour"). `tools/screens/ios.sh` runs it on a small and a regular iPhone, in both
-/// languages, and lays the pictures out on one page per phone and language.
+/// (docs/design-system.md, "Screen tour"). `tools/screens/ios.sh` runs it on a small and a regular iPhone, in one
+/// language picked at random, and lays the pictures out on one page per phone.
 ///
 /// It also fails on what a machine can see: a text cut off (the truncation probe, see LongNamesUITests), a button wider
 /// than the screen, and two buttons side by side with different heights (one of them wrapped).
 ///
 /// One walk, like a person's: stops that need the same made-up people and days share one start of the app, and every
-/// screen is photographed in both languages while it is open (TourSwitches changes the running app). A stop that fails
+/// screen is photographed in every language asked for while it is open (TourSwitches changes the running app). A stop that fails
 /// is reported and the next one goes on, from a new start if the app is stuck somewhere.
 ///
-/// `TEST_RUNNER_TOUR_LANG=en,ro` picks the languages (the first is the one the walk taps in),
+/// `TEST_RUNNER_TOUR_LANG=ro` (or `en,ro`) picks the languages (the first is the one the walk taps in),
 /// `TEST_RUNNER_TOUR_SHOTS=<folder>` also writes the pictures to `<folder>-<language>`.
 final class ScreenTourUITests: XCTestCase {
     private static let bucharest = CLLocation(latitude: 44.4268, longitude: 26.1025)
@@ -547,6 +547,7 @@ final class ScreenTourUITests: XCTestCase {
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
                 if here(row, 10) { row.tap() } else { XCTFail("\(word) isn't found") }
                 sleep(1)
+                shot("\(slug)-details-live-status\(name)")
                 guard tap("showOnMap") else { continue }
                 XCTAssertTrue(here(el("boardLine"), 15), "nothing about \(word) being open")
                 if !name.isEmpty { for _ in 0..<3 where !el("boardLine").isHittable { pageDown(x: 0.06) } } // below the first part of the card there
@@ -564,7 +565,49 @@ final class ScreenTourUITests: XCTestCase {
             guard tap(id: "boardList") else { continue }
             shot("resort-page-live-status\(name)")
             pageDown(); shot("resort-page-live-status-below\(name)")
+            // Everything on the page leads somewhere: the hours to every lift's, a count to its part of the list, a line to its card on the map.
+            for _ in 0..<8 where !el("resortHours").isHittable { pageUp(x: 0.06) }
+            guard tap(id: "resortHours") else { continue }
+            shot("resort-page-every-lifts-hours\(name)")
+            _ = tap(id: "resortHours")
+            for _ in 0..<4 where !el("slopeCount").isHittable { pageUp(x: 0.06) }
+            guard tap(id: "slopeCount") else { continue }
+            sleep(1)
+            shot("resort-page-slopes-from-count\(name)")
+            // Under the heading: above it is still the last lift, and nobody knows whether that one runs.
+            let lines = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex
+            guard let line = lines.first(where: { $0.frame.minY > app.frame.height * 0.18 && $0.isHittable }) else { XCTFail("no slope to tap"); continue }
+            line.tap()
+            XCTAssertTrue(here(el("boardLine"), 15), "a tapped slope doesn't open its card")
+            XCTAssertFalse(el("resortClose").exists, "the page is still there")
+            shot("card-from-resort-page\(name)")
         }
+    }
+
+    /// From home, on the page of a resort whose map isn't open: a tapped line opens that map, then the lift's card on it.
+    func test18c_resort_page_from_afar() {
+        launch(["-demoBoard", "YES", "-exploreArea", "Mayrhofen Hippach"], at: Self.bucharest)
+        guard here(el("exploringBar"), 120) || here(el("exploreCard"), 5) else { return XCTFail("Mayrhofen didn't open") }
+        sleep(3)
+        guard tap(id: "mapLocate"), here(el("exploreResorts"), 30) else { return XCTFail("not back home") }
+        guard tap(id: "exploreResorts") else { return }
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'exploreRow_' AND label CONTAINS[c] 'Mayrhofen'")).firstMatch
+        if !here(row, 5) {
+            let field = app.searchFields.firstMatch
+            guard here(field, 5) else { return XCTFail("nothing to type in") }
+            typeText(in: field, "Mayrhofen")
+        }
+        guard here(row, 10) else { return XCTFail("Mayrhofen isn't found") }
+        row.tap()
+        sleep(2)
+        for _ in 0..<6 where !el("liftCount").isHittable { pageDown(x: 0.06) }
+        guard tap(id: "liftCount") else { return }
+        sleep(1)
+        guard let line = app.buttons.matching(identifier: "wayLine").allElementsBoundByIndex.first(where: { $0.frame.minY > app.frame.height * 0.18 && $0.isHittable }) else { return XCTFail("no lift to tap") }
+        line.tap()
+        XCTAssertTrue(here(el("boardLine"), 60), "a lift tapped from afar doesn't open its card")
+        XCTAssertFalse(el("liftCount").exists, "the page is still there")
+        shot("card-from-afar-page")
     }
 
     /// The shake screen at the largest text: it scrolls, and its way out stays.
@@ -664,14 +707,18 @@ final class ScreenTourUITests: XCTestCase {
         // Big text can push Toilets off the right edge of the sliding row of chips.
         let says = Self.texts["toilets"] as? String ?? ""
         let chip = app.buttons.matching(NSPredicate(format: "label ==[c] %@", says)).firstMatch
-        if here(chip, 5), !chip.isHittable {
-            let row = chip.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).screenPoint.y / app.frame.height
+        // Half off the edge counts as tappable, but the tap didn't open the list: slide until all of it shows.
+        for _ in 0..<4 where here(chip, 5) && chip.frame.maxX > app.frame.width {
+            let width = app.frame.width, row = chip.frame.midY / app.frame.height
+            let by = min((chip.frame.maxX - width + 24) / width, 0.6) // 24: the first points of a drag don't slide
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: row))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: row)))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8 - by, dy: row)),
+                       withVelocity: .default, thenHoldForDuration: 0.5)
             sleep(1)
         }
         if tap("toilets") {
-            sleep(1)
+            let title = Self.texts["nearestToilets"] as? String ?? ""
+            guard here(app.staticTexts[title].firstMatch, 10) else { return XCTFail("the list of toilets didn't open") }
             shot("toilets-nearby-largest-text")
             for i in 1...2 { pageDown(x: 0.08); shot("toilets-nearby-largest-text-\(i)") }
             for _ in 0..<4 where !(el("somethingMissing").exists && el("somethingMissing").isHittable) { pageDown(x: 0.08) }
@@ -859,6 +906,14 @@ final class ScreenTourUITests: XCTestCase {
         shot("first-questions")
         pageDown()
         shot("first-questions-below")
+        // Twice on Done: the second tap must not press "Explore resorts", which appears under it.
+        let done = app.buttons["onboardingDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.doubleTap()
+        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15))
+        sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].isHittable, "nothing opened over the map")
+        shot("first-questions-done-twice")
     }
 
     func test12_my_messages() {
@@ -1188,7 +1243,8 @@ final class ScreenTourUITests: XCTestCase {
         let window = root.frame
         var buttons: [(says: String, frame: CGRect)] = []
         func walk(_ e: XCUIElementSnapshot) {
-            let seen = window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
+            // Without a place or a size (0, 0, 0, 0) it isn't on the screen: a leftover of the page under a sheet, with no words.
+            let seen = e.frame != .zero && window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
             if seen, (e.value as? String)?.contains("TRUNCATED") == true { XCTFail("\(screen): cut off: “\(e.label)” (\(e.identifier), \(e.elementType.rawValue), at \(e.frame.integral))") }
             // (A comma: a whole row read as one, with its picture and lines, not a button with a label.)
             if seen, e.elementType == .button, !e.label.isEmpty, !e.label.contains(", ") { buttons.append((e.label, e.frame)) }

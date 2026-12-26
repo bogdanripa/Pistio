@@ -137,7 +137,7 @@ final class DayBackupStore {
     }
 
     private nonisolated static func inflated(_ data: Data) async -> SkiDay? {
-        await Task.detached(priority: .utility) {
+        await Task.detached(priority: .sharedCode) {
             guard let d = try? (data as NSData).decompressed(using: .zlib) as Data, let s = String(data: d, encoding: .utf8) else { return nil }
             return try? PistioJson.shared.decodeDay(s: s)
         }.value

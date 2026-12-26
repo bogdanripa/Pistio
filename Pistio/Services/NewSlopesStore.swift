@@ -20,7 +20,7 @@ final class NewSlopesStore {
     func learn(_ day: SkiDay, on map: ResortMap) {
         guard settings.shareNewSlopes else { return }
         Task {
-            guard let body = await Task.detached(priority: .utility, operation: { NewSlopes.shared.body(day: day, map: map) }).value,
+            guard let body = await Task.detached(priority: .sharedCode, operation: { NewSlopes.shared.body(day: day, map: map) }).value,
                   settings.shareNewSlopes else { return }
             Diag.log("map", "off_map_runs", ["told": settings.newSlopesTold])
             if settings.newSlopesTold { send(body) } else { keep(body) }

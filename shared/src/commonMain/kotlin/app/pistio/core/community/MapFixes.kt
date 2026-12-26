@@ -154,7 +154,7 @@ object MapFixes {
     fun rows(d: WayDetails, map: ResortMap, all: List<Contribution>, sp: Speech): List<SpotRow> {
         val end = d.way.geometry.last()
         fun row(ways: List<MapWay>, said: Contribution? = null) = SpotRow(sp.shortName(ways.first()),
-            if (said != null) sp.texts.notHereSaid else length(ways.flatMap(map::slopePieces).distinctBy { it.id }.sumOf { it.length }), ways, said)
+            if (said != null) sp.texts.notHereSaid else length(sp, ways.flatMap(map::slopePieces).distinctBy { it.id }.sumOf { it.length }), ways, said)
         // The pieces of a named slope are one line, with the whole slope's length; unnamed ones are each their own, told
         // apart by their length. An unnamed bit that only links two slopes is nothing anyone would count.
         val here = d.leadsTo.filter { it.isLift || it.isNamed || it.length >= LINK }.groupBy { if (it.isNamed) sp.shortName(it) else it.id }.values.map { row(it) }
@@ -188,7 +188,7 @@ object MapFixes {
         return rows + removed(map, all, user, sp).filter { w -> (if (w.isLift) lifts else slopes) && map.slopePieces(w).none { it.id in ids } && w.id !in ids }.map { ListRow(it, true, null) }
     }
 
-    private fun length(m: Double): String = if (m >= 1000) "${kotlin.math.round(m / 100) / 10} km" else "${kotlin.math.round(m / 10).toInt() * 10} m"
+    private fun length(sp: Speech, m: Double): String = if (m >= 1000) sp.km(m) else "${kotlin.math.round(m / 10).toInt() * 10} m"
 
     /** Shorter than this (m), an unnamed slope is a link. */
     private const val LINK = 120.0

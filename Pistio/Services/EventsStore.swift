@@ -17,6 +17,7 @@ final class EventsStore {
     private(set) var who: Whereabouts
 
     @ObservationIgnored private let server: PistioServer
+    @ObservationIgnored private let actions: UploadStore
     @ObservationIgnored private let keepMap: (ResortInfo) async -> Void
     @ObservationIgnored private var fix: (at: Coordinate, accuracy: Double?, time: Double)?
     @ObservationIgnored private var outlines: Countries?
@@ -25,8 +26,9 @@ final class EventsStore {
     @ObservationIgnored private var syncedAt = Date.distantPast
     private static var file: URL { FileStore.directory("Events").appendingPathComponent("events.json") }
 
-    init(server: PistioServer, keepMap: @escaping (ResortInfo) async -> Void) {
+    init(server: PistioServer, actions: UploadStore, keepMap: @escaping (ResortInfo) async -> Void) {
         self.server = server
+        self.actions = actions
         self.keepMap = keepMap
         let saved = EventBook.companion.parse(s: FileStore.readText(Self.file))
         book = saved
@@ -137,11 +139,10 @@ final class EventsStore {
         Task { await syncAccount(); await keepMaps() }
     }
 
-    /// "Report" on a message from an organizer: staff look at it. False: it didn't get there.
-    func report(message id: String) async -> Bool {
-        if demo != nil { return true }
-        do { try await server.reportEventMessage(id); return true }
-        catch { Diag.log("events", "report_failed", ["status": PistioServer.status(of: error)], level: "warn"); return false }
+    /// "Report" on a message from an organizer: staff look at it.
+    func report(message id: String) {
+        if demo != nil { return }
+        actions.add(ServerApi.shared.reportEventMessage(id: id))
     }
 
     /// The list is on screen: no dot for these, and no notice about them any more.
@@ -183,7 +184,7 @@ final class EventsStore {
     private func relocate() {
         // The outlines are read once, off the main thread, and only when some event asks for a country.
         if book.needsCountry, outlines == nil, fix != nil {
-            Task.detached(priority: .utility) {
+            Task.detached(priority: .sharedCode) {
                 guard let url = Bundle.main.url(forResource: "countries", withExtension: "tsv"), let tsv = try? String(contentsOf: url, encoding: .utf8) else { return }
                 let map = Countries.companion.parse(tsv: tsv)
                 await MainActor.run { if self.outlines == nil { self.outlines = map; self.relocate() } }
