@@ -87,9 +87,11 @@ private struct EdgeSwipeBack: ViewModifier {
 }
 
 extension View {
-    /// Pistio draws its own header: no navigation bar, and no tab bar either.
+    /// Pistio draws its own header: no navigation bar, and no tab bar either. The system's back button is hidden too:
+    /// a page opened from Explore's search results kept iOS's bar and its round back button above our own (Dec 26).
     func ownHeader(back: @escaping () -> Void) -> some View {
-        toolbar(.hidden, for: .navigationBar).toolbar(.hidden, for: .tabBar).modifier(EdgeSwipeBack(back: back))
+        toolbar(.hidden, for: .navigationBar).toolbar(.hidden, for: .tabBar).navigationBarBackButtonHidden(true)
+            .modifier(EdgeSwipeBack(back: back))
     }
 }
 
