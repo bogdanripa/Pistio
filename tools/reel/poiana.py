@@ -3,7 +3,8 @@
 
     tools/reel/poiana.py <folder> [time zone]
 
-The board is MADE UP (about 80% of the slopes open, as Bogdan asked for Sinaia): 7 of 9 slopes, 8 of 9 lifts, whatever the
+The board is MADE UP (about 80% of the slopes open, as Bogdan asked for Sinaia): 11 of 14 slopes, 7 of 8 lifts (the app itself counts
+14 and 8 there), whatever the
 resort says today. Only the debug switch `-reelBoard` reads it. Never send it to the server, and never merge this to main.
 Time zone: the one the app is started in (TEST_RUNNER_REEL_TZ), so that it's morning in the picture. Default Europe/Bucharest.
 """
@@ -21,11 +22,11 @@ SLOPES = [
     ("Drumul Roșu", True, [365303807, 694463997, 365303815]), ("Lupului", True, [208664632, 361418354, 702431747]),
     ("Sulinar", True, [1410516651, 1410516652, 365303791, 208664631, 238474607, 208675739, 208665316, 442020808, 365303801]),
     ("Bradul", True, [361366461, 1410516655, 1410516656]), ("Stadion", True, [151628798]), ("Ruia", True, []), ("Slalom", True, []),
-    ("Subteleferic", False, [1410516650, 538953026, 846633075]), ("Kanzel", False, [208664633]),
+    ("Lupului Superior", True, []), ("Lupului Inferior", True, []), ("Sulinar Superior", True, []), ("Sulinar Inferior", True, []),
+    ("Subteleferic", False, [1410516650, 538953026, 846633075]), ("Kanzel", False, [208664633]), ("Kanzel Superior", False, []),
 ]
 LIFTS = [("Postăvarul Expres", True, 151628773), ("Kanzel", True, 39125781), ("Capra Neagră", True, 43797777), ("Ruia", True, 151628760),
-         ("Lupului", True, 208567770), ("Stadion", True, 151628796), ("Bradul", True, 1280027867), ("Slalom", True, 1410891732),
-         ("Teleschi Ruia", False, 238475461)]
+         ("Lupului", True, 208567770), ("Stadion", True, 151628796), ("Bradul", True, 1280027867), ("Teleschi Ruia", False, 238475461)]
 
 
 def board(zone):
