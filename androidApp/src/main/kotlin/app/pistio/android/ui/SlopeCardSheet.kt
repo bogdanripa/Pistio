@@ -208,10 +208,10 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                         val label = o?.label ?: app.pistio.core.routing.WayEnds.label(way, end, sp)
                         val time = if (afar) null else o?.route?.let { app.pistio.core.routing.RouteAdvice.about(it.duration) }
                             ?: if (ends.isEmpty()) "…" else SlopeCard.fromTheLifts(sp)
-                        val fg = if (primary) Color.White else Brand.Blue
+                        val fg = if (primary) Color.White else Look.link
                         Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = if (afar) 80.dp else 104.dp).clip(RoundedCornerShape(20.dp))
                             .background(if (primary) Brand.Blue else MaterialTheme.colorScheme.surface)
-                            .border(2.dp, if (primary) Color.Transparent else Brand.Blue, RoundedCornerShape(20.dp))
+                            .border(2.dp, if (primary) Color.Transparent else Look.link, RoundedCornerShape(20.dp))
                             .clickable { Usage.tap("way_take_me", mapOf("end" to end.name)); vm.navigateTo(way, end); onDone() }
                             .padding(16.dp).testTag(if (end == WayEnd.TOP) "take_me_top" else "take_me_bottom"),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -320,7 +320,7 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     FooterLink("way_fix_map", SlopeCard.fixMap(sp)) { correcting = true }
                     FooterLink("report_problem", SlopeCard.problem(sp)) { problem = true }
                 }
-                thanks?.let { Text(it, color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
+                thanks?.let { Text(it, color = Look.link, style = MaterialTheme.typography.bodySmall) }
                 Text(sp.texts.map + when (way.provenance) {
                     Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.texts.resort
                     Provenance.COMMUNITY -> sp.texts.pistioCommunity; Provenance.INFERRED -> sp.texts.inferredNotVerified
@@ -380,7 +380,7 @@ private fun ReportLine(k: ContributionKind, sp: Speech, on: Boolean, modifier: M
     val shape = RoundedCornerShape(20.dp)
     Row(modifier.scale(if (on) 1.03f else 1f).heightIn(min = 60.dp).clip(shape)
         .background(if (on) k.reportColor else MaterialTheme.colorScheme.surface)
-        .border(if (on) 3.dp else 0.dp, if (on) Brand.Night else Color.Transparent, shape)
+        .border(if (on) 3.dp else 0.dp, if (on) Look.pair(Brand.Night, Color.White) else Color.Transparent, shape)
         .clickable(onClick = onTap) // usage: logged by the caller
         .semantics { contentDescription = title; if (on) stateDescription = sp.texts.sent }
         .testTag("slope_report_${k.name}")
@@ -408,7 +408,7 @@ private fun CardHeading(text: String) {
 private fun MiniBadge(way: MapWay) {
     // Grows with the text at large font sizes, both ways: the number is never cut and the badge stays a square.
     val side = with(androidx.compose.ui.platform.LocalDensity.current) { 22.sp.toDp() }.coerceAtLeast(22.dp)
-    Box(Modifier.defaultMinSize(side, side).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp))
+    Box(Modifier.defaultMinSize(side, side).background(if (way.isLift) Brand.Blue else way.color, RoundedCornerShape(6.dp)).border(1.dp, Look.badgeEdge, RoundedCornerShape(6.dp))
         .padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         val ref = way.ref
         if (ref != null && !way.isLift) Text(ref, color = Color.White, fontFamily = PistioType.Display, fontSize = if (ref.length > 2) 9.sp else 13.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false)
@@ -419,7 +419,7 @@ private fun MiniBadge(way: MapWay) {
 @Composable
 private fun FooterLink(control: String, text: String, onClick: () -> Unit) {
     TextButton(onClick = { Usage.tap(control); onClick() }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(text, color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 

@@ -77,8 +77,8 @@ struct FriendNudgeActions: View {
                 Text(title).font(.body(13, .heavy)).multilineTextAlignment(.center).fitLines(2, scale: 0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
-            .foregroundStyle(primary ? Color.brandNavy : onDark ? .white : Color.brandNavy)
-            .background(RoundedRectangle(cornerRadius: 14).fill(primary ? Color.brandTeal : onDark ? .white.opacity(0.16) : Color.brandIce))
+            .foregroundStyle(primary ? Color.brandNavy : onDark ? .white : Color.brandInk)
+            .background(RoundedRectangle(cornerRadius: 14).fill(primary ? Color.brandTeal : onDark ? .white.opacity(0.16) : Color.brandSoft))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(onDark && !primary ? .white.opacity(0.28) : .clear, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }

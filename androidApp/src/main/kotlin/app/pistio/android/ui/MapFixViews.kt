@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -166,7 +165,7 @@ internal fun WithUndo(sp: Speech, onUndo: () -> Unit, row: @Composable (Modifier
 internal fun UndoLink(sp: Speech, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = { Usage.tap("fix_undo"); onClick() }).padding(horizontal = 12.dp).testTag("fix_undo"),
         contentAlignment = Alignment.Center) {
-        Text(sp.texts.undo, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+        Text(sp.texts.undo, color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
     }
 }
 
@@ -174,8 +173,8 @@ internal fun UndoLink(sp: Speech, onClick: () -> Unit) {
 internal fun MissingLink(control: String, text: String, onClick: () -> Unit) {
     Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { Usage.tap(control); onClick() }.padding(horizontal = 4.dp).testTag("something_missing"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Filled.Add, null, tint = Brand.Blue, modifier = Modifier.size(20.dp))
-        Text(text, color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Icon(Icons.Filled.Add, null, tint = Look.link, modifier = Modifier.size(20.dp))
+        Text(text, color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
@@ -207,7 +206,7 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
     val ready = (if (lift) kind != null else colour != null) && (where != null || note.isNotBlank())
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column {
-            Text(sp.texts.somethingMissing.uppercase(), fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Brand.Blue)
+            Text(sp.texts.somethingMissing.uppercase(), fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.5.sp, color = Look.link)
             Text(sp.texts.whatDoYouSee.uppercase(), fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 38.sp, color = MaterialTheme.colorScheme.onSurface)
             where?.let { Text(it, fontFamily = PistioType.Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -228,7 +227,7 @@ internal fun MissingForm(sp: Speech, where: String?, onSend: (MissingWay) -> Uni
         FixHint(if (where == null) sp.texts.missingFar else if (lift) sp.texts.missingDrawsLift else sp.texts.missingDraws)
         Button(onClick = { Usage.tap("missing_send", mapOf("lift" to lift)); onSend(MissingWay(lift, colour.takeIf { !lift }, kind.takeIf { lift }, label.trim(), note.trim(), placed = where != null)) },
             enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("missing_send"),
-            colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) {
+            colors = Look.blueButton()) {
             Text(sp.texts.addToMap, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
         }
     }
@@ -242,8 +241,8 @@ internal fun Pick(control: String, text: String, on: Boolean, color: Color, modi
         .border(2.dp, if (on) color else MaterialTheme.colorScheme.outlineVariant, shape).selectable(on, role = Role.RadioButton) { Usage.tap(control, mapOf("on" to !on)); onClick() }
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (on) Icon(Icons.Filled.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
-        else if (icon != null) Icon(icon, null, tint = Brand.Blue, modifier = Modifier.size(18.dp))
-        else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)))
+        else if (icon != null) Icon(icon, null, tint = Look.link, modifier = Modifier.size(18.dp))
+        else if (dot) Box(Modifier.size(18.dp).background(color, RoundedCornerShape(9.dp)).border(1.dp, Look.badgeEdge, RoundedCornerShape(9.dp)))
         Text(text, color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }

@@ -240,10 +240,10 @@ private fun PreviewOver(vm: AppViewModel, sp: Speech, p: PreviewState, map: Reso
                 Column(Modifier.testTag("preview_steps").heightIn(max = room).verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
                     // They've just read this: the room is for the steps, which follow every size.
                     CompositionLocalProvider(LocalDensity provides Density(sheets.density, sheets.fontScale.coerceAtMost(1.3f))) { Column {
-                    Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Blue, letterSpacing = 1.5.sp)
+                    Text(sp.texts.previewLabel.uppercase(), style = MaterialTheme.typography.labelMedium, color = Look.link, letterSpacing = 1.5.sp)
                     Text(p.destinationName(sp).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge)
                     Text(p.fromLine(sp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    p.closedWarning(sp)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309), modifier = Modifier.padding(top = 6.dp)) }
+                    p.closedWarning(sp)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Look.warning, modifier = Modifier.padding(top = 6.dp)) }
                     } }
                     Spacer(Modifier.padding(6.dp))
                     RouteSteps(route, map?.ways.orEmpty(), focused, sp, closedNow = p::isClosed) { leg ->

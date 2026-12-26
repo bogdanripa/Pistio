@@ -30,7 +30,7 @@ struct ContributeView: View {
                 }
                 .padding(.horizontal, 20).padding(.bottom, 24)
             }
-            .background(Color.brandPowder.ignoresSafeArea())
+            .background(CardColor.page.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sensoryFeedback(.success, trigger: thanks)
         }
@@ -41,10 +41,10 @@ struct ContributeView: View {
         let here = model.recorder.lastPoint.flatMap { p in model.map?.nearestWay(to: p.coordinate, maxDistance: 60) }
         return HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(sp.texts.contribute.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandBlue)
-                Text(sp.texts.whatsItLikeHere.uppercased()).font(.display(30)).foregroundStyle(Color.brandNavy)
+                Text(sp.texts.contribute.uppercased()).font(.body(13, .bold)).tracking(1.5).foregroundStyle(Color.brandLink)
+                Text(sp.texts.whatsItLikeHere.uppercased()).font(.display(30)).foregroundStyle(Color.brandInk)
                 HStack(spacing: 6) {
-                    Image(systemName: "location.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.brandBlue)
+                    Image(systemName: "location.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.brandLink)
                     if let here {
                         Text(sp.texts.near).font(.body(14, .bold)).foregroundStyle(.secondary)
                         WayBadge(way: here)
@@ -57,8 +57,8 @@ struct ContributeView: View {
             }
             Spacer(minLength: 8)
             Button { Analytics.tap("close"); dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandNavy)
-                    .frame(width: 34, height: 34).background(Circle().fill(.white))
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.brandInk)
+                    .frame(width: 34, height: 34).background(Circle().fill(CardColor.tile))
             }
             .accessibilityLabel(sp.texts.close)
         }
@@ -75,22 +75,22 @@ struct ContributeView: View {
                 ForEach(items) { c in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
-                            Text(c.kind.label(sp: sp).uppercased()).font(.body(12, .heavy)).tracking(0.8).foregroundStyle(Color.brandBlue)
+                            Text(c.kind.label(sp: sp).uppercased()).font(.body(12, .heavy)).tracking(0.8).foregroundStyle(Color.brandLink)
                             Text(LiveReportStyle.shared.age(seconds: Date().epoch - c.createdAt, sp: sp)).font(.body(12, .bold)).foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                         }
-                        Text(c.value.isEmpty ? sp.texts.reportedTitle : "“\(c.value)”").font(.body(17, .bold)).foregroundStyle(Color.brandNavy)
+                        Text(c.value.isEmpty ? sp.texts.reportedTitle : "“\(c.value)”").font(.body(17, .bold)).foregroundStyle(Color.brandInk)
                         if let way = c.wayId.flatMap({ map.ways[$0] }) { WayBadge(way: way) }
                         HStack(spacing: 8) {
                             Button(sp.texts.looksRight) { Analytics.tap("looks_right", ["kind": c.kind.name]); model.contributions.confirm(c.id, by: me) }
-                                .buttonStyle(.borderedProminent).disabled(c.confirmations.contains(me))
+                                .buttonStyle(.borderedProminent).tint(.brandBlue).disabled(c.confirmations.contains(me))
                             Button(sp.texts.wrong) { Analytics.tap("wrong", ["kind": c.kind.name]); model.contributions.dispute(c.id, by: me) }
                                 .buttonStyle(.bordered).disabled(c.disputes.contains(me))
                         }
                         .font(.body(14, .bold)).controlSize(.regular)
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 20).fill(.white))
+                    .background(RoundedRectangle(cornerRadius: 20).fill(CardColor.tile))
                 }
             }
         }
@@ -135,6 +135,7 @@ struct NamePrompt: View {
                     TextField(way.isLift ? sp.texts.eGFortini : sp.texts.numberOrNameEG, text: $value)
                         .font(.body(16)).padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 12).fill(.white)).foregroundStyle(Color.brandNavy)
+                        .environment(\.colorScheme, .light) // white in dark mode too, so its hint stays grey on white
                     Button {
                         Analytics.tap("name_unnamed_way")
                         onSubmit(value.trimmingCharacters(in: .whitespaces)); value = ""
@@ -171,7 +172,7 @@ struct CorrectionForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { BrandRows {
                 Section { SlopeRow(way: way) }
                 Picker(texts.whatsWrongTitle, selection: $kind) {
                     Text(ContributionKind.nameFix.label(sp: AppModel.shared.speech)).tag(ContributionKind.nameFix)
@@ -184,13 +185,14 @@ struct CorrectionForm: View {
                         ForEach(PistioCore.shared.difficulties, id: \.self) { Text(AppModel.shared.speech.colour(d: $0).capitalized).tag($0) }
                     }
                 } else {
-                    TextField(placeholder, text: $value)
+                    TextField(placeholder, text: $value, prompt: Text(placeholder).foregroundStyle(Color.brandHint))
                 }
                 if kind == .landmark {
                     Text(texts.voiceGuidanceSaysThisWhen)
                         .font(.caption).foregroundStyle(.secondary)
                 }
-            }
+            } }
+            .brandList()
             .navigationTitle(kind == .landmark ? texts.landmark : texts.correction)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(texts.cancel) { Analytics.tap("correction_cancel"); dismiss() } }

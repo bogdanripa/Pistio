@@ -201,9 +201,9 @@ struct GroupMembersView: View {
                 }
             } label: {
                 Text(b == .theyAsked ? sp.texts.accept : FriendCard.shared.addFriend(sp: sp))
-                    .font(.body(14, .heavy)).foregroundStyle(Color.brandNavy).fitLines(2)
+                    .font(.body(14, .heavy)).foregroundStyle(Color.brandInk).fitLines(2)
                     .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
-                    .background(Color.brandIce, in: Capsule())
+                    .background(Color.brandSoft, in: Capsule())
             }
             .buttonStyle(TilePress())
             .accessibilityIdentifier("memberAdd")
@@ -230,7 +230,7 @@ struct FriendPickerSheet: View {
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
             .sorted { $0.name < $1.name }
         NavigationStack {
-            List {
+            List { BrandRows {
                 if friends.isEmpty {
                     Text(sp.texts.noFriendsToAddShare)
                         .foregroundStyle(.secondary)
@@ -246,7 +246,8 @@ struct FriendPickerSheet: View {
                         }
                     }
                 }
-            }
+            } }
+            .brandList()
             .searchable(text: $query, prompt: sp.texts.searchFriends)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -275,8 +276,8 @@ struct NewGroupSheet: View {
         let sp = model.speech
         let friends = model.social.graph.friends.sorted { $0.name < $1.name }
         NavigationStack {
-            Form {
-                TextField(sp.texts.nameEGMadonnaCrew, text: $name)
+            Form { BrandRows {
+                TextField(sp.texts.nameEGMadonnaCrew, text: $name, prompt: Text(sp.texts.nameEGMadonnaCrew).foregroundStyle(Color.brandHint))
                 Section {
                     if friends.isEmpty {
                         Text(sp.texts.noFriendsYetCreateThe)
@@ -298,7 +299,8 @@ struct NewGroupSheet: View {
                 } footer: {
                     Text(sp.texts.groupsLastKeepOneFor)
                 }
-            }
+            } }
+            .brandList()
             .navigationTitle(sp.texts.aNewGroupTitle) // between two buttons: one short word
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -341,7 +343,7 @@ struct SkiModeChip: View {
                       systemImage: current == nil ? "person.2.fill" : "person.3.fill")
                     .fontWeight(current == nil ? .regular : .bold)
             }
-            .tint(current == nil ? nil : Color.brandBlue)
+            .tint(current == nil ? nil : Color.brandLink)
             .accessibilityLabel(sp.texts.whoToShowOnThe)
         }
     }

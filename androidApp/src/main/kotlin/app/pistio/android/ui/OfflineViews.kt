@@ -58,7 +58,7 @@ fun SearchStatus(vm: AppViewModel, sp: Speech) {
     val id = map?.first?.id ?: return
     val state = OfflineState.of(online, vm.resorts.isSaved(id))
     val ok = state == OfflineState.AVAILABLE_OFFLINE || state == OfflineState.OFFLINE_READY
-    val tint = if (online) MaterialTheme.colorScheme.onSurfaceVariant else if (ok) MaterialTheme.colorScheme.onSurface else Color(0xFFB45309)
+    val tint = if (online) MaterialTheme.colorScheme.onSurfaceVariant else if (ok) MaterialTheme.colorScheme.onSurface else Look.warning
     Row(Modifier.testTag("offlineBadge"), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (!online) Icons.Filled.WifiOff else if (ok) Icons.Filled.CloudDone else Icons.Filled.CloudDownload, null,
             Modifier.size(14.dp), tint = tint)

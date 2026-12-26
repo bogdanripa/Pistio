@@ -26,7 +26,7 @@ struct SlopeSearchView: View {
 
     @ViewBuilder private var trackedBody: some View {
         NavigationStack {
-            List {
+            List { BrandRows {
                 if let map = model.map {
                     let sp = model.speech
                     let said = model.contributions.items(for: map.id)
@@ -53,7 +53,8 @@ struct SlopeSearchView: View {
                              + "\n\(map.attribution)")
                     }
                 }
-            }
+            } }
+            .brandList()
             .onChange(of: "\(filter.rawValue)|\(model.map?.id ?? "")|\(query)", initial: true) { found = model.map.map(results) ?? [] }
             .onAppear { if let l = model.searchLifts { filter = l ? .lifts : .slopes; model.searchLifts = nil } }
             .sheet(isPresented: $adding) {
@@ -135,7 +136,7 @@ struct SlopeDetailView: View {
     var body: some View { trackedBody.tracked("SlopeDetailView") }
 
     @ViewBuilder private var trackedBody: some View {
-        List {
+        List { BrandRows {
             Section {
                 SlopeRow(way: way)
                 // The resort's word for today, when there is one; the map only ever knows what's closed for good.
@@ -160,7 +161,8 @@ struct SlopeDetailView: View {
             } footer: {
                 Text(texts.routesRespectYourAbilityAnd(label: model.settings.ability.label))
             }
-        }
+        } }
+        .brandList()
         .navigationBarTitleDisplayMode(.inline) // no title: the name is the first row, whole
     }
 

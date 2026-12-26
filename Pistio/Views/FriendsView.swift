@@ -33,7 +33,7 @@ struct FriendsView: View {
 
     @ViewBuilder private var trackedBody: some View {
         NavigationStack {
-            List {
+            List { BrandRows {
                 Section { FriendsHero(shaking: $shaking) { meetUp = true } }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
@@ -55,11 +55,11 @@ struct FriendsView: View {
                                 else { model.social.createGroup(name: s.groupName, friendIds: s.friendIds, meId: model.userId,
                                                                 meName: model.settings.displayName, activate: true) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderedProminent).tint(.brandBlue)
                         }
                         .padding(.vertical, 4)
                     }
-                    .listRowBackground(Color.brandIce)
+                    .listRowBackground(Color.brandSoft)
                 }
 
                 Section {
@@ -114,7 +114,7 @@ struct FriendsView: View {
                 } footer: {
                     Text(sp.texts.whileYouSkiFriendsAtTheSameSki)
                 }
-            }
+            } }
             .scrollContentBackground(.hidden).background(CardColor.page)
             .refreshable { Analytics.tap("pull_to_refresh"); await model.refreshFriends() }
             // Messages and requests arrive as notifications: asked for once there's someone they can come from.

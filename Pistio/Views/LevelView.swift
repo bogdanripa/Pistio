@@ -18,7 +18,7 @@ struct RoutePrefsRows: View {
         VStack(alignment: .leading, spacing: 6) {
             // Not a Label: at the largest text its second line goes under the dot.
             HStack(spacing: 12) {
-                Circle().fill(colour).frame(width: 14, height: 14)
+                Circle().fill(colour).overlay(Circle().strokeBorder(Color.badgeEdge, lineWidth: 1)).frame(width: 14, height: 14)
                 Text(title).foregroundStyle(Color.brandInk).fixedSize(horizontal: false, vertical: true)
             }
             Picker(title, selection: Binding(get: { value }, set: set)) {
@@ -62,7 +62,7 @@ struct LevelView: View {
                         }
                         .foregroundStyle(Color.brandInk)
                         .padding(16)
-                        .background(settings.ability == a ? Color.brandBlue.opacity(0.12) : Color(uiColor: .secondarySystemBackground),
+                        .background(settings.ability == a ? Color.brandPick : Color.brandTile,
                                     in: RoundedRectangle(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
@@ -78,7 +78,7 @@ struct LevelView: View {
                             Image(systemName: "chevron.right").font(.body(14, .bold)).foregroundStyle(.secondary).accessibilityHidden(true)
                         }
                         .padding(14).frame(minHeight: 50)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                        .background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(TilePress())
                     .accessibilityIdentifier("whereDoYouLive")
@@ -107,7 +107,7 @@ struct LevelView: View {
             }
             .padding(24)
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Color.brandPaper)
         .sheet(isPresented: $choosing) { CountryPicker(chosen: country, canClear: false) { country = $0 } }
         .task { let likely = await model.events.likelyHome(); if country == nil { country = model.events.book.home ?? likely } }
     }
@@ -130,9 +130,9 @@ struct NameField: View {
         let sp = model.speech
         VStack(alignment: .leading, spacing: 6) {
             Text(sp.texts.yourName).font(.headline).foregroundStyle(Color.brandInk)
-            TextField(sp.texts.firstName, text: $name)
+            TextField(sp.texts.firstName, text: $name, prompt: Text(sp.texts.firstName).foregroundStyle(Color.brandHint))
                 .textContentType(.name).textInputAutocapitalization(.words).autocorrectionDisabled()
-                .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                .padding(14).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
             Text(problemText(sp) ?? sp.texts.friendsSeeThisNameSentence)
                 .font(.footnote).foregroundStyle(problemText(sp) == nil ? Color(uiColor: .secondaryLabel) : Color.brandSignal)
         }
@@ -173,6 +173,7 @@ struct NameConfirmView: View {
             Spacer()
         }
         .padding(24)
+        .background(Color.brandPaper.ignoresSafeArea())
         .onAppear { if name.isEmpty { name = model.settings.displayName == "Me" ? model.suggestedName : model.settings.displayName } }
     }
 }

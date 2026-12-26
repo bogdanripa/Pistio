@@ -119,7 +119,7 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
     Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
             IconButton(onClick = { Usage.tap("away_card_close"); close() }, Modifier.align(Alignment.TopEnd)) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.texts.close, tint = Color(0xFF5B6475))
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = sp.texts.close, tint = Look.grey)
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,25 +131,25 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
             // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
             val location = rememberLocationAsk(vm, "away_card")
             Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp),
-                style = MaterialTheme.typography.titleMedium, color = Brand.Navy, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                style = MaterialTheme.typography.titleMedium, color = Look.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(if (location.granted) sp.texts.pistioWakesUpWhenYou else LocationWords.why(sp),
-                style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                style = MaterialTheme.typography.bodyMedium, color = Look.grey, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             val nearest by vm.container.autoResort.nearest.collectAsStateWithLifecycle()
-            nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Brand.Navy,
+            nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Look.ink,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             if (!location.granted) {
-                if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
+                if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Look.grey)
                 OutlinedButton(onClick = {
                     Usage.tap("find_me", mapOf("blocked" to location.blocked))
                     location.ask {}
                 }, Modifier.heightIn(min = 52.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, Brand.Blue)) {
-                    Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp), tint = Brand.Blue)
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Look.link)) {
+                    Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp), tint = Look.link)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Brand.Blue, fontWeight = FontWeight.ExtraBold)
+                    Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Look.link, fontWeight = FontWeight.ExtraBold)
                 }
             } else if (rec.lastPoint == null) Text(sp.texts.waitingForYourLocation,
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFF5B6475))
+                style = MaterialTheme.typography.bodySmall, color = Look.grey)
             val context = androidx.compose.ui.platform.LocalContext.current
             remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
             ExploreButton(vm, sp)
@@ -188,7 +188,7 @@ internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {
                 Text(if (slow) sp.texts.stillLoadingFirstTimeCan(name) else sp.texts.loadingWithN(name), style = words, color = MaterialTheme.colorScheme.onSurface)
             } else failed?.let { Text(sp.texts.couldntLoadWithName(it.name), style = words, color = MaterialTheme.colorScheme.onSurface) }
         }
-        if (slow || failed != null) Button(onClick = { Usage.tap("area_try_again"); vm.resorts.retry() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        if (slow || failed != null) Button(onClick = { Usage.tap("area_try_again"); vm.resorts.retry() }, colors = Look.blueButton(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
             modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = 32.dp)) { Text(sp.texts.tryAgain) }
     }
 }

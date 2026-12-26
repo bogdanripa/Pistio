@@ -134,7 +134,7 @@ struct SpotRows: View {
                         }
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .background(Color.brandCard)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
             }
             if rows.contains(where: { $0.said == nil }) { FixHint(text: sp.texts.notHereHint).padding(.horizontal, 4) }
@@ -159,7 +159,7 @@ struct SpotRows: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(Color.brandCard)
     }
 }
 
@@ -272,7 +272,7 @@ struct MissingSheet: View {
                 .padding(.horizontal, 20).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color.brandPage)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("missing_cancel"); dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -303,7 +303,7 @@ struct FixField: View {
         ZStack(alignment: .topLeading) {
             // The field's own placeholder is cut to one line: this one wraps, and the box grows with it.
             if text.isEmpty {
-                Text(prompt).font(.body(16)).foregroundStyle(Color(uiColor: .placeholderText)).fitLines(nil)
+                Text(prompt).font(.body(16)).foregroundStyle(Color.brandHint).fitLines(nil)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             TextField("", text: Binding(get: { text }, set: {
@@ -314,7 +314,7 @@ struct FixField: View {
                 .focused($typing).submitLabel(name ? .done : .return)
         }
             .padding(14).frame(minHeight: 52)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -339,7 +339,7 @@ struct FixPick: View {
             }
             .font(.body(15, .bold)).foregroundStyle(on ? Color.white : Color.brandInk)
             .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: height)
-            .background(RoundedRectangle(cornerRadius: 16).fill(on ? color : Color(uiColor: .secondarySystemGroupedBackground)))
+            .background(RoundedRectangle(cornerRadius: 16).fill(on ? color : Color.brandCard))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.brandInk.opacity(on ? 0.35 : 0.18), lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }

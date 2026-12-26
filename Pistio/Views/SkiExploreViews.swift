@@ -13,7 +13,7 @@ struct ResortPickerPrompt: View {
             ScrollView { card }.scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
+        .background(Color.brandPaper, in: RoundedRectangle(cornerRadius: 20))
         .overlay(alignment: .topTrailing) {
             // Look around the map anyway: zoom into any ski area to see its slopes.
             if let onClose {
@@ -190,11 +190,11 @@ struct AreaLoadingChip: View {
                 }
                 if slow || state.failed != nil {
                     Button(sp.texts.tryAgain) { Analytics.tap("area_try_again"); model.resorts.retry() }
-                        .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).controlSize(.small)
+                        .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).tint(.brandBlue).controlSize(.small)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: typeSize.isAccessibilitySize ? 18 : 100))
+            .overMap(in: RoundedRectangle(cornerRadius: typeSize.isAccessibilitySize ? 18 : 100))
         }
     }
 }

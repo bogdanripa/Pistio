@@ -65,6 +65,7 @@ struct PistioApp: App {
                     RootView()
                 }
             }
+            .background { NightWindow(on: splash || (model.account.account == nil && !model.account.deleted)).accessibilityHidden(true) }
             .overlay {
                 if splash {
                     SplashView().transition(.opacity)
@@ -141,20 +142,25 @@ struct RootView: View {
         let sp = model.speech
         TabView(selection: Binding(get: { model.selectedTab }, set: { Analytics.tap("tab", ["tab": "\($0)"]); model.selectedTab = $0 })) {
             SkiView()
+                .tabBarLook()
                 .tabItem { Label(sp.texts.ski, systemImage: "figure.skiing.downhill") }
                 .tag(AppModel.Tab.ski)
             FriendsView()
+                .tabBarLook()
                 .tabItem { Label(sp.texts.friends, systemImage: "person.2") }
                 .badge(model.waiting)
                 .tag(AppModel.Tab.friends)
             LogbookView()
+                .tabBarLook()
                 .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
                 .tag(AppModel.Tab.logbook)
             EventsView()
+                .tabBarLook()
                 .tabItem { Label(sp.texts.eventsTab, systemImage: "calendar") }
                 .badge(model.events.newOnes)
                 .tag(AppModel.Tab.events)
             MoreView()
+                .tabBarLook()
                 .tabItem { Label(sp.texts.moreTab, systemImage: "ellipsis.circle") }
                 .tag(AppModel.Tab.more)
         }
@@ -174,4 +180,15 @@ struct RootView: View {
             AfterDayFriendsSheet().presentationDetents([.large])
         }
     }
+}
+
+/// The tab bar follows the phone. Left alone, its glass takes the light look over the light map and keeps it on the
+/// dark tabs too, where the picked one was dark blue on Night.
+private struct TabBarLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.toolbarColorScheme(scheme == .dark ? .dark : nil, for: .tabBar) }
+}
+
+private extension View {
+    func tabBarLook() -> some View { modifier(TabBarLook()) }
 }

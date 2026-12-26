@@ -90,13 +90,13 @@ import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.QuickSuggestion
 
-private val Soft = Color(0xFF4A5670)
-private val Rule = Color(0xFFD5DCE8)
+private val Soft: Color @Composable get() = Look.muted
+private val Rule: Color @Composable get() = Look.line
 private val HeaderTile = Color(0xFF22376B)
 private val AwayRing = Color(0xFF8E9BB5)
 /** Signal, dark enough for white numbers on it. */
 private val BadgeRed = Color(0xFFD3260C)
-private val NewInk = Color(0xFFC9230A)
+private val NewInk: Color @Composable get() = Look.pair(Color(0xFFC9230A), Color(0xFFFF8A73))
 
 /** How many messages I haven't seen: white on red, up to "99+". */
 @Composable
@@ -138,7 +138,7 @@ fun GroupChatView(
     onSend: (QuickSuggestion) -> Unit, onSendText: (String) -> Boolean, onPin: (QuickMessage, Coordinate) -> Unit,
     onPerson: (String) -> Unit, onMembers: () -> Unit, onShow: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize().background(Brand.Powder)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(Look.page)) {
         // Little room (big text, the smallest phones, the keyboard): people scroll away with the messages, and the tiles
         // are one row that scrolls sideways, so there's always a conversation to read. Big text would cut that row's
         // words: then the two likeliest answers, whole, and the others behind "More replies".
@@ -257,7 +257,7 @@ private fun Lines(lines: List<GroupLine>, sp: Speech, time: (Double) -> String, 
     val shown = maxOf(GroupChat.SHOWN, lines.size - lines.indexOfFirst { it.freshAbove != null }.let { if (it < 0) lines.size else it })
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp).testTag("conversation")) {
         if (!all && lines.size > shown) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(FriendCard.earlier(sp), color = Brand.Blue, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            Text(FriendCard.earlier(sp), color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                 modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap("earlier_messages"); all = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
         }
         (if (all) lines else lines.takeLast(shown)).forEachIndexed { i, l ->
@@ -312,7 +312,7 @@ class GroupMembersActions(
 
 @Composable
 fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: GroupMembersActions, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(Brand.Powder)) {
+    Column(modifier.fillMaxSize().background(Look.page)) {
         ChatHeader(s.name, null, 0, sp, on.back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             RowCard {
@@ -340,9 +340,9 @@ fun GroupMembersView(s: GroupMembersState, sp: Speech, photo: PersonPhoto, on: G
                 }
             }
             if (s.owner) RowCard {
-                Plain("group_rename", sp.texts.rename, Brand.Navy, on.rename)
+                Plain("group_rename", sp.texts.rename, Look.ink, on.rename)
                 RowLine()
-                Plain("group_new_link", sp.texts.aNewLinkTheOldOne, Brand.Navy, on.newLink)
+                Plain("group_new_link", sp.texts.aNewLinkTheOldOne, Look.ink, on.newLink)
                 if (s.hasLink) { RowLine(); Plain("group_link_off", sp.texts.turnOffTheLink, NewInk, on.linkOff) }
             }
             Text(GroupChat.leave(sp), color = NewInk, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
@@ -368,10 +368,10 @@ private fun MemberRow(m: MemberLine, sp: Speech, photo: PersonPhoto, on: GroupMe
                 m.me || m.bond == Bond.FRIENDS -> {}
                 m.bond == Bond.ASKED -> Text(FriendCard.requestSent(sp), color = Soft, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier.align(Alignment.CenterVertically).padding(vertical = 8.dp))
-                else -> Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(24.dp)).background(Brand.Ice)
+                else -> Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(24.dp)).background(Look.soft)
                     .clickable(role = Role.Button) { Usage.tap("member_add"); on.befriend(m.member.id) }.testTag("member_add").heightIn(min = 48.dp).padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(if (m.bond == Bond.THEY_ASKED) sp.texts.accept else FriendCard.addFriend(sp), color = Brand.Navy, fontFamily = PistioType.Body,
+                    Text(if (m.bond == Bond.THEY_ASKED) sp.texts.accept else FriendCard.addFriend(sp), color = Look.ink, fontFamily = PistioType.Body,
                         fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
@@ -395,19 +395,19 @@ private fun Plain(control: String, text: String, color: Color, onClick: () -> Un
 @Composable
 fun RowCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Box(modifier.fillMaxWidth().background(Rule, RoundedCornerShape(20.dp)).padding(bottom = 2.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), content = content)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Look.card), content = content)
     }
 
 @Composable
 fun RowLine() = Box(Modifier.fillMaxWidth().height(1.dp).background(Rule))
 
 @Composable
-private fun RowTitle(text: String, modifier: Modifier = Modifier) = FitText(text.breaksAtHyphens(), modifier, color = Brand.Navy, fontFamily = PistioType.Body,
+private fun RowTitle(text: String, modifier: Modifier = Modifier) = FitText(text.breaksAtHyphens(), modifier, color = Look.ink, fontFamily = PistioType.Body,
     fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, style = TextStyle(lineHeight = 20.sp), maxLines = 6)
 
 /** Under the name; bold while it's a message I haven't seen. A long message ends in "…": the whole one is a tap away. */
 @Composable
-private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text.breaksAtHyphens(), color = if (unread) Brand.Navy else Soft, fontFamily = PistioType.Body,
+private fun RowDetail(text: String, unread: Boolean, lines: Int = 2) = Text(text.breaksAtHyphens(), color = if (unread) Look.ink else Soft, fontFamily = PistioType.Body,
     fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = lines, overflow = TextOverflow.Ellipsis,
     modifier = Modifier.padding(top = 2.dp))
 
@@ -418,13 +418,13 @@ fun GroupRow(name: String, faces: List<GroupMember>, onMap: Boolean, detail: Str
     ChatRow("group_row", unread, sp, Modifier.testTag("group_row"), onOpen, {
         Box(Modifier.size(56.dp, 50.dp)) {
             faces.getOrNull(0)?.let { photo(it, 32, null) }
-            faces.getOrNull(1)?.let { Box(Modifier.align(Alignment.BottomEnd).background(Color.White, CircleShape).padding(2.dp)) { photo(it, 30, null) } }
+            faces.getOrNull(1)?.let { Box(Modifier.align(Alignment.BottomEnd).background(Look.card, CircleShape).padding(2.dp)) { photo(it, 30, null) } }
         }
     }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RowTitle(name)
-            if (onMap) Text(GroupChat.onTheMap(sp), color = Brand.Navy, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 16.sp,
-                modifier = Modifier.background(Brand.Ice, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+            if (onMap) Text(GroupChat.onTheMap(sp), color = Look.ink, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 16.sp,
+                modifier = Modifier.background(Look.soft, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
         }
         detail?.let { RowDetail(it, unread > 0) }
     }

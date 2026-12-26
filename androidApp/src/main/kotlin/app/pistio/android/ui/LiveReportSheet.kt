@@ -163,10 +163,12 @@ internal fun NearLine(hasFix: Boolean, way: MapWay?, sp: Speech) {
     }
 }
 
+private val LiftPill = Color(0xFF1D3A80)
+
 /** A lift or slope as a small coloured pill: slope colour (or lift navy) with its short name. */
 @Composable
 internal fun WayBadge(way: MapWay, sp: Speech) {
-    Row(Modifier.background(way.color, RoundedCornerShape(14.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
+    Row(Modifier.background(if (way.isLift) Look.pair(way.color, LiftPill) else way.color, RoundedCornerShape(14.dp)).border(1.dp, Look.badgeEdge, RoundedCornerShape(14.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Grows with the text beside it.
         Icon(way.icon, null, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = Color.White)

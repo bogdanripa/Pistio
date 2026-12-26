@@ -36,12 +36,12 @@ struct WayBadge: View {
                 Circle().fill(Color(argb: PisteMapStyle.shared.pisteColor(d: way.difficulty))).frame(width: 14, height: 14)
                     .overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 20, height: 20)
             }
-            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandNavy).fitName()
+            Text(model.speech.shortName(way: way)).font(.body(13, .bold)).foregroundStyle(Color.brandInk).fitName()
                 .fixedSize(horizontal: false, vertical: true) // all its lines: without it a long name got two and "…"
         }
         .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.brandPowder))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.brandNavy.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(CardColor.page))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.brandInk.opacity(0.08)))
         .dynamicTypeSize(...DynamicTypeSize.accessibility3) // bigger, "Gspielkopfabfahrt" is wider than a small phone and breaks
     }
 }
@@ -197,10 +197,10 @@ struct NearbyReports: View {
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(c.kind.reportColor))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(LiveReportStyle.shared.reportLabel(c: c, now: now, sp: sp)).font(.body(16, .heavy)).foregroundStyle(Color.brandNavy)
+                        Text(LiveReportStyle.shared.reportLabel(c: c, now: now, sp: sp)).font(.body(16, .heavy)).foregroundStyle(Color.brandInk)
                     }
                     Text(LiveReportStyle.shared.confidence(c: c, now: now, sp: sp))
-                        .font(.body(12, .bold)).foregroundStyle(Color.brandNavy.opacity(0.8))
+                        .font(.body(12, .bold)).foregroundStyle(Color.brandInk.opacity(0.8))
                     if wayID == nil, let way { WayBadge(way: way) }
                 }
                 if !large { Spacer(minLength: 0) }
@@ -224,14 +224,14 @@ struct NearbyReports: View {
                 Button { Analytics.tap("report_gone", ["kind": c.kind.name, "mine": mine]); model.contributions.dispute(c.id, by: model.userId) } label: {
                     Label(mine ? sp.texts.remove : sp.texts.gone, systemImage: "xmark")
                         .font(.body(14, .bold)).padding(.horizontal, 14).frame(minHeight: 48)
-                        .background(Capsule().stroke(Color.brandNavy.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandNavy)
+                        .background(Capsule().stroke(Color.brandInk.opacity(0.25), lineWidth: 1.5)).foregroundStyle(Color.brandInk)
                 }
                 .buttonStyle(.plain)
             } }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(.white))
+        .background(RoundedRectangle(cornerRadius: 20).fill(CardColor.tile))
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20).fill(c.kind.reportColor).frame(width: 6)
         }

@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -157,7 +158,7 @@ fun LogbookScreen(vm: AppViewModel) {
         HeroHeader(if (days.isEmpty()) "Pistio" else LogbookWords.daysOnSnow(days.size, sp), LogbookWords.title(sp), trailing = {
             Box {
                 IconButton(onClick = { Usage.tap("logbook_more"); menu = true }) { Icon(Icons.Filled.MoreVert, LogbookWords.more(sp), tint = Color.White) }
-                DropdownMenu(menu, { menu = false }) {
+                DropdownMenu(menu, { menu = false }, border = Look.menuEdge) {
                     DropdownMenuItem({ Text(LogbookWords.importTracks(sp)) }, { Usage.tap("import_tracks"); menu = false; showImport = true })
                     DropdownMenuItem({ Text(LogbookWords.exportAll(sp)) }, { Usage.tap("export_all"); menu = false; exportFolder.launch(null) })
                     DropdownMenuItem({ Text(LogbookWords.recalculate(sp)) }, { Usage.tap("recalculate"); menu = false; scope.launch { vm.logbook.recomputeAll(vm.map) } })
@@ -193,7 +194,7 @@ fun LogbookScreen(vm: AppViewModel) {
 @Composable
 private fun DayRow(d: DaySummary, sp: Speech, modifier: Modifier) {
     val date = java.time.Instant.ofEpochMilli((d.start * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-    androidx.compose.material3.Card(modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.White)) {
+    androidx.compose.material3.Card(modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Look.card)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             // A ticket-stub date: big day number, month underneath.
             Column(Modifier.width(54.dp).background(Brand.hero, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(vertical = 6.dp),
@@ -208,10 +209,10 @@ private fun DayRow(d: DaySummary, sp: Speech, modifier: Modifier) {
                 Text(LogbookWords.day(d, sp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Brand.Blue)
+                if (d.source != TrackSource.RECORDED) Text(d.source.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = Look.link)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(Format.speed(d.stats.topSpeed).substringBefore(' '), style = MaterialTheme.typography.headlineSmall, color = Brand.Blue)
+                Text(Format.speed(d.stats.topSpeed).substringBefore(' '), style = MaterialTheme.typography.headlineSmall, color = Look.link)
                 Text(sp.texts.kmHTop, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -258,7 +259,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             // Where and when, together.
             val place = summary.name ?: resort?.name
-            FitText((place ?: Format.day(summary.start)).uppercase(), style = MaterialTheme.typography.headlineMedium, color = Brand.Navy, maxLines = 3, minScale = 0.6f)
+            FitText((place ?: Format.day(summary.start)).uppercase(), style = MaterialTheme.typography.headlineMedium, color = Look.ink, maxLines = 3, minScale = 0.6f)
             if (place != null) Text(Format.day(summary.start), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             // The day's map: tap anywhere on it (or the expand button) for the full-screen map.
@@ -311,15 +312,15 @@ private fun EmptyLogbook(vm: AppViewModel, sp: Speech, onImport: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("logbook_empty"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Spacer(Modifier.height(16.dp))
-        Icon(Icons.Filled.DownhillSkiing, null, Modifier.size(56.dp), tint = Brand.Blue)
-        Text(LogbookWords.emptyTitle(sp).uppercase(), style = MaterialTheme.typography.headlineSmall, color = Brand.Navy,
+        Icon(Icons.Filled.DownhillSkiing, null, Modifier.size(56.dp), tint = Look.link)
+        Text(LogbookWords.emptyTitle(sp).uppercase(), style = MaterialTheme.typography.headlineSmall, color = Look.ink,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(LogbookWords.emptyText(here, sp), style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Button(onClick = {
             Usage.tap("go_to_start", mapOf("here" to here))
             vm.tab.value = app.pistio.android.Tab.SKI
             if (!here) vm.showExplore.value = true
-        }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logbook_go")) {
+        }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logbook_go"), colors = Look.blueButton()) {
             Text(if (here) LogbookWords.goToStart(sp) else LogbookWords.explore(sp), fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = { Usage.tap("import_past"); onImport() }, Modifier.heightIn(min = 48.dp)) { Text(LogbookWords.importPast(sp)) }
@@ -412,7 +413,7 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
             sheetContent = {
                 Column(Modifier.fillMaxWidth().height(screen * 0.72f).navigationBarsPadding()) {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        Text(Format.day(summary.start).uppercase(), fontFamily = PistioType.Display, style = MaterialTheme.typography.titleLarge, color = Brand.Navy)
+                        Text(Format.day(summary.start).uppercase(), fontFamily = PistioType.Display, style = MaterialTheme.typography.titleLarge, color = Look.ink)
                         Text("${ins.stats.runs} ${sp.texts.runsLower} · ${Format.distance(ins.stats.downhillDistance)} ${sp.texts.skied} · ${Format.distance(ins.stats.verticalDescent)} ${sp.texts.verticalLower} · " +
                             "${ins.stats.liftRides} ${sp.texts.liftRidesLower}", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -430,6 +431,7 @@ private fun FullScreenDay(resort: app.pistio.core.map.ResortMap?, ins: DayInsigh
         ) { _ ->
             Box(Modifier.fillMaxSize()) {
                 DayMap(resort, ins, selected, Modifier.fillMaxSize())
+                MapTopShade()
                 Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     FilledTonalIconButton(onClick = { Usage.tap("day_map_close"); onClose() },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Brand.Navy)) {
@@ -451,7 +453,7 @@ private fun EntryBadge(e: DayEntry, size: androidx.compose.ui.unit.Dp) {
         DayEntryKind.LIFT -> Color(DayInsights.LIFT) to app.pistio.core.map.LiftKind.of(e.way?.liftType).imageVector
         DayEntryKind.BREAK -> Color(0xFFB0BEC5) to Icons.Filled.PauseCircle
     }
-    Box(Modifier.size(size).background(bg, RoundedCornerShape(size * 0.3f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).background(bg, RoundedCornerShape(size * 0.3f)).border(1.dp, Look.badgeEdge, RoundedCornerShape(size * 0.3f)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.62f))
     }
 }
@@ -460,7 +462,7 @@ private fun EntryBadge(e: DayEntry, size: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun EntryRow(ins: DayInsights, i: Int, e: DayEntry, sp: Speech, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag(if (e.isLift) "timeline_lift" else "timeline_entry")
-        .background(if (selected) Brand.Blue.copy(alpha = 0.08f) else Color.Transparent).clickable(onClick = { Usage.tap("day_entry"); onClick() })
+        .background(if (selected) Look.pick else Color.Transparent).clickable(onClick = { Usage.tap("day_entry"); onClick() })
         .padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EntryBadge(e, 34.dp)
@@ -482,7 +484,7 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 46.dp)) {
         when (e.kind) {
             DayEntryKind.RUN -> {
-                if (e.slopes.size > 1) Text(DayInsights.route(e, sp), style = MaterialTheme.typography.bodySmall, color = Brand.Blue,
+                if (e.slopes.size > 1) Text(DayInsights.route(e, sp), style = MaterialTheme.typography.bodySmall, color = Look.link,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row {
                     MiniStat(Format.distance(e.distance), sp.texts.distance, Modifier.weight(1f))
@@ -491,7 +493,7 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    MiniStat(Format.speed(e.topSpeed), sp.texts.topSpeedShort, Modifier.weight(1f), Brand.Blue)
+                    MiniStat(Format.speed(e.topSpeed), sp.texts.topSpeedShort, Modifier.weight(1f), Look.link)
                     MiniStat(Format.speed(e.averageSpeed), sp.texts.typical, Modifier.weight(1f))
                     MiniStat(if (e.pause >= 30) Format.duration(e.pause) else "–", sp.texts.stopped, Modifier.weight(1f))
                 }
@@ -500,7 +502,7 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                     Spacer(Modifier.height(10.dp))
                     ProfileChart(profile, showSpeed = true, Modifier.fillMaxWidth().height(110.dp))
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LegendDot(Brand.Blue); Text(sp.texts.speedPart, style = MaterialTheme.typography.labelSmall)
+                        LegendDot(Look.link); Text(sp.texts.speedPart, style = MaterialTheme.typography.labelSmall)
                         LegendDot(Color(0xFF9AA8B8)); Text(sp.texts.altitude, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -540,6 +542,7 @@ private fun LegendDot(color: Color) = Box(Modifier.size(8.dp).background(color, 
 @Composable
 private fun ProfileChart(samples: List<ProfileSample>, showSpeed: Boolean, modifier: Modifier) {
     val altColor = Color(0xFF9AA8B8)
+    val speedColor = Look.link
     Canvas(modifier) {
         if (samples.size < 2) return@Canvas
         val t1 = samples.last().seconds.coerceAtLeast(1.0)
@@ -559,7 +562,7 @@ private fun ProfileChart(samples: List<ProfileSample>, showSpeed: Boolean, modif
             altColor, style = Stroke(1.5.dp.toPx()))
         if (showSpeed) {
             drawPath(Path().apply { samples.forEachIndexed { i, s -> if (i == 0) moveTo(x(s), ySpeed(s)) else lineTo(x(s), ySpeed(s)) } },
-                Brand.Blue, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                speedColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
@@ -595,8 +598,8 @@ private fun HighlightsCard(ins: DayInsights, sp: Speech, onOpen: (Int) -> Unit) 
         Column(Modifier.padding(16.dp)) {
             val split = ins.timeSplit
             val parts = listOf(
-                Triple(sp.texts.skiingActivity, split.skiing, Brand.Blue),
-                Triple(sp.texts.lifts, split.lifts, Color(DayInsights.LIFT)),
+                Triple(sp.texts.skiingActivity, split.skiing, Look.link),
+                Triple(sp.texts.lifts, split.lifts, Look.pair(Color(DayInsights.LIFT), Color(0xFFD5DCEB))),
                 Triple(sp.texts.queues, split.queues, Brand.Signal),
                 Triple(sp.texts.breaks, split.breaks, Color(0xFFB0BEC5)),
             )
@@ -658,7 +661,7 @@ private fun ImportSheet(vm: AppViewModel, sp: Speech) {
     Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding()) {
         Text(LogbookWords.importTitle(sp), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
-            Button(onClick = { Usage.tap("import_choose_files"); pickFiles.launch(arrayOf("*/*")) }) { Text(LogbookWords.chooseFiles(sp)) }
+            Button(onClick = { Usage.tap("import_choose_files"); pickFiles.launch(arrayOf("*/*")) }, colors = Look.blueButton()) { Text(LogbookWords.chooseFiles(sp)) }
             OutlinedButton(onClick = { Usage.tap("import_choose_folder"); pickFolder.launch(null) }) { Text(LogbookWords.chooseFolder(sp)) }
         }
         Text(LogbookWords.importHelp(sp),
@@ -675,9 +678,9 @@ private fun ImportSheet(vm: AppViewModel, sp: Speech) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(r.fileName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         when (r.status) {
-                            ImportStatus.IMPORTED -> Text(LogbookWords.days(r.dayCount, sp), color = Color(0xFF2E7D32))
-                            ImportStatus.DUPLICATE -> Text(LogbookWords.already(sp), color = Color.Gray)
-                            ImportStatus.FAILED -> Text(LogbookWords.unreadable(sp), color = Color(0xFFD32F2F), maxLines = 2,
+                            ImportStatus.IMPORTED -> Text(LogbookWords.days(r.dayCount, sp), color = Look.pair(Color(0xFF2E7D32), Color(0xFF6FD98A)))
+                            ImportStatus.DUPLICATE -> Text(LogbookWords.already(sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ImportStatus.FAILED -> Text(LogbookWords.unreadable(sp), color = Look.failed, maxLines = 2,
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         }
                     }

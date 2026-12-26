@@ -25,7 +25,7 @@ struct GuidanceBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if nav.awaitingStart {
                         Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(3, scale: 0.85)
-                        Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandBlue)
+                        Text(nav.arrivalLine).font(.body(16, .heavy)).foregroundStyle(Color.brandLink)
                         if let r = nav.route { Text(RouteAdvice.shared.detailLine(route: r, sp: model.speech)).font(.caption).foregroundStyle(.secondary) }
                     } else if let area = nav.previewArea {
                         Text(sentence(nav.title ?? texts.route)).font(.title3.bold()).fitLines(3, scale: 0.85)
@@ -33,7 +33,7 @@ struct GuidanceBanner: View {
                     } else if nav.state == .arrived {
                         Text(texts.youveArrived).font(.title3.bold())
                     } else if nav.rerouting {
-                        Text(model.speech.texts.rerouting).font(.title3.bold()).foregroundStyle(Color.brandBlue)
+                        Text(model.speech.texts.rerouting).font(.title3.bold()).foregroundStyle(Color.brandLink)
                     } else if nav.state == .offRoute {
                         Text(texts.offRoute).font(.title3.bold()).foregroundStyle(.orange)
                         Text(texts.noOpenWayBackFrom).font(.caption)
@@ -63,7 +63,7 @@ struct GuidanceBanner: View {
                     Button { Analytics.tap("route_go"); model.navigator.start() } label: {
                         Label(texts.go, systemImage: "location.north.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(.brandBlue)
                     Button { Analytics.tap("route_steps"); showSteps = true } label: { Text(texts.steps).frame(minHeight: 34) }
                         .buttonStyle(.bordered)
                 }
@@ -90,7 +90,7 @@ struct GuidanceBanner: View {
             RideShareRow()
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .overlay(alignment: .bottom) {
             if let f = nav.faster {
                 HStack(spacing: 10) {
@@ -146,7 +146,7 @@ struct VoiceButton: View {
                 Text(bubble)
                     .font(.callout)
                     .padding(10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .overMap(in: RoundedRectangle(cornerRadius: 12))
                     .transition(.opacity)
                     .frame(maxWidth: 260, alignment: .trailing)
             }
@@ -194,20 +194,20 @@ struct RideShareRow: View {
                 Avatar(name: f.owner.name, picture: f.owner.picture, size: 24, ring: f.ended ? nil : .brandTeal, ringWidth: 2)
                 Text(f.ended ? RideShares.shared.endedLine(s: f, sp: sp) : RideShares.shared.followingLine(s: f, sp: sp))
                     .font(.caption.weight(f.ended ? .regular : .bold))
-                    .foregroundStyle(f.ended ? Color.secondary : Color.brandNavy)
+                    .foregroundStyle(f.ended ? Color.secondary : Color.brandInk)
                     .fitLines(2)
                 Spacer(minLength: 0)
             }
         } else if let m = shares.mine {
             HStack(spacing: 8) {
                 if m.followers.isEmpty {
-                    Image(systemName: "person.2.fill").foregroundStyle(Color.brandBlue)
+                    Image(systemName: "person.2.fill").foregroundStyle(Color.brandLink)
                 } else {
                     HStack(spacing: -8) {
                         ForEach(m.followers.prefix(4), id: \.id) { p in Avatar(name: p.name, picture: p.picture, size: 24, ring: .white, ringWidth: 2) }
                     }
                 }
-                Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandNavy).fitLines(2)
+                Text(RideShares.shared.followersLine(mine: m, sp: sp)).font(.caption.bold()).foregroundStyle(Color.brandInk).fitLines(2)
                 Spacer(minLength: 0)
                 Button { Analytics.tap("share_ride_stop"); shares.endMine() } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.secondary)

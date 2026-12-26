@@ -74,7 +74,7 @@ struct NearbySheet: View {
             }
         }
         .padding(20)
-        .background(Color(uiColor: .systemBackground))
+        .background(Color.brandPaper)
     }
 
     /// Standing at one that isn't in the list.
@@ -118,6 +118,6 @@ struct NearbySheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
     }
 }

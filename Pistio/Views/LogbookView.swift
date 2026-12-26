@@ -16,7 +16,7 @@ struct LogbookView: View {
         let sp = model.speech
         let words = LogbookWords.shared
         NavigationStack {
-            List {
+            List { BrandRows {
                 if model.logbook.days.isEmpty {
                     // What will land here and the way to it; an old history can still be imported.
                     let here = model.onLocation
@@ -67,7 +67,8 @@ struct LogbookView: View {
                         }
                     }
                 }
-            }
+            } }
+            .brandList()
             .navigationTitle(model.logbook.days.isEmpty ? words.title(sp: sp) : "")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -197,7 +198,7 @@ struct DayDetailView: View {
 
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
-        List {
+        List { BrandRows {
             if let day, let ins = insights {
                 Section {
                     // Where and when, together.
@@ -224,6 +225,7 @@ struct DayDetailView: View {
                             SpeedLegend(scale: ins.speedScale)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .background(.white.opacity(0.9), in: Capsule()).padding(10)
+                                .environment(\.colorScheme, .light) // on the map, which is always light
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {
@@ -269,7 +271,7 @@ struct DayDetailView: View {
                         EntryRow(insights: ins, index: i, selected: selected == i) {
                             withAnimation(.snappy) { selected = selected == i ? nil : i }
                         }
-                        .listRowBackground(selected == i ? Color.brandBlue.opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground))
+                        .listRowBackground(selected == i ? Color.brandPick : Color.brandCard)
                     }
                 }
                 if let file = day.originalFileName {
@@ -281,7 +283,8 @@ struct DayDetailView: View {
             } else {
                 ProgressView()
             }
-        }
+        } }
+        .brandList()
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: selected)
         .fullScreenCover(isPresented: $fullscreen) {
@@ -342,6 +345,7 @@ private struct DayMapView: View {
             DayTrackOverlay(insights: insights, selected: selected)
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, .light) // the map is light in dark mode too
         .onMapCameraChange(frequency: .onEnd) { ctx in
             let z = (MapZoom.of(ctx.region, width: geo.size.width) * 4).rounded() / 4
             if z != zoom { zoom = z }
@@ -475,6 +479,7 @@ private struct SelectionChip: View {
 
 /// Full-screen map with the day's timeline in a drawer: a peek at the bottom, or dragged up most of the screen.
 private struct FullScreenDayView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let insights: DayInsights
@@ -489,7 +494,7 @@ private struct FullScreenDayView: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         ZStack(alignment: .topLeading) {
-            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea()
+            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea().mapTopShade(dark: scheme == .dark)
             HStack(alignment: .top, spacing: 8) {
                 Button { Analytics.tap("day_map_close"); dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)
@@ -516,7 +521,7 @@ private struct FullScreenDayView: View {
                                 withAnimation(.snappy) { selected = selected == i ? nil : i }
                             }
                             .padding(.horizontal, 20).padding(.vertical, 8)
-                            .background(selected == i ? Color.brandBlue.opacity(0.08) : .clear)
+                            .background(selected == i ? Color.brandPick : .clear)
                         }
                     }
                     .padding(.bottom, 24)
@@ -526,6 +531,7 @@ private struct FullScreenDayView: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.72)))
             .presentationDragIndicator(.visible)
             .interactiveDismissDisabled()
+            .presentationBackground(Color.brandPaper)
             .sensoryFeedback(.selection, trigger: selected)
         }
     }
@@ -550,6 +556,7 @@ private struct EntryBadge: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(bg, in: RoundedRectangle(cornerRadius: size * 0.3))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.3).strokeBorder(Color.badgeEdge, lineWidth: 1))
     }
 }
 
@@ -616,7 +623,7 @@ private struct EntryDetail: View {
                 if profile.count > 2 {
                     ProfileChart(samples: profile, showSpeed: true).frame(height: 110)
                     HStack(spacing: 12) {
-                        Label(sp.texts.speed, systemImage: "circle.fill").foregroundStyle(Color.brandBlue)
+                        Label(sp.texts.speed, systemImage: "circle.fill").foregroundStyle(Color.brandLink)
                         Label(sp.texts.altitudeTitle, systemImage: "circle.fill").foregroundStyle(ProfileChart.altitude)
                     }
                     .font(.caption2).labelStyle(DotLabel())
@@ -696,7 +703,7 @@ private struct ProfileChart: View {
                     Path { p in
                         for (i, s) in samples.enumerated() { i == 0 ? p.move(to: CGPoint(x: x(s), y: ySpeed(s))) : p.addLine(to: CGPoint(x: x(s), y: ySpeed(s))) }
                     }
-                    .stroke(Color.brandBlue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.brandLink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
             }
         }
@@ -735,8 +742,8 @@ private struct DayHighlights: View {
             VStack(alignment: .leading, spacing: 8) {
                 let split = ins.timeSplit
                 let parts: [(String, Double, Color)] = [
-                    (sp.texts.skiingActivity, split.skiing, .brandBlue),
-                    (sp.texts.lifts, split.lifts, Color(argb: DayInsights.companion.LIFT)),
+                    (sp.texts.skiingActivity, split.skiing, .brandLink),
+                    (sp.texts.lifts, split.lifts, .liftInk),
                     (sp.texts.queues, split.queues, .brandSignal),
                     (sp.texts.breaks, split.breaks, Color(white: 0.72)),
                 ]
@@ -812,7 +819,7 @@ struct ImportView: View {
         let sp = model.speech
         let words = LogbookWords.shared
         NavigationStack {
-            List {
+            List { BrandRows {
                 Section {
                     Button(words.chooseFiles(sp: sp), systemImage: "doc.on.doc") { Analytics.tap("import_choose_files"); pickFiles = true }
                     Button(words.chooseFolder(sp: sp), systemImage: "folder") { Analytics.tap("import_choose_folder"); pickFolder = true }
@@ -842,7 +849,8 @@ struct ImportView: View {
                         if s.failed > 0 { Button(words.retryFailed(sp: sp)) { Analytics.tap("import_retry_failed"); importer.retryFailed() } }
                     }
                 }
-            }
+            } }
+            .brandList()
             .navigationTitle(words.importTitle(sp: sp))
             .toolbar { Button(words.done(sp: sp)) { Analytics.tap("done"); dismiss() } }
             .fileImporter(isPresented: $pickFiles, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in

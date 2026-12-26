@@ -9,7 +9,7 @@ struct GroupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Image(systemName: "person.3.fill").foregroundStyle(Color.brandBlue)
+                Image(systemName: "person.3.fill").foregroundStyle(Color.brandLink)
                 VStack(alignment: .leading) {
                     Text(headline).font(.headline)
                     Text(sp.texts.waitingAt + summary.meetingName).font(.caption).foregroundStyle(.secondary)
@@ -39,7 +39,7 @@ struct GroupCard: View {
             }
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var sp: Speech { model.speech }

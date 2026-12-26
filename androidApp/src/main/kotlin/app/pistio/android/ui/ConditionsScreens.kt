@@ -147,9 +147,9 @@ import kotlin.math.roundToInt
 // Conditions at a ski area (the Ski tab's line and panel, the resort page) and Explore (any ski area, offline).
 // Data: ConditionsRepository, asked only when a panel or page opens (or the app comes to the front at a ski area).
 
-private val Ink = Color(0xFF0B1530)
-private val Muted = Color(0xFF5B6475)
-private val Tile = Color(0xFFEEF2F8)
+private val Ink: Color @Composable get() = Look.pair(Color(0xFF0B1530), Color.White)
+private val Muted: Color @Composable get() = Look.grey
+private val Tile: Color @Composable get() = Look.tile
 
 fun weatherIcon(code: Int?): ImageVector = when (ConditionsWords.symbol(code)) {
     "sun" -> Icons.Filled.WbSunny
@@ -161,8 +161,9 @@ fun weatherIcon(code: Int?): ImageVector = when (ConditionsWords.symbol(code)) {
     else -> Icons.Filled.Cloud
 }
 
+@Composable
 private fun iconTint(code: Int?): Color = when (ConditionsWords.symbol(code)) {
-    "sun" -> Color(0xFFFFB300); "partly" -> Color(0xFFFFA000); "snow" -> Brand.Blue; else -> Color(0xFF7A8699)
+    "sun" -> Color(0xFFFFB300); "partly" -> Color(0xFFFFA000); "snow" -> Look.link; else -> Color(0xFF7A8699)
 }
 
 /** "−6°C at 2,000 m · 12 cm new · 4 cams ›" under the search bar on the Ski tab. Tap: the Conditions panel. */
@@ -174,7 +175,7 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     val c = all[q.key]
     // Once per area opened (kept 20 minutes); never polled.
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
-    Surface(onClick = onTap, modifier = Modifier.testTag("conditions_line"), shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp) {
+    Surface(onClick = onTap, modifier = Modifier.testTag("conditions_line"), shape = RoundedCornerShape(50), color = Look.pair(Color.White.copy(alpha = 0.94f), Look.NavyCard), shadowElevation = 2.dp) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(weatherIcon(c?.main?.code), null, Modifier.size(18.dp), tint = iconTint(c?.main?.code))
             Spacer(Modifier.width(6.dp))
@@ -206,11 +207,11 @@ fun ConditionsPanel(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
             if (c.forecast.isNotEmpty()) PageSection(ConditionsWords.forecastTitle(c, minOf(5, c.forecast.size), sp)) { ForecastStrip(c, 5, sp) }
             WebcamCarousel(vm, c, sp)
         } else ConditionsPlaceholder(vm, q.key in loading, sp)
-        Surface(onClick = { Usage.tap("all_conditions"); onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.10f)) {
+        Surface(onClick = { Usage.tap("all_conditions"); onClose(); vm.resortPage.value = info }, shape = RoundedCornerShape(14.dp), color = Look.pick) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(sp.texts.allConditionsForecastAndWebcams, color = Brand.Blue,
+                Text(sp.texts.allConditionsForecastAndWebcams, color = Look.link,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Brand.Blue)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Look.link)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -248,7 +249,7 @@ private fun WeatherTile(title: String, w: app.pistio.core.conditions.WeatherNow,
     Column(modifier.clip(RoundedCornerShape(16.dp)).then(if (dark) Modifier.background(Brand.hero) else Modifier.background(Tile)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-            color = if (dark) Brand.Teal else Brand.Blue)
+            color = if (dark) Brand.Teal else Look.link)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ConditionsWords.temp(w.tempC), fontFamily = PistioType.Display, fontSize = 32.sp, color = if (dark) Color.White else Ink)
             Spacer(Modifier.width(6.dp))
@@ -305,7 +306,7 @@ fun ReportsBlock(vm: AppViewModel, c: ResortConditions, info: ResortInfo, sp: Sp
             Text(ConditionsWords.reportsDetail(c.reports, Time.now(), sp), style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Spacer(Modifier.width(10.dp))
-        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.howIsIt) }
+        Button(onClick = { Usage.tap("how_is_it"); asking = true }, colors = Look.blueButton()) { Text(sp.texts.howIsIt) }
     }
     if (asking) HowIsItDialog(vm, sp) { asking = false }
 }
@@ -353,7 +354,7 @@ fun ForecastStrip(c: ResortConditions, days: Int, sp: Speech) {
                 Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
                 FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, minScale = 0.4f)
                 FitText(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, minScale = 0.4f)
-                FitText(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Look.link, maxLines = 1, minScale = 0.4f)
                 SunHours(d, sp, MaterialTheme.typography.labelSmall)
             }
         }
@@ -393,8 +394,8 @@ private fun ForecastList(c: ResortConditions, sp: Speech) {
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.width(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     ConditionsWords.daySnowOrNull(d)?.let {
-                        Icon(Icons.Filled.AcUnit, null, Modifier.size(13.dp), tint = Brand.Blue)
-                        FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
+                        Icon(Icons.Filled.AcUnit, null, Modifier.size(13.dp), tint = Look.link)
+                        FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Look.link, maxLines = 1, minScale = 0.4f)
                     }
                 }
                 FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
@@ -462,7 +463,7 @@ fun InAppBrowser(url: String, onClose: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     FullScreenDialog(onDismissRequest = onClose) {
-        Surface(Modifier.fillMaxSize(), color = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Look.paper) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { Usage.tap("webcam_close"); onClose() }) { Icon(Icons.Filled.Close, contentDescription = texts.close) }
@@ -579,7 +580,7 @@ fun ResortPage(vm: AppViewModel, info: ResortInfo, onClose: () -> Unit) {
         app.pistio.android.Diag.log("explore", "resort_page", mapOf("area" to info.id, "here" to atIt, "km" to km))
     }
     FullScreenDialog(onDismissRequest = onClose) {
-        Surface(Modifier.fillMaxSize(), color = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Look.paper) {
             val scroll = rememberScrollState()
             Box {
             Column(Modifier.verticalScroll(scroll)) {
@@ -718,7 +719,7 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
         app.pistio.android.Usage.tap("explore_search", mapOf("chars" to query.length, "results" to sections?.sumOf { it.rows.size }))
     }
     FullScreenDialog(onDismissRequest = onClose) {
-        Surface(Modifier.fillMaxSize(), color = Color.White) {
+        Surface(Modifier.fillMaxSize(), color = Look.paper) {
             Column {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { Usage.tap("explore_back"); onClose() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back) }
@@ -781,13 +782,13 @@ fun ExploreScreen(vm: AppViewModel, onClose: () -> Unit) {
 /** "FRESH SNOW NEAR YOU · Sinaia · 12 cm overnight" on the away card, from the last fresh-snow push (two days). */
 @Composable
 fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
-    Surface(onClick = { Usage.tap("fresh_snow_near_you"); vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Brand.Blue.copy(alpha = 0.08f)) {
+    Surface(onClick = { Usage.tap("fresh_snow_near_you"); vm.openResortAt(snow.lat, snow.lon, snow.areaName) }, shape = RoundedCornerShape(14.dp), color = Look.pick) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.AcUnit, null, tint = Brand.Blue)
+            Icon(Icons.Filled.AcUnit, null, tint = Look.link)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(sp.texts.freshSnowNearYou, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp, color = Brand.Blue)
+                    letterSpacing = 1.sp, color = Look.link)
                 Text(sp.texts.cmOvernight(areaName = snow.areaName, cm = snow.cm), fontWeight = FontWeight.Bold, color = Ink)
             }
             Icon(Icons.Filled.ChevronRight, null, tint = Muted)
@@ -798,7 +799,7 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
 /** The away card's way in: EXPLORE RESORTS. */
 @Composable
 fun ExploreButton(vm: AppViewModel, sp: Speech) {
-    Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue),
+    Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = Look.blueButton(),
         modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Explore, null); Spacer(Modifier.width(8.dp))
         Text(sp.texts.exploreResortsCaps, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)

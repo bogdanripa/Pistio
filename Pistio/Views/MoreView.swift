@@ -14,7 +14,7 @@ struct MoreView: View {
         @Bindable var settings = model.settings
         let sp = model.speech
         NavigationStack {
-            List {
+            List { BrandRows {
                 Section { HeroHeader(eyebrow: "Pistio", title: sp.texts.settingsCommunity) }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 Section {
@@ -46,7 +46,8 @@ struct MoreView: View {
                         row(sp.texts.settings, "gearshape")
                     }
                 }
-            }
+            } }
+            .brandList()
             .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(isPresented: $showContribute) { ContributeView() }

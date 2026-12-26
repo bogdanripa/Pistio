@@ -80,6 +80,11 @@ Tokens live in `Pistio/Views/Shared.swift` and `androidApp/src/main/res/values/c
 
 Both first class. Dark is Night/Navy with teal glows, not grey.
 
+- The app follows the phone's setting, like WhatsApp. No switch in the app (Bogdan, 26 Dec 2026).
+- The map stays light in dark mode, everything drawn on it too (pins, names, friend bubbles): black slopes must stay easy to see. What floats over it (search, chips, cards) is solid Navy with a thin white edge, not see-through.
+- Dark: pages Night, cards and tiles #0B1F4D, words white, small words #B4C0D8, blue words, icons and edges #7EA2FF. Blue behind white words, teal and Signal stay as they are. A slope's badge gets a thin white edge, or a black one would vanish.
+- In code, a colour that changes comes from `Look` (Android, Common.kt), or `CardColor` and `Color.brandInk`, `.brandLink`, `.brandPage`, `.brandCard`, `.brandPaper`, `.brandTile`, `.brandSoft`, `.brandPick` (iPhone, Shared.swift). `Brand.Navy`, `brandNavy`, `Color.White` and `.white` never change: only on the map, on night-sky headers and on teal. An iPhone List or Form has its rows in `BrandRows` and ends in `.brandList()`.
+
 ## Motion and haptics
 
 | Moment | Motion | Haptic |
@@ -160,7 +165,7 @@ Every build that touches UI passes this before shipping. Open each changed scree
 
 ### Screen tour: only the screens a build changes
 
-The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in ONE language picked at random (Bogdan, 25 Dec 2026: "when you do a UI/UX test, choose a random language and do the test. dont let a new language add to the overall test time"). `tools/screens/langs.sh` draws it from `shared/strings/*.json`, so a new language joins the draw without making the tour longer; `LANGS=all` (or `lang: all` on GitHub) walks every language, only when asked for. The iPhone app is always light (`UIUserInterfaceStyle` in `project.yml`), so its pictures are too. On iPhone it is one walk per phone. Run the stops `tools/screens/touched.py` picks and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
+The tour takes pictures of the screens a change touches, not the whole app (Bogdan, 23 Dec 2026). Each stop is one screen or sheet, on a small and a regular iPhone and Android phone, in ONE language picked at random (Bogdan, 25 Dec 2026: "when you do a UI/UX test, choose a random language and do the test. dont let a new language add to the overall test time"). `tools/screens/langs.sh` draws it from `shared/strings/*.json`, so a new language joins the draw without making the tour longer; `LANGS=all` (or `lang: all` on GitHub) walks every language, only when asked for. Light or dark is drawn the same way (`tools/screens/look.sh`; `LOOK=dark`, or `look: dark` on GitHub, to choose). On iPhone it is one walk per phone. Run the stops `tools/screens/touched.py` picks and nothing else. No build is uploaded until those stops pass and someone has looked at their pages.
 
 - Nothing starts it by itself: no pull request, no new version number (Bogdan, 25 Dec 2026: "They should not start automatically. You need to have a step that decides what ui tests need to run, based on the changes").
 - First decide: `tools/screens/touched.py` compares the screens' code before and after, leaves out what a picture can't show (what a tap does, waiting for the server, logs), and names the stops for each platform, often none. It prints the lines it goes by: read them, and leave out a stop when they can't change its picture. Add one when code behind the screens changes what a screen shows.

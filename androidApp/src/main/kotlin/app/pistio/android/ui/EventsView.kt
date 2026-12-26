@@ -91,8 +91,8 @@ import app.pistio.core.social.FriendCard
 
 /* How the Events tab looks. It only draws: [EventsScreen] works out what to show and does what the taps ask. */
 
-private val Soft = Color(0xFF4A5670)
-private val Shade = Color(0xFFD5DCE8)
+private val Soft: Color @Composable get() = Look.muted
+private val Shade: Color @Composable get() = Look.line
 private val HeaderCard = Color(0xFF22376B)
 private val BadNews = Color(0xFFD3260C)
 
@@ -100,7 +100,7 @@ private val BadNews = Color(0xFFD3260C)
 typealias EventCover = @Composable (SkiEvent, Dp, Modifier) -> Unit
 
 @Composable
-private fun Words(text: String, size: Int, weight: FontWeight = FontWeight.SemiBold, color: Color = Brand.Navy, modifier: Modifier = Modifier,
+private fun Words(text: String, size: Int, weight: FontWeight = FontWeight.SemiBold, color: Color = Look.ink, modifier: Modifier = Modifier,
                   align: TextAlign? = null, spacing: TextUnit = TextUnit.Unspecified) =
     Text(text, modifier, color = color, fontFamily = PistioType.Body, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.35f).sp, textAlign = align, letterSpacing = spacing)
 
@@ -120,14 +120,14 @@ private fun WideButton(control: String, text: String, modifier: Modifier = Modif
 
 @Composable
 private fun White(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Box(modifier.fillMaxWidth().background(Shade, RoundedCornerShape(20.dp)).padding(bottom = 2.dp)) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp), Arrangement.spacedBy(12.dp), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Look.card).padding(18.dp), Arrangement.spacedBy(12.dp), content = content)
 }
 
 /** A row that leads somewhere. */
 @Composable
 private fun Link(control: String, icon: ImageVector, title: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Row(modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap(control); onClick() }.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(Brand.Ice, RoundedCornerShape(12.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = Brand.Navy) }
+        Box(Modifier.size(38.dp).background(Look.iconBox, RoundedCornerShape(12.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = Look.icon) }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Words(title, 16, FontWeight.ExtraBold)
             if (detail != null) Words(detail, 14, color = Soft)
@@ -185,7 +185,7 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
         if (page.old) Note(t.eventsOffline, Icons.Filled.CloudOff)
         when (page.state) {
             EventsState.LOADING -> Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Brand.Blue)
+                CircularProgressIndicator(color = Look.link)
                 Words(t.eventsLoading, 16, color = Soft, align = TextAlign.Center)
             }
             EventsState.FAILED -> {
@@ -212,7 +212,7 @@ fun EventsList(s: EventsTab, words: EventWords, sp: Speech, countryName: (String
 
 @Composable
 private fun Nothing(icon: ImageVector, text: String) = Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-    Icon(icon, null, Modifier.size(48.dp), tint = Brand.Blue)
+    Icon(icon, null, Modifier.size(48.dp), tint = Look.link)
     Words(text, 19, FontWeight.ExtraBold, align = TextAlign.Center)
 }
 
@@ -236,16 +236,16 @@ private fun Part(title: String, events: List<SkiEvent>, s: EventsTab, words: Eve
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FriendCardHeading(title)
         events.forEach { e ->
-            Row(Modifier.fillMaxWidth().background(Shade, RoundedCornerShape(20.dp)).padding(bottom = 2.dp).clip(RoundedCornerShape(20.dp)).background(Color.White)
+            Row(Modifier.fillMaxWidth().background(Shade, RoundedCornerShape(20.dp)).padding(bottom = 2.dp).clip(RoundedCornerShape(20.dp)).background(Look.card)
                 .clickable(role = Role.Button) { Usage.tap("event_row", mapOf("event" to e.slug)); open(e) }.testTag("event_row").padding(16.dp)) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-                    Words(words.whenLine(e), 14, FontWeight.ExtraBold, Brand.Blue)
+                    Words(words.whenLine(e), 14, FontWeight.ExtraBold, Look.link)
                     Words(words.title(e), 18, FontWeight.ExtraBold)
                     Words(words.place(e), 14, color = Soft)
                     Tag(e, words)
-                    FriendsGoing(s.friends[e.id].orEmpty(), words, Brand.Navy)
+                    FriendsGoing(s.friends[e.id].orEmpty(), words, Look.ink)
                 }
-                if (e.id in s.going) Icon(Icons.Filled.CheckCircle, sp.texts.eventGoing, Modifier.padding(start = 10.dp).size(24.dp), tint = Brand.Blue)
+                if (e.id in s.going) Icon(Icons.Filled.CheckCircle, sp.texts.eventGoing, Modifier.padding(start = 10.dp).size(24.dp), tint = Look.link)
             }
         }
     }
@@ -266,7 +266,7 @@ private fun CountryQuestion(likely: String?, sp: Speech, countryName: (String) -
 
 @Composable
 private fun Small(control: String, text: String, onClick: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { Usage.tap(control); onClick() }
-    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), Alignment.Center) { Words(text, 15, FontWeight.ExtraBold, Brand.Blue, align = TextAlign.Center) }
+    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), Alignment.Center) { Words(text, 15, FontWeight.ExtraBold, Look.link, align = TextAlign.Center) }
 
 /** What an event's page knows besides the event. [going]: I'm going, and friends see it. [canGo]: "I'm going" is offered. [resort]: the ski area it's at. [sent]: a group just got it. */
 data class EventExtras(val going: Boolean, val canGo: Boolean, val over: Boolean, val resort: String?, val hasGroups: Boolean, val sent: Boolean, val messages: List<EventMessage> = emptyList(), val reported: Set<String> = emptySet(), val friends: List<Friend> = emptyList())
@@ -296,7 +296,7 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp)) {
         if (x.friends.isNotEmpty()) RowCard {
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { Usage.tap("event_friends"); on.friends() }).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("event_friends"), verticalAlignment = Alignment.CenterVertically) {
-                FriendsGoing(x.friends, words, Brand.Navy, Modifier.weight(1f), big = true)
+                FriendsGoing(x.friends, words, Look.ink, Modifier.weight(1f), big = true)
                 Icon(Icons.Filled.ChevronRight, null, Modifier.size(24.dp), tint = Soft)
             }
         }
@@ -359,7 +359,7 @@ private fun MessageMenu(t: Texts, onReport: () -> Unit) {
         Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { Usage.tap("message_more"); open = true }.testTag("message_more").size(48.dp), Alignment.Center) {
             Icon(Icons.Filled.MoreHoriz, t.moreTab, Modifier.size(22.dp), tint = Soft)
         }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, border = Look.menuEdge) {
             DropdownMenuItem(text = { Text(t.reportMessage) }, leadingIcon = { Icon(Icons.Filled.Flag, null) }, onClick = { Usage.tap("event_report_message"); open = false; onReport() })
         }
     }
@@ -377,10 +377,10 @@ private fun Fact(name: String, value: String) = Column(Modifier.fillMaxWidth().p
 
 /** A link's event that isn't on the phone: on its way, not found, or not loaded ([retry]). */
 @Composable
-fun EventMissing(text: String?, sp: Speech, back: () -> Unit, retry: (() -> Unit)?) = Column(Modifier.fillMaxSize().background(Brand.Powder)) {
+fun EventMissing(text: String?, sp: Speech, back: () -> Unit, retry: (() -> Unit)?) = Column(Modifier.fillMaxSize().background(Look.page)) {
     Column(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding().padding(bottom = 6.dp)) { Back(sp, back) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        if (text == null) CircularProgressIndicator(color = Brand.Blue) else Words(text, 19, FontWeight.ExtraBold, align = TextAlign.Center)
+        if (text == null) CircularProgressIndicator(color = Look.link) else Words(text, 19, FontWeight.ExtraBold, align = TextAlign.Center)
         if (retry != null) WideButton("events_try_again", sp.texts.tryAgain, onClick = retry)
     }
 }
@@ -392,16 +392,16 @@ fun CountryList(countries: List<Pair<String, String>>, chosen: String?, sp: Spee
     var search by remember { mutableStateOf("") }
     val plain = remember(countries) { countries.map { it to Fuzzy.stripAccents(it.second).lowercase() } }
     val found = Fuzzy.stripAccents(search.trim()).lowercase().let { q -> plain.filter { q in it.second }.map { it.first } }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(Look.paper)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Words(t.homeCountry, 20, FontWeight.ExtraBold, modifier = Modifier.weight(1f).semantics { heading() })
-            Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = { Usage.tap("country_cancel"); close() }).size(48.dp), Alignment.Center) { Icon(Icons.Filled.Close, t.close, tint = Brand.Navy) }
+            Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = { Usage.tap("country_cancel"); close() }).size(48.dp), Alignment.Center) { Icon(Icons.Filled.Close, t.close, tint = Look.ink) }
         }
         OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("country_search"), singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, null) }, label = { Text(t.searchCountries) }, shape = RoundedCornerShape(16.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             if (clear && search.isBlank()) item { CountryRow(t.clearCountry, false, BadNews) { pick(null) } }
-            items(found, key = { it.first }) { (code, name) -> CountryRow(name, code == chosen, Brand.Navy) { pick(code) } }
+            items(found, key = { it.first }) { (code, name) -> CountryRow(name, code == chosen, Look.ink) { pick(code) } }
         }
     }
 }
@@ -411,5 +411,5 @@ private fun CountryRow(name: String, chosen: Boolean, ink: Color, onClick: () ->
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap("country_pick"); onClick() }.semantics { selected = chosen }.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Words(name, 17, if (chosen) FontWeight.ExtraBold else FontWeight.SemiBold, ink, Modifier.weight(1f))
-        if (chosen) { Spacer(Modifier.width(10.dp)); Icon(Icons.Filled.Check, null, tint = Brand.Blue) }
+        if (chosen) { Spacer(Modifier.width(10.dp)); Icon(Icons.Filled.Check, null, tint = Look.link) }
     }

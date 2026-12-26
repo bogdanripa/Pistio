@@ -25,7 +25,7 @@ struct ConditionsLine: View {
             }
             .font(.body(14, .semibold)).foregroundStyle(Color.brandInk)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
+            .overMap(in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint(sp.texts.opensTheConditions)
@@ -61,7 +61,7 @@ extension Image {
             switch ConditionsWords.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
             case "sun": symbolRenderingMode(.monochrome).foregroundStyle(sun)
             case "partly", "storm": symbolRenderingMode(.palette).foregroundStyle(cloud, sun)
-            case "rain", "snow": symbolRenderingMode(.palette).foregroundStyle(cloud, Color.brandBlue)
+            case "rain", "snow": symbolRenderingMode(.palette).foregroundStyle(cloud, Color.brandLink)
             default: symbolRenderingMode(.monochrome).foregroundStyle(cloud)
             }
         }
@@ -107,9 +107,9 @@ struct ConditionsPanel: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                         }
-                        .padding(14).background(Color.brandBlue.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                        .padding(14).background(Color.brandPick, in: RoundedRectangle(cornerRadius: 14))
                     }
-                    .foregroundStyle(Color.brandBlue)
+                    .foregroundStyle(Color.brandLink)
                 }
                 .padding()
             }
@@ -135,7 +135,7 @@ struct ConditionsPlaceholder: View {
                 .font(.body(14)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -156,7 +156,7 @@ struct WeatherTiles: View {
 
     private func tile(_ title: String, _ w: WeatherNow, dark: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandBlue)
+            Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandLink)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
                 Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).weatherStyle(w.code.map { Int(truncating: $0) }, onDark: dark).font(.title3)
@@ -167,7 +167,7 @@ struct WeatherTiles: View {
         .foregroundStyle(dark ? .white : Color.brandInk)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(dark ? AnyShapeStyle(Brand.hero) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)), in: RoundedRectangle(cornerRadius: 16))
+        .background(dark ? AnyShapeStyle(Brand.hero) : AnyShapeStyle(Color.brandTile), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -247,7 +247,7 @@ struct ReportsBlock: View {
                 .font(.body(14, .bold)).buttonStyle(.borderedProminent).tint(Color.brandBlue)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(14).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
         .sheet(isPresented: $asking) { HowIsItSheet().presentationDetents([.medium]) }
     }
 }
@@ -316,13 +316,13 @@ struct ForecastStrip: View {
                             Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) })
                             Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
                             Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                            Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+                            Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandLink).fitLines(1, scale: 0.4)
                             SunHours(d: d, size: 11)
                         }
                         // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
                         .padding(.horizontal, 2).padding(.vertical, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                        .background(Color.brandTile, in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -341,7 +341,7 @@ private struct SunHours: View {
     var body: some View {
         if let h = ConditionsWords.shared.daySun(d: d) {
             HStack(spacing: 3) {
-                Image(systemName: "sun.max.fill").font(.body(size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0))
+                Image(systemName: "sun.max.fill").font(.system(size: size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0)) // doesn't grow: the hours need the room
                 Text(h).font(.body(size, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4)
             }
             .accessibilityElement(children: .ignore)
@@ -386,7 +386,7 @@ struct ForecastList: View {
                             Text(snow).font(.body(14, .bold)).fitLines(1, scale: 0.4)
                         }
                     }
-                    .foregroundStyle(Color.brandBlue).frame(width: 64, alignment: .leading)
+                    .foregroundStyle(Color.brandLink).frame(width: 64, alignment: .leading)
                     Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
                     Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(15)).foregroundStyle(.secondary).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
                 }
@@ -399,7 +399,7 @@ struct ForecastList: View {
                 SunNote(c: c).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 9)
             }
         }
-        .padding(.horizontal, 14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 14).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -512,7 +512,7 @@ struct WebcamPage: View {
                 WebcamWebView(url: url, loading: $loading, failed: $failed).id(attempt).ignoresSafeArea(edges: .bottom)
             }
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Color.brandPaper)
     }
 }
 
@@ -583,15 +583,16 @@ struct SuggestWebcamSheet: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         NavigationStack {
-            Form {
+            Form { BrandRows {
                 Section {
-                    TextField(sp.texts.nameEGCota2000, text: $name)
-                    TextField("https://…", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField(sp.texts.nameEGCota2000, text: $name, prompt: Text(sp.texts.nameEGCota2000).foregroundStyle(Color.brandHint))
+                    TextField("https://…", text: $link, prompt: Text("https://…").foregroundStyle(Color.brandHint)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
                     Text(sp.texts.aWebcamPageOrPicture(name: info.name))
                 }
                 if let message { Text(message) }
-            }
+            } }
+            .brandList()
             .navigationTitle(sp.texts.suggestAWebcam)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -684,7 +685,7 @@ struct ResortPageView: View {
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
         } }
-        .background(Color(uiColor: .systemBackground))
+        .background(Color.brandPaper)
         .refreshable { Analytics.tap("pull_to_refresh"); await model.weather.load(q, force: true) }
         .task(id: q.key) { await model.weather.load(q) }
         .task(id: info.id) { await model.boards.refresh(info.id, here: false, looking: true, keep: model.map?.id == info.id) }
@@ -760,7 +761,7 @@ struct ResortPageView: View {
                 }
             }
         }
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
         .sensoryFeedback(.impact(weight: .light), trigger: hoursOpen)
         .sensoryFeedback(.impact(weight: .light), trigger: listOpen)
     }
@@ -794,7 +795,7 @@ struct ResortPageView: View {
             Text(label).font(.body(12)).foregroundStyle(.secondary).multilineTextAlignment(.leading).lineLimit(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(12).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .padding(12).background(Color.brandTile, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -824,7 +825,7 @@ struct ExploreView: View {
         let sections = Explore.shared.sections(catalog: SkiAreas.catalog, here: model.lastKnownPlace, visited: visited,
                                                known: model.autoResort.known, query: query, s: sp)
         NavigationStack {
-            List {
+            List { BrandRows {
                 ForEach(sections, id: \.title) { s in
                     Section(s.title) {
                         ForEach(s.rows, id: \.area.id) { r in
@@ -847,7 +848,8 @@ struct ExploreView: View {
                 if sections.allSatisfy({ $0.rows.isEmpty }) {
                     Text(sp.texts.noSkiAreaByThat).foregroundStyle(.secondary)
                 }
-            }
+            } }
+            .brandList()
             .searchable(text: $query, isPresented: $searching, prompt: sp.texts.searchAnySkiArea)
             .onAppear {
                 guard model.exploreSearch else { return }
@@ -906,16 +908,16 @@ struct FreshSnowRow: View {
             if let a = SkiAreas.catalog.near(c: c, radius: 15_000).first { model.resortPage = a }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "snowflake").font(.title2).foregroundStyle(Color.brandBlue)
+                Image(systemName: "snowflake").font(.title2).foregroundStyle(Color.brandLink)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(sp.texts.freshSnowNearYou).font(.body(11, .heavy)).tracking(1).foregroundStyle(Color.brandBlue)
+                    Text(sp.texts.freshSnowNearYou).font(.body(11, .heavy)).tracking(1).foregroundStyle(Color.brandLink)
                     Text(sp.texts.cmOvernight(areaName: snow.areaName, cm: snow.cm))
                         .font(.body(15, .bold)).foregroundStyle(Color.brandInk)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(.secondary)
             }
-            .padding(12).background(Color.brandBlue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            .padding(12).background(Color.brandPick, in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
     }

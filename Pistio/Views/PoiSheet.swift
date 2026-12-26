@@ -19,7 +19,7 @@ struct PoiSheet: View {
     }
 
     private var toiletLine: (String, Color) {
-        let green = Color(argb: PisteMapStyle.shared.WC_SLOPE_LEVEL)
+        let green = CardColor.pair(0x13915F, 0x4FD69C)
         if poi.toilets?.boolValue == false { return (texts.noToilets, .secondary) }
         if !poi.hasToilets { return (texts.toiletsNobodyHasSaidYet, .secondary) }
         if poi.toiletLevel == .slopeLevel {
@@ -46,7 +46,7 @@ struct PoiSheet: View {
             } label: {
                 Text(texts.takeMeThere).font(.headline).frame(maxWidth: .infinity, minHeight: 38) // 52 with the button's own edges: gloves
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).tint(.brandBlue)
             .accessibilityIdentifier("takeMeThere")
             if let mine = MapPlaces.shared.added(poi: poi, all: model.contributions.all) {
                 // Only on my map so far: there's nobody to correct, but I can take it back.

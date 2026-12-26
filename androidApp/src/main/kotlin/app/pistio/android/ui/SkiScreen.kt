@@ -54,7 +54,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -340,6 +339,7 @@ fun SkiScreen(vm: AppViewModel) {
             onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
             onMoved = { if (plan == null) Usage.mapMoved(it) },
             onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
+        MapTopShade()
 
         val previewing = plan
         if (previewing != null) PreviewLayer(vm, sp, previewing, map, control)
@@ -459,7 +459,7 @@ fun SkiScreen(vm: AppViewModel) {
     }
     selectedWay?.let { way ->
         if (map != null) ModalBottomSheet(onDismissRequest = { vm.selectedWay.value = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-            containerColor = Brand.Powder,
+            containerColor = Look.page,
             // The slope card's dark header starts right under the grabber, so the grabber sits on night navy too.
             dragHandle = {
                 Box(Modifier.fillMaxWidth().background(Brand.Night).padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
@@ -494,7 +494,7 @@ fun SkiScreen(vm: AppViewModel) {
             onDismissRequest = { vm.navigator.answerAnyway(false) },
             text = { Text(a.question, style = MaterialTheme.typography.titleMedium) },
             confirmButton = { androidx.compose.material3.Button(onClick = { Usage.tap("go_anyway"); vm.navigator.answerAnyway(true) }, Modifier.testTag("go_anyway").heightIn(min = 48.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.goThereAnyway) } },
+                colors = Look.blueButton()) { Text(sp.texts.goThereAnyway) } },
             dismissButton = { TextButton(onClick = { Usage.tap("dont_go_there"); vm.navigator.answerAnyway(false) }, Modifier.heightIn(min = 48.dp)) { Text(sp.texts.dontGoThere) } },
         )
     }
@@ -510,22 +510,22 @@ fun SkiScreen(vm: AppViewModel) {
                 val tick by produceState(Time.now()) { while (true) { kotlinx.coroutines.delay(30_000); value = Time.now() } }
                 key(tick) {
                     Text(vm.navigator.arrivalLine(if (r.awaitingStart) r.route.duration else r.remainingSeconds),
-                        fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 34.sp, color = Brand.Blue)
+                        fontFamily = PistioType.Display, fontSize = 28.sp, lineHeight = 34.sp, color = Look.link)
                 }
                 Text(app.pistio.core.routing.RouteAdvice.detailLine(r.route, sp),
-                    style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
+                    style = MaterialTheme.typography.titleMedium, color = Look.ink)
                 val prefs = vm.settings.current.routePrefs.summary(sp)
                 // With a warning about them, the choices needn't be read out too.
                 if (prefs.isNotEmpty() && r.route.avoidedSlopes.isEmpty()) Text(prefs, style = MaterialTheme.typography.bodyMedium)
                 app.pistio.core.routing.RouteAdvice.avoidedLine(r.route, sp)?.let {
-                    Text("⚠ $it", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                    Text("⚠ $it", style = MaterialTheme.typography.bodyMedium, color = Look.warning)
                 }
                 app.pistio.core.routing.RouteAdvice.closedLine(r.route, sp)?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB45309))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Look.warning)
                 }
                 if (r.awaitingStart) androidx.compose.material3.Button(onClick = { Usage.tap("route_go"); vm.startRoute(); showRoute = false },
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp), // gloves
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Blue)) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                    colors = Look.blueButton()) { Text(sp.texts.go, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 r.previewArea?.let { Text(sp.texts.directionsStartOnceYoureAt(it), style = MaterialTheme.typography.bodyMedium) }
                 Spacer(Modifier.padding(6.dp))
                 val fixes by vm.contributions.all.collectAsStateWithLifecycle()
@@ -556,17 +556,17 @@ private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLoca
     Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Search, null, tint = Brand.Navy)
+            Icon(Icons.Filled.Search, null, tint = Look.ink)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (placeholder) Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                else Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                else Text(title, style = MaterialTheme.typography.titleMedium, color = Look.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 status()
             }
             // usage: logged by the caller
-            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Brand.Blue) }
+            IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Look.link) }
         }
     }
 }

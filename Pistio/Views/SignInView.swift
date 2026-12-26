@@ -75,7 +75,7 @@ struct SplashView: View {
             }
         }
         .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { shown = true } }
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark) // the clock: NightWindow
     }
 }
 
@@ -97,7 +97,7 @@ struct SignInView: View {
                 ScrollView { content(headline: 50) }
             }
         }
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark) // the clock: NightWindow
         .sheet(isPresented: $reviewOpen) { ReviewerSignInSheet().presentationDetents([.medium]) }
     }
 

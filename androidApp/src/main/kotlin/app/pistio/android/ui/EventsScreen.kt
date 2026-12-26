@@ -105,7 +105,7 @@ private fun ListScreen(vm: AppViewModel) {
     LaunchedEffect(page.next, page.sections) { page.next?.let { next -> store.saw(listOf(next) + page.sections.flatMap { it.events }) } }
     val again: () -> Unit = { scope.launch { store.load(force = true) } }
     val scroll = rememberScrollState()
-    PullToRefreshBox(isRefreshing = pulled, onRefresh = { Usage.tap("pull_to_refresh"); pulled = true; scope.launch { store.load(force = true); pulled = false } }, modifier = Modifier.fillMaxSize().background(Brand.Powder)) {
+    PullToRefreshBox(isRefreshing = pulled, onRefresh = { Usage.tap("pull_to_refresh"); pulled = true; scope.launch { store.load(force = true); pulled = false } }, modifier = Modifier.fillMaxSize().background(Look.page)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             EventsList(EventsTab(page, s.book.saved.filter { it.shown }.mapTo(HashSet()) { it.id }, friends, s.book.home, likely, s.loading, canFindMe = !location.granted), words, sp,
                 { EventsRepository.countryName(it, sp.lang) }, Cover, EventsActions(
@@ -171,7 +171,7 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
     }
     fun did(what: String) = Diag.log("events", "action", mapOf("what" to what))
     val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize().background(Brand.Powder)) {
+    Box(Modifier.fillMaxSize().background(Look.page)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             LightStatusBarIcons()
             EventPage(e, EventExtras(going, s.book.canGo(e, Time.now()), e.phase(Time.now()) == EventPhase.ENDED, resort?.name, mine.isNotEmpty(), sent, s.book.messages(e.id), reported, friends), words, sp, Cover, EventPageActions(
@@ -193,18 +193,18 @@ private fun EventScreen(vm: AppViewModel, slug: String, back: () -> Unit) {
         }
         NightStatusBar(scroll)
     }
-    if (showFriends) ModalBottomSheet(onDismissRequest = { showFriends = false }, containerColor = Color.White) {
+    if (showFriends) ModalBottomSheet(onDismissRequest = { showFriends = false }, containerColor = Look.paper) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("friends_going")) {
-            Text(sp.texts.eventFriendsGoingTitle, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
+            Text(sp.texts.eventFriendsGoingTitle, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Look.ink)
             friends.forEach { FriendGoing(it) }
         }
     }
     if (groups) ModalBottomSheet(onDismissRequest = { groups = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text(sp.texts.sendToAGroup, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Brand.Navy)
+            Text(sp.texts.sendToAGroup, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Look.ink)
             mine.forEach { g ->
                 Text(g.name, Modifier.fillMaxWidth().clickable(role = Role.Button) { Usage.tap("event_to_group"); groups = false; send(g.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 14.dp),
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Brand.Navy)
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Look.ink)
             }
         }
     }
@@ -240,7 +240,7 @@ internal fun CountrySheet(sp: Speech, chosen: String?, clear: Boolean, close: ()
             // The one chosen and the phone's own region first.
             .let { all -> val near = listOfNotNull(chosen, android.content.res.Resources.getSystem().configuration.locales[0]?.country); all.sortedBy { c -> near.indexOf(c.first).let { if (it < 0) near.size else it } } }
     }
-    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Look.paper) {
         CountryList(countries, chosen, sp, clear, close) { pick(it); close() }
     }
 }
@@ -263,10 +263,10 @@ internal fun WhereDoYouLive(vm: AppViewModel, country: String?, set: (String?) -
     val sp = vm.container.speech()
     var choosing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (country == null) (vm.container.events.state.value.book.home ?: vm.container.events.likelyHome())?.let(set) }
-    Text(sp.texts.whereDoYouLive, style = MaterialTheme.typography.titleMedium, color = Brand.Navy)
-    ListItem(headlineContent = { Text(country?.let { EventsRepository.countryName(it, sp.lang) } ?: sp.texts.chooseCountry, color = Brand.Navy) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Brand.Navy) }, colors = ListItemDefaults.colors(containerColor = Brand.Powder),
-        modifier = Modifier.background(Brand.Powder, RoundedCornerShape(16.dp)).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
-    Text(sp.texts.doYouLiveInWhy, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5B6475))
+    Text(sp.texts.whereDoYouLive, style = MaterialTheme.typography.titleMedium, color = Look.ink)
+    ListItem(headlineContent = { Text(country?.let { EventsRepository.countryName(it, sp.lang) } ?: sp.texts.chooseCountry, color = Look.ink) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Look.ink) }, colors = ListItemDefaults.colors(containerColor = Look.page),
+        modifier = Modifier.background(Look.page, RoundedCornerShape(16.dp)).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
+    Text(sp.texts.doYouLiveInWhy, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
     if (choosing) CountrySheet(sp, country, clear = false, { choosing = false }, set)
 }
