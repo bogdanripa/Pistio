@@ -67,6 +67,9 @@ class ConditionsAppTest {
         assertEquals(listOf("Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), c.forecast.mapIndexed { i, d -> ConditionsWords.dayLabel(d.day, i, en) })
         assertEquals("18 cm", ConditionsWords.daySnow(c.forecast[2]))
         assertEquals("–", ConditionsWords.daySnow(c.forecast[5]))
+        // "Snow" never stands next to "no snow".
+        assertEquals("<1 cm", ConditionsWords.daySnow(c.forecast[2].copy(snowCm = 0.3)))
+        assertEquals("–", ConditionsWords.daySnow(c.forecast[4].copy(snowCm = 0.3)))
         assertEquals("23 Pistio skiers today", ConditionsWords.skiersToday(c.skiersToday, en))
         assertEquals("https://a.example/1400.jpg", c.webcams[2].openUrl)
         // Cached on the phone and read back the same.
