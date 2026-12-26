@@ -146,7 +146,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
             Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude)?.let {
+            app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude, sp)?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Brand.Teal)
             }
         }

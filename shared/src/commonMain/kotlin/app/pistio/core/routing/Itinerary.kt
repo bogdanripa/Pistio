@@ -186,7 +186,7 @@ object Itinerary {
     private fun liftLabel(steps: List<RouteStep>, ways: Map<String, MapWay>, sp: Speech): Pair<String, String> {
         val step = steps.first { it.type == WayType.LIFT }
         val way = ways[step.wayId] ?: return sp.liftNoun(null) to step.title
-        val name = label(way.ref, way.name, drop = way.liftType?.displayName ?: "lift")
+        val name = label(way.ref, way.name, drop = listOf(way.liftType?.displayName ?: "lift", sp.liftNoun(way.liftType), sp.liftKind(way.liftType)))
         val sections = steps.count { it.type == WayType.LIFT } > 1
         return sp.liftNoun(way.liftType) to if (sections) name.replace(LIFT_SECTION, "") else name
     }
@@ -203,11 +203,12 @@ object Itinerary {
     /** Unnamed slope stretches at least this long, with no named run next to them, get a line (m). */
     const val UNNAMED_RUN = 150.0
 
-    private fun label(ref: String?, name: String?, drop: String? = null): String {
+    private fun label(ref: String?, name: String?, drop: List<String> = emptyList()): String {
         var n = name?.trim().orEmpty()
         val r = ref?.trim().orEmpty()
-        // "Gondola Spinale" → "Spinale" after "Take gondola"; "73 Spinale" → "Spinale" after "73".
-        if (drop != null && n.lowercase().startsWith(drop.lowercase() + " ")) n = n.substring(drop.length + 1).trim()
+        // "Gondola Spinale" → "Spinale" after "Take gondola" (in English or the app's language: "Telescaun Dorului" after "telescaun");
+        // "73 Spinale" → "Spinale" after "73".
+        drop.firstOrNull { it.isNotBlank() && n.lowercase().startsWith(it.lowercase() + " ") }?.let { n = n.substring(it.length + 1).trim() }
         if (r.isNotEmpty() && (n.equals(r, ignoreCase = true))) n = ""
         if (r.isNotEmpty() && n.lowercase().startsWith(r.lowercase() + " ")) n = n.substring(r.length + 1).trim()
         return listOf(r, n).filter { it.isNotEmpty() }.joinToString(" ")

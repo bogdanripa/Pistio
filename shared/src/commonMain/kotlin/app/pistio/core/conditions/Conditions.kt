@@ -44,6 +44,8 @@ data class ForecastDay(
     val loC: Double? = null,
     val snowCm: Double? = null,
     val windKmh: Double? = null,
+    /** Hours of sun while people ski, 9 to 16. Null from an older server or a kept copy. */
+    val sunH: Double? = null,
 )
 
 @Serializable
@@ -178,7 +180,7 @@ object ConditionsText {
 
     /** "Sunny · wind 25 km/h". */
     fun detail(w: WeatherNow, lang: Lang): String? {
-        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (lang.texts.wind) + "${it.roundToInt()}\u00A0km/h" })
+        val parts = listOfNotNull(Sky.of(w.code)?.label(lang), w.windKmh?.let { (lang.texts.wind) + "${it.roundToInt()}\u00A0km\u2060/\u2060h" })
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
@@ -206,7 +208,7 @@ object ConditionsText {
     /** "Today", "Mon"… for the forecast strip ([weekday] 1 = Monday … 7 = Sunday). */
     fun dayName(index: Int, weekday: Int, lang: Lang): String {
         val s = Speech.of(lang)
-        if (index == 0) return s.texts.today
+        if (index == 0) return s.texts.todayShort
         return listOf(s.texts.mon, s.texts.tue, s.texts.wed, s.texts.thu, s.texts.fri, s.texts.sat,
             s.texts.sun)[(weekday - 1).coerceIn(0, 6)]
     }
@@ -389,7 +391,20 @@ object ConditionsWords {
         return ConditionsText.dayName(index, weekday ?: 1, s.lang)
     }
 
-    fun daySnow(d: ForecastDay): String = d.snowCm?.roundToInt()?.takeIf { it >= 1 }?.let { "$it cm" } ?: "–"
+    /** "3 cm"; "<1 cm" on a day that says it snows but brings next to nothing; null with no snow. */
+    fun daySnowOrNull(d: ForecastDay): String? {
+        val cm = d.snowCm?.roundToInt() ?: return null
+        return if (cm >= 1) "$cm\u00A0cm" else if (Sky.of(d.code) == Sky.SNOW) "<1\u00A0cm" else null
+    }
+    /** The same where every day has a line for it: "–" with no snow. */
+    fun daySnow(d: ForecastDay): String = daySnowOrNull(d) ?: "–"
+
+    /** "5 h", next to a small sun; null when we don't know. */
+    fun daySun(d: ForecastDay): String? = d.sunH?.let { "${it.roundToInt()}\u00A0h" }
+    /** The same for a screen reader: "5 h of sun". */
+    fun daySunSpoken(d: ForecastDay, s: Speech): String? = d.sunH?.let { s.texts.hoursOfSun(it.roundToInt()) }
+    /** "Hours of sun between 9:00 and 16:00", under the forecast; null when no day has them. */
+    fun sunNote(c: ResortConditions, s: Speech): String? = s.texts.hoursOfSunNote.takeIf { c.forecast.any { it.sunH != null } }
 
     fun reportsLine(r: SkierReports, now: Double, s: Speech): String? = ConditionsText.reports(r, now, s.lang)?.first
     fun reportsDetail(r: SkierReports, now: Double, s: Speech): String = ConditionsText.reports(r, now, s.lang)?.second

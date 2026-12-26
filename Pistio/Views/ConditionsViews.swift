@@ -18,7 +18,7 @@ struct ConditionsLine: View {
         Button(action: { Analytics.tap("conditions_expand", ["area": info.id]); onTap() }) {
             HStack(spacing: 6) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
-                    .symbolRenderingMode(.multicolor)
+                    .weatherStyle(c?.main?.code.map { Int(truncating: $0) })
                 Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.texts.weatherAndWebcams)
                     .fitLines(2, scale: 0.85)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -45,6 +45,25 @@ enum WeatherIcon {
         case "snow": return "cloud.snow.fill"
         case "storm": return "cloud.bolt.fill"
         default: return "cloud.fill"
+        }
+    }
+}
+
+extension Image {
+    /// Weather symbols: full colour on the dark tile; on light backgrounds grey clouds with a coloured sun, rain or snow,
+    /// because multicolour draws the clouds white and they vanish (same colours as Android's iconTint).
+    @ViewBuilder func weatherStyle(_ code: Int?, onDark: Bool = false) -> some View {
+        if onDark {
+            symbolRenderingMode(.multicolor)
+        } else {
+            let cloud = Color(red: 0x7A / 255, green: 0x86 / 255, blue: 0x99 / 255)
+            let sun = Color(red: 1, green: 0xB3 / 255, blue: 0)
+            switch ConditionsWords.shared.symbol(code: code.map { KotlinInt(value: Int32($0)) }) {
+            case "sun": symbolRenderingMode(.monochrome).foregroundStyle(sun)
+            case "partly", "storm": symbolRenderingMode(.palette).foregroundStyle(cloud, sun)
+            case "rain", "snow": symbolRenderingMode(.palette).foregroundStyle(cloud, Color.brandBlue)
+            default: symbolRenderingMode(.monochrome).foregroundStyle(cloud)
+            }
         }
     }
 }
@@ -140,7 +159,7 @@ struct WeatherTiles: View {
             Text(title).font(.body(11, .bold)).tracking(1).foregroundStyle(dark ? Color.brandTeal : Color.brandBlue)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(ConditionsWords.shared.temp(c: w.tempC)).font(.display(34))
-                Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).font(.title3)
+                Image(systemName: WeatherIcon.name(w.code.map { Int(truncating: $0) })).weatherStyle(w.code.map { Int(truncating: $0) }, onDark: dark).font(.title3)
             }
             Text(ConditionsWords.shared.tileDetail(w: w, s: model.speech)).font(.body(13)).fitLines(type.isAccessibilitySize ? 4 : 2, scale: 0.7)
                 .foregroundStyle(dark ? .white.opacity(0.8) : .secondary)
@@ -289,22 +308,56 @@ struct ForecastStrip: View {
         let sp = model.speech
         let list = Array(c.forecast.prefix(days))
         if !list.isEmpty {
-            HStack(spacing: 6) {
-                ForEach(Array(list.enumerated()), id: \.offset) { i, d in
-                    VStack(spacing: 4) {
-                        Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                        Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor)
-                        Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
-                        Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
-                        Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { i, d in
+                        VStack(spacing: 4) {
+                            Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(12, .bold)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
+                            Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) })
+                            Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(14, .bold)).fitLines(1, scale: 0.4)
+                            Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(12)).foregroundStyle(.secondary).fitLines(1, scale: 0.4)
+                            Text(ConditionsWords.shared.daySnow(d: d)).font(.body(11, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.4)
+                            SunHours(d: d, size: 11)
+                        }
+                        // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
+                        .padding(.horizontal, 2).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    // Large text: every line shrinks to the tile rather than breaking, and all tiles are as tall as the tallest.
-                    .padding(.horizontal, 2).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                SunNote(c: c)
             }
-            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A small sun and the day's hours of it: "5 h".
+private struct SunHours: View {
+    @Environment(AppModel.self) private var model
+    let d: ForecastDay
+    let size: CGFloat
+
+    var body: some View {
+        if let h = ConditionsWords.shared.daySun(d: d) {
+            HStack(spacing: 3) {
+                Image(systemName: "sun.max.fill").font(.body(size)).foregroundStyle(Color(red: 1, green: 0xB3 / 255, blue: 0))
+                Text(h).font(.body(size, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(ConditionsWords.shared.daySunSpoken(d: d, s: model.speech) ?? h)
+        }
+    }
+}
+
+/// Which hours the sun is counted in.
+private struct SunNote: View {
+    @Environment(AppModel.self) private var model
+    let c: ResortConditions
+
+    var body: some View {
+        if let note = ConditionsWords.shared.sunNote(c: c, s: model.speech) {
+            Text(note).font(.body(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -318,16 +371,32 @@ struct ForecastList: View {
         let sp = model.speech
         VStack(spacing: 0) {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
-                HStack(spacing: 10) {
-                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).fitLines(1, scale: 0.5).frame(width: 48, alignment: .leading)
-                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).symbolRenderingMode(.multicolor).frame(width: 28)
-                    Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.8)
-                    Spacer()
-                    Text(ConditionsWords.shared.daySnow(d: d)).font(.body(13, .bold)).foregroundStyle(Color.brandBlue).fitLines(1, scale: 0.5).frame(width: 48, alignment: .trailing)
-                    Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).frame(width: 80, alignment: .trailing)
+                // One line a day, every number in its own column. The icon says the sky; its word is for VoiceOver.
+                HStack(spacing: 0) {
+                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.35).frame(width: 48, alignment: .leading)
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).font(.system(size: 20))
+                        .frame(width: 30)
+                        .accessibilityLabel(ConditionsWords.shared.weather(code: d.code, s: sp))
+                    Spacer(minLength: 4)
+                    SunHours(d: d, size: 14).frame(width: 52, alignment: .leading)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 3) {
+                        if let snow = ConditionsWords.shared.daySnowOrNull(d: d) {
+                            Image(systemName: "snowflake").font(.system(size: 13, weight: .bold)).accessibilityHidden(true)
+                            Text(snow).font(.body(14, .bold)).fitLines(1, scale: 0.4)
+                        }
+                    }
+                    .foregroundStyle(Color.brandBlue).frame(width: 64, alignment: .leading)
+                    Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
+                    Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(15)).foregroundStyle(.secondary).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, 6).frame(minHeight: 46)
+                .accessibilityElement(children: .combine)
                 if i < min(c.forecast.count, 7) - 1 { Divider() }
+            }
+            if ConditionsWords.shared.sunNote(c: c, s: sp) != nil {
+                Divider()
+                SunNote(c: c).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 9)
             }
         }
         .padding(.horizontal, 14).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -744,6 +813,8 @@ struct ExploreView: View {
     @State private var query = ""
     /// Opened from the top bar's "Search ski areas": the search field starts focused, keyboard up.
     @State private var searching = false
+    /// The ski area whose page is open on top of the list.
+    @State private var picked: ResortInfo?
 
     var body: some View { trackedBody.tracked("ExploreView") }
 
@@ -757,13 +828,19 @@ struct ExploreView: View {
                 ForEach(sections, id: \.title) { s in
                     Section(s.title) {
                         ForEach(s.rows, id: \.area.id) { r in
-                            // A plain tap opens it (a gesture added here for logging stole the tap in a List): the
-                            // pick is logged when the page appears.
-                            NavigationLink {
-                                ResortPageView(info: r.area)
-                                    .onAppear { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]) }
-                            } label: { row(r) }
-                                .accessibilityIdentifier("exploreRow_\(r.area.id)")
+                            // A search still open when the page is pushed keeps iOS's navigation bar on it, above the
+                            // page's own header (a second back button, Dec 26): the search ends first (the words stay),
+                            // then the page opens.
+                            Button { Analytics.tap("explore_pick", ["area": r.area.id, "searching": !query.isEmpty]); open(r.area) } label: {
+                                HStack(spacing: 8) {
+                                    row(r)
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.tertiary).accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("exploreRow_\(r.area.id)")
                         }
                     }
                 }
@@ -779,7 +856,14 @@ struct ExploreView: View {
             }
             .navigationTitle(sp.texts.explore)
             .toolbar { Button(sp.texts.done) { Analytics.tap("done"); dismiss() } }
+            .navigationDestination(item: $picked) { area in ResortPageView(info: area) }
         }
+    }
+
+    private func open(_ area: ResortInfo) {
+        guard searching else { picked = area; return }
+        searching = false
+        Task { try? await Task.sleep(for: .milliseconds(350)); picked = area }
     }
 
     private func row(_ r: Explore.Row) -> some View {

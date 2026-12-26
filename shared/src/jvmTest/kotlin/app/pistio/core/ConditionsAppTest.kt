@@ -58,15 +58,22 @@ class ConditionsAppTest {
         assertEquals("−6°C at 2,000 m · 12 cm new · 4 cams", ConditionsWords.line(c, en))
         assertEquals("−6°C la 2.000 m · 12 cm noi · 4 webcamuri", ConditionsWords.line(c, ro))
         assertEquals("TOP · 1,980 m", ConditionsWords.topTitle(c.top!!, en))
-        assertEquals("Sunny · wind 25\u00A0km/h", ConditionsWords.tileDetail(c.top!!, en))
-        assertEquals("Fog · wind 6\u00A0km/h", ConditionsWords.tileDetail(c.base!!, en))
+        assertEquals("Sunny · wind 25\u00A0km\u2060/\u2060h", ConditionsWords.tileDetail(c.top!!, en))
+        assertEquals("Fog · wind 6\u00A0km\u2060/\u2060h", ConditionsWords.tileDetail(c.base!!, en))
         assertEquals("−1°", ConditionsWords.temp(c.base!!.tempC))
         assertEquals("Skiers say: sunny, icy.", ConditionsWords.reportsLine(c.reports, 0.0, en))
         assertEquals("3 reports, last 12 min ago", ConditionsWords.reportsDetail(c.reports, 1797765480.0 + 12 * 60, en))
         assertEquals("NEXT 7 DAYS AT 2,000 m", ConditionsWords.forecastTitle(c, 7, en))
         assertEquals(listOf("Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), c.forecast.mapIndexed { i, d -> ConditionsWords.dayLabel(d.day, i, en) })
-        assertEquals("18 cm", ConditionsWords.daySnow(c.forecast[2]))
+        assertEquals("18\u00A0cm", ConditionsWords.daySnow(c.forecast[2]))
         assertEquals("–", ConditionsWords.daySnow(c.forecast[5]))
+        assertEquals("5\u00A0h", ConditionsWords.daySun(c.forecast[4].copy(sunH = 4.6)))
+        assertEquals("5 h of sun", ConditionsWords.daySunSpoken(c.forecast[4].copy(sunH = 4.6), en))
+        assertNull(ConditionsWords.daySun(c.forecast[4])); assertNull(ConditionsWords.sunNote(c, en)) // an older server
+        assertEquals("Auj.", ConditionsWords.dayLabel("2026-12-20", 0, Speech(Lang.FR, null))) // "Aujourd'hui" is far wider than a day's column
+        // "Snow" never stands next to "no snow".
+        assertEquals("<1\u00A0cm", ConditionsWords.daySnow(c.forecast[2].copy(snowCm = 0.3)))
+        assertEquals("–", ConditionsWords.daySnow(c.forecast[4].copy(snowCm = 0.3)))
         assertEquals("23 Pistio skiers today", ConditionsWords.skiersToday(c.skiersToday, en))
         assertEquals("https://a.example/1400.jpg", c.webcams[2].openUrl)
         // Cached on the phone and read back the same.

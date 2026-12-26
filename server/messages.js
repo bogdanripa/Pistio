@@ -79,10 +79,19 @@ function words(m, lang, to) {
   const kind = m.placeKind || m.place_kind || null;
   const eta = m.etaMin ?? m.eta_min;
   if (place && t.has(`message_${m.code}_at`)) {
-    return t(key(`${m.code}_at`), { place, at: t(`at_${PLACE_KINDS.has(kind) ? kind : 'hut'}`, { place }) });
+    return t(key(`${m.code}_at`), { place, at: atPlace(t, kind, place) });
   }
   if (m.code === 'eta_min' && Number.isInteger(eta)) return t('message_eta_min_in', { eta });
   return t(key(m.code)) + (m.code === 'on_my_way' && Number.isInteger(eta) ? ` · ~${eta} min` : '');
+}
+
+/** " la Bucegi", but just " La ceaunu' crăpat" when the name already starts with that word (same rule as QuickMessages.repeatsWord). */
+export function atPlace(t, kind, place) {
+  const k = PLACE_KINDS.has(kind) ? kind : 'hut';
+  const part = t(`at_${k}`, { place });
+  if (k !== 'hut') return part;
+  const word = part.split(place)[0].trim();
+  return /\p{L}/u.test(word) && place.trim().toLowerCase().startsWith(`${word.toLowerCase()} `) ? ` ${place}` : part;
 }
 
 export const messageText = (m, lang) => words(m, lang, 'message');

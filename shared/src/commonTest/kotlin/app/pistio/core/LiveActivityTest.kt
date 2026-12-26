@@ -199,10 +199,11 @@ class LiveActivityTest {
 class LiveAltitudeTextTest {
     @kotlin.test.Test
     fun noBogusZeroAltitude() {
-        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(0.0))
-        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(null))
-        kotlin.test.assertEquals("▲ 2,097 m", app.pistio.core.activity.LiveStatus.altitude(2097.2))
-        kotlin.test.assertEquals("▲ 850 m", app.pistio.core.activity.LiveStatus.altitude(850.0))
+        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(0.0, app.pistio.core.i18n.Speech.EN))
+        kotlin.test.assertNull(app.pistio.core.activity.LiveStatus.altitude(null, app.pistio.core.i18n.Speech.EN))
+        kotlin.test.assertEquals("▲ 2,097 m", app.pistio.core.activity.LiveStatus.altitude(2097.2, app.pistio.core.i18n.Speech.EN))
+        kotlin.test.assertEquals("▲ 850 m", app.pistio.core.activity.LiveStatus.altitude(850.0, app.pistio.core.i18n.Speech.EN))
+        kotlin.test.assertEquals("▲ 2.042 m", app.pistio.core.activity.LiveStatus.altitude(2042.0, app.pistio.core.i18n.Speech(app.pistio.core.i18n.Lang.RO, null)))
     }
 }
 

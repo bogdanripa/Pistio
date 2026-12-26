@@ -110,6 +110,23 @@ test('the forecast still starts today, though yesterday is asked for too', async
   assert.equal(w.days[0].hiC, -1); assert.equal(w.compare.tz, 'Europe/Rome');
 });
 
+test('a forecast day is what the skiing hours are like, not its worst hour', async () => {
+  const j = openMeteo();
+  const day = (d, codes, sunH) => j.hourly.time.forEach((t, i) => {
+    const h = Number(t.slice(11, 13));
+    if (t.startsWith(d)) { j.hourly.weather_code[i] = codes(h); j.hourly.sunshine_duration[i] = h >= 10 && h < 10 + sunH ? 3600 : 0; }
+  });
+  const code = async () => (await openMeteoPoint({ lat: 45.36, lon: 25.49, alt: 1900 }, async () => ({ ok: true, json: async () => j }))).days[0].code;
+  j.daily.weather_code[1] = 73;
+  day('2026-12-22', (h) => (h < 6 ? 73 : 1), 6); assert.equal(await code(), 1); // snow before dawn, a fine day
+  assert.deepEqual((await openMeteoPoint({ lat: 45.36, lon: 25.49 }, async () => ({ ok: true, json: async () => j }))).days.map((d) => d.sunH), [6, null]);
+  day('2026-12-22', () => 3, 5); assert.equal(await code(), 2); // thin high cloud, five hours of sun
+  day('2026-12-22', () => 3, 1); assert.equal(await code(), 3);
+  day('2026-12-22', () => 0, 0); assert.equal(await code(), 0); // clear, but the sun never rises that far north
+  day('2026-12-22', (h) => (h === 11 || h === 12 ? 71 : 3), 5); assert.equal(await code(), 71);
+  day('2026-12-22', (h) => (h === 12 ? null : 1), 5); assert.equal(await code(), 73); // an hour is missing: Open-Meteo's own
+});
+
 test('one push at 7:00 where the ski area is, to the phone that is there', async () => {
   const s = await skier('a'); await call('PUT', '/api/push-token', s, { token: 'tok-ipad', platform: 'ios' });
   assert.equal((await stay(s, 'a')).status, 200);

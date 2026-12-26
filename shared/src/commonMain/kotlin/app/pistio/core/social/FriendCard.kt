@@ -171,7 +171,7 @@ object FriendCard {
     /** Under it: "≈ 9 min · 1 lift". */
     fun wayLine(route: Route, sp: Speech): String {
         val n = RouteAdvice.lifts(route)
-        return RouteAdvice.about(route.duration) + when (n) { 0 -> ""; 1 -> " · 1 lift"; else -> sp.texts.liftsPart(n) }
+        return RouteAdvice.about(route.duration) + when (n) { 0 -> ""; 1 -> " · " + sp.texts.n1Lift; else -> sp.texts.liftsPart(n) }
     }
     fun showOnMap(sp: Speech) = sp.texts.showOnMap
 

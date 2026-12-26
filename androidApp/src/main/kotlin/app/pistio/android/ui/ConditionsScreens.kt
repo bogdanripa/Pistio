@@ -9,6 +9,9 @@ import app.pistio.android.data.texts
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 
 import androidx.compose.ui.focus.focusRequester
 
@@ -124,6 +127,7 @@ import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsWords
 import app.pistio.core.conditions.DayCompare
+import app.pistio.core.conditions.ForecastDay
 import app.pistio.core.conditions.openUrl
 import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
@@ -350,9 +354,28 @@ fun ForecastStrip(c: ResortConditions, days: Int, sp: Speech) {
                 FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, minScale = 0.4f)
                 FitText(ConditionsWords.temp(d.loC), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, minScale = 0.4f)
                 FitText(ConditionsWords.daySnow(d), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
+                SunHours(d, sp, MaterialTheme.typography.labelSmall)
             }
         }
     }
+    SunNote(c, sp, Modifier.padding(top = 8.dp))
+}
+
+/** A small sun and the day's hours of it: "5 h". */
+@Composable
+private fun SunHours(d: ForecastDay, sp: Speech, style: TextStyle) {
+    val h = ConditionsWords.daySun(d) ?: return
+    val spoken = ConditionsWords.daySunSpoken(d, sp) ?: h
+    Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Icon(Icons.Filled.WbSunny, null, Modifier.size(13.dp), tint = Color(0xFFFFB300))
+        FitText(h, style = style, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, minScale = 0.4f)
+    }
+}
+
+/** Which hours the sun is counted in. */
+@Composable
+private fun SunNote(c: ResortConditions, sp: Speech, modifier: Modifier = Modifier) {
+    ConditionsWords.sunNote(c, sp)?.let { Text(it, modifier, style = MaterialTheme.typography.bodySmall, color = Muted) }
 }
 
 /** … and a list of 7 (the resort page). */
@@ -361,17 +384,27 @@ private fun ForecastList(c: ResortConditions, sp: Speech) {
     val list = c.forecast.take(7)
     Column(Modifier.fillMaxWidth().background(Tile, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp)) {
         list.forEachIndexed { i, d ->
-            Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp), maxLines = 1, minScale = 0.5f)
-                Icon(weatherIcon(d.code), null, Modifier.size(20.dp), tint = iconTint(d.code))
-                Spacer(Modifier.width(8.dp))
-                Text(ConditionsWords.weather(d.code, sp), color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(ConditionsWords.daySnow(d), fontWeight = FontWeight.Bold, color = Brand.Blue, modifier = Modifier.width(52.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                Text("${ConditionsWords.temp(d.hiC)} / ${ConditionsWords.temp(d.loC)}", fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.width(84.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            // One line a day, every number in its own column. The icon says the sky; its word is for screen readers.
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                FitText(ConditionsWords.dayLabel(d.day, i, sp), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(48.dp), maxLines = 1, minScale = 0.35f)
+                Icon(weatherIcon(d.code), ConditionsWords.weather(d.code, sp), Modifier.size(24.dp), tint = iconTint(d.code))
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.width(54.dp)) { SunHours(d, sp, MaterialTheme.typography.bodyMedium) }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.width(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    ConditionsWords.daySnowOrNull(d)?.let {
+                        Icon(Icons.Filled.AcUnit, null, Modifier.size(13.dp), tint = Brand.Blue)
+                        FitText(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Blue, maxLines = 1, minScale = 0.4f)
+                    }
+                }
+                FitText(ConditionsWords.temp(d.hiC), fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
+                FitText(ConditionsWords.temp(d.loC), color = Muted, modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, minScale = 0.4f)
             }
             if (i < list.size - 1) HorizontalDivider()
+        }
+        if (ConditionsWords.sunNote(c, sp) != null) {
+            HorizontalDivider()
+            SunNote(c, sp, Modifier.padding(vertical = 9.dp))
         }
     }
 }

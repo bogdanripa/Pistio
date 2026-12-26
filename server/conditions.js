@@ -12,7 +12,7 @@
 // Keyed by position, not area id, so any ski area works (catalog, presets, or "area near you").
 import { isSandbox } from './testaccounts.js';
 
-import { compareDays } from './briefing.js';
+import { compareDays, skiingHours } from './briefing.js';
 
 export const CONDITIONS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS condition_reports (
@@ -95,8 +95,10 @@ export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
   return {
     alt: Number.isFinite(alt) ? Math.round(alt) : (Number.isFinite(j.elevation) ? Math.round(j.elevation) : null),
     tempC: r1(c.temperature_2m), code: Number.isFinite(c.weather_code) ? c.weather_code : null, windKmh: r1(c.wind_speed_10m),
-    days: (d.time || []).map((day, i) => ({
-      day, code: d.weather_code?.[i] ?? null, hiC: r1(d.temperature_2m_max?.[i]), loC: r1(d.temperature_2m_min?.[i]),
+    days: (d.time || []).map((day, i) => ({ day, ski: skiingHours(j.hourly, day), i })).map(({ day, ski, i }) => ({
+      // The sky and the hours of sun while people ski. Open-Meteo's own code for a day is its worst hour, 3 AM included:
+      // only when hours are missing.
+      day, code: ski?.code ?? d.weather_code?.[i] ?? null, sunH: ski?.sunH ?? null, hiC: r1(d.temperature_2m_max?.[i]), loC: r1(d.temperature_2m_min?.[i]),
       snowCm: r1(d.snowfall_sum?.[i]), windKmh: r1(d.wind_speed_10m_max?.[i]),
     })).slice(from),
     compare: compareDays(j),

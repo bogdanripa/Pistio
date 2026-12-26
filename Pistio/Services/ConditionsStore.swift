@@ -51,8 +51,13 @@ final class ConditionsStore {
     /// Screenshots and UI tests (`-demoBriefing YES`): conditions as if just loaded, today next to yesterday. Memory only.
     func debugBriefing(_ q: ConditionsAsk) {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        let days: [(code: Int, hi: Int, lo: Int, snow: Double, sun: Double)] = [(0, -3, -9, 0, 7), (2, -4, -10, 0, 5), (73, -6, -12, 18, 0),
+                                                                                (71, -5, -11, 0.3, 2), (3, -2, -8, 0, 1), (45, -1, -6, 0, 0), (1, 2, -4, 0, 6)]
+        let forecast = days.enumerated().map { i, d in
+            "{\"day\":\"\(f.string(from: Date().addingTimeInterval(Double(i) * 86400)))\",\"code\":\(d.code),\"hiC\":\(d.hi),\"loC\":\(d.lo),\"snowCm\":\(d.snow),\"sunH\":\(d.sun)}"
+        }.joined(separator: ",")
         let json = """
-        {"top":{"alt":2504,"tempC":-4,"code":0,"windKmh":12},"base":{"alt":1520,"tempC":1,"code":1,"windKmh":5},
+        {"top":{"alt":2504,"tempC":-4,"code":0,"windKmh":12},"base":{"alt":1520,"tempC":1,"code":1,"windKmh":5},"forecast":[\(forecast)],
          "compare":{"day":"\(f.string(from: Date()))","utcOffsetS":\(TimeZone.current.secondsFromGMT()),"alt":2504,
           "today":{"tempC":-3,"feelsC":-6,"code":0,"sunH":7},"yesterday":{"tempC":-7,"feelsC":-11,"code":73,"sunH":2}},
          "webcams":[

@@ -1,5 +1,6 @@
 package app.pistio.core
 
+import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.MapWay
@@ -129,6 +130,13 @@ class ItineraryTest {
         add("u", WayType.PISTE, "Red slope", 600.0, 90.0, PisteDifficulty.INTERMEDIATE, named = false)
         add("g2", WayType.LIFT, "Drag 2", 400.0, 200.0, lift = LiftType.T_BAR, ref = "2", name = "Baby")
         assertEquals(listOf("Take chairlift 1", "Ski red towards drag lift 2 Baby", "Take drag lift 2 Baby"), Itinerary.legs(route(), ways).map { it.title })
+    }
+
+    @Test
+    fun aLiftNamedAfterItsKindInTheAppsLanguageSaysItOnce() {
+        add("t", WayType.LIFT, "Telescaun Dorului", 900.0, 300.0, lift = LiftType.CHAIR_LIFT, ref = "12", name = "Telescaun Dorului")
+        assertEquals("Ia telescaunul 12 Dorului", Itinerary.legs(route(), ways, Speech(Lang.RO, null)).single().title)
+        assertEquals("Take chairlift 12 Telescaun Dorului", Itinerary.legs(route(), ways).single().title)
     }
 
     @Test

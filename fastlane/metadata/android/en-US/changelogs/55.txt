@@ -1,0 +1,1 @@
+Hours of sun for every day in the forecast, and each day's weather now matches the skiing hours. Closed slopes step back on the map, live lift status at more resorts, and fixes for the resort page and Romanian texts.
