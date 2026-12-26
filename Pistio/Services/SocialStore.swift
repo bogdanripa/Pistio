@@ -115,8 +115,8 @@ final class SocialStore {
         let day = UserDefaults.standard.string(forKey: "fakeFriendScene") == "day"
         if ReelScene.on {
             return FriendRequests(incoming: [], outgoing: [], accepted: [],
-                                  skiing: [FriendSkiing(id: "reel-day1", friendId: "demo-emma", name: "Emma", areaName: ReelScene.town, at: now - 120),
-                                           FriendSkiing(id: "reel-day2", friendId: "demo-jack", name: "Jack", areaName: ReelScene.town, at: now - 60)])
+                                  skiing: [FriendSkiing(id: "reel-day1", friendId: ReelScene.people[0].id, name: ReelScene.people[0].name, areaName: ReelScene.town, at: now - 120),
+                                           FriendSkiing(id: "reel-day2", friendId: ReelScene.people[1].id, name: ReelScene.people[1].name, areaName: ReelScene.town, at: now - 60)])
         }
         return FriendRequests(
             incoming: day ? [] : [FriendRequest(id: "fake-in", from: RequestPerson(id: "fake:bogdan", name: "Bogdan", picture: nil), to: nil, createdAt: now - 600)],

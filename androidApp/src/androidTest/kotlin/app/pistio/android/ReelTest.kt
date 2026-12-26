@@ -47,16 +47,24 @@ class ReelTest {
 
     private val place = InstrumentationRegistry.getArguments().getString("reel")
     private val campiglio get() = place == "campiglio"
-    private val town get() = if (campiglio) "Madonna di Campiglio" else "Ischgl"
-    private val crew get() = if (campiglio) "Campiglio crew" else "Ischgl crew"
-    private val spot get() = if (campiglio) "Chalet Fiat" else "Idalp"
-    private val lift get() = if (campiglio) "Rododendro express" else "Greitspitzbahn"
+    /** `-e reel sinaia`: the Romanian ad. Three friends, everything in Romanian, a made-up board (tools/reel/sinaia.py). */
+    private val sinaia get() = place == "sinaia"
+    private val crew get() = if (sinaia) "Gașca de la Sinaia" else if (campiglio) "Campiglio crew" else "Ischgl crew"
+    private val spot get() = if (sinaia) "Apres Ski" else if (campiglio) "Chalet Fiat" else "Idalp"
+    private val lift get() = if (sinaia) "Telescaun Dorului" else if (campiglio) "Rododendro express" else "Greitspitzbahn"
+    private val topHeight get() = if (sinaia) 2_060.0 else if (campiglio) 2_090.0 else 2_430.0
+    /** What the app says, in the language of the pictures. */
+    private fun says(en: String, ro: String) = if (sinaia) ro else en
     private val dir = "/data/local/tmp/pistio-reel"
     private lateinit var scenario: ActivityScenario<MainActivity>
     private lateinit var scene: JSONObject
 
     private data class Person(val id: String, val name: String, val ability: Ability, val activity: ActivityKind, val battery: Int)
-    private val people = listOf(
+    private val people = if (place == "sinaia") listOf(
+        Person("demo-ioana", "Ioana", Ability.ADVANCED, ActivityKind.SKIING, 82),
+        Person("demo-andrei", "Andrei", Ability.ADVANCED, ActivityKind.LIFT, 64),
+        Person("demo-mihai", "Mihai", Ability.INTERMEDIATE, ActivityKind.STOPPED, 76),
+    ) else listOf(
         Person("demo-emma", "Emma", Ability.ADVANCED, ActivityKind.SKIING, 82),
         Person("demo-jack", "Jack", Ability.ADVANCED, ActivityKind.LIFT, 64),
         Person("demo-olivia", "Olivia", Ability.INTERMEDIATE, ActivityKind.SKIING, 71),
@@ -68,7 +76,7 @@ class ReelTest {
         assumeTrue("pictures only when asked for", place != null)
         check(DemoSwitch.reel) { "debug.pistio.reel is off: the made-up day could be measured and sent" }
         check(!T.c.server.hasSession) { "someone is signed in here" }
-        java.util.Locale.setDefault(java.util.Locale.UK) // 10:32, as on the iPhone
+        java.util.Locale.setDefault(if (sinaia) java.util.Locale.forLanguageTag("ro-RO") else java.util.Locale.UK) // 10:32, as on the iPhone
     }
 
     // Scene
@@ -84,13 +92,19 @@ class ReelTest {
         JSONObject(file("scenes.json")).getJSONObject("$place-android").optJSONObject(which)?.let { own -> own.keys().forEach { scene.put(it, own.getString(it)) } }
         val top = at(scene.getString("top"))
         T.ready(name = "Alex", at = top)
-        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = "en") } }
+        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = says("en", "ro")) } }
         T.grant(android.Manifest.permission.RECORD_AUDIO)
         crewHere(null)
         scenario = T.launch()
         T.at(top)
         rule.waitFor(hasTestTag("start_panel"), 120_000)
         crewHere(T.c.mapState.value?.first)
+        if (sinaia) board() // 80% open in every picture, on the map too
+    }
+
+    private fun board() {
+        val map = T.c.mapState.value?.first ?: error("no map open")
+        T.inst.runOnMainSync { T.c.boards.show(LiveBoardCache(map.id, file("$place-board.json"), Time.now())) }
     }
 
     /** The crew where this picture has them, just seen. */
@@ -116,6 +130,9 @@ class ReelTest {
         fun say(n: Int, from: String, text: String, ago: Int, private: String? = null) =
             QuickMessage("demo-r$n", from, if (private == null) "" else if (from == me) private else me, "text", at = now - ago,
                 state = if (from == me) QuickMessage.READ else null, text = text, groupId = if (private == null) "demo-group" else null, createdAt = now - ago)
+        if (sinaia) return listOf(say(1, "demo-andrei", "Zăpada e super sus! ❄️", 900), say(2, "demo-ioana", "Vin și eu, sunt în telescaun", 780), say(3, me, "Pe unde sunteți?", 420),
+            say(4, "demo-mihai", "La $spot, țin o masă ☕", 360), say(5, "demo-andrei", "Două minute și ajung!", 200), say(6, "demo-ioana", "Hai, ne vedem la $spot!", 60),
+            say(7, me, "Mai dăm o tură împreună?", 240, "demo-ioana"), say(8, "demo-ioana", "Da! Hai după mine 🎿", 90, "demo-ioana"))
         return listOf(say(1, "demo-jack", "Fresh snow up here! ❄️", 900), say(2, "demo-olivia", "On my way up", 780), say(3, me, "Where is everyone?", 420),
             say(4, "demo-ryan", "At $spot, getting a table 🍻", 360), say(5, "demo-chloe", "Two more minutes!", 200), say(6, "demo-emma", "Let's meet up at $spot!", 60),
             say(7, me, "One more run together?", 240, "demo-emma"), say(8, "demo-emma", "Yes! Come find me 🎿", 90, "demo-emma"))
@@ -147,7 +164,7 @@ class ReelTest {
         rule.tapText("START")
         rule.waitFor(hasTestTag("recording_panel"))
         val map = T.c.mapState.value?.first ?: error("no map open")
-        height = if (campiglio) 2_090.0 else 2_430.0
+        height = topHeight
         val day = DemoDay.byLifts(map, scene.getString("morning").split("|"), top, Time.now(), height, 270.0, 900.0)
         check(day.size > 10) { "no morning" }
         T.inst.runOnMainSync { T.c.tracker.loadDemo(day) }
@@ -235,12 +252,12 @@ class ReelTest {
         closeSheet()
         pin(1)
         shot("${no}c-route-to-$to")
-        rule.onAllNodes(hasText("Go"))[0].performClickSafe()
+        rule.onAllNodes(hasText(says("Go", "Du-mă")))[0].performClickSafe()
         Thread.sleep(1_500)
         crewHere(T.c.mapState.value?.first)
         ski(line("ski"))
         shot("${no}d-on-the-way-to-$to")
-        rule.onAllNodes(hasText("arrive", substring = true))[0].performClickSafe()
+        rule.onAllNodes(hasText(says("arrive", "ajungi la"), substring = true))[0].performClickSafe()
         rule.waitFor(hasTestTag("route_step"))
         pin(0, 6_000)
         ski(line("ski").takeLast(2))
@@ -307,10 +324,10 @@ class ReelTest {
             T.device.click((T.device.displayWidth * 0.88).toInt(), (T.device.displayHeight * 0.111).toInt())
             Thread.sleep(700)
         }
-        push(1, people[0], "Let's meet up! I'm on the slope below you 🎿", group = false)
-        shot("02-message-from-emma")
+        push(1, people[0], says("Let's meet up! I'm on the slope below you 🎿", "Ne vedem? Sunt pe pârtia de sub tine 🎿"), group = false)
+        shot("02-message-from-${people[0].name.lowercase()}")
         Thread.sleep(9_000)
-        push(2, people[1], "Last one to $spot buys the drinks 🍻", group = true)
+        push(2, people[1], says("Last one to $spot buys the drinks 🍻", "Ultimul la $spot dă un ceai 🍵"), group = true)
         shot("03-message-from-the-crew")
     }
 
@@ -319,10 +336,10 @@ class ReelTest {
         launch("day"); start()
         pin(1)
         val me = at(scene.getString("me"))
-        val says = hasText("Emma and Jack", substring = true)
+        val news = hasText(says("Emma and Jack", "Ioana și Andrei"), substring = true)
         val end = System.currentTimeMillis() + 180_000
-        while (!rule.exists(says) && System.currentTimeMillis() < end) { fix(me, 0.0); Thread.sleep(2_000) }
-        check(rule.exists(says)) { "no banner" }
+        while (!rule.exists(news) && System.currentTimeMillis() < end) { fix(me, 0.0); Thread.sleep(2_000) }
+        check(rule.exists(news)) { "no banner" }
         crewHere(T.c.mapState.value?.first)
         Thread.sleep(2_000)
         shot("05-friends-started-skiing")
@@ -339,10 +356,10 @@ class ReelTest {
         directions(no, to)
     }
 
-    @Test fun p3_toEmma() = card("demo-emma", "emma", "06-friend-card", 21, "emma")
+    @Test fun p3_toEmma() = people[0].name.lowercase().let { card("demo-$it", it, "06-friend-card", 21, it) }
 
-    /** Madonna di Campiglio only: George is at Rifugio Graffer. */
-    @Test fun p0a_toGeorge() { assumeTrue(campiglio); card("demo-george", "george", "51-george-card", 52, "george") }
+    /** The long way: George is at Rifugio Graffer; in Sinaia, Mihai is down at 1400. Not in Ischgl. */
+    @Test fun p0a_toGeorge() { assumeTrue(campiglio || sinaia); people.last().name.lowercase().let { card("demo-$it", it, "51-$it-card", 52, it) } }
 
     @Test fun p4_chatAndMeetUp() {
         launch(); start()
@@ -362,14 +379,14 @@ class ReelTest {
         shot("12-meeting-points")
         // One of them: everyone's own way, on the map and in steps.
         crewHere(T.c.mapState.value?.first)
-        rule.onAllNodes(hasText("Everyone there in", substring = true))[0].performClickSafe()
+        rule.onAllNodes(hasText(says("Everyone there in", "Toți acolo în"), substring = true))[0].performClickSafe()
         Thread.sleep(8_000)
         repeat(2) { swipe(0.4, 0.8) }
         // The map a little to the right: the meeting point is at its edge.
         T.device.let { it.swipe((it.displayWidth * 0.3).toInt(), (it.displayHeight * 0.4).toInt(), (it.displayWidth * 0.6).toInt(), (it.displayHeight * 0.4).toInt(), 40) }
         Thread.sleep(6_000)
         shot("29a-group-directions")
-        for (name in listOf("Emma", "Jack")) {
+        for (name in people.take(2).map { it.name }) {
             val row = { rule.onAllNodes(hasText(name), useUnmergedTree = true)[0] }
             row().performScrollTo(); row().performClickSafe()
             Thread.sleep(800)
@@ -378,7 +395,7 @@ class ReelTest {
             row().performScrollTo(); row().performClickSafe()
             Thread.sleep(500)
         }
-        val go = hasText("Take me there") and !hasTestTag("take_me_there") // not the friend card's button, which says the same
+        val go = hasText(says("Take me there", "Du-mă acolo")) and !hasTestTag("take_me_there") // not the friend card's button, which says the same
         rule.waitFor(go)
         rule.onAllNodes(go)[0].performClickSafe()
         Thread.sleep(2_000)
@@ -388,15 +405,15 @@ class ReelTest {
         crewHere(T.c.mapState.value?.first)
         pin(1)
         shot("31-my-way-to-the-meeting-point")
-        rule.onAllNodes(hasText("arrive", substring = true))[0].performClickSafe()
+        rule.onAllNodes(hasText(says("arrive", "ajungi la"), substring = true))[0].performClickSafe()
         rule.waitFor(hasTestTag("route_step"))
         pin(0, 6_000)
         shot("29b-map-and-steps-to-the-meeting-point")
     }
 
     private fun planMeetUp() {
-        rule.tapText("Plan meet-up")
-        rule.waitUntil(30_000) { rule.has("Everyone there in") }
+        rule.tapText(says("Plan meet-up", "Pune la cale o întâlnire"))
+        rule.waitUntil(30_000) { rule.has(says("Everyone there in", "Toți acolo în")) }
         repeat(2) { swipe(0.75, 0.25) }
     }
 
@@ -421,29 +438,31 @@ class ReelTest {
         Thread.sleep(6_000)
     }
 
-    /** Said out loud, it starts at once: no Go. Madonna di Campiglio only. */
+    /** Said out loud, it starts at once: no Go. Not in Ischgl. */
     @Test fun p0b_toFolgarida() {
-        assumeTrue(campiglio)
-        launch("folgarida"); start()
+        assumeTrue(campiglio || sinaia)
+        val to = if (sinaia) "bistro-carp" else "folgarida"
+        val said = says("Take me to Folgarida", "Du-mă la Bistro Carp")
+        launch(if (sinaia) "bistro" else "folgarida"); start()
         pin(if (scene.getString("pin").split("|").size > 2) 2 else 1) // no card yet: more room for the map than with the way
-        vm { it.voiceInput.pretendHearing("Take me to Folgarida") }
-        shot("55-saying-take-me-to-folgarida")
-        vm { it.voiceInput.pretendHearing(null); it.navigator.handleVoice("Take me to Folgarida") }
+        vm { it.voiceInput.pretendHearing(said) }
+        shot("55-saying-take-me-to-$to")
+        vm { it.voiceInput.pretendHearing(null); it.navigator.handleVoice(said) }
         crewHere(T.c.mapState.value?.first)
         Thread.sleep(1_500)
         pin(1, 7_000)
-        shot("56c-route-to-folgarida")
-        rule.onAllNodes(hasText("arrive", substring = true))[0].performClickSafe()
+        shot("56c-route-to-$to")
+        rule.onAllNodes(hasText(says("arrive", "ajungi la"), substring = true))[0].performClickSafe()
         rule.waitFor(hasTestTag("route_step"))
         pin(0)
-        shot("56b-map-and-steps-to-folgarida")
+        shot("56b-map-and-steps-to-$to")
         swipe(0.55, 0.1)
-        shot("57-all-steps-to-folgarida")
+        shot("57-all-steps-to-$to")
         closeSheet()
         pin(1, 5_000)
         crewHere(T.c.mapState.value?.first)
         ski(line("ski"))
-        shot("58-on-the-way-to-folgarida")
+        shot("58-on-the-way-to-$to")
     }
 
     /** The forecast and, at Campiglio, what's open: both real, read on the build Mac (build/reel/real.mjs). */
@@ -454,7 +473,7 @@ class ReelTest {
         val info = T.c.resorts.info.value ?: error("no area open")
         val c = PistioJson.decodeConditions(file("$place-weather.json")) ?: error("not a forecast")
         vm { T.c.weather.showForTest(it.conditionsQuery(info), c) }
-        if (campiglio) T.inst.runOnMainSync { T.c.boards.show(LiveBoardCache(map.id, file("campiglio-board.json"), Time.now())) }
+        if (campiglio) board()
         crewHere(map)
         Thread.sleep(2_000)
         tapTag("conditions_line")
@@ -465,7 +484,7 @@ class ReelTest {
         vm { it.resortPage.value = info }
         Thread.sleep(3_000)
         shot("42-resort-weather")
-        if (campiglio) {
+        if (campiglio || sinaia) {
             tapTag("board_list")
             Thread.sleep(1_500)
             shot("44-open-lifts-and-slopes")
@@ -474,7 +493,7 @@ class ReelTest {
             tapTag("board_list")
             Thread.sleep(1_000)
         }
-        rule.onAllNodes(hasText("7 days", substring = true, ignoreCase = true), useUnmergedTree = true).let { n ->
+        rule.onAllNodes(hasText(says("7 days", "7 zile"), substring = true, ignoreCase = true), useUnmergedTree = true).let { n ->
             n[n.fetchSemanticsNodes().size - 1].performScrollTo()
         }
         swipe(0.75, 0.3)
@@ -484,11 +503,11 @@ class ReelTest {
     /** Looking at the resort from home: the route preview (issue 227, with an X in the corner of its cards). */
     @Test fun p9_routePreview() {
         T.ready(name = "Alex", at = T.AWAY)
-        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = "en") } }
+        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = says("en", "ro")) } }
         scenario = T.launch()
         T.at(T.AWAY)
         rule.waitFor(hasTestTag("away_card"), 30_000)
-        val name = if (campiglio) "Campiglio Dolomiti di Brenta" else "Silvretta Arena"
+        val name = if (sinaia) "Sinaia" else if (campiglio) "Campiglio Dolomiti di Brenta" else "Silvretta Arena"
         val area = SkiAreas.catalog(T.ctx).areas.first { it.name.contains(name, ignoreCase = true) }
         vm { it.visit(area) }
         rule.waitUntil(120_000) { T.c.mapState.value?.first?.id == area.id }
@@ -513,7 +532,7 @@ class ReelTest {
         check(rule.exists(hasTestTag("preview_close"))) { "still the old card, without the X" }
         Thread.sleep(2_000)
         // The card is taller here and would hide half the flag: both ends of the way above it.
-        if (!campiglio) T.panMap(scenario, Coordinate(46.9738, 10.3278), zoom() - 0.3, T.device.displayHeight * 0.325f)
+        if (!campiglio && !sinaia) T.panMap(scenario, Coordinate(46.9738, 10.3278), zoom() - 0.3, T.device.displayHeight * 0.325f)
         Thread.sleep(8_000)
         shot("63-preview-route")
         tapTag("preview_show_steps")

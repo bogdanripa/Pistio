@@ -247,6 +247,16 @@ final class QuickMessageStore {
                                  groupId: friend == nil ? "demo-group" : nil, createdAt: KotlinDouble(value: now - ago))
             if from == me { inbox.add(m: m) } else { _ = inbox.received(m: m) }
         }
+        if ReelScene.sinaia {
+            say(1, "demo-andrei", "Zăpada e super sus! ❄️", 900)
+            say(2, "demo-ioana", "Vin și eu, sunt în telescaun", 780)
+            say(3, me, "Pe unde sunteți?", 420)
+            say(4, "demo-mihai", "La \(ReelScene.spot), țin o masă ☕", 360)
+            say(5, "demo-andrei", "Două minute și ajung!", 200)
+            say(6, "demo-ioana", "Hai, ne vedem la \(ReelScene.spot)!", 60)
+            say(7, me, "Mai dăm o tură împreună?", 240, private: "demo-ioana")
+            say(8, "demo-ioana", "Da! Hai după mine 🎿", 90, private: "demo-ioana")
+        } else {
         say(1, "demo-jack", "Fresh snow up here! ❄️", 900)
         say(2, "demo-olivia", "On my way up", 780)
         say(3, me, "Where is everyone?", 420)
@@ -255,6 +265,7 @@ final class QuickMessageStore {
         say(6, "demo-emma", "Let's meet up at \(ReelScene.spot)!", 60)
         say(7, me, "One more run together?", 240, private: "demo-emma")
         say(8, "demo-emma", "Yes! Come find me 🎿", 90, private: "demo-emma")
+        }
         _ = inbox.read(chat: ChatKey.shared.group(id: "demo-group"), meId: me)
         for p in ReelScene.people { _ = inbox.read(chat: ChatKey.shared.person(id: p.id), meId: me) }
         changed()

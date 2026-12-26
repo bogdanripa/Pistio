@@ -400,7 +400,7 @@ object FakeRequests {
             .invoke(null, "debug.pistio.fakerequests") as String == "1"
     }.getOrDefault(false)
 
-    fun requests(now: Double) = if (DemoSwitch.reel) FriendRequests(skiing = listOf("Emma" to 120, "Jack" to 60).map { (name, ago) ->
+    fun requests(now: Double) = if (DemoSwitch.reel) FriendRequests(skiing = (if (DemoSwitch.reelTown == "Sinaia") listOf("Ioana" to 120, "Andrei" to 60) else listOf("Emma" to 120, "Jack" to 60)).map { (name, ago) ->
         // Ad pictures: nobody asks anything, two of the crew have just started skiing.
         app.pistio.core.social.FriendSkiing("reel-$name", "demo-${name.lowercase()}", name, DemoSwitch.reelTown, now - ago)
     }) else FriendRequests(
