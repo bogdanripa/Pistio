@@ -101,8 +101,6 @@ final class MapLayers: @unchecked Sendable {
     struct Closed: Identifiable {
         let id: Int
         let color: Color
-        /// See-through, for its dots ([PisteMapStyle.closedColor]).
-        let quiet: Color
         let coords: [CLLocationCoordinate2D]
     }
 
@@ -161,8 +159,7 @@ final class MapLayers: @unchecked Sendable {
         for p in built.pistes where !colors.contains(p.color) { colors.append(p.color) }
         func shut(_ all: [LayerLine], _ level: Int) -> [Closed] {
             all.filter(\.closed).map {
-                Closed(id: Int($0.index), color: Color(argb: $0.color), quiet: Color(argb: PisteMapStyle.shared.closedColor(color: $0.color)),
-                       coords: $0.levels[level].map(\.cl))
+                Closed(id: Int($0.index), color: Color(argb: $0.color), coords: $0.levels[level].map(\.cl))
             }
         }
         let closedKey = (built.pistes + built.lifts).filter(\.closed).flatMap(\.wayIds).sorted().joined(separator: ",")

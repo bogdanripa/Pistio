@@ -299,10 +299,11 @@ struct ResortOverlay: MapContent {
     }
 
     /// The dots of closed slopes or lifts, [width] wide. MapKit paints a dashed line on tiles, like a [LineNet], and
-    /// stretches them: without dividing that out the dots came out up to three times too big.
+    /// stretches them: without dividing that out the dots came out up to three times too big. It also softens dots this
+    /// small, so they get the full colour here: see-through on top of that they were much paler than on Android.
     private func closedLines(_ lines: [MapLayers.Closed], width: Double, opacity: Double) -> some MapContent {
         ForEach(lines) { l in
-            MapPolyline(coordinates: l.coords).stroke(l.quiet.opacity(opacity), style: dots(width, stretch: stretch))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(opacity), style: dots(width, stretch: stretch))
         }
     }
 
