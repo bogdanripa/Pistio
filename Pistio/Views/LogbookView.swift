@@ -479,6 +479,7 @@ private struct SelectionChip: View {
 
 /// Full-screen map with the day's timeline in a drawer: a peek at the bottom, or dragged up most of the screen.
 private struct FullScreenDayView: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let insights: DayInsights
@@ -493,7 +494,7 @@ private struct FullScreenDayView: View {
     @ViewBuilder private var trackedBody: some View {
         let sp = model.speech
         ZStack(alignment: .topLeading) {
-            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea().mapTopShade()
+            DayMapView(insights: insights, resort: resort, labels: labels, selected: selected).ignoresSafeArea().mapTopShade(dark: scheme == .dark)
             HStack(alignment: .top, spacing: 8) {
                 Button { Analytics.tap("day_map_close"); dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.brandNavy)

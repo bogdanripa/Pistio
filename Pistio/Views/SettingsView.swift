@@ -224,7 +224,7 @@ struct AccountDeletedView: View {
             Link(SettingsWords.shared.emailSupport(sp: sp), destination: URL(string: "mailto:support@pistioapp.com?subject=Delete%20my%20Pistio%20data")!)
             Link(SettingsWords.shared.privacyPolicy(sp: sp), destination: AppModel.privacyURL)
         }
-        .padding(32)
+        .padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.brandPaper.ignoresSafeArea())
     }
 }
 

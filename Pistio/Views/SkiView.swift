@@ -204,7 +204,7 @@ struct SkiView: View {
                 }
         }
         #endif
-        .mapTopShade() // under the search bar
+        .mapTopShade(dark: scheme == .dark) // under the search bar
         .safeAreaInset(edge: .top) {
             if !drawerFull, !previewing { topBar.dynamicTypeSize(...(compactHeight ? DynamicTypeSize.xLarge : .accessibility1)).transition(.move(edge: .top).combined(with: .opacity)) }
         }

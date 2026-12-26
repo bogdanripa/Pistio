@@ -173,6 +173,7 @@ struct NameConfirmView: View {
             Spacer()
         }
         .padding(24)
+        .background(Color.brandPaper.ignoresSafeArea())
         .onAppear { if name.isEmpty { name = model.settings.displayName == "Me" ? model.suggestedName : model.settings.displayName } }
     }
 }

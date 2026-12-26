@@ -306,23 +306,21 @@ struct NightWindow: UIViewRepresentable {
     func updateUIView(_ v: Probe, context: Context) { if v.on != on { v.on = on } }
 }
 
-/// The phone's clock is white in dark mode, and the map under it light.
-private struct MapTopShade: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
+/// The phone's clock is white in dark mode, and the map under it light. Always there, clear in light mode: added and
+/// removed with the mode, it stayed over the map after dark was switched off.
+private struct MapTopShade: View {
+    let dark: Bool
     /// The clock's height: the window's own, because a search bar over the map adds to the view's.
     private static var clock: CGFloat {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 50
     }
 
-    func body(content: Content) -> some View {
-        content.overlay {
-            if scheme == .dark {
-                LinearGradient(colors: [Color.brandNight.opacity(0.85), Color.brandNight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.clock + 28).frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }
+    var body: some View {
+        LinearGradient(colors: [Color.brandNight.opacity(0.85), Color.brandNight.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: Self.clock + 28).frame(maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+            .opacity(dark ? 1 : 0)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -330,7 +328,7 @@ extension View {
     /// The page behind a List or Form (its rows: [BrandRows]).
     func brandList() -> some View { modifier(BrandList()) }
     func overMap(_ light: Material = .regularMaterial, in shape: some InsettableShape) -> some View { modifier(OverMap(shape: shape, light: light)) }
-    func mapTopShade() -> some View { modifier(MapTopShade()) }
+    func mapTopShade(dark: Bool) -> some View { overlay { MapTopShade(dark: dark) } }
 }
 
 /// Slopes and lifts drawn like a printed piste map ([PisteMapStyle]): bold runs with a white edge in
