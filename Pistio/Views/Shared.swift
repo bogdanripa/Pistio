@@ -248,7 +248,7 @@ struct ResortOverlay: MapContent {
     let stretch: Double
     /// Around the visible map, for leaving out lines where each is an overlay of its own.
     var view: ViewBox? = nil
-    /// What's closed today is dotted. Not on a past day's map: that isn't about today.
+    /// What's closed today is dotted and quiet. Not on a past day's map: that isn't about today.
     var showClosed: Bool = true
 
     private var style: PisteMapStyle { PisteMapStyle.shared }
@@ -263,54 +263,81 @@ struct ResortOverlay: MapContent {
     @MapContentBuilder private var lines: some MapContent {
         let k = faded ? 0.6 : 1.0, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
-        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
-        let round = { (w: Double) in StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round) }
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
-        let pistes = layers.lines(layers.pistes, zoom: zoom, view: view)
-        let lifts = layers.lines(layers.lifts, zoom: zoom, view: view)
+        let quietEdge = Color(argb: style.CLOSED_EDGE).opacity(a), edge = 2 * style.CLOSED_EDGE_WIDTH * k
+        let sw = style.closedWidth(zoom: zoom) * k, dw = style.closedLiftWidth(zoom: zoom) * k
+        let pistes = layers.lines(layers.pistes.filter { !isClosed($0.closed) }, zoom: zoom, view: view)
+        let lifts = layers.lines(layers.lifts.filter { !isClosed($0.closed) }, zoom: zoom, view: view)
+        // Not only those near the view: one added while panning would land on top of what's open.
+        let shutPistes = layers.lines(layers.pistes.filter { isClosed($0.closed) }, zoom: zoom, view: nil)
+        let shutLifts = layers.lines(layers.lifts.filter { isClosed($0.closed) }, zoom: zoom, view: nil)
+        // Closed today: under everything that's open. All the edges first, so none cuts another line's dots.
+        ForEach(shutPistes, id: \.id) { l in MapPolyline(coordinates: l.coords).stroke(quietEdge, style: round(sw + edge)) }
+        ForEach(shutLifts, id: \.id) { l in MapPolyline(coordinates: l.coords).stroke(quietEdge, style: round(dw + edge)) }
+        ForEach(shutPistes, id: \.id) { l in MapPolyline(coordinates: l.coords).stroke(l.quiet.opacity(a), style: dots(sw)) }
+        ForEach(shutLifts, id: \.id) { l in MapPolyline(coordinates: l.coords).stroke(l.quiet.opacity(a), style: dots(dw)) }
         ForEach(pistes, id: \.id) { l in
             MapPolyline(coordinates: l.coords).stroke(casing, style: round(pw + 2 * cw))
         }
         ForEach(pistes, id: \.id) { l in
-            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: l.closed ? dots(pw) : round(pw))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(a), style: round(pw))
         }
         ForEach(lifts, id: \.id) { l in
-            let w = l.closed ? closedLift : lw
-            MapPolyline(coordinates: l.coords).stroke(casing, style: round(w + 2 * cw))
-            MapPolyline(coordinates: l.coords).stroke(lift, style: l.closed ? dots(w) : StrokeStyle(lineWidth: lw))
+            MapPolyline(coordinates: l.coords).stroke(casing, style: round(lw + 2 * cw))
+            MapPolyline(coordinates: l.coords).stroke(lift, style: StrokeStyle(lineWidth: lw))
         }
     }
 
-    /// Closed today: round dots of the line's own colour on its white edge ([PisteMapStyle.closedDots]).
-    private func dots(_ width: Double) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round,
-                    dash: showClosed ? style.closedDots(width: width).map { CGFloat($0.doubleValue) } : [])
+    private func isClosed(_ closed: Bool) -> Bool { closed && showClosed }
+
+    private func round(_ width: Double) -> StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
+
+    /// Closed today: small round dots ([PisteMapStyle.closedDots]). [stretch]: what MapKit will make them bigger by.
+    private func dots(_ width: Double, stretch: Double = 1) -> StrokeStyle {
+        StrokeStyle(lineWidth: width / stretch, lineCap: .round, lineJoin: .round,
+                    dash: style.closedDots(width: width).map { CGFloat($0.doubleValue / stretch) })
     }
 
-    /// Closed slopes or lifts ([MapLayers.Closed]), [width] wide on an edge [edge] wide. Not stretched like a [LineNet].
-    private func closedLines(_ lines: [MapLayers.Closed], width: Double, edge: Double, opacity: Double) -> some MapContent {
+    /// The dots of closed slopes or lifts, [width] wide. MapKit paints a dashed line on tiles, like a [LineNet], and
+    /// stretches them: without dividing that out the dots came out up to three times too big.
+    private func closedLines(_ lines: [MapLayers.Closed], width: Double, opacity: Double) -> some MapContent {
         ForEach(lines) { l in
-            MapPolyline(coordinates: l.coords).stroke(Color(argb: style.CASING).opacity(opacity),
-                                                      style: StrokeStyle(lineWidth: width + 2 * edge, lineCap: .round, lineJoin: .round))
-            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(opacity), style: dots(width))
+            MapPolyline(coordinates: l.coords).stroke(l.quiet.opacity(opacity), style: dots(width, stretch: stretch))
+        }
+    }
+
+    /// A past day's map isn't about today, so what's closed now is a whole line there ([width] wide on [edge] white).
+    private func wholeLines(_ lines: [MapLayers.Closed], width: Double, edge: Double, opacity: Double) -> some MapContent {
+        ForEach(lines) { l in
+            MapPolyline(coordinates: l.coords).stroke(Color(argb: style.CASING).opacity(opacity), style: round(width + 2 * edge))
+            MapPolyline(coordinates: l.coords).stroke(l.color.opacity(opacity), style: round(width))
         }
     }
 
     @MapContentBuilder private var nets: some MapContent {
         let k = (faded ? 0.6 : 1.0) / stretch, a = faded ? 0.4 : 1.0
         let pw = style.pisteWidth(zoom: zoom) * k, lw = style.liftWidth(zoom: zoom) * k, cw = style.casingWidth(zoom: zoom) * k
-        let closedLift = showClosed ? style.closedLiftWidth(zoom: zoom) * k : lw
         let casing = Color(argb: style.CASING).opacity(a), lift = Color(argb: style.LIFT).opacity(a)
+        let quietEdge = Color(argb: style.CLOSED_EDGE).opacity(a), edge = 2 * style.CLOSED_EDGE_WIDTH * k
+        let sw = style.closedWidth(zoom: zoom) * k, dw = style.closedLiftWidth(zoom: zoom) * k
         // The whole level is replaced at once, so its overlays are always added in this order.
         ForEach([layers.level(zoom: zoom)], id: \.id) { level in
+            // Closed today: under everything that's open. All the edges first, so none cuts another line's dots.
+            if showClosed {
+                if let e = level.closedSlopeEdge { NetOverlay(net: e, color: quietEdge, width: sw + edge) }
+                if let e = level.closedLiftEdge { NetOverlay(net: e, color: quietEdge, width: dw + edge) }
+                closedLines(level.closedSlopes, width: sw * stretch, opacity: a)
+                closedLines(level.closedLifts, width: dw * stretch, opacity: a)
+            } else {
+                wholeLines(level.closedSlopes, width: pw * stretch, edge: cw * stretch, opacity: a)
+            }
             if let slopes = level.slopes { NetOverlay(net: slopes, color: casing, width: pw + 2 * cw) }
             ForEach(level.colors) { c in NetOverlay(net: c.net, color: c.color.opacity(a), width: pw) }
-            closedLines(level.closedSlopes, width: pw * stretch, edge: cw * stretch, opacity: a)
+            if !showClosed { wholeLines(level.closedLifts, width: lw * stretch, edge: cw * stretch, opacity: a) }
             if let lifts = level.lifts {
                 NetOverlay(net: lifts, color: casing, width: lw + 2 * cw)
                 NetOverlay(net: lifts, color: lift, width: lw)
             }
-            closedLines(level.closedLifts, width: closedLift * stretch, edge: cw * stretch, opacity: a)
         }
     }
 }
@@ -509,6 +536,7 @@ struct PisteLabels: MapContent {
 struct PisteLabelView: View {
     let label: MapLayers.Label
     private var style: PisteMapStyle { PisteMapStyle.shared }
+    private var liftInk: Color { Color(argb: label.closed ? style.CLOSED_LIFT_TEXT : style.LIFT) }
 
     var body: some View {
         switch label.symbol {
@@ -518,9 +546,13 @@ struct PisteLabelView: View {
         case .pisteNumber:
             Text(label.text)
                 .font(.system(size: label.text.count > 2 ? 10 : 12, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(label.closed ? Color(argb: style.pisteColor(d: label.difficulty)) : .white)
                 .frame(width: 20, height: 20)
-                .background(Circle().fill(Color(argb: style.pisteColor(d: label.difficulty))))
+                .background {
+                    // Closed today: a ring instead of a filled disc.
+                    if label.closed { Circle().strokeBorder(Color(argb: style.closedColor(color: style.pisteColor(d: label.difficulty))), lineWidth: 1.25) }
+                    else { Circle().fill(Color(argb: style.pisteColor(d: label.difficulty))) }
+                }
                 .padding(1.5).background(Circle().fill(.white))
         case .pisteName:
             Text(label.text).font(.system(size: 11, weight: .bold).italic())
@@ -530,12 +562,12 @@ struct PisteLabelView: View {
             HStack(spacing: 3) {
                 LiftIcon(kind: label.liftKind ?? .generic, size: 11.7).foregroundStyle(.white)
                     .frame(width: 15, height: 15)
-                    .background(RoundedRectangle(cornerRadius: 3.5).fill(Color(argb: style.LIFT)))
+                    .background(RoundedRectangle(cornerRadius: 3.5).fill(liftInk))
                     .padding(1.5).background(RoundedRectangle(cornerRadius: 4.5).fill(.white))
                     .rotationEffect(.degrees(-label.angle))
                     .padding(-1.5)
                 Text(label.text).font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color(argb: style.LIFT)).haloed()
+                    .foregroundStyle(liftInk).haloed()
             }
                 .offset(y: -8)
                 .rotationEffect(.degrees(label.angle))
