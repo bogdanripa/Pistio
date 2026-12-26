@@ -86,14 +86,16 @@ const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)
 
 /**
  * Why the board should be read now: 'morning' | 'day' | 'closing', or null. [mountain], [town]: how many people are there;
- * [local]: { localDate, localTime }; [closes]: when the lifts close, if known; [row]: the area's live_areas row.
+ * [local]: { localDate, localTime }; [closes]: when the lifts close, if known; [settled]: from when a list without a time counts as
+ * today's (settledAt), so one that couldn't be believed in the morning is read once more; [row]: the area's live_areas row.
  */
-export function dueNow({ t, local, mountain, town, closes = null, row = {} }) {
+export function dueNow({ t, local, mountain, town, closes = null, settled = null, row = {} }) {
   if (row.retry_after > t) return null;
   const at = minutesOf(local.localTime), since = row.last_try ? t - row.last_try : Infinity;
   const morning = at >= 7 * 60 && at < 9 * 60 + 30;
   // The sweep runs every minute: up to 30 s early keeps 7:00, 7:15, 7:30 from sliding.
   if ((mountain || (morning && town)) && since >= (morning ? MORNING_S : DAY_S) - 30) return morning ? 'morning' : 'day';
+  if (town && settled !== null && row.snapshot?.carried && at >= settled && (!closes || at < minutesOf(closes)) && since >= DAY_S - 30) return 'settled';
   if (closes && town && row.closing_day !== local.localDate) {
     const after = at - minutesOf(closes);
     if (after >= 30 && after < 60) return since >= MORNING_S ? 'closing' : null;
@@ -123,7 +125,8 @@ const EARLY_MIN = 15;
  * - Outside its [hours] a lift is closed, unless the resort itself said open after closing time: an evening session. A slope has no
  *   hours of its own: its "open" from the day just isn't known any more. A board can keep the day's "open" for a while under a time
  *   that moves on by itself, so that word only counts once the board has closed at least half of the lifts whose day is over.
- * - From a third party that gives no time, lifts that said open yesterday are only believed once one of them changed today (carriedOver).
+ * - From a third party that gives no time, lifts that said open yesterday are only believed once one of them changed today, or the
+ *   morning is well on its way (carriedOver).
  * - An open from well before today's opening isn't today's. Read in the last quarter of an hour before, it counts: the next read is
  *   as far away, and a lift would be "not known" just when people get on it.
  * - A board read outside opening hours with not one lift (or slope) open says it's night, not that anything is closed today.
@@ -154,13 +157,20 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
 
 /**
  * Whether a list without a time may still be yesterday's. Lifts start anew each morning, so when not one of them says anything else
- * than on the day before, nobody may have looked at them yet. The first change of the day shows that someone has.
+ * than on the day before, nobody may have looked at them yet. The first change of the day shows that someone has. On many days the
+ * same lifts run as the day before and nothing ever changes: from [settled] on, the list counts as today's (Sinaia, 2026-12-26).
  */
-export function carriedOver(before, items, t, tz) {
-  if (!before) return false;
+export function carriedOver(before, items, t, tz, settled) {
+  if (!before || minutesOf(contextAt(t, tz).localTime) >= settled) return false;
   const was = new Map(before.items.filter((i) => i.kind === 'lift').map((i) => [i.id, i.status]));
   if (items.some((i) => i.kind === 'lift' && was.has(i.id) && was.get(i.id) !== i.status)) return false;
   return contextAt(before.checkedAt, tz).localDate !== contextAt(t, tz).localDate || !!before.carried;
+}
+
+/** Minutes after midnight from when a list without a time counts as today's: an hour and a half after the lifts open. */
+export function settledAt(spec) {
+  const day = spec.hours && span(spec.hours.area);
+  return minutesOf(day?.opens ?? '08:30') + 90;
 }
 
 /** The call to the routine's own address. Answers its session's address; throws with .status when it said no. */
@@ -288,7 +298,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const placed = new Map(items.map((i) => [i.id, (spec.items[i.id] || []).filter((w) => !wrong.has(`${i.id} ${w}`))]));
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
       const thirdParty = spec.thirdParty ?? null;
-      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
+      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
       record('refreshed', { area, version, ms: Date.now() - started, stale, carried: !!snapshot.carried, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
@@ -322,7 +332,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
           const row = rows.get(area) || {}, tz = await zoneOf(area, row, who);
           if (!tz) return;
           const local = contextAt(t, tz), connector = connectors.get(area);
-          const why = dueNow({ t, local, ...who, closes: connector?.spec.closes, row });
+          const why = dueNow({ t, local, ...who, closes: connector?.spec.closes, settled: connector ? settledAt(connector.spec) : null, row });
           if (!why) return;
           await save(area, { tz, last_try: t, ...(why === 'closing' ? { closing_day: local.localDate } : {}) });
           if (connector) await refresh(area, connector, row, who, t);
