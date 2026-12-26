@@ -1,1 +1,1 @@
-Hours of sun for every day in the forecast, and each day's weather now matches the skiing hours. Closed slopes step back on the map, live lift status at more resorts, and fixes for the resort page and Romanian texts.
+Dark mode: Pistio now follows your phone's dark setting. Hours of sun for every day in the forecast, in a cleaner weather row, and each day's weather matches the skiing hours. Closed slopes step back on the map, live lift status at more resorts, and many fixes.
