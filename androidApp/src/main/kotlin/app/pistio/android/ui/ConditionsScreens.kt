@@ -127,6 +127,7 @@ import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.conditions.BriefingWords
 import app.pistio.core.conditions.ConditionsWords
 import app.pistio.core.conditions.DayCompare
+import app.pistio.core.conditions.ForecastDay
 import app.pistio.core.conditions.openUrl
 import app.pistio.core.conditions.Explore
 import app.pistio.core.notify.NotifyType
