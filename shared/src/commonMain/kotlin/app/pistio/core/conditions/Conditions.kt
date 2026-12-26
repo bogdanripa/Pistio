@@ -208,7 +208,7 @@ object ConditionsText {
     /** "Today", "Mon"… for the forecast strip ([weekday] 1 = Monday … 7 = Sunday). */
     fun dayName(index: Int, weekday: Int, lang: Lang): String {
         val s = Speech.of(lang)
-        if (index == 0) return s.texts.today
+        if (index == 0) return s.texts.todayShort
         return listOf(s.texts.mon, s.texts.tue, s.texts.wed, s.texts.thu, s.texts.fri, s.texts.sat,
             s.texts.sun)[(weekday - 1).coerceIn(0, 6)]
     }

@@ -371,23 +371,27 @@ struct ForecastList: View {
         let sp = model.speech
         VStack(spacing: 0) {
             ForEach(Array(c.forecast.prefix(7).enumerated()), id: \.offset) { i, d in
-                HStack(spacing: 10) {
-                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(14, .bold)).fitLines(1, scale: 0.5).frame(width: 48, alignment: .leading)
-                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).frame(width: 28)
-                    // Sun and snow go under the word, so the word has room in every language.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ConditionsWords.shared.weather(code: d.code, s: sp)).font(.body(14)).foregroundStyle(.secondary).fitLines(2, scale: 0.6)
-                        HStack(spacing: 10) {
-                            SunHours(d: d, size: 13)
-                            if let snow = ConditionsWords.shared.daySnowOrNull(d: d) {
-                                Text(snow).font(.body(13, .bold)).foregroundStyle(Color.brandLink).fitLines(1, scale: 0.5)
-                            }
+                // One line a day, every number in its own column. The icon says the sky; its word is for VoiceOver.
+                HStack(spacing: 0) {
+                    Text(ConditionsWords.shared.dayLabel(day: d.day, index: Int32(i), s: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.35).frame(width: 48, alignment: .leading)
+                    Image(systemName: WeatherIcon.name(d.code.map { Int(truncating: $0) })).weatherStyle(d.code.map { Int(truncating: $0) }).font(.system(size: 20))
+                        .frame(width: 30)
+                        .accessibilityLabel(ConditionsWords.shared.weather(code: d.code, s: sp))
+                    Spacer(minLength: 4)
+                    SunHours(d: d, size: 14).frame(width: 52, alignment: .leading)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 3) {
+                        if let snow = ConditionsWords.shared.daySnowOrNull(d: d) {
+                            Image(systemName: "snowflake").font(.system(size: 13, weight: .bold)).accessibilityHidden(true)
+                            Text(snow).font(.body(14, .bold)).fitLines(1, scale: 0.4)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(ConditionsWords.shared.temp(c: d.hiC)) / \(ConditionsWords.shared.temp(c: d.loC))").font(.body(14, .semibold)).fitLines(1, scale: 0.4).frame(width: 88, alignment: .trailing)
+                    .foregroundStyle(Color.brandLink).frame(width: 64, alignment: .leading)
+                    Text(ConditionsWords.shared.temp(c: d.hiC)).font(.body(15, .bold)).foregroundStyle(Color.brandInk).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
+                    Text(ConditionsWords.shared.temp(c: d.loC)).font(.body(15)).foregroundStyle(.secondary).fitLines(1, scale: 0.4).frame(width: 40, alignment: .trailing)
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, 6).frame(minHeight: 46)
+                .accessibilityElement(children: .combine)
                 if i < min(c.forecast.count, 7) - 1 { Divider() }
             }
             if ConditionsWords.shared.sunNote(c: c, s: sp) != nil {
