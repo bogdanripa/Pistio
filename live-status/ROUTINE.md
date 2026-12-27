@@ -233,6 +233,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   of the operator's other pages: the home page can have the day's messages and totals.
 - A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
   one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
+  Its words follow the browser's language ("One moment", "Un moment"), and it can come in place of a script or a sitemap while the page itself loads.
 - A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
 - When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
