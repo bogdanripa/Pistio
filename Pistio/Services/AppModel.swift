@@ -313,6 +313,8 @@ final class AppModel {
         resorts.onChange = { [weak self] in self?.refreshMap() }
         resorts.inUse = { [weak self] in self?.onLocation ?? false }
         contributions.onChange = { [weak self] in self?.refreshMap() }
+        boards.onAnswer = { [weak self] area in if self?.map?.id == area { self?.redrawIfClosuresChanged() } }
+        Connectivity.shared.onBackOnline.append { [weak self] in Task { await self?.refreshBoard(looking: self?.friends.foreground ?? false) } }
         // A map correction goes to the team, who check it before the map changes for everyone.
         contributions.onSubmit = { [weak self] c in
             let map = self?.map.flatMap { $0.id == c.resortId ? $0 : nil }
@@ -891,6 +893,8 @@ final class AppModel {
             Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
                                         "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
             backfillPace(areaId: m.id)
+            // Asked now, not on the next round: until the answer comes, today's closed slopes look open.
+            Task { await refreshBoard(looking: friends.foreground) }
         }
         map = m
         router = Perf.time("area.router") { Router(map: m) }
@@ -912,12 +916,17 @@ final class AppModel {
 
     @ObservationIgnored private var drawnClosed: Set<String> = []
 
-    /// What the resort says is open, asked with the live waits. That I'm there goes only with sharing on: the area's name,
+    /// What the resort says is open, asked when the ski area opens and then with the live waits. That I'm there goes only with sharing on: the area's name,
     /// never where in it. When a closure came, ended or ran out, the map is drawn again.
     private func refreshBoard(looking: Bool) async {
         guard let id = map?.id else { return }
         let here = settings.shareLiveLocation && !recorder.isDemo && autoResort.hereInArea(other: presence.lastFix)?.1 == id
         await boards.refresh(id, here: here, looking: looking, keep: true)
+        // Also without a new answer: closures run out by themselves.
+        redrawIfClosuresChanged()
+    }
+
+    private func redrawIfClosuresChanged() {
         if let m = map, closedToday(on: m) != drawnClosed { refreshMap() }
     }
 
