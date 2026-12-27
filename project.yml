@@ -34,7 +34,7 @@ targets:
       - path: Pistio
       - path: WatchShared
       - path: LiveActivity
-      # The world's ski areas, for recognising a first visit offline (tools/skiareas).
+      # The world's ski areas, until the first download (SkiAreaList in shared, tools/skiareas).
       - path: shared/catalog/skiareas.tsv
         buildPhase: resources
       # Rough country outlines, for events in the country I'm in (tools/countries).

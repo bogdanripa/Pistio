@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
         lifecycleScope.launch { vm.container.update.check() }
+        vm.container.scope.launch { app.pistio.android.data.SkiAreas.refresh(activity.applicationContext) }
         vm.container.scope.launch { vm.container.backup.syncIfDue("open") }
         // Not on a run: the list is for before and after skiing.
         if (!vm.tracker.state.value.isRecording) lifecycleScope.launch { vm.container.events.relocate(); vm.container.events.load() }

@@ -20,7 +20,6 @@ import app.pistio.core.conditions.ResortConditions
 import app.pistio.core.notify.NotifyPrefs
 import app.pistio.core.notify.NotifyType
 import app.pistio.core.notify.SnowNotice
-import app.pistio.core.map.SkiAreaCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -146,14 +145,5 @@ data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon
         const val EXTRA_LAT = "pistio.resortLat"
         const val EXTRA_LON = "pistio.resortLon"
         const val EXTRA_AREA = "pistio.resortArea"
-    }
-}
-
-/** The world's ski areas (shared/catalog/skiareas.tsv, bundled as an asset): read once, on first use. */
-object SkiAreas {
-    @Volatile private var loaded: SkiAreaCatalog? = null
-    fun catalog(context: Context): SkiAreaCatalog = loaded ?: synchronized(this) {
-        loaded ?: runCatching { SkiAreaCatalog.parse(context.assets.open("skiareas.tsv").bufferedReader().readText()) }
-            .getOrDefault(SkiAreaCatalog.EMPTY).also { loaded = it }
     }
 }
