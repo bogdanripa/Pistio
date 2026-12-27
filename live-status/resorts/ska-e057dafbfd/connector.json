@@ -1,0 +1,26 @@
+{
+  "area": "ska-e057dafbfd",
+  "name": "Poiana Brașov",
+  "source": "https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instalatiilor",
+  "hosts": ["www.brasovcity.ro"],
+  "timeZone": "Europe/Bucharest",
+  "expect": { "lifts": 11, "slopes": 8 },
+  "items": {
+    "slope-lupului": ["osm-way-208664632"],
+    "slope-lupului-lower": ["osm-way-361418354", "osm-way-702431747"],
+    "slope-sulinar": ["osm-way-208664631", "osm-way-208665316", "osm-way-208675739", "osm-way-238474607", "osm-way-365303791", "osm-way-365303801", "osm-way-442020808", "osm-way-1410516651", "osm-way-1410516652"],
+    "slope-drumul-rosu": ["osm-way-365303807", "osm-way-365303815", "osm-way-694463997"],
+    "slope-kanzel": ["osm-way-208664633"],
+    "slope-bradul": ["osm-way-361366461", "osm-way-1410516655", "osm-way-1410516656"],
+    "slope-stadion": ["osm-way-151628798"],
+    "slope-subteleferic": ["osm-way-538953026", "osm-way-846633075", "osm-way-1410516650"],
+    "lift-telecabina-capra-neagra": ["osm-way-43797777"],
+    "lift-telecabina-kanzel": ["osm-way-39125781"],
+    "lift-telegondola": ["osm-way-151628773"],
+    "lift-telescaun-ruia": ["osm-way-151628760"],
+    "lift-telescaun-lupului": ["osm-way-208567770"],
+    "lift-teleschi-bradul": ["osm-way-1280027867"],
+    "lift-teleschi-stadion": ["osm-way-151628796"],
+    "lift-teleschi-ruia": ["osm-way-238475461"]
+  }
+}

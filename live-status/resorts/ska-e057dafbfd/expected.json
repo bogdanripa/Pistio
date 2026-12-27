@@ -1,0 +1,119 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "slope-lupului",
+   "name": "Lupului",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "slope-lupului-lower",
+   "name": "Lupului, zona inferioară",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-sulinar",
+   "name": "Sulinar",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-drumul-rosu",
+   "name": "Drumul Roșu",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-kanzel",
+   "name": "Kanzel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-bradul",
+   "name": "Bradul",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-stadion",
+   "name": "Stadion",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-subteleferic",
+   "name": "Subteleferic",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift-telecabina-capra-neagra",
+   "name": "Telecabina Capra Neagra",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-telecabina-kanzel",
+   "name": "Telecabina Kanzel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-telegondola",
+   "name": "Telegondola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-telescaun-ruia",
+   "name": "Telescaun Ruia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-teleschi-bradul",
+   "name": "Teleschi Bradul",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-teleschi-stadion",
+   "name": "Teleschi Stadion",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-covor-rulant",
+   "name": "Covor Rulant",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-telescaun-lupului",
+   "name": "Telescaun Lupului",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-teleschi-kanzel",
+   "name": "Teleschi Kanzel",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-teleschi-ruia",
+   "name": "Teleschi Ruia",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-teleschi-subteleferic",
+   "name": "Teleschi Subteleferic",
+   "kind": "lift",
+   "status": "closed"
+  }
+ ]
+}
