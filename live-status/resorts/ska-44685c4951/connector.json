@@ -1,0 +1,30 @@
+{
+  "area": "ska-44685c4951",
+  "name": "Graukogel",
+  "source": "https://www.skigastein.com/lifte-pisten-winter/",
+  "hosts": [
+    "www.skigastein.com",
+    "srm-reports.intermaps.com"
+  ],
+  "timeZone": "Europe/Vienna",
+  "closes": "15:30",
+  "hours": {
+    "area": "08:30-15:30",
+    "lifts": {
+      "Buchebenlift": "08:15-16:00"
+    },
+    "until": "2027-01-31"
+  },
+  "expect": {
+    "lifts": 4,
+    "slopes": 2
+  },
+  "items": {
+    "Graukogelbahn I": ["osm-way-443576005"],
+    "Graukogelbahn II": ["osm-way-187922256"],
+    "Stubnerkogelbahn I": ["osm-way-187714641"],
+    "Buchebenlift": ["osm-way-448912799"],
+    "B13": ["osm-way-656469995", "osm-way-1057994345"],
+    "B14": ["osm-way-194848497", "osm-way-663570091", "osm-way-1057994343", "osm-way-1162628191", "osm-way-1162628193"]
+  }
+}
