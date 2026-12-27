@@ -1,0 +1,1 @@
+Pârtiile și instalațiile închise azi apar imediat ce deschizi un domeniu, iar pagina stațiunii are link spre pagina de unde vine lista cu ce e deschis. Plus tot din 1.0.13 (56): fiecare domeniu o dată în căutare, pârtiile izolate apar închise, iar lista domeniilor se actualizează fără o versiune nouă.

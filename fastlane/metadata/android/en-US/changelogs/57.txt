@@ -1,0 +1,1 @@
+Today's closed slopes and lifts show as soon as you open a ski area, and the resort page links to the page its open/closed list comes from. Plus everything from 1.0.13 (56): each ski area once in search, loose slopes drawn closed, and the ski area list updates without a new version.
