@@ -1,0 +1,1 @@
+Fiecare domeniu apare o singură dată în căutare, pârtiile care nu duc spre nimic deschis apar închise, zonele Lupului din Poiana Brașov sunt arătate separat, iar lista domeniilor se actualizează fără o versiune nouă. Plus starea live a instalațiilor la mai multe stațiuni.

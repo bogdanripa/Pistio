@@ -1,0 +1,1 @@
+Each ski area appears once in search, slopes that lead nowhere open are drawn closed, Poiana Brașov's Lupului zones are shown apart, and the ski area list updates without a new version. Plus live lift status at more resorts.
