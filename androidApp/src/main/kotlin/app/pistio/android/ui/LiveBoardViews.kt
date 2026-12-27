@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -35,6 +36,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -95,6 +97,18 @@ fun BoardList(board: LiveBoard, now: Double, sp: Speech, open: Boolean, onOpen: 
             }
             Spacer(Modifier.width(8.dp))
             Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = BoardInk)
+        }
+        // Seen without unfolding the list: whoever keeps the list gets their visitors.
+        val page = board.page
+        val name = board.pageName
+        if (page != null && name != null) {
+            val uri = LocalUriHandler.current
+            Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Usage.tap("board_source", mapOf("area" to board.area)); runCatching { uri.openUri(page) } }
+                .heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("board_source"), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f, fill = false), color = Look.link, fontFamily = PistioType.Body, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 19.sp)
+                Spacer(Modifier.width(5.dp))
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(15.dp), tint = Look.link)
+            }
         }
         // From the top: the headings then stand where they stay while it unfolds.
         AnimatedVisibility(open, enter = fadeIn() + expandVertically(expandFrom = Alignment.Top), exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)) {

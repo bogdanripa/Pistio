@@ -42,6 +42,17 @@ class LiveBoardTest {
         assertNotNull(LiveBoard.parse(body(items.toList(), updated, hours = hours, more = more)))
 
     @Test
+    fun thePageItComesFromIsALinkWithItsSitesName() {
+        fun board(source: String) = assertNotNull(LiveBoard.parse(body(listOf(closedRed())).replace("\"https://x\"", source)))
+        val b = board("\"https://www.infoalpin.ro/starea-partiilor/sinaia/\"")
+        assertEquals("https://www.infoalpin.ro/starea-partiilor/sinaia/" to "infoalpin.ro", b.page to b.pageName)
+        assertEquals("ski.example.com", board("\"https://ski.example.com?a=1\"").pageName)
+        // Anything but a plain web page gets no link, and the board still counts.
+        for (odd in listOf("null", "\"http://a.ro/\"", "\"javascript:alert(1)\"", "\"https://a.ro@b.ro/\"", "\"https://\"", "\"https://a.ro/ b\""))
+            board(odd).let { assertNull(it.page, odd); assertNull(it.pageName, odd); assertEquals(1, it.items.size) }
+    }
+
+    @Test
     fun theListStartsWithTheSmallerGroupInTheResortsOwnOrder() {
         fun names(vararg items: String) = board(*items).rows(lifts = true, now = now, sp = Speech.EN).joinToString("") { it.name }
         fun open(n: String) = item(n, n, "lift", "open", emptyList())

@@ -40,6 +40,7 @@ struct BoardList: View {
     @Binding var open: Bool
     /// A line tapped: its piece on our map.
     var pick: (_ way: String, _ row: BoardRow) -> Void
+    @Environment(\.openURL) private var openURL
 
     /// Where the page scrolls to when one of the counts is tapped.
     static func anchor(lifts: Bool) -> String { lifts ? "boardLifts" : "boardSlopes" }
@@ -61,6 +62,20 @@ struct BoardList: View {
             }
             .buttonStyle(TilePress())
             .accessibilityIdentifier("boardList")
+            // Seen without unfolding the list: whoever keeps the list gets their visitors.
+            if let page = board.page.flatMap({ URL(string: $0) }), let name = board.pageName {
+                Button { Analytics.tap("board_source", ["area": board.area]); openURL(page) } label: {
+                    HStack(spacing: 5) {
+                        Text(name).font(.body(14, .bold)).multilineTextAlignment(.leading).fitLines(nil)
+                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Color.brandLink)
+                    .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(TilePress())
+                .accessibilityRemoveTraits(.isButton).accessibilityAddTraits(.isLink)
+                .accessibilityIdentifier("boardSource")
+            }
             if open {
                 VStack(alignment: .leading, spacing: 0) {
                     list(sp.texts.lifts, lifts: true)
