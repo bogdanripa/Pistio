@@ -19,6 +19,8 @@ class LiveBoards(context: Context, private val server: PistioServer) {
     private val _byArea = MutableStateFlow(restore())
     val byArea: StateFlow<Map<String, LiveBoardCache>> = _byArea.asStateFlow()
     private val backoff = Backoff(baseS = 120.0, maxS = 900.0)
+    /** Being asked right now: an area that opens is asked about at once, and the regular round may come at the same moment. */
+    private val asking = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun of(area: String?): LiveBoard? = _byArea.value[area]?.board
 
@@ -30,7 +32,9 @@ class LiveBoards(context: Context, private val server: PistioServer) {
         val now = Time.now()
         if (!server.hasSession || !Connectivity.isOnline || !backoff.ready(now)) return
         if (!LiveBoardCache.due(_byArea.value[area], area, here, looking, now)) return
-        val (status, body) = server.liveBoard(area, here) ?: return
+        val ask = "$area $here"
+        if (!asking.add(ask)) return
+        val (status, body) = try { server.liveBoard(area, here) ?: return } finally { asking.remove(ask) }
         if (status in 200..299) {
             backoff.succeeded()
             show(LiveBoardCache(area, body, now))

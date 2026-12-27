@@ -678,6 +678,12 @@ class AppContainer(app: Application) {
                 }
             }
         }
+        // What the resort says is open, asked as soon as its ski area opens (or signal comes back), not on the next round below:
+        // until the answer comes, today's closed slopes look open.
+        scope.launch {
+            combine(mapState.map { it?.first?.id }.distinctUntilChanged(), Connectivity.online) { id, online -> id.takeIf { online } }
+                .distinctUntilChanged().collect { id -> if (id != null) launch { refreshBoard(id, friends.foreground) } }
+        }
         // Live lift waits at this ski area, every 2 minutes while the app runs. An empty answer is not an
         // error (nobody measured a queue lately). When the server is down or restarting, it backs off and
         // says so once per streak (debug: that's the server's problem, not this phone's); a real error
@@ -691,9 +697,7 @@ class AppContainer(app: Application) {
                 val id = mapState.value?.first?.id
                 // Battery: every 2 min while looking or navigating, every 10 min in the pocket, never offline.
                 val busy = friends.foreground || navigator.active.value != null
-                // What the resort says is open. That I'm there goes only with sharing on: the area's name, never where in it.
-                if (id != null) boards.refresh(id, here = settings.current.shareLiveLocation && !tracker.state.value.demo &&
-                    runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()?.second == id, looking = busy, keep = true)
+                if (id != null) refreshBoard(id, busy)
                 val recent = liveWaits.value?.let { Time.now() - it.third < 600 } ?: false
                 if (id != null && server.hasSession && Connectivity.isOnline && (busy || !recent) && backoff.ready(Time.now())) {
                     val (status, body) = server.liveQueues(id) ?: (401 to "")
@@ -743,4 +747,9 @@ class AppContainer(app: Application) {
             if ((app as? PistioApplication)?.isVisible == true) navigator.promptAndListen() else navigator.handleVoice("repeat")
         })
     }
+
+    /** What the resort says is open at [id]. That I'm there goes only with sharing on: the area's name, never where in it. */
+    private suspend fun refreshBoard(id: String, looking: Boolean) =
+        boards.refresh(id, here = settings.current.shareLiveLocation && !tracker.state.value.demo &&
+            runCatching { autoResort.hereInArea(presence.memory.last?.let { it.coordinate to it.time }) }.getOrNull()?.second == id, looking = looking, keep = true)
 }
