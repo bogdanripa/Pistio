@@ -31,7 +31,7 @@ before(async () => {
   app = createApp({
     pool, verify: async (x) => ({ id: `google:${x}`, name: x, email: null }), push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 }, eventOptions: { sweepMs: 0 },
-    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]]]),
+    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ['poiana-brasov', [45.565, 25.52, 45.61, 25.58]], ['ska-e057dafbfd', [45.55, 25.53, 45.6, 25.58]]]),
     liveOptions: {
       sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
       maps: { ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
@@ -451,4 +451,21 @@ test('a board without numbers: the same name is the same, and two of ours by tha
   const ours = [{ kind: 'slope', name: '6 Carp', ways: ['osm-way-1'] }, { kind: 'slope', name: 'Carp', ways: ['osm-way-2'] }], items = [{ id: 'c', name: 'Carp', kind: 'slope' }];
   assert.equal(proposeMatches(items, ours)[0].sure, null);
   assert.deepEqual(auditMatches(items, { c: ['osm-way-1'] }, ours).doubts, []);
+});
+
+test('a resort built into the app gets the board filed under its catalog id, and its skiers count there', async () => {
+  const id = 'ska-e057dafbfd';
+  connectors.set(id, { ...connector(), area: id, spec: { ...SPEC, area: id } });
+  await skiing('google:1', 'poiana-brasov'); await skiing('google:2', id);
+  await app.live.tick();
+  assert.equal(fetched, 1); assert.equal(calls.length, 0);
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  const get = async (area) => (await fetch(`${base}/api/live?area=${area}&here=1`, { headers: { authorization: `Bearer ${token}` } })).json();
+  for (const area of ['poiana-brasov', id]) {
+    const r = await get(area);
+    assert.equal(r.area, area); assert.equal(r.read, true); assert.equal(r.status.items.length, 3);
+  }
+  assert.deepEqual((await pool.query('SELECT area FROM live_areas')).rows, [{ area: id }]);
+  await app.live.ridden('poiana-brasov', [{ liftId: 'osm-way-1', measuredAt: t, alone: true }]);
+  assert.equal((await pool.query('SELECT ridden FROM live_areas')).rows[0].ridden.a, t);
 });

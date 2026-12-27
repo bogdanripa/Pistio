@@ -193,19 +193,24 @@ export function createRoutine(env, fetchImpl = fetch) {
   };
 }
 
+/** A resort built into the app that is in the catalog too, and whose board is filed under the catalog's id (ResortInfo.presetsInCatalog in shared/). */
+export const SAME_AREA = { 'poiana-brasov': 'ska-e057dafbfd' };
+
 export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connectors = new Map(), boxes = new Map(), maps = null, resorts, weather = async () => null,
   notifyAdmin = async () => {}, get = createLiveFetch(), routine = createRoutine(env), limit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }) }) {
   const record = (event, data) => console.log(JSON.stringify({ category: 'live', event, ...data }));
   const api = env.LIVE_API || 'https://pistioapp.com/api/live/job';
+  /** The id [area]'s board, job and skiers are kept under. */
+  const kept = (area) => (boxes.has(SAME_AREA[area]) ? SAME_AREA[area] : area);
   const middle = (area) => { const [a, b, c, d] = boxes.get(area); return { lat: Number(((a + c) / 2).toFixed(4)), lon: Number(((b + d) / 2).toFixed(4)) }; };
 
   /** Who is where: area -> { mountain, town, tz }. Counts only, and only ski areas of our catalog. */
   async function skiers(t) {
     const out = new Map();
-    const at = (area) => { if (!out.has(area)) out.set(area, { mountain: 0, town: 0, tz: null }); return out.get(area); };
+    const at = (id) => { const area = kept(id); if (!out.has(area)) out.set(area, { mountain: 0, town: 0, tz: null }); return out.get(area); };
     const here = await q(`SELECT area, count(*)::int AS n FROM locations WHERE area IS NOT NULL AND NOT paused AND day_start IS NOT NULL
       AND greatest(updated_at, coalesce(seen_at, 0)) > $1 AND NOT (lat = 0 AND lon = 0) AND ${SKIER} GROUP BY area`, [t - HERE_S]);
-    for (const r of here.rows) if (boxes.has(r.area)) at(r.area).mountain = r.n;
+    for (const r of here.rows) if (boxes.has(r.area)) at(r.area).mountain += r.n;
     // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1).
     for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(r.area)) at(r.area).mountain ||= 1;
     for (const s of (await q(`SELECT area, tz, monitored, seen_at FROM resort_stays WHERE seen_at > $1 AND ${SKIER}`, [t - 36 * 3600])).rows) {
@@ -395,7 +400,8 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
   }
 
   /** Someone rode these lifts ({ liftId, measuredAt, alone }): open again, as for skiers' own reports (community.js openRidden). */
-  async function ridden(area, rides) {
+  async function ridden(id, rides) {
+    const area = kept(id);
     const sure = rides.filter((r) => r.alone);
     if (!sure.length) return;
     const row = (await q('SELECT snapshot FROM live_areas WHERE area = $1', [area])).rows[0], at = {};
@@ -438,8 +444,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
      *  here=1: I'm at this ski area now, which has it read regularly. We write down when someone last said so, never who.
      *  Without it: I'm looking from elsewhere, and an old answer is read again first (look). */
     'GET /api/live': async (req, me) => {
-      const asked = new URL(req.url, 'http://x').searchParams, area = asked.get('area');
-      if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
+      const asked = new URL(req.url, 'http://x').searchParams, id = asked.get('area');
+      if (!boxes.has(id)) throw new HttpError(400, 'bad_area');
+      const area = kept(id); // The answer says the id it was asked for: the app only takes its own area's.
       const t = now();
       if (asked.get('here') === '1') await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
         ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, t]);
@@ -447,10 +454,10 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
       const spec = connectors.get(area)?.spec;
       // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
-      if (!row?.snapshot) return { area, now: t, read: !!spec, status: null };
+      if (!row?.snapshot) return { area: id, now: t, read: !!spec, status: null };
       const tz = spec?.timeZone || row.tz || 'UTC', items = shownNow({ ...row, hours: spec?.hours, tz, t });
       const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
-      return { area, now: t, read: !!spec, status: { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
+      return { area: id, now: t, read: !!spec, status: { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
     },
   };
 
