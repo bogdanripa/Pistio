@@ -75,7 +75,22 @@ https://zapada.ro/statiune/poiana-brasov/, a third party: 7 slopes by name in th
 | 2026-12-25 | News sites | Say which slopes and lifts run, in free text, some days | never: news isn't a live source |
 
 ## Matched by hand
-Nothing yet.
+Prepared on 2026-12-27 from the names in the screenshot and our map, not used yet: check them against the saved page.
+
+| Theirs | Ours | How we know |
+| --- | --- | --- |
+| Telecabina Capra Neagră | Capra Neagră (osm-way-43797777) | Same name, cable car on both |
+| Telecabina Kanzel | Kanzel (osm-way-39125781) | Same name, cable car on both |
+| Telegondola | Postăvarul Expres (osm-way-151628773) | Our only gondola, and its bottom station is called "Telegondola" on our map |
+| Telescaun Ruia | Ruia (osm-way-151628760) | Same name, chairlift. Not the drag lift Ruia (osm-way-238475461) |
+| Teleschi Bradul | Bradul (osm-way-1280027867) | Same name, drag lift on both |
+| Teleschi Stadion | Stadion (osm-way-151628796) | Same name, drag lift on both |
+
+- Bradul is our Bradul 6 (three ways), Stadion our Stadion. Sulinar and Drumul Roșu are several ways each, all by name.
+- Where the upper zone ends on the slopes isn't known. So until it is, make one item of a slope that's in both zones: its status when both say
+  the same, `unknown` when they differ.
+- Lupului: ours is one long difficult slope (osm-way-208664632, 2.8 km) and two easy pieces further down (osm-way-361418354, osm-way-702431747).
+  The picture shows Lupului only in the upper zone, so open there doesn't tell about the easy pieces.
 
 ## Not matched
 Nothing yet, as there is no board. Our map has two Sulinar, two Lupului and many slopes without a name here.
