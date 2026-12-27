@@ -4,6 +4,7 @@ out = []; seen=set()
 # Areas the export names wrongly, by the first 10 characters of their id.
 NAMES = {
     '2c9988f79b': 'Băișoara',  # the old slope at Muntele Băișorii; Buscat is the resort next to it
+    'b4b7ce46a8': 'Transalpina (Vidra)',  # its own name is Domeniul Schiabil Transalpina; "Ski Vidra" in the export
 }
 def walk(c, acc):
     if isinstance(c[0], (int, float)): acc.append(c)

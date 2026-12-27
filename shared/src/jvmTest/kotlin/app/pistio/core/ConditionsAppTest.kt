@@ -176,6 +176,9 @@ class ConditionsAppTest {
         // Found by its catalog name too, once.
         for (q in listOf("campiglio", "dolomiti di brenta")) assertEquals(listOf("madonna-di-campiglio"), find(q).map { it.area.id }, q)
         assertEquals(1, find("pinzolo").size)
+        // Bogdan, 2026-12-27: "Transalpina avem? Și Borșa?"
+        for (q in listOf("transalpina", "vidra")) assertEquals(listOf("ska-b4b7ce46a8"), find(q).map { it.area.id }, q)
+        assertTrue(find("borsa").any { it.area.id == "ska-9f9b233192" })
         // The catalog's own doubles; two halves of one ski area and two hills of one town stay.
         for (q in listOf("strbske pleso", "martinske hole", "menthieres", "col de porte")) assertEquals(1, find(q).size, q)
         for (q in listOf("Les Rousses", "Geilo")) assertEquals(2, find(q).count { it.area.name == q }, q)
