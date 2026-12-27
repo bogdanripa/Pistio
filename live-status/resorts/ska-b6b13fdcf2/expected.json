@@ -1,0 +1,101 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "Goldbergbahn I",
+   "name": "30 Goldbergbahn I",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Goldbergbahn II",
+   "name": "31 Goldbergbahn II",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Kreuzkogellift",
+   "name": "32 Kreuzkogellift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "S1",
+   "name": "S1 Schideck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S1b",
+   "name": "S1b Schideck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S1a",
+   "name": "S1a S1a Permanente",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S2",
+   "name": "S2 Ödenkar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S3",
+   "name": "S3 Baukar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S3a",
+   "name": "S3a Baukar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S4",
+   "name": "S4 Mooskar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S4a",
+   "name": "S4a Mooskar",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S5",
+   "name": "S5 Schöneck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "S6",
+   "name": "S6 Knappensee",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "1",
+   "name": "1 Skiroute 1 - Golden Powder",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2",
+   "name": "2 Skiroute 2 - Golden Rush",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "3",
+   "name": "3 Skiroute 3 - Golden Ride",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}

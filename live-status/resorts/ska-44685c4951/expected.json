@@ -1,0 +1,41 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "Graukogelbahn I",
+   "name": "27 Graukogelbahn I",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Graukogelbahn II",
+   "name": "28 Graukogelbahn II",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Stubnerkogelbahn I",
+   "name": "16 Stubnerkogelbahn I",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "Buchebenlift",
+   "name": "24 Buchebenlift",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "B13",
+   "name": "B13 Buchebenabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "B14",
+   "name": "B14 Almabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}

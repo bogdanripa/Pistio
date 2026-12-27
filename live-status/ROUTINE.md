@@ -267,3 +267,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   session: let `read()` make an "open" said after the last lift `unknown`, and try the daytime case with the fixture's time set back.
 - A page's data can sit in its own scripts as one long string (`__next_f`), with numbers and codes the drawn list leaves out, and the words for the codes in the page's scripts.
   Keep only the lists in the fixture: the rest is big and has people's contacts.
+- A short connection by a lift station can carry one slope's name while other slopes need it too. Look at which ways touch it (OpenStreetMap's node lists show it),
+  and leave it out when a closure of that one slope would cut off the others.
+- Our map of a small area can reach over to the next mountain, which has its own block on the operator's page. Read those few rows too, with the same ids and ways as the neighbour's connector.
