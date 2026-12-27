@@ -1,0 +1,287 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "Schlossalmbahn I",
+   "name": "1 Schlossalmbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Schlossalmbahn II",
+   "name": "2 Schlossalmbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Stubnerkogelbahn I",
+   "name": "16 Stubnerkogelbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Stubnerkogelbahn II",
+   "name": "17 Stubnerkogelbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Sendleiten",
+   "name": "6 Sendleiten",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Weitmoser",
+   "name": "7 Weitmoser",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Hohe Scharte Bahn",
+   "name": "8 Hohe Scharte Bahn",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "Schlosshochalmlift",
+   "name": "9 Schlosshochalmlift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Angertalbahn",
+   "name": "11 Angertalbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Kaserebenbahn",
+   "name": "12 Kaserebenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Senderbahn I",
+   "name": "25 Senderbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Senderbahn II",
+   "name": "26 Senderbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Buchebenlift",
+   "name": "24 Buchebenlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Burgstalllift",
+   "name": "21 Burgstalllift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Jungeralm",
+   "name": "19 Jungeralm",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Übungslift Judau",
+   "name": "14 Übungslift Judau",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Förderbänder Angertal",
+   "name": "Förderbänder Angertal",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "H1",
+   "name": "H1 Hohe Scharte-Nord",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H2",
+   "name": "H2 Kleine Scharte",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H2a",
+   "name": "H2a Aeroplan",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "H3",
+   "name": "H3 Hamburger",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "H3a",
+   "name": "H3a Hamburger Graben",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "H4",
+   "name": "H4 Sendleiten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "H5",
+   "name": "H5 Hohe Scharte Süd",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H5a",
+   "name": "H5a Weitmoser",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H7",
+   "name": "H7 Hochalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H9",
+   "name": "H9 Familienabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "H31",
+   "name": "H31 Kasereben",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "H32",
+   "name": "H32 Käferstall",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B11",
+   "name": "B11 Angertalabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B11a",
+   "name": "B11a Burgstallabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B13",
+   "name": "B13 Buchebenabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B14",
+   "name": "B14 Almabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B15",
+   "name": "B15 Glackfeld",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B15a",
+   "name": "B15a Zur Mittelstation Stubnerkogel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B16",
+   "name": "B16 Ahorn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B16a",
+   "name": "B16a Ahorn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B17",
+   "name": "B17 Zur Jungeralm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B18",
+   "name": "B18 Sender",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B18a",
+   "name": "B18a Sender",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "B19",
+   "name": "B19 Jungeralm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B20",
+   "name": "B20 Bürgerwald",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B21",
+   "name": "B21 Skiweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B22",
+   "name": "B22 Fleischleiten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B23",
+   "name": "B23 Möserabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "B24",
+   "name": "B24 Talblick-Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "4",
+   "name": "4 Skiroute Katstall",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}
