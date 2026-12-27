@@ -3,10 +3,24 @@
 **State:** blocked, since 2026-12-27 (looked at since 2026-12-25). No connector.
 **Operator:** Ana Teleferic: anateleferic.ro leads to its site discoverpoiana.ro, which names it and has pages for the lifts, slopes
 and webcams. The town hall of Brașov (Primăria) announces openings, and skibv.ro sells the ski passes.
+**Next:** the town hall's page just below. It's open to our server, but its robots.txt closes it to Claude, so a person has to save it first.
 **Source:** none yet. The operator's board turns robots away. The one open copy of it, zapada.ro, is wrong about Sulinar, so we don't
 use it. The town hall has a status page of its own, but it didn't answer us at all.
 
-## starepartii.brasovcity.ro, the next thing to look at
+## www.brasovcity.ro, the best candidate
+https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instalatiilor, "Starea pârtiilor și a instalațiilor", on the town hall's own site.
+A person found it and opened it in a browser on 2026-12-27, around 10:55. What their screenshot shows:
+- Slopes by name in two zones, "Zona superioară" and "Zona inferioară", both dated 27-12-2026: Lupului, Sulinar, Drumul Roșu above; Bradul,
+  Stadion, Sulinar, Drumul Roșu below. So the zone has to be part of the id. Sulinar is open in both, which is right where zapada.ro is wrong.
+- Words: "Deschisă", and "Deschisă cu restricții" (Drumul Roșu, both zones). What the restriction is wasn't in the picture.
+- Lifts by name, "Funcționează" or "Nu funcționează", dated 26-12-2026: Capra Neagră, Kanzel, Telegondola, Ruia, Bradul and Stadion running, the
+  carpet not. That list may be yesterday's in the morning: the lifts' date and the slopes' have to be read apart.
+- The picture ends before the last slopes and lifts.
+- robots.txt, read on 2026-12-27: `Disallow: /` for a list of AI robots by name, with ClaudeBot, Claude-User and anthropic-ai among them, and
+  nothing closed for everybody else. Our server ("Pistio-Server/1.0") may read it. **You are Claude, so you may not: don't open it, not with
+  the browser, curl, a search tool or `try.mjs` either.** The connector is to be written from a copy that a person saved.
+
+## starepartii.brasovcity.ro
 The town hall's own page, "Starea zilnică a pârtiilor" (daily state of the slopes). Its certificate is the municipality's.
 - On 2026-12-25 around 17:35 it closed the connection without a word, right after the secure handshake: for robots.txt, for the page with
   our server's name, and in the browser. So we haven't seen the page or its robots.txt. We don't know if it's down, or refuses
@@ -48,6 +62,7 @@ https://zapada.ro/statiune/poiana-brasov/, a third party: 7 slopes by name in th
 | 2026-12-25 | starepartii.brasovcity.ro, the town hall | See above: the connection is closed without an answer | See the next row |
 | 2026-12-27 | starepartii.brasovcity.ro again | robots.txt: connection closed without an answer, as before | Only when a person has seen that it opens and is current |
 | 2026-12-27 | pobv.ro, a site about the resort; we don't know whose. A search engine's summary gave it a slope status dated 26 December | The "One moment, please" check, already for robots.txt. Nothing else asked for | When they give us access |
+| 2026-12-27 | www.brasovcity.ro, the town hall's status page | See above: current and by name, but closed to Claude by name, open to our server. Not opened by us | When a person has saved the page's HTML for us |
 | 2026-12-25 | skibv.ro, the ski pass shop | The same check | When they say yes |
 | 2026-12-25 | poianabrasov.com | Its certificate has expired; not opened | never |
 | 2026-12-25 | undeschiem.ro (Unde Schiem) | The resort's page and robots.txt gave the check, though the home page and terms came | When they give us access |

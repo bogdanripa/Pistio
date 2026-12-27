@@ -254,4 +254,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
   even after the browser's refresh, its own list isn't kept up there.
 - Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
+  If it names Claude's robots (ClaudeBot, Claude-User, anthropic-ai), don't open its pages, not under our server's name either. When everybody else may,
+  our server may too: write that in the notes and in your report, and ask for a copy of the page's HTML saved by a person. A connector can be written from that.
 - A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
