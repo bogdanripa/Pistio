@@ -56,30 +56,38 @@ object Explore {
     /**
      * The Explore list. [visited]: Logbook days per area id; [known]: presets and downloaded areas (for names of
      * areas the catalog lacks). With a [query], one "Results" section, nearest first.
+     *
+     * A ski area is listed once, however many ids it has: as a preset if it is one (what the phone opens there, with its
+     * saved map and ski days), else as the catalog's entry (its live status, weather and events go by that id).
      */
     fun sections(catalog: SkiAreaCatalog, here: Coordinate?, visited: Map<String, Int>, known: List<ResortInfo>,
                  query: String, s: Speech): List<Section> {
-        fun row(a: ResortInfo) = Row(a, catalog.country(a.id), here?.let { (catalog.distance(a, it) / 1000).roundToInt() },
-            visited[a.id] ?: 0)
-        val all = (known + catalog.areas).distinctBy { it.id }
+        val presets = known.mapNotNull { k -> ResortInfo.presetsInCatalog[k.id]?.let { it to k } }.toMap()
+        fun shown(a: ResortInfo): ResortInfo = catalog.entryOf(a)?.let { presets[it.id] ?: it } ?: a
+        val every = (known + catalog.areas).distinctBy { it.id }
+        val all = every.map(::shown).distinctBy { it.id }
+        val days = HashMap<String, Int>()
+        for ((id, n) in visited) (every.firstOrNull { it.id == id } ?: sameAs(id, every))?.let { a -> shown(a).id.let { days[it] = (days[it] ?: 0) + n } }
+        fun row(a: ResortInfo) = Row(a, catalog.entryOf(a)?.let { catalog.country(it.id) }, here?.let { (catalog.distance(a, it) / 1000).roundToInt() },
+            days[a.id] ?: 0)
         val q = fold(query.trim())
         if (q.isNotEmpty()) {
-            val hits = all.filter { fold(it.name).contains(q) }
+            // By any of its names: Madonna di Campiglio is "Campiglio Dolomiti di Brenta" in the catalog.
+            val hits = every.filter { fold(it.name).contains(q) }.map(::shown).distinctBy { it.id }
                 .sortedWith(compareBy({ !fold(it.name).startsWith(q) }, { a -> here?.let { catalog.distance(a, it) } ?: 0.0 }, { it.name }))
                 .take(40).map(::row)
             return listOf(Section(s.texts.results, hits))
         }
         val out = ArrayList<Section>()
-        val mine = visited.entries.sortedByDescending { it.value }.mapNotNull { (id, _) -> all.firstOrNull { it.id == id } ?: sameAs(id, all) }
-            .distinctBy { it.id }.take(8).map(::row)
+        val mine = days.entries.sortedByDescending { it.value }.mapNotNull { (id, _) -> all.firstOrNull { it.id == id } }.take(8).map(::row)
         if (mine.isNotEmpty()) out += Section(s.texts.yourSkiAreas, mine)
         val taken = mine.map { it.area.id }.toMutableSet()
         if (here != null) {
-            val near = catalog.near(here, 150_000.0).filter { it.id !in taken }.take(8).map(::row)
+            val near = catalog.near(here, 150_000.0).map(::shown).distinctBy { it.id }.filter { it.id !in taken }.take(8).map(::row)
             if (near.isNotEmpty()) out += Section(s.texts.nearby, near)
             taken += near.map { it.area.id }
         }
-        val popular = popularNames.mapNotNull { n -> catalog.areas.firstOrNull { it.name == n } }.filter { it.id !in taken }
+        val popular = popularNames.mapNotNull { n -> catalog.areas.firstOrNull { it.name == n } }.map(::shown).distinctBy { it.id }.filter { it.id !in taken }
             .sortedBy { a -> here?.let { catalog.distance(a, it) } ?: 0.0 }.take(10).map(::row)
         if (popular.isNotEmpty()) out += Section(s.texts.popular, popular)
         return out

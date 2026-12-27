@@ -12,6 +12,38 @@ class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<Str
     /** The ISO country code of a catalog area ("RO"), if known. */
     fun country(id: String): String? = countries[id]
 
+    private val byId by lazy { areas.associateBy { it.id } }
+    private val byName by lazy { areas.groupBy { Places.fold(it.name) } }
+
+    /**
+     * Areas the catalog has twice (the export does: Štrbské Pleso, Martinské hole), by the id of the one to leave out,
+     * with the one to show: the same name, and the bigger one's map has all of the smaller one. Two hills of one town, or
+     * two halves of one ski area, stay apart.
+     */
+    private val doubles: Map<String, ResortInfo> by lazy {
+        val out = HashMap<String, ResortInfo>()
+        for (same in byName.values) {
+            if (same.size < 2) continue
+            val kept = ArrayList<ResortInfo>()
+            for (a in same.sortedByDescending { it.box.areaDegrees }) {
+                val whole = kept.firstOrNull { it.box.contains(a.box.expanded(-PAD)) }
+                if (whole != null) out[a.id] = whole else kept += a
+            }
+        }
+        out
+    }
+
+    /**
+     * The catalog's entry for [a], wherever [a] comes from: a preset's, a double's, or the one an area found on
+     * OpenStreetMap ("osm-sinaia-4536-2551") is. Null when the catalog doesn't have it.
+     */
+    fun entryOf(a: ResortInfo): ResortInfo? {
+        val e = byId[ResortInfo.presetsInCatalog[a.id] ?: a.id]
+            ?: byName[Places.fold(a.name)]?.firstOrNull { it.box.contains(a.box.center) && a.box.contains(it.box.center) }
+            ?: return null
+        return doubles[e.id] ?: e
+    }
+
     companion object {
         /** Lifts and slopes often stick out of the ski area's outline: boxes are widened by this (m). */
         const val PAD = 1_000.0
@@ -32,6 +64,11 @@ class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<Str
             return SkiAreaCatalog(areas, countries)
         }
     }
+
+    private val BoundingBox.areaDegrees: Double get() = (maxLatitude - minLatitude) * (maxLongitude - minLongitude)
+
+    private fun BoundingBox.contains(o: BoundingBox) =
+        contains(Coordinate(o.minLatitude, o.minLongitude)) && contains(Coordinate(o.maxLatitude, o.maxLongitude))
 
     /** Ski areas whose box is within [radius] metres of [c], nearest first. */
     fun near(c: Coordinate, radius: Double): List<ResortInfo> {

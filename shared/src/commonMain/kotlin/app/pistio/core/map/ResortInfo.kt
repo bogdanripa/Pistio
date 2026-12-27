@@ -48,6 +48,9 @@ data class ResortInfo(
             ResortInfo("poiana-brasov", "Poiana Brașov", BoundingBox(45.565, 25.520, 45.610, 25.580)),
         )
 
+        /** The presets' own entries in the bundled catalog: the same ski areas under another id. */
+        val presetsInCatalog = mapOf("madonna-di-campiglio" to "ska-fd830ae87b", "poiana-brasov" to "ska-e057dafbfd")
+
         fun preset(id: String): ResortInfo? = presets.firstOrNull { it.id == id }
 
         /** Whatever ski area surrounds a position (≈ 7 × 7 km). */
