@@ -32,6 +32,8 @@ The JSON version gave the same at 11:42. zapada.ro noted the same from this boar
 | 2026-12-25 | teleferic.ro /program/ and the home page | Timetable and notices, no status per lift | never |
 | 2026-12-25 | https://www.infoalpin.ro/starea-partiilor/predeal/ | Third party. Lists both lifts (Telescaun Clabucet, Teleschi Predeal) but said 0 of 5 slopes and 0 of 2 lifts, while the total on the same page and its feed said 2 of 7. So its list was wrong or old | only for the lifts, if its list and total agree |
 | 2026-12-25 | https://zapada.ro/statiune/predeal/ | Last status from 21 December, typed in from teleferic.ro | never |
+| 2026-12-27 | brasovtourism.app, the county's tourism app, for the lifts | Its Predeal status page is from 21 March 2022 | only if it's dated this winter |
+| 2026-12-27 | The town hall's or tourist office's own site | Three searches showed no status page of theirs. Their sites themselves weren't gone through | next time this resort is looked at |
 | 2026-12-25 | News sites | Free text, some days | never: not a live source |
 
 undeschiem.ro wasn't asked: it gave its browser check on earlier runs for Sinaia and Poiana Brașov.

@@ -24,6 +24,7 @@ www.sitas.ski/ski-area/impianti/ in the browser at 9:00 UTC, all the same.
 | 2026-12-25 | Sitas's slopes, `gestione.sitas.ski/api/pista/pagina/render` | 13 slopes with their status, but the request needs a key that's in the page's script. Without it: 401 | When Sitas opens it, as it did for its lifts |
 | 2026-12-25 | www.skipasslivigno.com, lifts and slopes | Official, all 32 lifts, no status per slope. Not up to date: from 8:57 to 9:03 UTC it had all of Carosello's lifts and Mottolino's 4 and 8 as "temporarily closed", while their own boards had 11, 12, 4 and 8 open. So its word on the village lifts can't be trusted either | if it's seen to follow the operators' boards |
 | 2026-12-25 | www.livigno.eu/en/lifts | Same statuses as the shared board, 6 gondolas only | never |
+| 2026-12-27 | webview.livigno.eu/en/ski-lifts and www.livigno.eu/en/lifts, the tourist office | Hours and season dates of the same 6 lifts; "Open" next to last summer's dates. No slopes | never |
 | 2026-12-25 | Carosello's piste map, `index.php?option=com_skilift&view=cartinapiste` | Lifts and slopes as drawn shapes with open or closed, no names or numbers. It had Sitas's 19, 27, 28 and its closed slopes (La Croce, Larici, Cunabella) as open, against Sitas's own word. Carosello's own slopes may be right there | if somebody can say which shape is which slope |
 | 2026-12-25 | maps.livignoskiarea.ski | Certificate for another name, nothing loaded | never |
 | 2026-12-25 | www.bergfex.com | 403 | never |

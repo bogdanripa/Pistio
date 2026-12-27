@@ -480,6 +480,7 @@ final class AppModel {
         social.putOff = []
         Task { await connectServer() }
         Task { await update.check(server) }
+        Task { await SkiAreas.refresh(online: Connectivity.shared.online) }
         // Not on a run: the list is for before and after skiing.
         if !recorder.isRecording { Task { await events.load(); placeEvents() } }
         Task { await backup.syncIfDue("open") }

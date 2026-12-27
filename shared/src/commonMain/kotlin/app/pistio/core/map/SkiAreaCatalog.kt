@@ -4,9 +4,9 @@ import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
 
 /**
- * Every operating downhill ski area in the world (OpenSkiMap / OpenStreetMap), bundled with the app as a small
- * TSV (`shared/catalog/skiareas.tsv`, about 4,300 areas). It lets the phone recognise a ski area offline, the first
- * time you're there, without having opened it in Pistio: the arrival reminder works anywhere.
+ * Every operating downhill ski area in the world (OpenSkiMap / OpenStreetMap), about 4,300, from a small TSV
+ * (`shared/catalog/skiareas.tsv`) that the phone downloads and keeps ([SkiAreaList]). It lets the phone recognise a ski
+ * area offline, the first time you're there, without having opened it in Pistio: the arrival reminder works anywhere.
  */
 class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<String, String> = emptyMap()) {
     /** The ISO country code of a catalog area ("RO"), if known. */

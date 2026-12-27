@@ -49,6 +49,9 @@ says what's open *now*. In this order:
 3. The board's own HTML, when the statuses are in it.
 4. Another official source for the same lifts: the lift pass company, the valley or the town, the regional ski
    association, a national feed.
+   Go through the site of the town hall and of the tourist office themselves, not only what a search shows: open the main site (not just
+   a subdomain), then its ski, winter or tourism section. The status page is often there and search engines miss it. Search on the site and
+   outside it with the words such a page has as its title, in the local language: "starea pârtiilor și a instalațiilor", "stato impianti e piste".
 5. Only when all of those are closed to us or don't exist: a third party, such as a ski portal or a regional or snow report
    site. Search for the resort's name with "lifts open today" and the like, also in the country's language, and look at
    several before you choose. It must:
@@ -168,6 +171,9 @@ node live-status/match.mjs <area id> /tmp/job.json --write   # adds the sure one
 
 ## 6. Write the notes, send it, report
 
+Before you write "not yet", "blocked" or "unsupported", or that some lifts or slopes have no source, the notes must say what you found on
+the town hall's and the tourist office's own sites (step 3, point 4), or what kept you out.
+
 Always update `notes.md`, also when nothing worked:
 
 ```md
@@ -248,4 +254,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
   even after the browser's refresh, its own list isn't kept up there.
 - Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
+  If it names Claude's robots (ClaudeBot, Claude-User, anthropic-ai), don't fetch its pages by any means: no browser, no script, not under our server's name either. When everybody else may,
+  our server may too: write that in the notes and in your report, and ask for a copy of the page's HTML saved by a person. A connector can be written from that.
 - A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
+- An address can redirect to a site that already told us no. Ask without following redirects first (`curl` without `-L`), and look where it points.

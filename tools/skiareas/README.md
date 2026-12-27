@@ -1,7 +1,11 @@
 # Ski area catalog
 
 `shared/catalog/skiareas.tsv` lists the world's operating downhill ski areas (name, country, bounding box).
-It ships inside both apps, so arriving at any resort, even one never opened in Pistio, is recognised offline.
+Phones keep it, so arriving at any resort, even one never opened in Pistio, is recognised offline.
+
+Changing it needs no new build: merge the change to main, the server publishes the file when it deploys
+(`server/arealist.js`), and phones download it within a day of being opened (`SkiAreaList.kt` in shared). The copy
+inside each build is only for a first start without internet.
 
 Source: OpenSkiMap's ski areas export, built from OpenStreetMap data (© OpenStreetMap contributors, ODbL).
 
