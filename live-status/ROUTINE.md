@@ -263,3 +263,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   don't count a second site that repeats it as a second sign.
 - A board can keep a lift "open" on a day the operator's own notice says it's closed. Compare its lifts with its slopes and with the day's notice, also for the areas next
   door on the same page. When they disagree, let `read()` make such an "open" `unknown`. Read the page again around closing time: what changes is what somebody keeps up.
+- Look at a board after closing time too. If one part of the resort closes its list and another leaves it "open" under a later time, the server can take that for an evening
+  session: let `read()` make an "open" said after the last lift `unknown`, and try the daytime case with the fixture's time set back.
+- A page's data can sit in its own scripts as one long string (`__next_f`), with numbers and codes the drawn list leaves out, and the words for the codes in the page's scripts.
+  Keep only the lists in the fixture: the rest is big and has people's contacts.
