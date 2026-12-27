@@ -1,24 +1,29 @@
 # Poiana Brașov (ska-e057dafbfd)
 
-**State:** blocked, since 2026-12-27 (looked at since 2026-12-25). No connector.
+**State:** working, since 2026-12-27.
 **Operator:** Ana Teleferic: anateleferic.ro leads to its site discoverpoiana.ro, which names it and has pages for the lifts, slopes
 and webcams. The town hall of Brașov (Primăria) announces openings, and skibv.ro sells the ski passes.
-**Next:** the town hall's page just below. It's open to our server, but its robots.txt closes it to Claude, so a person has to save it first.
-**Source:** none yet. The operator's board turns robots away. The one open copy of it, zapada.ro, is wrong about Sulinar, so we don't
-use it. The town hall has a status page of its own, but it didn't answer us at all.
+**Source:** the town hall's own page, official: 6 slopes in two zones and 11 lifts, by name, in plain HTML. See the next part.
 
-## www.brasovcity.ro, the best candidate
-https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instalatiilor, "Starea pârtiilor și a instalațiilor", on the town hall's own site.
-A person found it and opened it in a browser on 2026-12-27, around 10:55. What their screenshot shows:
-- Slopes by name in two zones, "Zona superioară" and "Zona inferioară", both dated 27-12-2026: Lupului, Sulinar, Drumul Roșu above; Bradul,
-  Stadion, Sulinar, Drumul Roșu below. So the zone has to be part of the id. Sulinar is open in both, which is right where zapada.ro is wrong.
-- Words: "Deschisă", and "Deschisă cu restricții" (Drumul Roșu, both zones). What the restriction is wasn't in the picture.
-- Lifts by name, "Funcționează" or "Nu funcționează", dated 26-12-2026: Capra Neagră, Kanzel, Telegondola, Ruia, Bradul and Stadion running, the
-  carpet not. That list may be yesterday's in the morning: the lifts' date and the slopes' have to be read apart.
-- The picture ends before the last slopes and lifts.
-- robots.txt, read on 2026-12-27: `Disallow: /` for a list of AI robots by name, with ClaudeBot, Claude-User and anthropic-ai among them, and
-  nothing closed for everybody else. Our server ("Pistio-Server/1.0") may read it. **You are Claude, so you may not: don't open it, not with
-  the browser, curl, a search tool or `try.mjs` either.** The connector is to be written from a copy that a person saved.
+## www.brasovcity.ro, in use
+https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instalatiilor, "Starea pârtiilor și a instalațiilor". A person found it, and
+saved it from a browser on 2026-12-27 at 11:01. The connector and its fixture were written from that copy.
+- **You are Claude, so don't fetch this site by any means**: browser, curl, a search tool, `try.mjs`, a script. robots.txt (read on 2026-12-27)
+  has `Disallow: /` for a list of AI robots by name, with ClaudeBot, Claude-User and anthropic-ai among them, and closes nothing to
+  everybody else. Our server ("Pistio-Server/1.0") may read it. **To repair the connector, ask a person for a new saved copy** (Cmd+S, HTML only).
+- Words: "Deschisă" is open, "Închisă" closed; lifts "Funcționează" open, "Nu funcționează" closed. "Deschisă cu restricții" (Drumul Roșu that
+  day) is open too: the page has it groomed and in good condition, with warnings for thin snow and stones. Anything else is unknown.
+- Each of the three lists has its own date, without a time. At 11:01 the slopes had the 27th, the lifts still the 26th. So an "open" from the
+  day before is unknown until 10:00 and believed from then, as the server does for boards without a time. Older than that, an "open" is unknown.
+  "Closed" always counts. `updatedAt` is left out, since a day isn't a time. **If the lifts' date often stays days behind, they'd show as
+  unknown: look whether the date only moves when something changes.**
+- A slope in both zones (Lupului, Sulinar, Drumul Roșu) is one item: its status when the zones agree, else unknown, because we don't know where
+  a zone ends. On 2026-12-27 Lupului was open above and closed below, so unknown.
+- `hours` and `closes` are left out: the news gives 9:00 to 16:00 Sunday to Thursday and to 16:30 on Friday and Saturday, with other hours on
+  holidays, and nothing per lift. So an "open" isn't corrected after closing time.
+- The footer's copyright line asks for consent to reproduce pictures and articles. Nothing about automated reading.
+
+**Compared on 2026-12-27:** all 21 statuses with the saved page, and those in view with a person's screenshot from 10:55. The same.
 
 ## starepartii.brasovcity.ro
 The town hall's own page, "Starea zilnică a pârtiilor" (daily state of the slopes). Its certificate is the municipality's.
@@ -62,7 +67,7 @@ https://zapada.ro/statiune/poiana-brasov/, a third party: 7 slopes by name in th
 | 2026-12-25 | starepartii.brasovcity.ro, the town hall | See above: the connection is closed without an answer | See the next row |
 | 2026-12-27 | starepartii.brasovcity.ro again | robots.txt: connection closed without an answer, as before | Only when a person has seen that it opens and is current |
 | 2026-12-27 | pobv.ro, a site about the resort; we don't know whose. A search engine's summary gave it a slope status dated 26 December | The "One moment, please" check, already for robots.txt. Nothing else asked for | When they give us access |
-| 2026-12-27 | www.brasovcity.ro, the town hall's status page | See above: current and by name, but closed to Claude by name, open to our server. Not opened by us | When a person has saved the page's HTML for us |
+| 2026-12-27 | www.brasovcity.ro, the town hall's status page | See above | in use |
 | 2026-12-25 | skibv.ro, the ski pass shop | The same check | When they say yes |
 | 2026-12-25 | poianabrasov.com | Its certificate has expired; not opened | never |
 | 2026-12-25 | undeschiem.ro (Unde Schiem) | The resort's page and robots.txt gave the check, though the home page and terms came | When they give us access |
@@ -75,8 +80,6 @@ https://zapada.ro/statiune/poiana-brasov/, a third party: 7 slopes by name in th
 | 2026-12-25 | News sites | Say which slopes and lifts run, in free text, some days | never: news isn't a live source |
 
 ## Matched by hand
-Prepared on 2026-12-27 from the names in the screenshot and our map, not used yet: check them against the saved page.
-
 | Theirs | Ours | How we know |
 | --- | --- | --- |
 | Telecabina Capra Neagră | Capra Neagră (osm-way-43797777) | Same name, cable car on both |
@@ -85,15 +88,16 @@ Prepared on 2026-12-27 from the names in the screenshot and our map, not used ye
 | Telescaun Ruia | Ruia (osm-way-151628760) | Same name, chairlift. Not the drag lift Ruia (osm-way-238475461) |
 | Teleschi Bradul | Bradul (osm-way-1280027867) | Same name, drag lift on both |
 | Teleschi Stadion | Stadion (osm-way-151628796) | Same name, drag lift on both |
+| Teleschi Ruia | Ruia (osm-way-238475461) | Same name, drag lift on both |
+| Telescaun Lupului | Lupului (I) (osm-way-208567770) | Same name, chairlift on both |
+| Bradul | Bradul 6, three ways | Same name, easy, beside the Bradul drag lift |
+| Lupului, lower zone | the two easy ways of Lupului (osm-way-361418354, osm-way-702431747) | Same name, and both lie wholly at the bottom |
 
-- Bradul is our Bradul 6 (three ways), Stadion our Stadion. Sulinar and Drumul Roșu are several ways each, all by name.
-- Where the upper zone ends on the slopes isn't known. So until it is, make one item of a slope that's in both zones: its status when both say
-  the same, `unknown` when they differ.
-- Lupului: ours is one long difficult slope (osm-way-208664632, 2.8 km) and two easy pieces further down (osm-way-361418354, osm-way-702431747).
-  The picture shows Lupului only in the upper zone, so open there doesn't tell about the easy pieces.
+Lupului itself is our one long difficult slope (osm-way-208664632, 2.8 km), which runs through both zones. Sulinar, Drumul Roșu and Subteleferic are
+all our ways of that name. Subteleferic is listed only in the lower zone, but our ways start at the top: taken as the whole slope.
 
 ## Not matched
-Nothing yet, as there is no board. Our map has two Sulinar, two Lupului and many slopes without a name here.
+Covor Rulant, Teleschi Kanzel and Teleschi Subteleferic: our map has no such lifts. Ours that the page doesn't cover: the slopes without a name.
 
 ## Message to the resort
 Sent to Ana Teleferic by a person on 2026-12-25. No answer yet: don't send it again.
