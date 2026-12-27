@@ -265,3 +265,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   door on the same page. When they disagree, let `read()` make such an "open" `unknown`. Read the page again around closing time: what changes is what somebody keeps up.
 - A short connection by a lift station can carry one slope's name while other slopes need it too. Look at which ways touch it (OpenStreetMap's node lists show it),
   and leave it out when a closure of that one slope would cut off the others.
+- Our map of a small area can reach over to the next mountain, which has its own block on the operator's page. Read those few rows too, with the same ids and ways as the neighbour's connector.
