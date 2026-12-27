@@ -6,8 +6,8 @@
   "timeZone": "Europe/Bucharest",
   "expect": { "lifts": 11, "slopes": 8 },
   "items": {
-    "slope-lupului": ["osm-way-208664632"],
-    "slope-lupului-lower": ["osm-way-361418354", "osm-way-702431747"],
+    "slope-lupului-upper": ["osm-way-700000208664632"],
+    "slope-lupului-lower": ["osm-way-208664632", "osm-way-361418354", "osm-way-702431747"],
     "slope-sulinar": ["osm-way-208664631", "osm-way-208665316", "osm-way-208675739", "osm-way-238474607", "osm-way-365303791", "osm-way-365303801", "osm-way-442020808", "osm-way-1410516651", "osm-way-1410516652"],
     "slope-drumul-rosu": ["osm-way-365303807", "osm-way-365303815", "osm-way-694463997"],
     "slope-kanzel": ["osm-way-208664633"],
