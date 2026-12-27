@@ -1,0 +1,329 @@
+{
+ "updatedAt": 1798386328,
+ "items": [
+  {
+   "id": "18",
+   "name": "1 Skiweg",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "19",
+   "name": "1a Skiweg",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "20",
+   "name": "2 Standard",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "21",
+   "name": "3 Familien",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "22",
+   "name": "3a Familien",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "23",
+   "name": "3b Familien",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "24",
+   "name": "4 Finstergrube",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "25",
+   "name": "4a Ortsabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "26",
+   "name": "5 RSL Hochbrand",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "27",
+   "name": "5a RSL Rodelberg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "28",
+   "name": "6 RSL Harbach",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "29",
+   "name": "6a RSL Hedegg",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "30",
+   "name": "7 Lärchenhang",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "31",
+   "name": "8 Sennleiten 1+2",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "32",
+   "name": "9 RSL Kreuzkogel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "33",
+   "name": "10 Himmelreich",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "34",
+   "name": "11 Roslehenalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "35",
+   "name": "12 Skiroute Kreuzkogel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "37",
+   "name": "Fischbacherwiese",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "3",
+   "name": "Kieserlbahn I",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "64",
+   "name": "Kieserlbahn II",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "1",
+   "name": "Panoramabahn I",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "2",
+   "name": "Panoramabahn II",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "4",
+   "name": "Harbach",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "5",
+   "name": "55 Kreuzkogel",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "6",
+   "name": "57 Kreuzkogel",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "8",
+   "name": "Übungslift Fischbacher",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "9",
+   "name": "Tellerlift Kreuzhöhe",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "66",
+   "name": "63 Stricklift Harbachgraben",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "11",
+   "name": "Gipfelbahn Fulseck I",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "12",
+   "name": "Gipfelbahn Fulseck II",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "13",
+   "name": "Wengerhochalmbahn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "14",
+   "name": "Gipfelexpress Fulseck",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "15",
+   "name": "Brandlalm",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "16",
+   "name": "Kühageralm",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "17",
+   "name": "Rauchleiten",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "38",
+   "name": "D1a Fulseck Gipfelexpress",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "40",
+   "name": "D1c Wengerhochalmbahn - Mittelstation",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "41",
+   "name": "D1d Wengerhochalmbahn - Talstation",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "42",
+   "name": "D2 Grabnerabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "43",
+   "name": "D3a Fulseck",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "44",
+   "name": "D3b Kühhageralm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "45",
+   "name": "D4 Gletscherabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "46",
+   "name": "D5 Gruberwald",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "47",
+   "name": "D6 FIS - Wengeralm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "48",
+   "name": "D7a Familienabfahrt Kristall",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "49",
+   "name": "D7b Familienabfahrt Brandlalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "50",
+   "name": "D7c Familienabfahrt Mühlwinkel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "51",
+   "name": "D8 Familienabfahrt Gruberwaldweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "52",
+   "name": "D9 Buckelpiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "53",
+   "name": "D10 Heumoospiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "54",
+   "name": "D11 Gratabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "55",
+   "name": "D12 Rauchleiten",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "56",
+   "name": "D13 Adrenalin",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}
