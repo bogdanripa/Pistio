@@ -160,6 +160,32 @@ class ConditionsAppTest {
         assertTrue(Explore.sections(catalog, null, emptyMap(), emptyList(), "", en).single().title == "POPULAR")
     }
 
+    /** Bogdan, 2026-12-27: "Poia" found Poiana Brașov twice, the preset (without a country) and the catalog's. */
+    @Test fun aSkiAreaIsListedOnce() {
+        val bucharest = Coordinate(44.4268, 26.1025)
+        // Sinaia as OpenStreetMap has it, saved on the phone when it was opened from the map.
+        val sinaia = ResortInfo("osm-sinaia-4536-2551", "Sinaia", catalog.areas.first { it.name == "Sinaia" }.box)
+        val known = ResortInfo.presets + sinaia
+        fun find(q: String, visited: Map<String, Int> = emptyMap()) = Explore.sections(catalog, bucharest, visited, known, q, en).single().rows
+
+        val poiana = find("Poia", mapOf("poiana-brasov" to 2, "ska-e057dafbfd" to 1)).single { it.area.name == "Poiana Brașov" }
+        assertEquals("poiana-brasov", poiana.area.id)
+        assertTrue(poiana.subtitle(en).startsWith("Romania · "), poiana.subtitle(en))
+        assertEquals(3, poiana.skiedDays) // the days of both entries
+        assertEquals("ska-249b71bbd0", find("sinaia").single().area.id)
+        // Found by its catalog name too, once.
+        for (q in listOf("campiglio", "dolomiti di brenta")) assertEquals(listOf("madonna-di-campiglio"), find(q).map { it.area.id }, q)
+        assertEquals(1, find("pinzolo").size)
+        // The catalog's own doubles; two halves of one ski area and two hills of one town stay.
+        for (q in listOf("strbske pleso", "martinske hole", "menthieres", "col de porte")) assertEquals(1, find(q).size, q)
+        for (q in listOf("Les Rousses", "Geilo")) assertEquals(2, find(q).count { it.area.name == q }, q)
+
+        val sections = Explore.sections(catalog, bucharest, mapOf("poiana-brasov" to 1, "osm-sinaia-4536-2551" to 2), known, "", en)
+        assertEquals(listOf("Sinaia", "Poiana Brașov"), sections.first().rows.map { it.area.name })
+        val rows = sections.flatMap { it.rows }
+        assertEquals(rows.size, rows.distinctBy { it.area.name }.size, rows.map { it.area.name }.toString())
+    }
+
     @Test fun notificationSettingsReadWithDefaults() {
         val p = PistioJson.decodeNotificationPrefs("""{"requests":true,"friendDays":false,"snow":false,"future":true}""")!!
         assertFalse(p.friendDays); assertFalse(p.snow); assertTrue(p.season); assertTrue(p.arrival)
