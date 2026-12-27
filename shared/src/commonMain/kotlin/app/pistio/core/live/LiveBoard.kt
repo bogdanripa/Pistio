@@ -48,6 +48,8 @@ class LiveBoard internal constructor(
     val area: String,
     /** Whose word it is when it isn't the resort's own. */
     val thirdParty: String?,
+    /** The page it's read from, for people to open: always https. */
+    val page: String?,
     /** When the source last changed it; null: it doesn't say. */
     val updatedAt: Double?,
     /** When we read it. */
@@ -141,6 +143,9 @@ class LiveBoard internal constructor(
         else sp.texts.boardSaysChecked(who = who, age = LiveReportStyle.age(now - checkedAt, sp))
     }
 
+    /** What the link to [page] says: "infoalpin.ro". */
+    val pageName: String? = page?.removePrefix("https://")?.takeWhile { it !in "/?#" }?.removePrefix("www.")
+
     private fun local(t: Double) = Instant.fromEpochMilliseconds((t * 1000).toLong()).toLocalDateTime(zone)
     private fun minutes(t: Double) = local(t).let { it.hour * 60 + it.minute }
     private fun sameDay(now: Double) = local(now).date == local(checkedAt).date
@@ -154,6 +159,8 @@ class LiveBoard internal constructor(
     companion object {
         private val NOT_OPEN_FIRST = listOf(BoardStatus.CLOSED, BoardStatus.HOLD, BoardStatus.SCHEDULED, BoardStatus.OPEN, null)
         private val OPEN_FIRST = listOf(BoardStatus.OPEN, BoardStatus.SCHEDULED, BoardStatus.HOLD, BoardStatus.CLOSED, null)
+        /** A plain web address: no sign-in part or port, which could make it look like another site's. */
+        private val WEB_PAGE = Regex("""https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+([/?#]\S*)?""")
         /** An answer older than this says nothing about now (s). */
         const val GOOD_FOR = 3 * 3600.0
 
@@ -168,7 +175,8 @@ class LiveBoard internal constructor(
                     BoardStatus.entries.firstOrNull { it.key == said }, (i["ways"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
                     i.number("closedUntil"), i.text("opens")?.let(::clock), i.number("riddenAt"))
             }
-            LiveBoard(o.text("area") ?: return null, s.text("thirdParty"), s.number("updatedAt"), s.number("checkedAt") ?: return null,
+            LiveBoard(o.text("area") ?: return null, s.text("thirdParty"),
+                s.text("source")?.takeIf { WEB_PAGE.matches(it) }, s.number("updatedAt"), s.number("checkedAt") ?: return null,
                 (s["stale"] as? JsonPrimitive)?.booleanOrNull == true, o.number("now") ?: return null,
                 s.text("tz")?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault(),
                 items, (s["hours"] as? JsonObject)?.let { hours(it, items) })

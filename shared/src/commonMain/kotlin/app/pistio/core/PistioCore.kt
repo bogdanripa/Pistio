@@ -165,7 +165,7 @@ object PistioCore {
         }
         return buildJsonObject {
             put("area", map.id); put("now", now); put("read", true)
-            put("status", buildJsonObject { put("updatedAt", now - 12 * 60); put("checkedAt", now - 5 * 60); put("items", JsonArray(items)) })
+            put("status", buildJsonObject { put("source", "https://www.example.com/"); put("updatedAt", now - 12 * 60); put("checkedAt", now - 5 * 60); put("items", JsonArray(items)) })
         }.toString()
     }
 
