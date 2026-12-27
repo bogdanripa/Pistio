@@ -40,7 +40,7 @@ None on our list.
 No board, so nothing of theirs to list.
 
 ## Message to the resort
-A person can send it, to the contact on skiborsa.eu; the chairlift's company could get the same.
+Sent to Ski Borșa by a person on 2026-12-27, reworded. No answer yet: don't send it again. The chairlift's company wasn't asked.
 
 > Bună ziua,
 >

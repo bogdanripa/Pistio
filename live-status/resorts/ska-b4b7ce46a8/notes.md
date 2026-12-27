@@ -53,7 +53,7 @@ Zănoguța 1 and 2, 7 Traseu Bora Variantă, 8 Bora (1,233 m), 9 Variantă Sosir
 - webcamromania.ro and skividra.ro disagree on which drag lift is 1 and which is 2. On our map Teleschi 1 is the one with 122 m of height, some 735 m long.
 
 ## Message to the resort
-Not sent yet.
+Sent to the operator by a person on 2026-12-27, reworded. No answer yet: don't send it again.
 
 > Bună ziua,
 >
