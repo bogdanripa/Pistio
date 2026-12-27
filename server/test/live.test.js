@@ -31,7 +31,7 @@ before(async () => {
   app = createApp({
     pool, verify: async (x) => ({ id: `google:${x}`, name: x, email: null }), push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 }, eventOptions: { sweepMs: 0 },
-    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]]]),
+    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ...['poiana-brasov', 'ska-e057dafbfd', 'madonna-di-campiglio', 'ska-fd830ae87b'].map((id) => [id, [45.5, 25.5, 45.6, 25.6]])]),
     liveOptions: {
       sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
       maps: { ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
@@ -451,4 +451,29 @@ test('a board without numbers: the same name is the same, and two of ours by tha
   const ours = [{ kind: 'slope', name: '6 Carp', ways: ['osm-way-1'] }, { kind: 'slope', name: 'Carp', ways: ['osm-way-2'] }], items = [{ id: 'c', name: 'Carp', kind: 'slope' }];
   assert.equal(proposeMatches(items, ours)[0].sure, null);
   assert.deepEqual(auditMatches(items, { c: ['osm-way-1'] }, ours).doubts, []);
+});
+
+test('a ski area with two ids has one board, whichever id the phone knows', async () => {
+  const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+  for (const [folder, other] of [['ska-e057dafbfd', 'poiana-brasov'], ['madonna-di-campiglio', 'ska-fd830ae87b']]) {
+    connectors.set(folder, { ...connector(), spec: { ...connector().spec, area: folder } });
+    const ask = async (id, q = '') => { const r = await fetch(`${base}/api/live?area=${id}${q}`, { headers: { authorization: `Bearer ${token}` } }); return { body: await r.json() }; };
+    const before = fetched;
+    await skiing('google:1', other); await skiing('google:2', folder);
+    await app.live.tick();
+    assert.equal(fetched, before + 1, 'read once for both');
+    assert.deepEqual((await pool.query('SELECT area FROM live_areas WHERE area = ANY($1)', [[folder, other]])).rows.map((r) => r.area), [folder]);
+    const a = await ask(folder), b = await ask(other);
+    assert.equal(b.body.area, other);
+    assert.ok(b.body.status.items.length);
+    assert.deepEqual(b.body.status, a.body.status);
+    await app.live.ridden(other, [{ liftId: 'osm-way-2', measuredAt: t, alone: true }]);
+    await pool.query('DELETE FROM locations; UPDATE live_areas SET here_at = NULL, last_try = NULL');
+    await ask(other, '&here=1');
+    assert.equal(Number((await pool.query('SELECT here_at FROM live_areas WHERE area = $1', [folder])).rows[0].here_at), t);
+    await app.live.tick();
+    assert.equal(fetched, before + 2, 'someone there under the other id has it read');
+    assert.equal(calls.length, 0, 'the routine is not called');
+    await pool.query('DELETE FROM live_areas');
+  }
 });
