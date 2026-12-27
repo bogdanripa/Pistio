@@ -17,8 +17,12 @@ saved it from a browser on 2026-12-27 at 11:01. The connector and its fixture we
   day before is unknown until 10:00 and believed from then, as the server does for boards without a time. Older than that, an "open" is unknown.
   "Closed" always counts. `updatedAt` is left out, since a day isn't a time. **If the lifts' date often stays days behind, they'd show as
   unknown: look whether the date only moves when something changes.**
-- A slope in both zones (Lupului, Sulinar, Drumul Roșu) is one item: its status when the zones agree, else unknown, because we don't know where
-  a zone ends. On 2026-12-27 Lupului was open above and closed below, so unknown.
+- Lupului has two lines, one per zone, as on the page. Our map has it in two as well (server/lupului.js), at the point where a way
+  leaves it for the bottom of the Ruia chairlift: the news (Agerpres and bizbrasov, 2026-12-24) says the upper slopes come out there.
+  Nobody states the zones' limit, so we took the first way off to Ruia. All of Lupului below it goes with the lower zone.
+- Sulinar and Drumul Roșu are in both zones too, and we found nothing about where theirs meet. While the zones agree they're one line.
+  When they differ there are two, and all our ways of the slope go with the closed one, so no route leads down a closed part. The
+  open one is then only a line in the list ("Sulinar, zona superioară", for example), without a place on the map.
 - `hours` and `closes` are left out: the news gives 9:00 to 16:00 Sunday to Thursday and to 16:30 on Friday and Saturday, with other hours on
   holidays, and nothing per lift. So an "open" isn't corrected after closing time.
 - The footer's copyright line asks for consent to reproduce pictures and articles. Nothing about automated reading.
@@ -91,9 +95,10 @@ https://zapada.ro/statiune/poiana-brasov/, a third party: 7 slopes by name in th
 | Teleschi Ruia | Ruia (osm-way-238475461) | Same name, drag lift on both |
 | Telescaun Lupului | Lupului (I) (osm-way-208567770) | Same name, chairlift on both |
 | Bradul | Bradul 6, three ways | Same name, easy, beside the Bradul drag lift |
-| Lupului, lower zone | the two easy ways of Lupului (osm-way-361418354, osm-way-702431747) | Same name, and both lie wholly at the bottom |
+| Lupului, zona superioară | the first 930 m of the long difficult Lupului (osm-way-700000208664632, our own id) | See above |
+| Lupului, zona inferioară | the rest of it (osm-way-208664632, 1.9 km) and the two easy ways (osm-way-361418354, osm-way-702431747) | See above; the easy ones lie wholly at the bottom |
 
-Lupului itself is our one long difficult slope (osm-way-208664632, 2.8 km), which runs through both zones. Sulinar, Drumul Roșu and Subteleferic are
+Sulinar, Drumul Roșu and Subteleferic are
 all our ways of that name. Subteleferic is listed only in the lower zone, but our ways start at the top: taken as the whole slope.
 
 ## Not matched

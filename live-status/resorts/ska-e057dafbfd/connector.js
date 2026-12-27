@@ -31,12 +31,21 @@ function read(responses, ctx) {
     }
   }
   if (zones.size !== 3) throw new Error(`not all three lists on the page: ${[...zones].join(', ') || 'none'}`);
-  const items = [];
+  const items = [], slope = (id, name, status) => items.push({ id: `slope-${id}`, name, kind: 'slope', status });
+  // What may be skied least goes first: closed, not known, open.
+  const least = ['closed', 'unknown', 'open'], NAMES = { upper: 'zona superioară', lower: 'zona inferioară' };
   for (const [id, s] of slopes) {
-    // A slope in both zones: we don't know where one ends, so it only has a status when both say the same.
-    items.push({ id: `slope-${id}`, name: s.name, kind: 'slope', status: s.upper && s.lower && s.upper !== s.lower ? 'unknown' : s.upper || s.lower });
-    // Lupului's easy pieces are all at the bottom, so the lower zone speaks for them.
-    if (id === 'lupului' && s.lower) items.push({ id: 'slope-lupului-lower', name: `${s.name}, zona inferioară`, kind: 'slope', status: s.lower });
+    const parts = ['upper', 'lower'].filter((z) => s[z]);
+    if (id === 'lupului') {
+      // Our map has Lupului in two, so each zone has its own ways.
+      for (const z of parts) slope(`${id}-${z}`, `${s.name}, ${NAMES[z]}`, s[z]);
+    } else if (parts.length === 1 || s.upper === s.lower) slope(id, s.name, s[parts[0]]);
+    else {
+      // We don't know where one zone ends and the other starts, so all our ways of this slope go with the zone that's closed:
+      // better no route over the open part than one down the closed part. The other zone is only a line in the list.
+      parts.sort((a, b) => least.indexOf(s[a]) - least.indexOf(s[b]));
+      parts.forEach((z, i) => slope(i ? `${id}-other-zone` : id, `${s.name}, ${NAMES[z]}`, s[z]));
+    }
   }
   return { items: [...items, ...lifts] };
 }

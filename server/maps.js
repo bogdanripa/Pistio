@@ -15,6 +15,7 @@ import { closedForGood, CLOSED_RULES, CLOSED_SCHEMA } from './closedways.js';
 import { FOUND_SCHEMA, foundOn, withFound } from './foundslopes.js';
 import { PLACE_SCHEMA, placesOn, withFoundPlaces } from './foundplaces.js';
 import { PLACES_RULES, withPlaces } from './extraplaces.js';
+import { LUPULUI_RULES, splitLupului } from './lupului.js';
 import { mapQuery, olderQueries, parseCatalog, PRESETS, queryKey, roundBox } from './overpass.js';
 
 const gzip = promisify(zlib.gzip);
@@ -30,8 +31,8 @@ const OPENED_DAYS = 6, OTHER_DAYS = 30;
 const PAUSE_MS = 45_000;
 /** Between two areas whose weather points are worked out from a file that's already there. */
 const POINTS_PAUSE_MS = 500;
-/** What a published file has been gone through for: closed ways and our own places, each raised by one when it changes. */
-const RULES = CLOSED_RULES + PLACES_RULES;
+/** What a published file has been gone through for: closed ways, our own places and Lupului's two parts, each raised by one when it changes. */
+const RULES = CLOSED_RULES + PLACES_RULES + LUPULUI_RULES;
 
 export const MAPS_SCHEMA = CLOSED_SCHEMA + FOUND_SCHEMA + PLACE_SCHEMA + `
 CREATE TABLE IF NOT EXISTS map_files (
@@ -79,7 +80,7 @@ export const mapAreas = (tsv) => [...Object.entries(PRESETS).map(([id, box]) => 
 export function tidy(body, checked, box = null, found = [], places = []) {
   const { elements: all } = JSON.parse(body);
   if (!Array.isArray(all)) throw new Error('no elements');
-  const open = withFoundPlaces(withFound(all, found), places).filter((e) => !closedForGood(e, checked)).map(slimTown);
+  const open = withFoundPlaces(withFound(splitLupului(all), found), places).filter((e) => !closedForGood(e, checked)).map(slimTown);
   const elements = box ? withPlaces(open, box) : open;
   const ways = elements.filter((e) => e.type === 'way' && (e.tags?.['piste:type'] || e.tags?.aerialway)).length;
   const text = JSON.stringify({ copyright: 'Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright', elements });

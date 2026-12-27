@@ -249,3 +249,14 @@ test('our own places are added once, inside the box only, until the map has them
   assert.deepEqual(names(withPlaces([...once, { type: 'node', id: 7, tags: { name: 'our bar' } }], box, [place])), ['our bar']);
   assert.deepEqual(withPlaces(once, box, []), []);
 });
+
+test('Lupului, which its resort opens in parts, is two ways that meet in one point, however often the file is gone through', () => {
+  const nodes = [1, 468083786, 2].map((id, i) => ({ type: 'node', id, lat: 45.05 - i / 100, lon: 25.05 }));
+  const way = { type: 'way', id: 208664632, nodes: [1, 468083786, 2], tags: { 'piste:type': 'downhill', name: 'Lupului' } };
+  const once = tidy(JSON.stringify({ elements: [...nodes, way] }), new Set()), of = (t) => JSON.parse(t).elements.filter((e) => e.type === 'way').map((w) => [w.id, w.nodes, w.tags.name]);
+  assert.deepEqual(of(once.text), [[700000208664632, [1, 468083786], 'Lupului'], [208664632, [468083786, 2], 'Lupului']]);
+  assert.equal(once.ways, 2);
+  assert.equal(tidy(once.text, new Set()).text, once.text);
+  // OpenStreetMap moved on: no such point any more.
+  assert.equal(of(tidy(JSON.stringify({ elements: [...nodes, { ...way, nodes: [1, 2] }] }), new Set()).text).length, 1);
+});

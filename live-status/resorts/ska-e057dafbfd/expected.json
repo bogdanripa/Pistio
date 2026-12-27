@@ -2,10 +2,10 @@
  "updatedAt": null,
  "items": [
   {
-   "id": "slope-lupului",
-   "name": "Lupului",
+   "id": "slope-lupului-upper",
+   "name": "Lupului, zona superioară",
    "kind": "slope",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "slope-lupului-lower",
