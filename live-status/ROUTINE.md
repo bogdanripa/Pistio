@@ -261,3 +261,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - An address can redirect to a site that already told us no. Ask without following redirects first (`curl` without `-L`), and look where it points.
 - A line such as "the slope is open" on a webcam site can be a typed announcement without a date. Look in the page's data for its time and source, and
   don't count a second site that repeats it as a second sign.
+- A board can keep a lift "open" on a day the operator's own notice says it's closed. Compare its lifts with its slopes and with the day's notice, also for the areas next
+  door on the same page. When they disagree, let `read()` make such an "open" `unknown`. Read the page again around closing time: what changes is what somebody keeps up.
