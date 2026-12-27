@@ -1,0 +1,71 @@
+{
+  "area": "ska-b6b13fdcf2",
+  "name": "Sportgastein",
+  "source": "https://www.skigastein.com/lifte-pisten-winter/",
+  "hosts": [
+    "www.skigastein.com",
+    "srm-reports.intermaps.com"
+  ],
+  "timeZone": "Europe/Vienna",
+  "closes": "15:30",
+  "hours": {
+    "area": "08:30-15:30",
+    "lifts": {
+      "Kreuzkogellift": "09:10-15:30"
+    },
+    "until": "2027-01-31"
+  },
+  "expect": {
+    "lifts": 3,
+    "slopes": 13
+  },
+  "items": {
+    "S1": [
+      "osm-way-143205615",
+      "osm-way-177542812",
+      "osm-way-448861776",
+      "osm-way-448861777"
+    ],
+    "S2": [
+      "osm-way-143205610",
+      "osm-way-177542816"
+    ],
+    "S3": [
+      "osm-way-177542819",
+      "osm-way-177542824"
+    ],
+    "S3a": [
+      "osm-way-453768893"
+    ],
+    "S4": [
+      "osm-way-143205619",
+      "osm-way-514316999",
+      "osm-way-514317000",
+      "osm-way-514317001",
+      "osm-way-514317002",
+      "osm-way-514317005",
+      "osm-way-515302367"
+    ],
+    "S4a": [
+      "osm-way-448861775"
+    ],
+    "S6": [
+      "osm-way-177542837",
+      "osm-way-1409843774"
+    ],
+    "Goldbergbahn I": [
+      "osm-way-10308802"
+    ],
+    "Goldbergbahn II": [
+      "osm-way-88124323"
+    ],
+    "Kreuzkogellift": [
+      "osm-way-88124364"
+    ],
+    "S5": [
+      "osm-way-177542832",
+      "osm-way-514863364",
+      "osm-way-514863365"
+    ]
+  }
+}

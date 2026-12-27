@@ -263,3 +263,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   don't count a second site that repeats it as a second sign.
 - A board can keep a lift "open" on a day the operator's own notice says it's closed. Compare its lifts with its slopes and with the day's notice, also for the areas next
   door on the same page. When they disagree, let `read()` make such an "open" `unknown`. Read the page again around closing time: what changes is what somebody keeps up.
+- A short connection by a lift station can carry one slope's name while other slopes need it too. Look at which ways touch it (OpenStreetMap's node lists show it),
+  and leave it out when a closure of that one slope would cut off the others.
