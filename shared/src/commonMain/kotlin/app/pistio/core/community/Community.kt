@@ -3,6 +3,7 @@ package app.pistio.core.community
 import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
 import app.pistio.core.live.LiveBoard
+import app.pistio.core.live.LoosePieces
 import app.pistio.core.map.LiftType
 import app.pistio.core.map.OperatingStatus
 import app.pistio.core.map.PisteDifficulty
@@ -273,10 +274,16 @@ fun RoutingConditions.applying(contributions: List<Contribution>, policy: Modera
 
 /**
  * The slopes and lifts to draw as closed today: closed on the map itself, by the resort ([board]), or by verified reports still standing.
- * Not the ones that only stopped for the evening: at night everything would be.
+ * Not the ones that only stopped for the evening: at night everything would be. The pieces of slope the resort's list
+ * doesn't have follow the ones they join ([LoosePieces]).
  */
-fun ResortMap.closedToday(contributions: List<Contribution>, now: Double, board: LiveBoard? = null): Set<String> =
-    closedWays + board?.takeIf { it.area == id }?.closedWays(now).orEmpty() + RoutingConditions(now).applying(contributions.filter { it.resortId == id && it.kind == ContributionKind.CLOSURE }).closedWays
+fun ResortMap.closedToday(contributions: List<Contribution>, now: Double, board: LiveBoard? = null): Set<String> {
+    val here = board?.takeIf { it.area == id }
+    val reports = contributions.filter { it.resortId == id && it.kind == ContributionKind.CLOSURE }
+    val closed = closedWays + here?.closedWays(now).orEmpty() + RoutingConditions(now).applying(reports).closedWays
+    if (here == null) return closed
+    return closed + LoosePieces.closed(this, listed = here.items.flatMapTo(HashSet()) { it.ways }, closed = closed)
+}
 
 /** "Typical queue now": what the community's recent measurements and reports say about one lift. */
 data class QueueEstimate(val liftId: String, val seconds: Double, val samples: Int, val latestAt: Double) {
