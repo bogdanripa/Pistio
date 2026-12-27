@@ -23,7 +23,7 @@ data class Village(val name: String, val parts: List<VillagePart>) {
 
 object Villages {
     /** A lift's bottom or a slope's end this close (m) to a village is where you get to it. */
-    private const val REACH = 900.0
+    internal const val REACH = 900.0
     /** Hamlets up to this far (m) from a village, and about as high (m), are parts of it: Laret of Samnaun, not Alp Trida above. */
     private const val PART_OF = 4_000.0
     private const val SAME_VALLEY = 250.0
