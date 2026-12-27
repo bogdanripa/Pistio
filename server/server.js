@@ -19,6 +19,7 @@ import nodemailer from 'nodemailer';
 import { createOverpass, OVERPASS_SCHEMA, PRESETS } from './overpass.js';
 import { POINTS_SCHEMA } from './areapoints.js';
 import { createMaps, createMapStore, mapAreas, MAPS_SCHEMA } from './maps.js';
+import { publishList } from './arealist.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApkResolver } from './apk.js';
@@ -513,10 +514,14 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const resortBoxes = new Map(Object.entries(PRESETS));
     try {
       const store = createMapStore(process.env);
-      const areas = mapAreas(readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8'));
+      const list = readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8');
+      const areas = mapAreas(list);
       for (const area of areas) resortBoxes.set(area.id, area.box);
-      if (store) maps = createMaps({ pool, overpass, store, areas });
-      else console.log('maps: no bucket configured');
+      if (store) {
+        maps = createMaps({ pool, overpass, store, areas });
+        // The phones' list of ski areas: a changed one is out with this deploy (again tomorrow if the bucket didn't answer).
+        daily('ski area list', async () => { if (await publishList(store, list)) console.log('ski area list: published'); });
+      } else console.log('maps: no bucket configured');
     } catch (e) { console.error('maps:', e.message); }
     // In the image next to this file, in the repo next to server/.
     const connectors = loadConnectors([new URL('./live-status/resorts', import.meta.url), new URL('../live-status/resorts', import.meta.url)].map((u) => fileURLToPath(u)).find((d) => existsSync(d)));
