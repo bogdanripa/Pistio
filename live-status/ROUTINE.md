@@ -257,3 +257,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   If it names Claude's robots (ClaudeBot, Claude-User, anthropic-ai), don't fetch its pages by any means: no browser, no script, not under our server's name either. When everybody else may,
   our server may too: write that in the notes and in your report, and ask for a copy of the page's HTML saved by a person. A connector can be written from that.
 - A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
+- An address can redirect to a site that already told us no. Ask without following redirects first (`curl` without `-L`), and look where it points.
