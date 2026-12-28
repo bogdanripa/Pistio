@@ -1239,6 +1239,7 @@
   "status": "Stare",
   "steps": "Pași",
   "stillLoadingFirstTimeCan": "Încă se încarcă {n}… prima dată poate dura un minut",
+  "theFirstTimeCanTake": "Prima dată poate dura un minut",
   "stillRecordingYourSkiDay": "Încă îți înregistrez ziua",
   "stillTrue": "Mai e așa?",
   "stopListening": "Nu mai asculta",

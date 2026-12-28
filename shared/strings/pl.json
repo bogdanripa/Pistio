@@ -1239,6 +1239,7 @@
   "status": "Status",
   "steps": "Kroki",
   "stillLoadingFirstTimeCan": "Wciąż wczytuję: {n}… za pierwszym razem to może potrwać minutę",
+  "theFirstTimeCanTake": "Za pierwszym razem to może potrwać minutę",
   "stillRecordingYourSkiDay": "Wciąż nagrywam twój dzień",
   "stillTrue": "Nadal aktualne?",
   "stopListening": "Przestań słuchać",

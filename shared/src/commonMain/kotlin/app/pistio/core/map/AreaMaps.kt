@@ -27,6 +27,12 @@ data class AreaLoading(
     val isLoading: Boolean get() = loading != null
     fun isSlow(now: Double): Boolean = since != null && now - since > SLOW_AFTER
 
+    /**
+     * The area on its way (or that didn't open) in place of the open one, [openId]: the Ski screen's card and top bar are
+     * about this one, never about the resort being left. Null for a new copy of the open map: that one stays in use.
+     */
+    fun takesOver(openId: String?): ResortInfo? = (loading ?: failed)?.takeIf { it.id != openId }
+
     companion object { const val SLOW_AFTER = 20.0 }
 }
 

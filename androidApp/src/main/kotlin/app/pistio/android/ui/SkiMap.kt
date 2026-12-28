@@ -223,7 +223,9 @@ fun SkiMap(
             // OpenTopoMap's tile servers are for light use: production should serve its own tiles.
             setTileSource(TileSourceFactory.OpenTopo)
             overlayManager.tilesOverlay.setColorFilter(ColorMatrixColorFilter(ColorMatrix(PisteMapStyle.baseColorMatrix())))
+            // Plain snow while the pictures come in, without osmdroid's grid.
             overlayManager.tilesOverlay.loadingBackgroundColor = PisteMapStyle.SNOW.toInt()
+            overlayManager.tilesOverlay.loadingLineColor = PisteMapStyle.SNOW.toInt()
             setMultiTouchControls(true)
             isTilesScaledToDpi = true
             zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)

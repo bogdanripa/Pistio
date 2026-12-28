@@ -39,6 +39,19 @@ class AreaMapsTest {
         assertEquals("a", maps.open?.id); assertEquals(a, maps.openInfo)
     }
 
+    @Test fun theAreaOnItsWayTakesTheOpenOnesPlace() {
+        assertNull(maps.state.takesOver(null))
+        open(a)
+        val t = assertNotNull(maps.pick(b, now))
+        assertEquals(b, maps.state.takesOver("a"))
+        maps.failed(t, LoadProblem.EMPTY, now)
+        assertEquals(b, maps.state.takesOver("a"), "didn't open: its card says so")
+        maps.cancel()
+        assertNull(maps.state.takesOver("a"))
+        maps.pick(a, now, fresh = true)
+        assertNull(maps.state.takesOver("a"), "a new copy of the open map")
+    }
+
     @Test fun theLatestPickWins() {
         val old = assertNotNull(maps.pick(a, now))
         val new = assertNotNull(maps.pick(b, now))

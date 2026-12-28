@@ -142,6 +142,8 @@ fun SkiScreen(vm: AppViewModel) {
     val away by auto.away.collectAsStateWithLifecycle()
     val areaNames by auto.names.collectAsStateWithLifecycle()
     var awayDismissed by remember { mutableStateOf(false) }
+    // The loading card I closed, by its area.
+    var loadingClosed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(away) { if (away) awayDismissed = false }
     // Home from exploring: the away card may show again (it was dismissed to go exploring).
     LaunchedEffect(browsing) { if (!browsing) awayDismissed = false }
@@ -152,6 +154,11 @@ fun SkiScreen(vm: AppViewModel) {
     val freshFix = rec.lastPoint?.takeIf { maxOf(minute, Time.now()) - it.time < 15 * 60 }
     val areaBox = shownInfo?.takeIf { it.id == map?.id }?.box ?: map?.boundingBox
     val atArea = map != null && freshFix != null && areaBox?.expanded(app.pistio.core.map.ResortFinder.MARGIN)?.contains(freshFix.coordinate) == true
+    // The resort whose map is on its way (or didn't open): the top bar and the card are about it, not about the one I'm
+    // leaving. Not while a day records, nor at my own resort with its map open: START stays.
+    val areaLoading by vm.resorts.loading.collectAsStateWithLifecycle()
+    val opening = areaLoading.takesOver(shownInfo?.id)?.takeIf { !rec.isRecording && (browsing || !atArea) && it.id != loadingClosed }
+    LaunchedEffect(areaLoading) { if (!areaLoading.isLoading && areaLoading.failed == null) loadingClosed = null }
     val startReason = when {
         rec.isRecording -> "recording"
         map == null -> "no_map"
@@ -353,16 +360,16 @@ fun SkiScreen(vm: AppViewModel) {
             val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
             SearchPill(
                 // No area open: the pill searches ski areas (Explore, typing).
-                title = map?.name ?: sp.texts.searchSkiAreas,
-                placeholder = map == null,
+                title = opening?.name ?: map?.name ?: sp.texts.searchSkiAreas,
+                placeholder = map == null && opening == null,
                 status = { SearchStatus(vm, sp, onMap = true) },
                 conditions = {
-                    if (map != null) openInfo?.let { info ->
+                    if (map != null && opening == null) openInfo?.let { info ->
                         ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true }
                     }
                 },
                 onClick = {
-                    if (map != null) { Usage.tap("top_search"); searchStart = SearchFilter.ALL; showSearch = true }
+                    if (map != null && opening == null) { Usage.tap("top_search"); searchStart = SearchFilter.ALL; showSearch = true }
                     else {
                         app.pistio.android.Usage.tap("topbar_search_areas")
                         vm.exploreSearchFocus.value = true
@@ -378,7 +385,7 @@ fun SkiScreen(vm: AppViewModel) {
             )
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
-            if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            if (map != null && opening == null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Things to do here: only when I'm here (not exploring another area, not away). Report first: a group's
                 // long name pushed it off the screen's edge.
@@ -390,7 +397,7 @@ fun SkiScreen(vm: AppViewModel) {
                     MapChip("wait_for_group", sp.texts.waitForGroup, Icons.Filled.Groups) { vm.waitForGroup() }
                 }
             }
-            if (map != null || browsing) AreaLoadingChip(vm, sp)
+            if (opening == null && (map != null || browsing)) AreaLoadingChip(vm, sp)
             NearbyBanner(vm)
         }
 
@@ -398,7 +405,7 @@ fun SkiScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The mic stays whenever it fits (PR 145, PR 243). The map's credits are in More and on the website, not here
             // (Bogdan's decision, 28 Dec 2026).
-            if (!drawerFull && roomForMic) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            if (!drawerFull && roomForMic && opening == null) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 // A little smaller where 56 dp would reach over the chips.
                 VoiceButton(vm, Modifier.align(Alignment.BottomEnd), small = panelStarts - topEnds < with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() })
             }
@@ -416,17 +423,18 @@ fun SkiScreen(vm: AppViewModel) {
                         }
                     })
                 }
-                val awayPrompt = (map == null || away) && !awayDismissed && !browsing
+                val awayPrompt = (map == null || away) && !awayDismissed && !browsing && opening == null
                 if (awayPrompt) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
                 // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                 // Friends already skiing (on the Start card) say it better: then no nudge.
-                if (!awayPrompt && shareView.offer == null && route == null && group == null && skiing.isEmpty() &&
+                if (!awayPrompt && opening == null && shareView.offer == null && route == null && group == null && skiing.isEmpty() &&
                     vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.HOME, nudgeState, socialGraph.friends.size, rec.isRecording)) {
                     FriendNudgeCard(vm, sp, socialGraph.friends.size, onShake = { shaking = true })
                 }
             }
             if (rec.isRecording) RecordingPanel(vm, sp, drawer, { drawer = it }, if (drawerFull) Modifier.weight(1f) else Modifier)
             // Away from the slopes there's nothing to start; exploring another area is a read-only visit.
+            else if (opening != null) AreaLoadingCard(vm, sp, opening, onClose = { if (browsing) backToMe() else { loadingClosed = opening.id; awayDismissed = true } })
             else if (atArea) StartPanel(vm, sp, map?.name, skiing, pictureOf, showSkiing)
             else if (map != null && (browsing || awayDismissed || (freshFix != null && !((map == null || away) && !awayDismissed)))) ExploringBar(vm, sp, map.name, toSlopes = {
                 // The camera back over the area I'm exploring (after a pan or a zoom). Still exploring.

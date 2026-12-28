@@ -299,7 +299,14 @@ struct NightWindow: UIViewRepresentable {
     final class Probe: UIView {
         var on = false { didSet { apply() } }
         override func didMoveToWindow() { super.didMoveToWindow(); apply() }
-        private func apply() { window?.overrideUserInterfaceStyle = on ? .dark : .unspecified }
+        /// After SwiftUI's own update: set during it, the change could get lost, and the clock and the map's shade stayed
+        /// dark in light mode (seen at the largest text).
+        private func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                window?.overrideUserInterfaceStyle = on ? .dark : .unspecified
+            }
+        }
     }
 
     func makeUIView(context: Context) -> Probe { let v = Probe(); v.isUserInteractionEnabled = false; v.on = on; return v }

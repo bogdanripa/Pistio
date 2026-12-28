@@ -95,6 +95,8 @@ struct SkiView: View {
     @State private var together: FriendsHere?
     @State private var settle: Task<Void, Never>?
     @State private var awayDismissed = false
+    /// The loading card I closed, by its area.
+    @State private var loadingClosed: String?
     /// Around the visible map: labels outside it aren't drawn.
     @State private var viewBox: ViewBox?
     @State private var track = LiveTrackLayer()
@@ -130,9 +132,10 @@ struct SkiView: View {
         let skiing = model.friendsSkiing
         // START only when I'm really in the open area (a fresh fix inside it), however it was opened.
         let here = model.atShownArea
-        let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here
+        let opening = self.opening
+        let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here && opening == nil
         ZStack(alignment: .bottom) {
-            map.ignoresSafeArea(edges: .top)
+            map.ignoresSafeArea(edges: .top).modifier(MapVeil(area: opening?.id))
             // Dark mode: night under the tab bar. Its glass over the light map was grey, too pale for the white names.
             if scheme == .dark {
                 Color.clear.frame(height: 0).background(Color.brandNight, ignoresSafeAreaEdges: .bottom)
@@ -140,7 +143,7 @@ struct SkiView: View {
             }
             if !previewing { VStack(spacing: 8) {
                 // On a short phone the drawer half way up leaves no room for the microphone: it waits for the peek.
-                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil {
+                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil, opening == nil {
                     HStack {
                         Spacer()
                         VoiceButton()
@@ -157,7 +160,7 @@ struct SkiView: View {
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                     // Friends already skiing (on the Start card) say it better: then no nudge.
                     // A short screen with the Start card leaves no room for it: it waits for another open.
-                    if !awayPrompt, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
+                    if !awayPrompt, opening == nil, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
                        model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
                         FriendNudgeCard(shaking: $shaking).transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -169,6 +172,11 @@ struct SkiView: View {
                     // Looking at another area while the day records: which one, and the way back (the location button).
                     if model.map != nil, model.autoResort.browsing { ExploringBar() }
                     RecordingPanel(stop: $drawer)
+                }
+                else if let opening {
+                    AreaLoadingCard(info: opening) {
+                        if model.autoResort.browsing { backToMe() } else { loadingClosed = opening.id; awayDismissed = true }
+                    }
                 }
                 else if here { StartPanel(skiing: skiing, onSkiingTap: showSkiing) }
                 else if model.map != nil, model.autoResort.browsing || model.autoResort.away || model.hasFreshFix, !awayPrompt {
@@ -362,6 +370,7 @@ struct SkiView: View {
         // Home from exploring: the away card may show again (it was dismissed to go exploring).
         .onChange(of: model.autoResort.browsing) { _, b in if !b { awayDismissed = false } }
         .modifier(ExploreHooks(camera: $camera, here: here))
+        .onChange(of: model.resorts.loading.isLoading || model.resorts.loading.failed != nil) { _, on in if !on { loadingClosed = nil } }
         // No area open yet: once, the map shows where I am (from whatever fix the app has, GPS or not).
         .onChange(of: model.recorder.lastPoint?.time, initial: true) { _, _ in
             guard !centredOnMe, model.map == nil, let me = model.recorder.lastPoint?.coordinate else { return }
@@ -396,17 +405,27 @@ struct SkiView: View {
     }()
     #endif
 
+    /// The resort whose map is on its way (or didn't open): the top bar and the card are about it, not about the one I'm
+    /// leaving. Not while a day records, nor at my own resort with its map open: START stays.
+    private var opening: ResortInfo? {
+        guard !model.recorder.isRecording, model.autoResort.browsing || !model.atShownArea,
+              let info = model.resorts.loading.takesOver(openId: model.resorts.currentInfo?.id), info.id != loadingClosed else { return nil }
+        return info
+    }
+
     private var topBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let opening = self.opening
+        return VStack(alignment: .leading, spacing: 8) {
             // One line, three places to tap: search, the weather, where I am. How many slopes and lifts, and that the area
             // works offline, are in the list search opens (Bogdan, 28 Dec 2026: more room for the map).
             HStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(model.map?.name ?? model.speech.texts.searchSkiAreas)
-                            .font(.body(17, model.map == nil ? .regular : .bold))
-                            .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.7)
+                        let name = opening?.name ?? model.map?.name
+                        Text(name ?? model.speech.texts.searchSkiAreas)
+                            .font(.body(17, name == nil ? .regular : .bold))
+                            .foregroundStyle(name == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.7)
                         OfflineBadge(onMap: true)
                     }
                     Spacer(minLength: 0)
@@ -416,21 +435,21 @@ struct SkiView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     // An area open: its slopes and lifts. None (away): Explore, typing straight away.
-                    if model.map != nil { Analytics.tap("top_search"); showSearch = true }
+                    if model.map != nil, opening == nil { Analytics.tap("top_search"); showSearch = true }
                     else { Analytics.tap("topbar_search_areas"); model.exploreSearch = true; model.showExplore = true }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("topSearch")
                 // "☁ −6°": at a ski area, or exploring one.
-                if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
+                if model.map != nil, opening == nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
                     ConditionsLine(info: info) { showConditions = true }
                 }
                 locationButton
             }
             .overMap(in: RoundedRectangle(cornerRadius: 26))
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
-            if model.map != nil, !(compactHeight && model.navigator.route != nil && model.navigator.awaitingStart) {
+            if model.map != nil, opening == nil, !(compactHeight && model.navigator.route != nil && model.navigator.awaitingStart) {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     // Only on location: reporting, nearby places and the group need me there (exploring hides them).
@@ -467,7 +486,7 @@ struct SkiView: View {
                 }
                 .scrollClipDisabled()
             }
-            if model.resorts.isLoading || model.resorts.loading.failed != nil, model.map != nil || model.autoResort.browsing {
+            if opening == nil, model.resorts.isLoading || model.resorts.loading.failed != nil, model.map != nil || model.autoResort.browsing {
                 AreaLoadingChip()
             }
             NearbyBanner()

@@ -43,6 +43,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,7 +114,6 @@ private fun ExploringRoundButton(icon: androidx.compose.ui.graphics.vector.Image
 /** No ski area yet. Pistio normally picks it from where you are; this is the fallback. */
 @Composable
 internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = null) {
-    val loading by vm.resorts.loading.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     Card(Modifier.fillMaxWidth().testTag("away_card")) { Box {
         onClose?.let { close ->
@@ -122,10 +122,6 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (loading.isLoading || loading.failed != null) {
-                AreaLoadingChip(vm, sp)
-                return@Column
-            }
             // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
             val location = rememberLocationAsk(vm, "away_card")
             // At the largest text the card with two buttons needs the logo's room on a small phone.
@@ -166,7 +162,46 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
     } }
 }
 
-/** "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
+/**
+ * A resort's map on its way, in the place its own card will take: which resort, a bar that moves, and after 20 s that
+ * the first time takes longer, with Try again. When it didn't open: why, and Try again.
+ */
+@Composable
+internal fun AreaLoadingCard(vm: AppViewModel, sp: Speech, info: ResortInfo, onClose: () -> Unit) {
+    val state by vm.resorts.loading.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(Time.now()) }
+    LaunchedEffect(state.since) { while (state.since != null) { now = Time.now(); kotlinx.coroutines.delay(1_000) } }
+    val slow = state.isSlow(now)
+    NightPanel {
+        Row(Modifier.fillMaxWidth().testTag("area_loading_card"), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                if (state.failed == null) {
+                    Text(sp.texts.loading.uppercase(), style = MaterialTheme.typography.labelMedium, color = Brand.Teal, letterSpacing = 1.5.sp)
+                    FitText(info.name.uppercase(), style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 3, minScale = 0.5f)
+                } else Text(if (state.keepsTrying) sp.texts.mapServersAreBusyWell(info.name) else sp.texts.couldntLoadWithName(info.name),
+                    Modifier.padding(vertical = 8.dp).testTag(if (state.keepsTrying) "area_busy" else "area_failed"),
+                    style = MaterialTheme.typography.titleMedium, color = Color.White)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable { Usage.tap("area_loading_close", mapOf("area" to info.id)); onClose() }.testTag("area_loading_close")
+                .semantics { contentDescription = sp.texts.close; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).background(Color.White.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        if (state.failed == null) {
+            Spacer(Modifier.height(10.dp))
+            // How long is unknown: it just moves.
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Brand.Teal, trackColor = Color.White.copy(alpha = 0.15f))
+            if (slow) Text(sp.texts.theFirstTimeCanTake, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        }
+        if (slow || state.failed != null) Button(onClick = { Usage.tap("area_try_again"); vm.resorts.retry() },
+            Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp), colors = Look.blueButton()) { Text(sp.texts.tryAgain) }
+    }
+}
+
+/** While a day records, or for a new copy of the open map: "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AreaLoadingChip(vm: AppViewModel, sp: Speech) {

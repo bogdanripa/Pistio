@@ -1224,6 +1224,7 @@
   "status": "Statut",
   "steps": "Étapes",
   "stillLoadingFirstTimeCan": "Toujours en chargement : {n}… la première fois, ça peut prendre une minute",
+  "theFirstTimeCanTake": "La première fois, ça peut prendre une minute",
   "stillRecordingYourSkiDay": "J'enregistre toujours ta journée",
   "stillTrue": "Toujours vrai ?",
   "stopListening": "Arrêter l'écoute",

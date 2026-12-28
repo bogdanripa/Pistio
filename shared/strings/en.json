@@ -1224,6 +1224,7 @@
   "status": "Status",
   "steps": "Steps",
   "stillLoadingFirstTimeCan": "Still loading {n}… first time can take a minute",
+  "theFirstTimeCanTake": "The first time can take a minute",
   "stillRecordingYourSkiDay": "Still recording your ski day",
   "stillTrue": "Still true?",
   "stopListening": "Stop listening",

@@ -1224,6 +1224,7 @@
   "status": "Stato",
   "steps": "Passi",
   "stillLoadingFirstTimeCan": "Carico ancora {n}… la prima volta può volerci un minuto",
+  "theFirstTimeCanTake": "La prima volta può volerci un minuto",
   "stillRecordingYourSkiDay": "Registro ancora la tua giornata",
   "stillTrue": "È ancora così?",
   "stopListening": "Smetti di ascoltare",

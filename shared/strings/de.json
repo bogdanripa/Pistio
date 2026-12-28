@@ -1224,6 +1224,7 @@
   "status": "Status",
   "steps": "Schritte",
   "stillLoadingFirstTimeCan": "Lade noch {n}… beim ersten Mal kann das eine Minute dauern",
+  "theFirstTimeCanTake": "Beim ersten Mal kann das eine Minute dauern",
   "stillRecordingYourSkiDay": "Dein Skitag läuft noch",
   "stillTrue": "Stimmt das noch?",
   "stopListening": "Zuhören beenden",
