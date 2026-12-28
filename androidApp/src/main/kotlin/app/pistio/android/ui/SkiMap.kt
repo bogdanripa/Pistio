@@ -8,8 +8,11 @@ import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -209,7 +212,7 @@ fun SkiMap(
     val friendTap = rememberUpdatedState(onFriendTap)
     val togetherTap = rememberUpdatedState(onTogetherTap)
     // In quarter steps: friends come together and apart as you zoom, and a pan changes nothing.
-    var zoomStep by remember { androidx.compose.runtime.mutableDoubleStateOf(14.0) }
+    var zoomStep by remember { mutableDoubleStateOf(14.0) }
     val areaTap = rememberUpdatedState(onAreaTap)
     val settled = rememberUpdatedState(onCameraSettled)
     val movedByHand = rememberUpdatedState(onMoved)
