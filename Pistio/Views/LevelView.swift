@@ -49,8 +49,10 @@ struct LevelView: View {
         ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(texts.howDoYouSki).font(.title.bold()).foregroundStyle(Color.brandInk)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2) // bigger, these two fill an iPhone SE and no level is in sight
                 Text(texts.pistioPicksRoutesYoullEnjoy)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 ForEach(AppSettings.Ability.allCases) { a in
                     Button { Analytics.tap("level", ["level": a.rawValue]); settings.setLevel(a) } label: {
                         HStack {
