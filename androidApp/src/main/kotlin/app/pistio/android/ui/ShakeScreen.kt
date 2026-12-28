@@ -170,13 +170,14 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Night).navigationBarsPadding().padding(bottom = DialogFoot)) {
             // The picture stays, with the X on it; the words scroll under it when they have to: a small phone, large text.
             val room = maxHeight - clock
-            val high = minOf(maxWidth * 0.8f, room * (if (LocalDensity.current.fontScale > 1.4f) 0.26f else 0.38f))
+            // Smaller on a short phone, so that every way to add a friend is there without scrolling.
+            val high = minOf(maxWidth * 0.8f, room * (if (LocalDensity.current.fontScale > 1.4f) 0.26f else if (room < 600.dp) 0.3f else 0.38f))
             ShakePicture(moment(phase), still = remember { !ValueAnimator.areAnimatorsEnabled() }, top = clock,
                 modifier = Modifier.fillMaxWidth().height(high + clock).clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)))
             Column(
                 Modifier.fillMaxWidth().padding(top = high + clock).verticalScroll(rememberScrollState()).heightIn(min = room - high)
-                    .padding(horizontal = 24.dp).padding(bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
+                    .padding(horizontal = 24.dp).padding(bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.weight(0.6f))
                 Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
@@ -211,16 +212,19 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 }
                 Spacer(Modifier.weight(1f))
                 if (phase !is ShakePhase.Friends) {
-                    // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
-                    TextButton(onClick = { Usage.tap("shake_show_qr"); qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
-                        Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
-                        Spacer(Modifier.width(8.dp))
-                        Text(sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = { Usage.tap("shake_send_link"); onDismiss(); sendLink() }) {
-                        Icon(Icons.Filled.Link, null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text(sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+                    // Their own 48 dp each is room enough between them.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                        TextButton(onClick = { Usage.tap("shake_show_qr"); qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
+                            Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
+                            Spacer(Modifier.width(8.dp))
+                            Text(sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { Usage.tap("shake_send_link"); onDismiss(); sendLink() }) {
+                            Icon(Icons.Filled.Link, null, tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text(sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
