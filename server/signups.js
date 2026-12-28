@@ -7,9 +7,8 @@
 // The store reviewers' login and our test accounts don't count. Store robots do: on their first day they look like anyone
 // else (account_kinds, overview.js).
 
-import { NO_NAME } from './accounts.js';
 import { isSandbox } from './testaccounts.js';
-import { wait, whatsappToBogdan } from './whatsapp.js';
+import { nameInText, wait, whatsappToBogdan } from './whatsapp.js';
 
 /** How often to look for the name they pick, how long when we have one from Google already, and how long when we have none. */
 const NAME_WAIT = { every: 5_000, named: 60_000, unnamed: 180_000 };
@@ -21,8 +20,8 @@ export function signupNotice({ q, env, nameWait = NAME_WAIT, log = console, ...o
   async function nameOf(id, web) {
     for (let waited = 0; ; waited += nameWait.every) {
       const u = (await q('SELECT name, updated_at > created_at AS picked FROM users WHERE id = $1', [id])).rows[0];
-      const name = u && u.name !== NO_NAME ? u.name.replace(/\s+/g, ' ').trim() : null;
-      if (!u || web || (name && u.picked) || waited >= (name ? nameWait.named : nameWait.unnamed)) return name || null;
+      const name = nameInText(u?.name);
+      if (!u || web || (name && u.picked) || waited >= (name ? nameWait.named : nameWait.unnamed)) return name;
       await wait(nameWait.every);
     }
   }
