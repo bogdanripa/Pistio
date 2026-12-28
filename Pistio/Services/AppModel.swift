@@ -160,8 +160,10 @@ final class AppModel {
     /// The recording on the Lock Screen and in the Dynamic Island.
     @ObservationIgnored private var _liveActivity: LiveActivityController?
     var liveActivity: LiveActivityController { _liveActivity! }
-    /// An invite opened before sign-in; handled once the Google account is known.
-    @ObservationIgnored private var pendingInvite: String?
+    /// An invite opened or pasted before sign-in; handled once the account is known, also if the app was closed in between.
+    private(set) var pendingInvite: String? = UserDefaults.standard.string(forKey: "pendingInvite") {
+        didSet { UserDefaults.standard.set(pendingInvite, forKey: "pendingInvite") }
+    }
     /// Voice guidance and voice requests; set up in init (needs `self`).
     @ObservationIgnored private var _navigator: Navigator?
     var navigator: Navigator { _navigator! }
@@ -801,6 +803,14 @@ final class AppModel {
         pendingInvite = url.absoluteString
         openPendingInvite()
         return true
+    }
+
+    /// The invite pasted on the sign-in screen: the invite page copies it on the way to the App Store, which passes nothing on.
+    func pasteInvite(_ text: String) -> Bool {
+        let ok = Invites.shared.parse(text: text) != nil
+        Diag.log("ui", "invite_from_store", ["source": "paste", "ok": ok])
+        if ok { pendingInvite = text; openPendingInvite() }
+        return ok
     }
 
     /// pistioapp.com/events/… or pistio://events/…: that event, on its tab. False for any other link.

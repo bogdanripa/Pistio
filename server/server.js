@@ -62,6 +62,7 @@ import { HttpError, RAW, clientIp, now, readJson, send, sha256, str } from './ht
 import { GOOGLE_WEB_CLIENT, appleRefreshToken, appleRevoke, verifyAny } from './idtokens.js';
 import { PIC, userRoutes } from './accounts.js';
 import { signupNotice } from './signups.js';
+import { skiDayNotice } from './skidays.js';
 import { inviteRoutes } from './invites.js';
 import { areaDataRoutes } from './areadata.js';
 import { locationRoutes } from './locations.js';
@@ -225,6 +226,7 @@ export function createApp({
   partnerLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), // a festival's concerts, one after the other
   eventOptions = {},
   signupOptions = {},
+  skiDayOptions = {},
   env = process.env,
   backupStore = createStore(env),
 }) {
@@ -356,7 +358,8 @@ export function createApp({
     ...sessions.routes,
     ...users.routes,
     ...inviteRoutes({ q, pool, verify, shakes, social, groups, moderation, saveUser: users.saveUser }).routes,
-    ...areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget }).routes,
+    ...areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget,
+      onLog: [skiDayNotice({ q, env, resorts, now, ...skiDayOptions }), (me, e) => live.dayStarted(me, e).catch((err) => console.error('live:', err.message))] }).routes,
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
     ...shareRoutes({ q, places }).routes,
     ...siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }).routes,

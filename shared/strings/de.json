@@ -1632,5 +1632,10 @@
   "placeNoStairs": "Keine Treppe",
   "placeShared": "Sofort auf deiner Karte. Andere sehen es, wenn noch jemand es hinzufügt oder wir es geprüft haben.",
   "placeAdded": "Auf deiner Karte: {name}",
-  "placeByYou": "Von dir. Andere sehen es, wenn noch jemand es hinzufügt oder wir es geprüft haben."
+  "placeByYou": "Von dir. Andere sehen es, wenn noch jemand es hinzufügt oder wir es geprüft haben.",
+  "invitePasteTitle": "Eingeladen?",
+  "invitePasteText": "Füg den Link ein. Nach dem Anmelden seid ihr Freunde.",
+  "inviteWaiting": "{name} lädt dich ein. Melde dich an und ihr seid Freunde.",
+  "inviteWaitingGroup": "Melde dich an und du bist in „{g}“.",
+  "invitePasteWrong": "Das ist keine Pistio-Einladung. Öffne den Link noch mal."
 }

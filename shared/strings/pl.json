@@ -1650,5 +1650,10 @@
   "placeNoStairs": "Bez schodów",
   "placeShared": "Od razu na twojej mapie. Inni zobaczą, gdy doda to kolejna osoba albo gdy to sprawdzimy.",
   "placeAdded": "Na twojej mapie: {name}",
-  "placeByYou": "Dodane przez ciebie. Inni zobaczą, gdy doda to kolejna osoba albo gdy to sprawdzimy."
+  "placeByYou": "Dodane przez ciebie. Inni zobaczą, gdy doda to kolejna osoba albo gdy to sprawdzimy.",
+  "invitePasteTitle": "Masz zaproszenie?",
+  "invitePasteText": "Wklej link. Po zalogowaniu od razu jesteście znajomymi.",
+  "inviteWaiting": "Zaproszenie od: {name}. Zaloguj się i jesteście znajomymi.",
+  "inviteWaitingGroup": "Zaloguj się i jesteś w grupie „{g}”.",
+  "invitePasteWrong": "To nie jest zaproszenie Pistio. Otwórz link jeszcze raz."
 }

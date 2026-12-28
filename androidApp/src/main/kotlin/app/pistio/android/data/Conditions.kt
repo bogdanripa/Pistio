@@ -2,7 +2,6 @@ package app.pistio.android.data
 
 import app.pistio.core.net.ServerApi
 import app.pistio.core.net.UploadQueue
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -102,7 +101,7 @@ class NotificationSettingsRepository(context: Context, private val server: Pisti
 /** The last fresh-snow push shown, for the "Fresh snow near you" row (two days). */
 data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon: Double, val at: Double) {
     companion object {
-        private const val CHANNEL = "snow"
+        private const val CHANNEL = Channels.SNOW
 
         fun latest(context: Context): FreshSnow? {
             val p = context.getSharedPreferences("freshSnow", Context.MODE_PRIVATE)
@@ -131,7 +130,7 @@ data class FreshSnow(val cm: Int, val areaName: String, val lat: Double, val lon
         /** Fresh snow or a season opening: tapping opens that resort's page. */
         fun show(context: Context, title: String, body: String, lat: Double?, lon: Double?, id: Int, areaName: String? = null) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, texts.snowAndSeason, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(Channels.offIcon(CHANNEL, texts.snowAndSeason, NotificationManager.IMPORTANCE_DEFAULT))
             val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(EXTRA_RESORT, true)
                 .apply { if (lat != null && lon != null) putExtra(EXTRA_LAT, lat).putExtra(EXTRA_LON, lon); areaName?.let { putExtra(EXTRA_AREA, it) } }

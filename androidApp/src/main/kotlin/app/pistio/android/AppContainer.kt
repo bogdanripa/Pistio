@@ -14,6 +14,7 @@ import app.pistio.core.activity.LiveStatus
 import android.app.Application
 import app.pistio.android.data.AccountRepository
 import app.pistio.android.data.AppUpdate
+import app.pistio.android.data.Channels
 import app.pistio.android.data.ContributionRepository
 import app.pistio.android.data.ConditionsRepository
 import app.pistio.android.data.EventsRepository
@@ -265,6 +266,7 @@ class AppContainer(app: Application) {
     /** One-tap messages with friends ("You OK?", "Wait for me"): sent through [uploads], received by push. */
     val messages: QuickMessageRepository = QuickMessageRepository(app.filesDir, uploads, server, { userId }, { social.linkedIds() }, { social.activeGroupIds().toSet() })
         .also { m -> social.onSocialReply = { m.merge(it) }; m.onRead = { push.messagesRead(it) } }
+        .also { social.onRequests = { waiting, asked -> push.requestsAnswered(waiting, asked) } }
     /** The chat on screen ([app.pistio.core.social.ChatKey]; its messages need no notification). */
     @Volatile var visibleChat: String? = null
     /** A newer build on this install's channel (asked when the app comes to the front). */
@@ -480,7 +482,7 @@ class AppContainer(app: Application) {
         val sp = speech()
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(android.app.NotificationChannel("new-friends",
+            nm.createNotificationChannel(Channels.offIcon(Channels.NEW_FRIENDS,
                 sp.texts.aNewFriends, android.app.NotificationManager.IMPORTANCE_DEFAULT))
         }
         val names = fresh.map { it.name.substringBefore(' ') }
@@ -489,7 +491,7 @@ class AppContainer(app: Application) {
         val open = android.app.PendingIntent.getActivity(context, 21,
             android.content.Intent(context, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
         nm.notify(("new-friend-" + fresh.joinToString { it.id }).hashCode(),
-            androidx.core.app.NotificationCompat.Builder(context, "new-friends")
+            androidx.core.app.NotificationCompat.Builder(context, Channels.NEW_FRIENDS)
                 .setSmallIcon(R.drawable.ic_stat_ski)
                 .setContentTitle(sp.texts.aNewFriendOnPistio).setContentText(text)
                 .setContentIntent(open).setAutoCancel(true)

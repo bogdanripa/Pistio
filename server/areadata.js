@@ -7,7 +7,7 @@ import { validBox } from './overpass.js';
 import { HISTORY_DAYS, TYPICAL_RIDE_SAMPLES, cleanLogs, cleanSamples, liftRides, liveWaits, plausibleRide, todayForecast, typicalWaits } from './telemetry.js';
 import { isSandbox } from './testaccounts.js';
 
-export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget }) {
+export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget, onLog = [] }) {
   // GET /api/queues: live waits, usual ones and today's forecast at a ski area.
   const queues = areaCache(async (area) => {
     const t = now();
@@ -109,9 +109,10 @@ export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaF
         const r = await q(
           `INSERT INTO logs (ts, user_id, device_id, platform, app_version, build, level, category, event, area, data, event_id)
            VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)
-           ON CONFLICT (device_id, event_id) WHERE event_id IS NOT NULL DO NOTHING`,
+           ON CONFLICT (device_id, event_id) WHERE event_id IS NOT NULL DO NOTHING RETURNING id`,
           [e.ts, me, e.device, e.platform, e.appVersion, e.build, e.level, e.category, e.event, e.area, e.data, e.id]);
         stored += r.rowCount ?? 0;
+        if (r.rowCount) for (const tell of onLog) tell(me, e, r.rows[0].id);
       }
       return { ok: true, stored, received: events.length };
     },

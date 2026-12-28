@@ -29,7 +29,7 @@
 </section>
 
 <article class="doc">
-  <p class="updated">Effective 25 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
+  <p class="updated">Effective 28 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
 
   <div class="tldr">
     <h3>The short version</h3>
@@ -47,7 +47,7 @@
   <h2>What we collect and why</h2>
 
   <h3>1. Your Google account</h3>
-  <p>Pistio's only sign-in is Google. When you sign in, Google tells us your <b>name, email address, profile picture and Google account ID</b>. We ask for nothing else from your Google account (only the <code>openid</code>, <code>email</code> and <code>profile</code> permissions). You can also sign in on an invite page at pistioapp.com before you have the app: that creates the same Pistio account and accepts the invite, and sets no cookie. We use these to create your Pistio account, show your name and picture to your friends, and keep your friends, groups and contributions linked to you. We never see your Google password.</p>
+  <p>Pistio's only sign-in is Google. When you sign in, Google tells us your <b>name, email address, profile picture and Google account ID</b>. We ask for nothing else from your Google account (only the <code>openid</code>, <code>email</code> and <code>profile</code> permissions). You can also sign in on an invite page at pistioapp.com before you have the app: that creates the same Pistio account and accepts the invite, and sets no cookie. If you get the app from an invite page instead, the invite comes along so you and your friend are connected: Google Play passes it to the app, and on iPhone the page copies the invite link, which the app reads only if you tap Paste. We use these to create your Pistio account, show your name and picture to your friends, and keep your friends, groups and contributions linked to you. We never see your Google password.</p>
 
   <h3>2. Your location</h3>
   <p>Pistio is a map and ski tracker, so location is at its heart. How it is used depends on what you're doing and what you allow:</p>
@@ -57,7 +57,7 @@
     <tr><td><b>While recording a ski day</b></td><td>Records precise GPS points to build your runs, vertical, speed and distance, including with the screen off. Your phone shows that recording is active.</td><td>Your phone, in your logbook, and your private <a href="#backup">backup</a> when you're signed in.</td></tr>
     <tr><td><b>In the background</b> ("Always" on iPhone, "Allow all the time" on Android), only if you turn on ski-day reminders</td><td>Checks roughly where you are, using coarse location: about every 6 hours at home and every 15 minutes near or at a ski area. This lets Pistio remind you to press Start when you arrive at the slopes, remind you to finish when you stop, and welcome you to a new ski area.</td><td>Stays on your phone. Pistio keeps only what the reminders need: your last position, where your phone spent the night, and which days it already reminded you. The one exception is the 7 AM weather notification (next row).</td></tr>
     <tr><td><b>7 AM weather</b>, only if you allow notifications</td><td>When you're at or near a ski area, Pistio tells our servers <b>which ski area</b>, so it can send you a morning notification comparing today's weather with yesterday's. It uses location your phone already has, never extra checks.</td><td>The ski area, your time zone, °C or °F, and when you were last there. Not your position, and never shown to anyone. Deleted when you leave, when you turn the notification off, or at most two to three days after you were last there.</td></tr>
-    <tr><td><b>What's open at your ski area</b> (from build 51 of the app), only while sharing is on</td><td>While you're at a ski area and the app is open or recording your day, Pistio asks our servers what the resort says is open there, about every ten minutes. It tells them <b>which ski area</b> you're at, so they know someone is there and read the resort's status page. This also works when you have no friends on Pistio.</td><td>Only that somebody was at that ski area, and when we last heard so. Not who, and not your position.</td></tr>
+    <tr><td><b>What's open at your ski area</b> (from build 51 of the app)</td><td>With sharing on, while you're at a ski area and the app is open or recording your day, Pistio asks our servers what the resort says is open there, about every ten minutes. It tells them <b>which ski area</b> you're at, so they know someone is there and read the resort's status page. This also works when you have no friends on Pistio. With sharing off, only starting a ski day tells them, once.</td><td>Only that somebody was at that ski area, and when we last heard so. Not who, and not your position.</td></tr>
     <tr><td><b>Friend nearby alerts</b>, only while you're out skiing</td><td>Compares your position with the friends in your crew, so it can say "George is nearby".</td><td>Uses the location your friends share with you. Your own position is shared only as described under "Sharing with friends".</td></tr>
   </table>
   <p>Pistio asks for background location from the More tab, with an explanation, and never on first launch. You can change it at any time in your phone's settings. If you say no, recording and navigation still work while the app is in use.</p>
@@ -161,7 +161,7 @@
     <li><b>Google Play</b>: where you install Pistio on Android; if you joined the Android beta, we entered your Google account email in the Google Play Console. <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
     <li><b>Email delivery</b>: beta requests reach us by email, so our email provider handles the address you gave us.</li>
     <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps and the spoken voice the apps download, and carries the traffic between the apps and our servers. When the app downloads one of them, Cloudflare receives your IP address and which map or voice file it is. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
-    <li><b>Meta</b>: when you make an account, our team gets a WhatsApp message with your name and whether you signed in with Google or Apple, so we know someone new joined. Meta also gets data from our homepage, but only if you allow ad cookies there, see <a href="#website">This website</a>. <a href="https://www.facebook.com/privacy/policy/">Meta's privacy policy</a>.</li>
+    <li><b>Meta</b>: when you make an account, our team gets a WhatsApp message with your name and whether you signed in with Google or Apple, so we know someone new joined. When you're signed in and start a ski day, it gets one with the ski area, but not your name or who you are. Meta also gets data from our homepage, but only if you allow ad cookies there, see <a href="#website">This website</a>. <a href="https://www.facebook.com/privacy/policy/">Meta's privacy policy</a>.</li>
     <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, messages, shared location and contributions.</li>
   </ul>
   <p>We don't use advertising networks or third-party analytics in the apps, and we don't sell or rent your personal data.</p>
@@ -171,7 +171,7 @@
     <li><b>Contract</b>: to provide the features you use (your account, recording, the backup of your ski days, navigation, and sharing your location with your Pistio friends while you ski, which you can turn off).</li>
     <li><b>Consent</b>: background location, microphone and notifications, which your phone asks you to allow, and counting your pace in the median, which you turn on yourself. You can withdraw it at any time in the app or your phone's settings. Ad cookies on our homepage also need your consent, and Ad cookies at the bottom of that page withdraws it.</li>
     <li><b>Your request</b>: the beta sign-up, which we use only to invite you.</li>
-    <li><b>Legitimate interests</b>: live lift waits and finding slopes our map misses (you can switch both off), diagnostic logs, telling our team when someone new joins, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
+    <li><b>Legitimate interests</b>: live lift waits and finding slopes our map misses (you can switch both off), diagnostic logs, telling our team when someone new joins or a ski day starts, moderating contributions and reported messages, preventing abuse and fixing problems you report.</li>
   </ul>
 
   <h2>How long we keep it</h2>
