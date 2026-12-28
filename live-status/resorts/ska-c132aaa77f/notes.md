@@ -13,6 +13,7 @@ Sources disagree, so we don't call anything closed for good:
 - The slope's Facebook page, seen in search results: closed, an opening will be announced. No date seen.
 - webcamromania.ro (gondola hours checked on 27 December 2026): the chairlift only starts in winter conditions, when the town hall asks.
 - A local interview with the mayor, seen in search results: the slope could open if it's cold enough.
+- Bogdan (Pistio), 2026-12-28: thinks it's closed. Not certain, so it isn't on the closed-for-good list.
 - On our map the slope is called "(closed)", which is OpenStreetMap's name for it. There the drag lift is tagged as disused since 2026-12-02.
 
 So a skier here is perhaps only riding the gondola.
@@ -60,7 +61,7 @@ Not used, there's no connector. The gondola's, as other sites quote the operator
 20:00 on Wednesday and 10:00 to 22:00 from Friday to Sunday, but holidays can differ.
 
 ## Message to the resort
-Not sent. For the operator, through telegondolapiatraneamt.ro:
+Not sent, and not to be sent for now: Bogdan thinks the slope is closed (2026-12-28). For the operator, through telegondolapiatraneamt.ro:
 
 > Bună ziua,
 >
