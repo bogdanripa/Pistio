@@ -100,7 +100,7 @@ struct SignInView: View {
             ViewThatFits(in: .vertical) {
                 content(headline: 64)
                 content(headline: 50)
-                if invited { content(headline: 36, about: false) }
+                if invited { content(headline: 50, about: false); content(headline: 36, about: false) }
                 ScrollView { content(headline: invited ? 36 : 50, about: !invited) }
             }
         }
@@ -179,6 +179,7 @@ struct SignInView: View {
                 #endif
                 Text(texts.whileYouSkiFriendsAtTheSame)
                     .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true) // whole, never "…"
                     .frame(maxWidth: .infinity)
             }
             PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
