@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { quietHours, CHANNEL_URLS, androidBuild, playVersion } from '../versions.js';
+import { quietHours, CHANNEL_URLS, PLAY_FAILURES, androidBuild, playVersion } from '../versions.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base, app;
 let playShows = '1.0.8', playReads = 0;
+const told = [];
+const android = { version: '1.0.8', build: 80 };
 const playHtml = (v) => `<script>x({"141":[[["${v}"]],[[[36]],[[[26,"8.0"]]]]]})</script>`;
 const pushes = [];
 const push = { send: async (tokens, msg) => { pushes.push({ tokens: tokens.map((t) => t.token), msg }); return { sent: tokens.length, gone: [], skipped: 0 }; } };
@@ -25,7 +27,7 @@ before(async () => {
   app = createApp({
     pool, verify, push, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0, graceS: 0, batchS: 600 },
-    versionTiming: { sweepMs: 0, quiet: () => false, android: { version: '1.0.9', build: 90 }, readPlay: async () => { playReads++; return playHtml(playShows); } },
+    versionTiming: { sweepMs: 0, quiet: () => false, android, notifyAdmin: async (text) => { told.push(text); }, readPlay: async () => { playReads++; return playHtml(playShows); } },
     env: { RELEASE_KEY: 'rk' },
   });
   server = http.createServer(app);
@@ -122,16 +124,34 @@ test('one push per phone on an older build, none while recording, sent after the
 
 test('Google Play: a build is the newest once its own page there shows it', async () => {
   const latest = async () => (await call('GET', '/api/app/latest?channel=play')).body;
-  const before = await latest();
-  await app.versions.checkPlay(); // still in review: the page shows the one before
-  assert.deepEqual(await latest(), before);
-  playShows = '1.0.9';
   await app.versions.checkPlay();
-  assert.deepEqual(await latest(), { channel: 'play', version: '1.0.9', build: 90, url: CHANNEL_URLS.play });
-  // Known now: Play isn't asked again.
+  assert.deepEqual(await latest(), { channel: 'play', version: '1.0.8', build: 80, url: CHANNEL_URLS.play });
+  // Known now: Play isn't asked again until main has a newer build.
   playReads = 0;
   await app.versions.checkPlay();
   assert.equal(playReads, 0);
+  // 90 is in review: the page still shows 80. Then main moves on to 100, and Play publishes 90.
+  Object.assign(android, { version: '1.0.9', build: 90 });
+  await app.versions.checkPlay();
+  assert.equal((await latest()).build, 80);
+  Object.assign(android, { version: '1.0.10', build: 100 });
+  playShows = '1.0.9';
+  await app.versions.checkPlay();
+  assert.equal((await latest()).build, 90);
+});
+
+test('Google Play unreadable for hours: Bogdan is told, once', async () => {
+  playShows = 'gone';
+  for (let i = 1; i < PLAY_FAILURES; i++) await assert.rejects(app.versions.checkPlay());
+  assert.equal(told.length, 0);
+  await assert.rejects(app.versions.checkPlay());
+  await assert.rejects(app.versions.checkPlay());
+  assert.equal(told.length, 1);
+  assert.match(told[0], /Google Play/);
+  // Works again: the count starts over.
+  playShows = '1.0.10';
+  await app.versions.checkPlay();
+  assert.equal((await call('GET', '/api/app/latest?channel=play')).body.build, 100);
 });
 
 test('this commit\'s Android build and the version on a Play page', () => {

@@ -6,8 +6,9 @@
 // open, never on a timer. App Store builds only ever point to the App Store.
 //
 // Google Play needs no pipeline: once an hour the server reads Pistio's own page there (a build under review isn't on
-// it). When it shows the version of this commit's Android app (androidApp/build.gradle.kts), that build is out. So two
-// builds sent to Play must not share a version name.
+// it) and looks its version up among the Android builds main has had (androidApp/build.gradle.kts, noted at each
+// deploy). So two builds sent to Play must not share a version name. When that fails for PLAY_FAILURES hours in a row,
+// Bogdan gets a message: this number was once stale for a week without anyone noticing.
 //
 // The push goes out once per phone and build, and never while that person is recording a ski day (their phone
 // shared a position in the last RECORDING_WINDOW_S): it waits for a sweep after the day ends. Nor at night
@@ -27,6 +28,10 @@ CREATE TABLE IF NOT EXISTS app_builds (
   url text NOT NULL,
   published_at double precision NOT NULL
 );
+CREATE TABLE IF NOT EXISTS android_versions (
+  version text PRIMARY KEY,
+  build integer NOT NULL
+);
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS app_build integer;
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS notified_build integer;
@@ -43,6 +48,8 @@ export const CHANNEL_URLS = {
 };
 /** A phone that shared a position this recently is recording a day: no update push now. */
 export const RECORDING_WINDOW_S = 20 * 60;
+/** Hourly Google Play checks that fail in a row before Bogdan is told. */
+export const PLAY_FAILURES = 6;
 const QUIET_FROM_UTC = 20; // 21:00 CET
 const QUIET_TO_UTC = 7; // 08:00 CET
 
@@ -78,7 +85,7 @@ async function playPage() {
   return r.text();
 }
 
-export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, quiet = quietHours, readPlay = playPage, android = ownAndroidBuild() }) {
+export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, notifyAdmin, quiet = quietHours, readPlay = playPage, android = ownAndroidBuild() }) {
   const latest = async (channel) => (await q('SELECT * FROM app_builds WHERE channel = $1', [channel])).rows[0] || null;
 
   /** A channel's newest build. Never goes back. */
@@ -88,12 +95,33 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
        published_at = EXCLUDED.published_at WHERE app_builds.build < EXCLUDED.build`,
     [channel, version, build, url, now()]);
 
-  /** Is this commit's Android build out on Google Play? Asks Play only until it is. */
-  async function checkPlay() {
-    if (!android || (await latest('play'))?.build >= android.build) return;
+  /** Which build is out on Google Play? Asks Play only until it's this commit's. */
+  async function readPlayBuild() {
+    if (!android) throw new Error('no Android version in this image');
+    await q(`INSERT INTO android_versions (version, build) VALUES ($1, $2)
+             ON CONFLICT (version) DO UPDATE SET build = GREATEST(android_versions.build, EXCLUDED.build)`, [android.version, android.build]);
+    const known = await latest('play');
+    if (known?.build >= android.build) return;
     const version = playVersion(await readPlay());
     if (!version) throw new Error('no version on the Google Play page');
-    if (version === android.version) await publish('play', version, android.build, CHANNEL_URLS.play);
+    if (version === known?.version) return;
+    const build = (await q('SELECT build FROM android_versions WHERE version = $1', [version])).rows[0]?.build;
+    if (!build) throw new Error(`Google Play has ${version}, a version main never had`);
+    await publish('play', version, build, CHANNEL_URLS.play);
+  }
+
+  let failures = 0;
+  async function checkPlay() {
+    try {
+      await readPlayBuild();
+      failures = 0;
+    } catch (e) {
+      failures += 1;
+      if (failures === PLAY_FAILURES) {
+        await notifyAdmin?.(`Android phones may not hear about new versions\nThe server can't tell which build is out on Google Play: ${e.message}`);
+      }
+      throw e;
+    }
   }
 
   /** Sends the update push to phones on an older build of a channel with a newer one, unless they're skiing. */
