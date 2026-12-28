@@ -574,6 +574,7 @@ class ScreenTourTest {
             T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
             rule.waitFor(hasTestTag("where_do_you_live"))
             shot("15-first-questions"); down(); shot("15-first-questions-below")
+            rule.onNode(hasTestTag("slope_colours")).performClickSafe(); down(); shot("15-first-questions-colours")
         }
     }
 

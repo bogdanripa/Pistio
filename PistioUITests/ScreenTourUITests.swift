@@ -906,6 +906,7 @@ final class ScreenTourUITests: XCTestCase {
         shot("first-questions")
         pageDown()
         shot("first-questions-below")
+        if tap(id: "slopeColours") { pageDown(); shot("first-questions-colours") }
         // Twice on Done: the second tap must not press "Explore resorts", which appears under it.
         let done = app.buttons["onboardingDone"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))

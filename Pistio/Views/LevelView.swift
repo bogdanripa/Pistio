@@ -39,6 +39,8 @@ struct LevelView: View {
     /// "Where do you live?", filled in when something says; kept only with Done.
     @State private var country: String?
     @State private var choosing = false
+    /// Green, blue, red, black one by one: the level sets them, few people change them here.
+    @State private var colours = false
 
     var body: some View { trackedBody.tracked("LevelView") }
 
@@ -85,21 +87,19 @@ struct LevelView: View {
                     Text(texts.doYouLiveInWhy).font(.footnote).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 .padding(.top, 6)
-                Text(texts.slopesOnMyRoutesTitle).font(.headline).foregroundStyle(Color.brandInk).padding(.top, 6)
-                RoutePrefsRows()
-                Button {
-                    Analytics.tap("onboarding_done", ["country": country != nil])
-                    model.confirmName(name)
-                    if let country { model.events.live(in: country, from: "onboarding") }
-                    settings.askedLevel = true
-                } label: {
-                    Text(texts.done).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                Button { Analytics.tap("slope_colours", ["open": !colours]); withAnimation(.easeOut(duration: 0.2)) { colours.toggle() } } label: {
+                    HStack {
+                        Text(texts.slopesOnMyRoutesTitle).font(.headline).foregroundStyle(Color.brandInk)
+                            .multilineTextAlignment(.leading).fitLines(nil)
+                        Spacer()
+                        Image(systemName: colours ? "chevron.up" : "chevron.down").font(.body(14, .bold)).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 48).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.brandBlue)
-                .disabled(model.checkingName)
-                .accessibilityIdentifier("onboardingDone")
-                .padding(.top, 8)
+                .buttonStyle(.plain)
+                .accessibilityHint(texts.showMoreOrLess)
+                .accessibilityIdentifier("slopeColours")
+                if colours { RoutePrefsRows() }
                 Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
@@ -107,9 +107,28 @@ struct LevelView: View {
             }
             .padding(24)
         }
+        // Always in sight: at the end of the page, people picked a level over and over and never found the way on.
+        .safeAreaInset(edge: .bottom, spacing: 0) { doneBar }
         .background(Color.brandPaper)
         .sheet(isPresented: $choosing) { CountryPicker(chosen: country, canClear: false) { country = $0 } }
         .task { let likely = await model.events.likelyHome(); if country == nil { country = model.events.book.home ?? likely } }
+    }
+
+    private var doneBar: some View {
+        Button {
+            Analytics.tap("onboarding_done", ["country": country != nil])
+            model.confirmName(name)
+            if let country { model.events.live(in: country, from: "onboarding") }
+            model.settings.askedLevel = true
+        } label: {
+            Text(texts.done).font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility3).frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Color.brandBlue)
+        .disabled(model.checkingName)
+        .accessibilityIdentifier("onboardingDone")
+        .padding(.horizontal, 24).padding(.vertical, 12)
+        .background(alignment: .top) { Color.brandPaper.ignoresSafeArea().overlay(alignment: .top) { Divider() } }
     }
 
     private func blurb(_ a: AppSettings.Ability) -> String {
