@@ -19,8 +19,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IconNumberTest {
     private val nm get() = T.ctx.getSystemService(NotificationManager::class.java)
-    private fun counted() = nm.activeNotifications.filter { nm.getNotificationChannel(it.notification.channelId).canShowBadge() }.map { it.notification.channelId }
-    private fun shown(n: Int) { repeat(50) { if (nm.activeNotifications.size == n) return; Thread.sleep(100) }; assertEquals(n, nm.activeNotifications.size) }
+    /** Without the header Android itself adds over two or more. */
+    private fun inShade() = nm.activeNotifications.filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+    private fun counted() = inShade().filter { nm.getNotificationChannel(it.notification.channelId).canShowBadge() }.map { it.notification.channelId }
+    private fun shown(n: Int) { repeat(50) { if (inShade().size == n) return; Thread.sleep(100) }; assertEquals(n, inShade().size) }
 
     @Before fun allowed() {
         if (android.os.Build.VERSION.SDK_INT >= 33) T.shell("pm grant ${T.PKG} android.permission.POST_NOTIFICATIONS")
@@ -49,14 +51,14 @@ class IconNumberTest {
             Notification.Builder(T.ctx, PushRegistrar.CHANNEL).setSmallIcon(R.drawable.ic_stat_ski).setContentTitle(id).build())
         shown(2)
         assertEquals("requests count", 2, counted().size)
-        val posted = nm.activeNotifications.minOf { it.postTime }
+        val posted = inShade().minOf { it.postTime }
         // The server was asked before they came: its answer says nothing about them.
         T.c.push.requestsAnswered(emptySet(), posted - 1)
         Thread.sleep(500)
-        assertEquals(2, nm.activeNotifications.size)
+        assertEquals(2, inShade().size)
         T.c.push.requestsAnswered(setOf("b"), System.currentTimeMillis() + 1)
         shown(1)
-        assertTrue(nm.activeNotifications.single().id == "friend-b".hashCode())
+        assertTrue(inShade().single().id == "friend-b".hashCode())
     }
 
     @Test fun aSeasonOpeningIsShownButDoesNotCount() {

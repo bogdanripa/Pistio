@@ -172,17 +172,21 @@ class PushRegistrar(
         runCatching { nm.activeNotifications.filter { it.id == MESSAGE_ID && it.tag != null && it.tag !in stillUnread }.forEach { nm.cancel(it.tag, it.id) } }
     }
 
+    /** What Pistio put in the shade, without the header Android adds over a few of them (taking that away could take them all). */
+    private fun ours(nm: NotificationManager) =
+        nm.activeNotifications.filter { it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY == 0 }
+
     /** Requests answered in the app, or taken back: their notifications go. [waiting]: what the server said when asked at [asked] (ms). */
     fun requestsAnswered(waiting: Set<String>, asked: Long) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val keep = waiting.map { "friend-$it".hashCode() }.toSet()
-        runCatching { nm.activeNotifications.filter { it.notification.channelId == CHANNEL && it.postTime < asked && it.id !in keep }.forEach { nm.cancel(it.tag, it.id) } }
+        runCatching { ours(nm).filter { it.notification.channelId == CHANNEL && it.postTime < asked && it.id !in keep }.forEach { nm.cancel(it.tag, it.id) } }
     }
 
     /** What the shade holds as the app opens, so a number on the icon can be explained from the logs. Kinds only, no words. */
     fun logShade() {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val kinds = runCatching { nm.activeNotifications.mapNotNull { it.notification.channelId } }.getOrDefault(emptyList())
+        val kinds = runCatching { ours(nm).mapNotNull { it.notification.channelId } }.getOrDefault(emptyList())
         if (kinds.isNotEmpty()) Diag.log("push", "in_shade", mapOf("n" to kinds.size, "channels" to kinds.sorted().joinToString(" ")))
     }
 
