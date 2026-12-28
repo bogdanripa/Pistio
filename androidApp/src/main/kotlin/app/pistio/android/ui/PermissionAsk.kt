@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -23,9 +24,10 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
 
 /**
- * Location, asked only when someone taps something that needs it ("Find me", the map's location button), never at
+ * Location, asked only when someone taps something that needs it ("Turn on location", the map's location button), never at
  * launch. [granted]: allowed now, re-read when the app comes back. [blocked]: Android no longer shows its question
- * (refused twice), so [ask] opens Pistio's settings instead.
+ * (refused twice), so [ask] opens Pistio's settings instead. Android only says so once it's asked: after a restart the
+ * first tap finds out, and goes on to the settings by itself instead of doing nothing.
  */
 class LocationAsk(val granted: Boolean, val blocked: Boolean, val ask: (then: () -> Unit) -> Unit)
 
@@ -35,6 +37,7 @@ fun rememberLocationAsk(vm: AppViewModel, from: String): LocationAsk {
     var granted by remember { mutableStateOf(vm.tracker.hasPermission) }
     var blocked by remember { mutableStateOf(false) }
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var askedAt by remember { mutableStateOf(0L) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) granted = vm.tracker.hasPermission }
@@ -48,6 +51,8 @@ fun rememberLocationAsk(vm: AppViewModel, from: String): LocationAsk {
         } == true
         Diag.log("permission", "location_result", mapOf("granted" to granted, "blocked" to blocked, "from" to from))
         if (granted) then?.invoke()
+        // Refused faster than anyone can answer: no question was shown.
+        else if (blocked && SystemClock.elapsedRealtime() - askedAt < 400) openAppSettings(context)
         then = null
     }
     return LocationAsk(granted, blocked) { next ->
@@ -56,6 +61,7 @@ fun rememberLocationAsk(vm: AppViewModel, from: String): LocationAsk {
             blocked -> openAppSettings(context)
             else -> {
                 then = next
+                askedAt = SystemClock.elapsedRealtime()
                 launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         }

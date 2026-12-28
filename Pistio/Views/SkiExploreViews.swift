@@ -36,7 +36,8 @@ struct ResortPickerPrompt: View {
                 Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
                 // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
                 let allowed = model.recorder.allowed
-                Text(allowed ? model.speech.texts.youreNotAtASki : LocationWords.shared.title(sp: model.speech))
+                let blocked = !allowed && model.recorder.authorization != .notDetermined
+                Text(allowed ? model.speech.texts.youreNotAtASki : LocationWords.shared.title(sp: model.speech, blocked: blocked))
                     .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 Text(allowed ? model.speech.texts.pistioWakesUpWhenYou
                      : LocationWords.shared.why(sp: model.speech))
@@ -45,38 +46,11 @@ struct ResortPickerPrompt: View {
                     Label(n.label(s: model.speech), systemImage: "mountain.2")
                         .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
-                // Any ski area in the world: weather, slopes, lifts and webcams (a read-only visit).
-                Button { Analytics.tap("explore_open"); model.showExplore = true } label: {
-                    VStack(spacing: 2) {
-                        Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
-                        Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
-                            .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(nil).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 16)
-                    .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("exploreResorts")
+                // A new button once refused: changed in place, it kept the height of its old, shorter words and cut the new ones.
+                if !allowed { turnOnLocation(blocked: blocked).id(blocked) }
+                explore(big: allowed)
                 if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
-                if !allowed {
-                    let blocked = model.recorder.authorization != .notDetermined
-                    if blocked {
-                        Text(LocationWords.shared.off(sp: model.speech)).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
-                    }
-                    Button {
-                        Analytics.tap("find_me", ["blocked": blocked])
-                        model.locateMe()
-                    } label: {
-                        Label(blocked ? LocationWords.shared.openSettings(sp: model.speech) : LocationWords.shared.findMe(sp: model.speech),
-                              systemImage: "location.fill")
-                            .font(.body(16, .heavy)).foregroundStyle(Color.brandLink)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.brandLink, lineWidth: 2))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("findMe")
-                } else if model.recorder.lastPoint == nil {
+                if allowed, model.recorder.lastPoint == nil {
                     Text(model.speech.texts.waitingForYourLocation)
                         .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
@@ -84,6 +58,54 @@ struct ResortPickerPrompt: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The card's one big button while location is off: without it there's no START.
+    private func turnOnLocation(blocked: Bool) -> some View {
+        Button {
+            Analytics.tap("find_me", ["blocked": blocked])
+            model.locateMe()
+        } label: {
+            VStack(spacing: 2) {
+                Label(LocationWords.shared.turnOn(sp: model.speech), systemImage: "location.fill")
+                    .font(.display(20)).tracking(1).multilineTextAlignment(.center)
+                    .fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                Text(LocationWords.shared.toStart(sp: model.speech, blocked: blocked))
+                    .font(.body(14, .semibold)).multilineTextAlignment(.center)
+                    .fitLines(nil).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.white).padding(.vertical, 12).padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(TilePress())
+        .accessibilityIdentifier("findMe")
+    }
+
+    /// Any ski area in the world: weather, slopes, lifts and webcams (a read-only visit). An outline under
+    /// "Turn on location" while that is what's needed.
+    private func explore(big: Bool) -> some View {
+        Button { Analytics.tap("explore_open"); model.showExplore = true } label: {
+            if big {
+                VStack(spacing: 2) {
+                    Text(model.speech.texts.exploreResortsCaps).font(.display(20)).tracking(1)
+                    Text(model.speech.texts.weatherSlopesLiftsAndWebcams)
+                        .font(.body(12)).opacity(0.85).multilineTextAlignment(.center).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12).padding(.horizontal, 16)
+                .background(Brand.glow, in: RoundedRectangle(cornerRadius: 16))
+            } else {
+                Text(model.speech.texts.exploreResorts)
+                    .font(.body(16, .heavy)).foregroundStyle(Color.brandLink)
+                    .multilineTextAlignment(.center).fitLines(nil).fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8).padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.brandLink, lineWidth: 2))
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("exploreResorts")
     }
 }
 

@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 
 /**
  * A double tap on the last button of the first questions must not press what appears under it: "Done" twice opened Explore
- * before anyone saw "Find me". With [on], touches are ignored for the first half second on screen.
+ * before anyone saw "Turn on location". With [on], touches are ignored for the first half second on screen.
  */
 @Composable
 internal fun Modifier.ignoreLeftoverTap(on: Boolean): Modifier {

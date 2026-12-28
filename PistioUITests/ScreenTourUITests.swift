@@ -117,6 +117,37 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// Location never asked, then refused: "Turn on location" is the big button. The answer is forgotten at the end, so
+    /// the next stop allows it as on a new phone.
+    func test02c_location_off() {
+        app = XCUIApplication()
+        func forget() { app.terminate(); app.resetAuthorizationStatus(for: .location); Self.running = nil }
+        forget()
+        LocationForTests.done = true // not answered by launch()
+        defer { forget(); LocationForTests.done = false }
+        launch(at: Self.bucharest)
+        guard here(el("findMe"), 20) else { return XCTFail("no button to turn location on") }
+        shot("location-never-asked")
+        // Refused while the card is open, at a text size where the new words need a line more than the old ones.
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"], at: Self.bucharest)
+        guard here(el("findMe"), 20) else { return XCTFail("no button to turn location on") }
+        el("findMe").tap()
+        let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+            .matching(NSPredicate(format: "label BEGINSWITH 'Don' OR label BEGINSWITH 'Nu '")).firstMatch
+        guard refuse.waitForExistence(timeout: 10) else { return XCTFail("the phone didn't ask") }
+        refuse.tap()
+        sleep(1)
+        shot("location-refused-bigger-text")
+        launch(at: Self.bucharest)
+        _ = here(el("awayCard"), 20)
+        shot("location-refused")
+        launch(Self.largest, at: Self.bucharest)
+        _ = here(el("awayCard"), 20)
+        shot("location-refused-largest-text")
+        app.swipeUp()
+        shot("location-refused-largest-text-below")
+    }
+
     func test03_ski_screen_and_slope() {
         launch(Self.everyday)
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
