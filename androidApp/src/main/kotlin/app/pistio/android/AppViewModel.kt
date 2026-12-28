@@ -3,6 +3,7 @@ package app.pistio.android
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.pistio.android.data.WaitingInvite
 import app.pistio.core.Coordinate
 import app.pistio.core.Time
 import app.pistio.core.community.ClosedAnswer
@@ -62,7 +63,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val social = container.social
 
     /** An invite link opened before signing in, or passed on by Google Play; handled once the Google account is known. */
-    private val waitingInvite = app.pistio.android.data.WaitingInvite(app, viewModelScope)
+    private val waitingInvite = WaitingInvite(app, viewModelScope)
     val pendingInvite: StateFlow<String?> = waitingInvite.link
 
     val tab = MutableStateFlow(Tab.SKI)
