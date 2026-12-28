@@ -17,7 +17,7 @@
     "GroupChatView.swift": "05 06 13",
     "GroupViews.swift": {"*": "05", "SkiModeChip": "03", "FriendPickerSheet": ""},
     "GuidanceViews.swift": {"*": "14_closed_today", "VoiceButton": "03 04", "RideShareRow": "", "RideShareOfferCard": ""},
-    "LevelView.swift": {"*": "15", "RoutePrefsRows": "09 11 15", "NameConfirmView": ""},
+    "LevelView.swift": {"*": "01b 15", "RoutePrefsRows": "09 11 15", "NameConfirmView": ""},
     "LiftIcons.swift": "03 12_opening_hours",
     "LiveBoardViews.swift": "18",
     "LiveReportSheet.swift": {"*": "04 11b", "SentReport": "11b", "NearbyReports": ""},

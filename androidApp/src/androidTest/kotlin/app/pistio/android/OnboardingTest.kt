@@ -2,6 +2,7 @@ package app.pistio.android
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -92,18 +93,21 @@ class OnboardingTest {
         field.performTextClearance()
         field.performTextInput("A")
         rule.waitText("At least 2 letters")
-        rule.onNode(hasText("Done")).assertIsNotEnabled()
+        // Done never looks dead: without a usable name it stays on the questions, with the name field in sight.
+        rule.tapText("Done")
+        rule.onNode(hasText("At least 2 letters")).assertIsDisplayed()
+        assertFalse(T.c.settings.current.askedLevel)
 
         field.performTextClearance()
         field.performTextInput("ana@example.com")
         rule.waitText("Just your name, no email or link")
-        rule.onNode(hasText("Done")).assertIsNotEnabled()
+        rule.tapText("Done")
+        assertFalse(T.c.settings.current.askedLevel)
         T.shot("onboarding-name-invalid")
 
         field.performTextClearance()
         field.performTextInput("Ana Maria")
         rule.waitText("Friends see this name")
-        rule.onNode(hasText("Done")).assertIsEnabled()
 
         rule.tapText("Advanced", substring = true)
         rule.tapText("Done")

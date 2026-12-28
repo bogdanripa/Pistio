@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -265,8 +266,8 @@ internal fun WhereDoYouLive(vm: AppViewModel, country: String?, set: (String?) -
     LaunchedEffect(Unit) { if (country == null) (vm.container.events.state.value.book.home ?: vm.container.events.likelyHome())?.let(set) }
     Text(sp.texts.whereDoYouLive, style = MaterialTheme.typography.titleMedium, color = Look.ink)
     ListItem(headlineContent = { Text(country?.let { EventsRepository.countryName(it, sp.lang) } ?: sp.texts.chooseCountry, color = Look.ink) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Look.ink) }, colors = ListItemDefaults.colors(containerColor = Look.page),
-        modifier = Modifier.background(Look.page, RoundedCornerShape(16.dp)).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Look.ink) }, colors = ListItemDefaults.colors(containerColor = Look.tile),
+        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Look.tile).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
     Text(sp.texts.doYouLiveInWhy, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
     if (choosing) CountrySheet(sp, country, clear = false, { choosing = false }, set)
 }

@@ -46,9 +46,6 @@ struct PistioApp: App {
     @State private var splash = true
     /// It wasn't on screen (or never was yet): coming back from a system question or the app switcher is the same visit.
     @State private var left = true
-    /// The first questions closed just now: a double tap on their last button must not press what appears under it.
-    @State private var settling = false
-
     var body: some Scene {
         WindowGroup {
             Group {
@@ -77,18 +74,11 @@ struct PistioApp: App {
                         }
                 }
             }
-            .overlay {
-                if settling {
-                    // usage: takes the second half of a double tap, nothing to log
-                    Color.clear.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea().accessibilityHidden(true)
-                }
-            }
             .environment(model)
             .task { await model.start() }
             .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed) { _, answered in
                 guard answered else { return }
-                settling = true
-                Task { try? await Task.sleep(for: .seconds(0.5)); settling = false }
+                ignoreLeftoverTap()
             }
             .onChange(of: model.account.account?.id) { _, _ in
                 // Use the Google first name until the skier picks their own.
@@ -129,6 +119,19 @@ struct PistioApp: App {
                 }
             }
         }
+    }
+}
+
+/// The first questions closed just now: a double tap on their last button must not press what appears under it, the tab bar
+/// where Done was. The window itself stops listening: the tab bar took the tap through a clear view laid over it.
+@MainActor private func ignoreLeftoverTap() {
+    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter(\.isUserInteractionEnabled)
+    windows.forEach { $0.isUserInteractionEnabled = false }
+    Task {
+        // Counted from when the tabs are drawn: on a slow phone that takes longer than the wait.
+        try? await Task.sleep(for: .milliseconds(50))
+        try? await Task.sleep(for: .seconds(0.5))
+        windows.forEach { $0.isUserInteractionEnabled = true }
     }
 }
 

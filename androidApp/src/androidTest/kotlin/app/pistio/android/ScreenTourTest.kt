@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -574,6 +575,11 @@ class ScreenTourTest {
             T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
             rule.waitFor(hasTestTag("where_do_you_live"))
             shot("15-first-questions"); down(); shot("15-first-questions-below")
+            rule.onNode(hasTestTag("slope_colours")).performClickSafe()
+            // Drawn first: a swipe on the page as it was before it grew goes nowhere.
+            rule.waitForIdle(); down(); down(); rule.waitForIdle()
+            rule.onNode(hasText(texts.skip)).assertIsDisplayed() // a finger gets to the end
+            shot("15-first-questions-colours")
         }
     }
 

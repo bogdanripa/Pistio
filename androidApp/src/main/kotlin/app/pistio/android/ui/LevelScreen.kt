@@ -2,6 +2,17 @@ package app.pistio.android.ui
 
 import app.pistio.android.Usage
 import app.pistio.android.data.texts
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.pistio.android.Diag
 import app.pistio.core.account.DisplayName
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,39 +96,56 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
 }
 
 /** First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LevelScreen(vm: AppViewModel) {
     TrackScreen("onboarding_level")
     val s by vm.settings.state.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(Look.paper).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val name = rememberNameField(vm)
-        val checking by vm.container.checkingName.collectAsStateWithLifecycle()
-        NameField(vm, name)
-        var country by remember { mutableStateOf<String?>(null) }
-        WhereDoYouLive(vm, country) { country = it }
-        Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Look.ink)
-        Text(texts.pistioPicksRoutesYoullEnjoy, color = Look.grey)
-        Ability.entries.forEach { a ->
-            val on = s.ability == a
-            Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.page, RoundedCornerShape(16.dp))
-                .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
-                Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
-                Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
+    val name = rememberNameField(vm)
+    val checking by vm.container.checkingName.collectAsStateWithLifecycle()
+    var country by remember { mutableStateOf<String?>(null) }
+    // Green, blue, red, black one by one: the level sets them, few people change them here.
+    var colours by remember { mutableStateOf(false) }
+    val nameSpot = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().background(Look.paper).safeDrawingPadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Look.ink)
+            Text(texts.pistioPicksRoutesYoullEnjoy, color = Look.grey)
+            Ability.entries.forEach { a ->
+                val on = s.ability == a
+                Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
+                    .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
+                    Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
+                    Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
+                }
             }
+            Column(Modifier.bringIntoViewRequester(nameSpot), verticalArrangement = Arrangement.spacedBy(14.dp)) { NameField(vm, name) }
+            WhereDoYouLive(vm, country) { country = it }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("slope_colours")
+                .clickable(onClickLabel = texts.showMoreOrLess, role = Role.Button) { Usage.tap("slope_colours", mapOf("open" to !colours)); colours = !colours },
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Look.ink, modifier = Modifier.weight(1f))
+                Icon(if (colours) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Look.ink)
+            }
+            if (colours) RoutePrefsRows(vm)
+            TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
         }
-        Text(texts.slopesOnMyRoutesTitle, style = MaterialTheme.typography.titleMedium, color = Look.ink, modifier = Modifier.padding(top = 6.dp))
-        RoutePrefsRows(vm)
+        // Always in sight: at the end of the page, people picked a level over and over and never found the way on.
+        HorizontalDivider()
         Button({
             Usage.tap("onboarding_done", mapOf("country" to (country != null)))
             if (name.save(vm)) {
                 country?.let { vm.container.events.liveIn(it, "onboarding") }
                 vm.settings.update { it.copy(askedLevel = true) }
+            } else {
+                // Not greyed out for a missing name: it shows what's missing, which may be off the screen.
+                name.asked = true
+                scope.launch { nameSpot.bringIntoView() }
             }
-        }, Modifier.fillMaxWidth().height(50.dp),
-            enabled = name.problem == null && !checking,
+        }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).heightIn(min = 50.dp),
+            enabled = !checking,
             colors = Look.blueButton()) { Text(texts.done) }
-        TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
     }
 }
 
@@ -124,6 +153,8 @@ internal fun LevelScreen(vm: AppViewModel) {
 /** The name being confirmed: suggested from sign-in ("Bogdan R."), cleaned with the shared [DisplayName] rules. */
 internal class NameFieldState(val suggestion: String, initial: String) {
     var text by mutableStateOf(initial)
+    /** Done was pressed without a usable name: an empty field is marked too. */
+    var asked by mutableStateOf(false)
     val problem: DisplayName.Problem? get() = DisplayName.problem(text)
 
     /** Saves it as the display name (Settings, then PUT /api/me). False when it isn't a usable name. */
@@ -163,7 +194,7 @@ internal fun NameField(vm: AppViewModel, state: NameFieldState) {
     val sp = vm.container.speech()
     Text(sp.texts.yourName, style = MaterialTheme.typography.titleMedium, color = Look.ink)
     OutlinedTextField(state.text, { state.text = it.take(DisplayName.MAX + 10) }, Modifier.fillMaxWidth(), singleLine = true,
-        isError = state.text.isNotBlank() && state.problem != null,
+        isError = (state.asked || state.text.isNotBlank()) && state.problem != null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         supportingText = {
             Text(when (state.problem) {
