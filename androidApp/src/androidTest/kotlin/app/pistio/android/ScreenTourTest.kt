@@ -57,6 +57,7 @@ class ScreenTourTest {
         T.shell("settings put system font_scale 1.0")
         PresenceManager.forceUndo = false
         PresenceManager.forceAccuracyOff = false
+        app.pistio.android.data.Connectivity.pretendOffline(false)
     }
 
     @Test fun t01_firstOpen() {
@@ -296,7 +297,8 @@ class ScreenTourTest {
             vm { it.selectedPoi.value = null }
         }
         step("finish") {
-            // On a short phone the drawer opens at a peek, without Finish.
+            // The drawer opens at a peek, without Finish. The report sheet must be gone first: it covers the handle.
+            if (rule.exists(hasTestTag("report_destination"))) { T.device.pressBack(); Thread.sleep(1_500) }
             if (!rule.has(texts.finishSkiDay)) { tapTag("drawer_handle"); shot("04-recording-half-way") }
             rule.tapText(texts.finishSkiDay)
             rule.waitText(texts.finishYourSkiDay)
@@ -493,7 +495,12 @@ class ScreenTourTest {
 
     @Test fun t10_offline() {
         start(mayrhofen, "offline")
-        step("offline") { Thread.sleep(8_000); shot("10-ski-offline"); vm { it.tab.value = Tab.FRIENDS }; shot("10-friends-offline") }
+        step("offline") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            app.pistio.android.data.Connectivity.pretendOffline(true)
+            rule.waitFor(hasTestTag("offlineBadge"), 10_000)
+            shot("10-ski-offline"); vm { it.tab.value = Tab.FRIENDS }; shot("10-friends-offline")
+        }
     }
 
     @Test fun t11_largestText() {

@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WbCloudy
@@ -181,7 +182,8 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     Row(Modifier.testTag("conditions_line").clickable(onClick = onTap).semantics(mergeDescendants = true) { contentDescription = whole }
         .heightIn(min = 48.dp).widthIn(min = 48.dp).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Icon(weatherIcon(c?.main?.code), null, Modifier.size(20.dp), tint = iconTint(c?.main?.code))
+        // No weather yet (offline, signed out): a thermometer, because a lone cloud reads as "cloudy".
+        Icon(if (c?.main?.code == null) Icons.Filled.Thermostat else weatherIcon(c?.main?.code), null, Modifier.size(20.dp), tint = iconTint(c?.main?.code))
         ConditionsWords.brief(c)?.let {
             Spacer(Modifier.width(5.dp))
             Text(it, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = 1, softWrap = false)

@@ -85,7 +85,7 @@ class LongNamesTest {
     @Test fun friendsGroup() {
         T.shell("setprop debug.pistio.demogroup 1")
         val s = start()
-        rule.tapText(app.pistio.core.i18n.Lang.fromTag(lang).texts.friends)
+        rule.tapTab(app.pistio.core.i18n.Lang.fromTag(lang).texts.friends)
         rule.waitFor(hasTestTag("group_row"), 20_000)
         Thread.sleep(7_000) // the demo group is set again after the launch sync
         T.shot("longnames-friends-$lang")

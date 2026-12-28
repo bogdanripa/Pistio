@@ -42,7 +42,7 @@ class LiftQueueLogbookTest {
         assertTrue("the morning rides lifts", day.segments.any { it.kind == ActivityKind.LIFT })
         kotlinx.coroutines.runBlocking { T.c.logbook.add(listOf(day)) }
 
-        rule.tapText("Logbook")
+        rule.tapTab("Logbook")
         rule.waitFor(hasTestTag("logbook_day"), 30_000)
         rule.onAllNodes(hasTestTag("logbook_day"), useUnmergedTree = true)[0].performClickSafe()
         rule.waitFor(hasContentDescription("Full-screen map"), 60_000)

@@ -17,7 +17,8 @@ struct ConditionsLine: View {
         let c = model.weather.cached(q)
         Button(action: { Analytics.tap("conditions_expand", ["area": info.id]); onTap() }) {
             HStack(spacing: 5) {
-                Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
+                // No weather yet (offline, signed out): a thermometer, because a lone cloud reads as "cloudy".
+                Image(systemName: c?.main?.code == nil ? "thermometer.medium" : WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .weatherStyle(c?.main?.code.map { Int(truncating: $0) })
                 if let t = ConditionsWords.shared.brief(c: c) { Text(t).lineLimit(1).fixedSize() }
             }

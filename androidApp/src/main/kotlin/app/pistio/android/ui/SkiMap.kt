@@ -93,7 +93,8 @@ sealed interface MapItem {
     class Paths(val styles: List<PathStyle>) : MapItem
     data class Line(val points: List<Coordinate>, val color: Color, val width: Float = 8f) : MapItem
     data class Dot(val at: Coordinate, val color: Color, val title: String, val radius: Double = 6.0) : MapItem
-    data class Pin(val at: Coordinate, val title: String) : MapItem
+    /** A place to go (a flag), or what a skier reported there ([report]: an exclamation mark). */
+    data class Pin(val at: Coordinate, val title: String, val report: Boolean = false) : MapItem
     /** A ski area's name on the zoomed-out map; tapping it flies there. */
     data class Area(val at: Coordinate, val name: String, val id: String) : MapItem
     /** A numbered Toilets / Food result, matching its row in the list. */
@@ -335,6 +336,8 @@ private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit
         is MapItem.Pin -> Marker(view).apply {
             position = item.at.geo()
             title = item.title
+            val d = view.resources.displayMetrics.density
+            icon = android.graphics.drawable.BitmapDrawable(view.resources, if (item.report) pin(d, "!", REPORT) else routePin(d, start = false))
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
         }
         is MapItem.Numbered -> Marker(view).apply {
@@ -401,7 +404,12 @@ private fun together(items: List<MapItem>, zoom: Double, density: Float): List<M
 private const val FRIEND_TAIL_FRACTION = 50f / 74f
 
 /** Blue numbered circle with a white ring and a small tail. */
-private fun numberPin(d: Float, n: Int): android.graphics.Bitmap {
+private fun numberPin(d: Float, n: Int): android.graphics.Bitmap = pin(d, n.toString(), Brand.Blue)
+
+/** The Report chip's colour. */
+private val REPORT = Color(0xFFC2410C)
+
+private fun pin(d: Float, text: String, fill: Color): android.graphics.Bitmap {
     val w = (36 * d).toInt(); val h = (44 * d).toInt()
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
@@ -413,11 +421,11 @@ private fun numberPin(d: Float, n: Int): android.graphics.Bitmap {
     c.drawPath(tail, p)
     c.drawCircle(cx, cy, r, p)
     p.clearShadowLayer()
-    p.color = Brand.Blue.toArgb()
+    p.color = fill.toArgb()
     c.drawCircle(cx, cy, r - 3 * d, p)
     p.color = android.graphics.Color.WHITE
     p.textSize = 16 * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
-    c.drawText(n.toString(), cx, cy - (p.descent() + p.ascent()) / 2, p)
+    c.drawText(text, cx, cy - (p.descent() + p.ascent()) / 2, p)
     return bmp
 }
 

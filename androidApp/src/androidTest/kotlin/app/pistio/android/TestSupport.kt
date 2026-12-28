@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -284,6 +285,13 @@ fun ComposeTestRule.desc(d: String): SemanticsNodeInteraction = onNode(hasConten
 fun ComposeTestRule.tapText(text: String, substring: Boolean = false) {
     waitText(text, substring = substring)
     onAllNodes(hasText(text, substring = substring, ignoreCase = true))[0].performClickSafe()
+}
+
+/** Tapping a tab by its name: the bar shows icons only, the name is what TalkBack says. */
+fun ComposeTestRule.tapTab(name: String) {
+    val tab = hasContentDescription(name) and isSelectable()
+    waitUntil(20_000) { onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+    onAllNodes(tab)[0].performClick()
 }
 
 /** Scrolls it into view first when it's in a scrolling list or column (Settings, the resort page). */

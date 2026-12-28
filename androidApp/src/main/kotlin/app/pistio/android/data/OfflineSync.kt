@@ -38,6 +38,9 @@ object Connectivity {
     @Volatile var forcedOffline: Boolean = false
         private set
 
+    /** The switch while the app runs: the screen tour's walks share one process, which has read it long before. */
+    fun pretendOffline(on: Boolean) { forcedOffline = on; _online.value = isOnline }
+
     val isOnline: Boolean get() = pathOnline && !forcedOffline
 
     fun onBackOnline(f: () -> Unit) { backOnline += f }

@@ -316,7 +316,7 @@ fun SkiScreen(vm: AppViewModel) {
             vm.contributions.activeReports(map?.id).forEach {
                 val label = LiveReportStyle.reportLabel(it, now, sp)
                 val caption = if (it.kind.isLiveReport) label + " · " + LiveReportStyle.confidence(it, now, sp) else label
-                add(MapItem.Pin(it.coordinate, caption))
+                add(MapItem.Pin(it.coordinate, caption, report = true))
             }
         }
         areaNames.filter { it.id != map?.id }.forEach { add(MapItem.Area(it.box.center, it.name, it.id)) }
