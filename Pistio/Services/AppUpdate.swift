@@ -30,8 +30,10 @@ final class AppUpdate {
 
     func check(_ server: PistioServer) async {
         guard let channel = Self.channel, Date().timeIntervalSince(lastCheck) > 4 * 3600 else { return }
-        lastCheck = Date()
+        // No answer (no signal yet): asked again the next time the app comes to the front.
         guard let latest = await server.latestBuild(channel: channel), let link = URL(string: latest.url) else { return }
+        lastCheck = Date()
+        Diag.log("update", "checked", ["latest": Int(latest.build), "channel": channel])
         let dismissed = UserDefaults.standard.integer(forKey: "updateDismissedBuild")
         let build = Int(latest.build)
         guard build > Self.build, build > dismissed else { available = nil; return }

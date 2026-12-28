@@ -5,10 +5,17 @@
 // send their build and channel with their push token (PUT /api/push-token) and ask GET /api/app/latest when they
 // open, never on a timer. App Store builds only ever point to the App Store.
 //
+// Google Play and the App Store need no pipeline: once an hour the server reads which version each store has out (a build
+// in review isn't there) and looks it up among the builds main has had (androidApp/build.gradle.kts and project.yml, noted
+// at each deploy). So two builds sent to a store must not share a version name. When that fails for STORE_FAILURES hours
+// in a row, Bogdan gets a message: the Google Play number was once stale for a week without anyone noticing. TestFlight
+// has no public page, and tells its testers about new builds itself.
+//
 // The push goes out once per phone and build, and never while that person is recording a ski day (their phone
 // shared a position in the last RECORDING_WINDOW_S): it waits for a sweep after the day ends. Nor at night
 // (20:00–07:00 UTC, the Alps' evening and night): the morning sweep catches up. Sweeps run every 10 minutes.
 
+import { readFileSync } from 'node:fs';
 import { allows } from './notifyprefs.js';
 import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
 import { texts } from './texts.js';
@@ -21,6 +28,12 @@ CREATE TABLE IF NOT EXISTS app_builds (
   build integer NOT NULL,
   url text NOT NULL,
   published_at double precision NOT NULL
+);
+CREATE TABLE IF NOT EXISTS store_versions (
+  channel text NOT NULL,
+  version text NOT NULL,
+  build integer NOT NULL,
+  PRIMARY KEY (channel, version)
 );
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS app_build integer;
 ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS channel text;
@@ -38,6 +51,8 @@ export const CHANNEL_URLS = {
 };
 /** A phone that shared a position this recently is recording a day: no update push now. */
 export const RECORDING_WINDOW_S = 20 * 60;
+/** Hourly checks of a store that fail in a row before Bogdan is told. */
+export const STORE_FAILURES = 6;
 const QUIET_FROM_UTC = 20; // 21:00 CET
 const QUIET_TO_UTC = 7; // 08:00 CET
 
@@ -49,8 +64,93 @@ export function quietHours(t) {
   return h >= QUIET_FROM_UTC || h < QUIET_TO_UTC;
 }
 
-export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, quiet = quietHours }) {
+/** { version, build } of the Android app in this commit, from its build.gradle.kts; null when it isn't there. */
+export function androidBuild(gradle) {
+  const build = /^\s*versionCode = (\d+)/m.exec(gradle)?.[1];
+  const version = /^\s*versionName = "([^"]+)"/m.exec(gradle)?.[1];
+  return build && version ? { version, build: Number(build) } : null;
+}
+
+/** The same for the iPhone app, from project.yml. */
+export function iosBuild(project) {
+  const build = /^\s*CURRENT_PROJECT_VERSION: "?(\d+)/m.exec(project)?.[1];
+  const version = /^\s*MARKETING_VERSION: "?([\d.]+)/m.exec(project)?.[1];
+  return build && version ? { version, build: Number(build) } : null;
+}
+
+/** What this commit builds, per store. The files are next to the server in the image (Dockerfile), else in the repository. */
+function ownBuilds() {
+  const read = (...places) => {
+    for (const at of places) {
+      try { return readFileSync(new URL(at, import.meta.url), 'utf8'); } catch { /* the other place */ }
+    }
+    return '';
+  };
+  return {
+    play: androidBuild(read('./build.gradle.kts', '../androidApp/build.gradle.kts')),
+    appstore: iosBuild(read('./project.yml', '../project.yml')),
+  };
+}
+
+/** The version name on a Google Play page (in the data its scripts read: [[["1.0.13"]],[[[36…); null when it isn't there. */
+export const playVersion = (html) => /\[\[\["(\d+(?:\.\d+)+)"\]\],\[\[\[\d+/.exec(html)?.[1] ?? null;
+
+async function get(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`the store answered ${r.status}`);
+  return r.text();
+}
+
+/** The version each store has out now; null when its answer doesn't say. */
+const STORES = {
+  play: async () => playVersion(await get(`${CHANNEL_URLS.play}&hl=en&gl=US`)),
+  appstore: async () => JSON.parse(await get(`https://itunes.apple.com/lookup?id=${IOS_APP_ID}&country=us`)).results?.[0]?.version ?? null,
+};
+const STORE_NAMES = { play: 'Google Play', appstore: 'the App Store' };
+
+export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, notifyAdmin, quiet = quietHours, stores = STORES, own = ownBuilds() }) {
   const latest = async (channel) => (await q('SELECT * FROM app_builds WHERE channel = $1', [channel])).rows[0] || null;
+
+  /** A channel's newest build. Never goes back. */
+  const publish = (channel, version, build, url) => q(
+    `INSERT INTO app_builds (channel, version, build, url, published_at) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (channel) DO UPDATE SET version = EXCLUDED.version, build = EXCLUDED.build, url = EXCLUDED.url,
+       published_at = EXCLUDED.published_at WHERE app_builds.build < EXCLUDED.build`,
+    [channel, version, build, url, now()]);
+
+  /** Which build does a store have out? Asks it only until it's this commit's. */
+  async function readStore(channel) {
+    const mine = own[channel];
+    if (!mine) throw new Error('no version of the app in this image');
+    await q(`INSERT INTO store_versions (channel, version, build) VALUES ($1, $2, $3)
+             ON CONFLICT (channel, version) DO UPDATE SET build = GREATEST(store_versions.build, EXCLUDED.build)`,
+      [channel, mine.version, mine.build]);
+    const known = await latest(channel);
+    if (known?.build >= mine.build) return;
+    const version = await stores[channel]();
+    if (!version) throw new Error('its answer has no version');
+    if (version === known?.version) return;
+    const build = (await q('SELECT build FROM store_versions WHERE channel = $1 AND version = $2', [channel, version])).rows[0]?.build;
+    if (!build) throw new Error(`it has ${version}, a version main never had`);
+    await publish(channel, version, build, CHANNEL_URLS[channel]);
+  }
+
+  const failures = {};
+  /** Every store, each on its own: one that can't be read doesn't hold up the other. */
+  async function checkStores() {
+    for (const channel of Object.keys(stores)) {
+      try {
+        await readStore(channel);
+        failures[channel] = 0;
+      } catch (e) {
+        failures[channel] = (failures[channel] || 0) + 1;
+        console.error(`store check, ${channel}:`, e.message);
+        if (failures[channel] === STORE_FAILURES) {
+          await notifyAdmin?.(`Phones may not hear about new versions\nThe server can't tell which build is out on ${STORE_NAMES[channel]}: ${e.message}`);
+        }
+      }
+    }
+  }
 
   /** Sends the update push to phones on an older build of a channel with a newer one, unless they're skiing. */
   async function flush() {
@@ -81,6 +181,7 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
 
   return {
     flush,
+    checkStores,
     routes: {
       /** { channel, version, build, url? } from the release pipeline (Bearer RELEASE_KEY). A build never goes back. */
       'POST /api/app/builds': async (req) => {
@@ -93,10 +194,7 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
         if (!channel || !build || build < 1 || !version) throw new HttpError(400, 'bad_build');
         // App Store builds only ever link to the App Store.
         const url = channel === 'appstore' ? CHANNEL_URLS.appstore : (str(b.url, 300) || CHANNEL_URLS[channel]);
-        await q(`INSERT INTO app_builds (channel, version, build, url, published_at) VALUES ($1, $2, $3, $4, $5)
-                 ON CONFLICT (channel) DO UPDATE SET version = EXCLUDED.version, build = EXCLUDED.build, url = EXCLUDED.url,
-                   published_at = EXCLUDED.published_at WHERE app_builds.build < EXCLUDED.build`,
-          [channel, version, build, url, now()]);
+        await publish(channel, version, build, url);
         return { ok: true, latest: await latest(channel) };
       },
 

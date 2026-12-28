@@ -304,7 +304,7 @@ export function createApp({
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const groupChat = groupChatRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const receipts = receiptRoutes({ q, HttpError, readJson, now });
-  const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, ...(versionTiming.quiet ? { quiet: versionTiming.quiet } : {}) });
+  const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, notifyAdmin, ...versionTiming });
 
   const groups = groupRoutes({ q, HttpError, readJson, str, now, push, social });
   const reengage = reengageRoutes({ q, HttpError, readJson, str, now, push, ...reengageTiming });
@@ -438,6 +438,8 @@ export function createApp({
   sweep(eventOptions, 5 * MINUTE, 'event sweep', () => events.flush());
   // Update pushes (phones ask once when opened).
   sweep(versionTiming, 10 * MINUTE, 'update sweep', () => versions.flush());
+  // Which builds are out in the stores? Also a minute after a deploy (the tests are done by then).
+  if (versionTiming.sweepMs !== 0) every(60 * MINUTE, 'store check', () => versions.checkStores(), { first: MINUTE });
   const handle = async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;

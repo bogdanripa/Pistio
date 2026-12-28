@@ -34,9 +34,11 @@ class AppUpdate(private val context: Context, private val server: PistioServer) 
     suspend fun check() {
         val channel = channel(context) ?: return
         if (System.currentTimeMillis() - lastCheck < 4 * 3600_000L || Connectivity.forcedOffline) return
-        lastCheck = System.currentTimeMillis()
+        // No answer (no signal yet): asked again the next time the app comes to the front.
         val latest = server.latestBuild(channel) ?: return
+        lastCheck = System.currentTimeMillis()
         val (version, build, url) = latest
+        Diag.log("update", "checked", mapOf("latest" to build, "channel" to channel))
         if (build <= BUILD || build <= prefs.getInt("dismissed", 0)) { _available.value = null; return }
         _available.value = Available(version, build, url)
         Diag.log("update", "available", mapOf("build" to build, "channel" to channel))
