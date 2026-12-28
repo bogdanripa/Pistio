@@ -211,7 +211,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const here = await q(`SELECT area, count(*)::int AS n FROM locations WHERE area IS NOT NULL AND NOT paused AND day_start IS NOT NULL
       AND greatest(updated_at, coalesce(seen_at, 0)) > $1 AND NOT (lat = 0 AND lon = 0) AND ${SKIER} GROUP BY area`, [t - HERE_S]);
     for (const r of here.rows) if (boxes.has(r.area)) at(r.area).mountain += r.n;
-    // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1).
+    // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1, or a ski day that starts).
     for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(r.area)) at(r.area).mountain ||= 1;
     for (const s of (await q(`SELECT area, tz, monitored, seen_at FROM resort_stays WHERE seen_at > $1 AND ${SKIER}`, [t - 36 * 3600])).rows) {
       if (boxes.has(s.area) && reliable(s, t)) { at(s.area).town++; at(s.area).tz = s.tz; }
@@ -412,6 +412,14 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     if (Object.keys(at).length) await q('UPDATE live_areas SET ridden = ridden || $2::jsonb WHERE area = $1', [area, JSON.stringify(at)]);
   }
 
+  /** A phone's log line [e] says its ski day started: someone is at that ski area, also with sharing off (privacy.html). Never written down who. */
+  async function dayStarted(me, e) {
+    const area = liveArea(e.area);
+    if (!me || e.category !== 'recording' || e.event !== 'start' || !boxes.has(area) || now() - e.ts > HERE_S) return;
+    await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
+      ON CONFLICT (area) DO UPDATE SET here_at = greatest(live_areas.here_at, EXCLUDED.here_at)`, [area, me, e.ts]);
+  }
+
   const routes = {
     /** For the routine: its job. Bearer the job's secret. */
     'GET /api/live/job': async (req) => {
@@ -460,5 +468,5 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     },
   };
 
-  return { routes, tick, ridden, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
+  return { routes, tick, ridden, dayStarted, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
 }

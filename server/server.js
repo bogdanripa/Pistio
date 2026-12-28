@@ -359,7 +359,7 @@ export function createApp({
     ...users.routes,
     ...inviteRoutes({ q, pool, verify, shakes, social, groups, moderation, saveUser: users.saveUser }).routes,
     ...areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget,
-      onSkiDay: skiDayNotice({ q, env, resorts, now, ...skiDayOptions }) }).routes,
+      onLog: [skiDayNotice({ q, env, resorts, now, ...skiDayOptions }), (me, e) => live.dayStarted(me, e).catch((err) => console.error('live:', err.message))] }).routes,
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
     ...shareRoutes({ q, places }).routes,
     ...siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }).routes,
