@@ -174,7 +174,20 @@ object T {
         shell("screencap -p /data/local/tmp/pistio-shots/android-$name-$tag.png")
     }
 
-    /** The osmdroid map's centre, from the view tree (for "the camera moved to me"). */
+    /** Waits until the map has been still long enough for the app to have noticed (it does after a second). */
+    fun mapRests(s: ActivityScenario<MainActivity>, idle: () -> Unit) {
+        val end = System.currentTimeMillis() + 20_000
+        var last: Pair<Coordinate?, Double?>? = null
+        var since = System.currentTimeMillis()
+        while (System.currentTimeMillis() < end) {
+            idle()
+            val now = mapCenter(s) to mapSpanKm(s)
+            if (now != last) { last = now; since = System.currentTimeMillis() }
+            if (System.currentTimeMillis() - since > 2_500) return
+            Thread.sleep(200)
+        }
+    }
+
     /** Moves the map like a pan and a zoom out: centred on [c] at [zoom]. */
     fun panMap(s: ActivityScenario<MainActivity>, c: Coordinate, zoom: Double, y: Float? = null) {
         s.onActivity { a ->
@@ -230,6 +243,7 @@ object T {
         return out
     }
 
+    /** The osmdroid map's centre, from the view tree (for "the camera moved to me"). */
     fun mapCenter(s: ActivityScenario<MainActivity>): Coordinate? {
         var out: Coordinate? = null
         s.onActivity { a ->

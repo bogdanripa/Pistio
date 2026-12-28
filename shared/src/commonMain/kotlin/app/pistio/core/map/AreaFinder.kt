@@ -273,7 +273,8 @@ class AreaFinder(private val phone: AreaFinderPhone) {
         deliberate = false
         // A pick by hand also holds the map: going home means where I am, now.
         manualUntil = 0.0
-        lastLookup = null
+        // A lookup of where I am still under way answers it.
+        if (!asking) lastLookup = null
         show(state.copy(browsing = false))
         val c = here
         // Still the explored area on the map: I'm not there. Before looking for mine, or that load would be dropped too.
@@ -297,15 +298,17 @@ class AreaFinder(private val phone: AreaFinderPhone) {
     // ---------------------------------------------------------------- moving the map
 
     /**
-     * The map came to rest on [view]. Zoomed out: names the ski areas in sight. Zoomed in over another area: opens its
-     * slopes and lifts.
+     * The map came to rest on [view], moved there by a finger ([byHand]) or by the app. Zoomed out: names the ski areas
+     * in sight. Zoomed in over another area: opens its slopes and lifts.
      */
-    fun cameraSettled(view: BoundingBox) {
+    fun cameraSettled(view: BoundingBox, byHand: Boolean) {
         lastView = view
         if (closed?.isAt(view.center) == false) closed = null
         val open = phone.openArea
         // Also while its map is still loading: the camera flies there first, and may not move again when it's in.
         if (deliberate && exploring?.isAt(view.center) == true) reached = true
+        // Moved on by hand before the camera had rested there: it isn't on its way any more.
+        if (byHand && exploring != null && open?.id == exploring?.id) reached = true
         if (movedAway(view)) {
             log("exit", "reason" to "pan_away", "area" to open?.id)
             goHome()
@@ -327,7 +330,7 @@ class AreaFinder(private val phone: AreaFinderPhone) {
      */
     private fun movedAway(view: BoundingBox): Boolean {
         val e = exploring ?: return false
-        if (!state.browsing || asking || phone.isLoading || phone.openArea?.id != e.id) return false
+        if (!state.browsing || phone.isLoading || phone.openArea?.id != e.id) return false
         if (deliberate && !reached) return false // still flying there
         if (e.box.expanded(PAN_AWAY_METRES).contains(view.center)) return false
         return !AreaBrowser.shouldLoad(view) || areaUnder(view.center) == null

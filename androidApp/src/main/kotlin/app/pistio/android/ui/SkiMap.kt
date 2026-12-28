@@ -196,8 +196,8 @@ fun SkiMap(
     onAreaTap: (String) -> Unit = {},
     /** The map was moved by a finger; how many metres it shows from top to bottom now. */
     onMoved: (Double) -> Unit = {},
-    /** The camera has been still for a second on this view. */
-    onCameraSettled: (BoundingBox) -> Unit = {},
+    /** The camera has been still for a second on this view; whether a finger moved it there. */
+    onCameraSettled: (BoundingBox, Boolean) -> Unit = { _, _ -> },
     /** Your track is drawn: fade the slopes and lifts under it. */
     fadedPistes: Boolean = false,
     /** A past day's runs and lifts: their numbers and names show from further out (the Logbook). */
@@ -236,8 +236,9 @@ fun SkiMap(
             // Report where the map came to rest, a second after the last scroll or zoom.
             val report = Runnable {
                 val b = boundingBox
+                val byHand = touched
                 if (touched) { touched = false; movedByHand.value((b.latNorth - b.latSouth) * 111_320) }
-                if (b.latNorth > b.latSouth) settled.value(BoundingBox(b.latSouth, b.lonWest, b.latNorth, b.lonEast))
+                if (b.latNorth > b.latSouth) settled.value(BoundingBox(b.latSouth, b.lonWest, b.latNorth, b.lonEast), byHand)
             }
             addMapListener(object : org.osmdroid.events.MapListener {
                 override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { moved(); return false }

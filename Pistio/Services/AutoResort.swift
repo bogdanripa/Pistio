@@ -59,7 +59,7 @@ final class AutoResort {
     /// I'm at [info]: downloads (if needed) and opens it.
     func open(_ info: ResortInfo) { finder.arrive(info: info) }
 
-    func cameraSettled(_ view: BoundingBox) { finder.cameraSettled(view: view) }
+    func cameraSettled(_ view: BoundingBox, byHand: Bool) { finder.cameraSettled(view: view, byHand: byHand) }
     /// The next area to open doesn't move the camera (home after the map was moved away). Read once.
     func takeHoldCamera() -> Bool { finder.takeHoldCamera() }
 

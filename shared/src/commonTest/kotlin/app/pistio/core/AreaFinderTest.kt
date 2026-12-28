@@ -108,12 +108,35 @@ class AreaFinderTest {
         finder.onLocation(town)
         finder.explore(far, "page")
         phone.questions.removeFirst()("""{"elements":[]}""")
-        finder.cameraSettled(view(far))
+        finder.cameraSettled(view(far), byHand = false)
         arrives()
         assertTrue(finder.state.browsing)
-        finder.cameraSettled(view(Coordinate(45.9, 26.5), 0.5))
+        finder.cameraSettled(view(Coordinate(45.9, 26.5), 0.5), byHand = false)
         assertFalse(finder.state.browsing)
         assertNull(phone.openArea)
+    }
+
+    /** Moved on by hand before the camera had rested over the area: exploring never ended. */
+    @Test fun panningAwayByHandRightAfterItOpensEndsExploring() {
+        atHome()
+        finder.explore(far, "page"); arrives()
+        finder.cameraSettled(view(Coordinate(47.5, 25.5), 0.5), byHand = true)
+        assertFalse(finder.state.browsing)
+        assertEquals(home, phone.loading)
+    }
+
+    /** A busy map server can take minutes to say where I am: moving the map away didn't wait to be seen again. */
+    @Test fun panningAwayEndsExploringWhileALookupIsUnderWay() {
+        finder.onLocation(town)
+        finder.explore(far, "page"); arrives()
+        finder.cameraSettled(view(far), byHand = false)
+        finder.cameraSettled(view(Coordinate(45.9, 26.5), 0.5), byHand = true)
+        assertFalse(finder.state.browsing); assertTrue(finder.state.away)
+        assertNull(phone.openArea)
+        assertEquals(1, phone.questions.size)
+        phone.questions.removeFirst()("""{"elements":[]}""")
+        assertTrue(finder.state.away)
+        assertEquals(1, phone.questions.size, "the nearest area, not where I am again")
     }
 
     /** A lookup answered while I was in Explore took me out of it. */
@@ -190,11 +213,11 @@ class AreaFinderTest {
 
     @Test fun zoomingInOverAnotherAreaExploresItAndMovingAwayEndsThat() {
         atHome()
-        finder.cameraSettled(view(far))
+        finder.cameraSettled(view(far), byHand = false)
         assertEquals(far, phone.loading); assertTrue(finder.state.browsing)
         assertFalse(finder.exploringOnPurpose("far"))
         arrives()
-        finder.cameraSettled(view(Coordinate(47.5, 25.5)))
+        finder.cameraSettled(view(Coordinate(47.5, 25.5)), byHand = false)
         assertFalse(finder.state.browsing)
         assertEquals(home, phone.loading, "my own area again")
         assertTrue(finder.takeHoldCamera()); assertFalse(finder.takeHoldCamera())
@@ -203,14 +226,14 @@ class AreaFinderTest {
     @Test fun theCameraOnItsWayIsNotAChoice() {
         atHome()
         finder.explore(far, "page")
-        finder.cameraSettled(view(home)) // before it flies there
+        finder.cameraSettled(view(home), byHand = false) // before it flies there
         assertEquals(far, phone.loading)
         arrives()
-        finder.cameraSettled(view(next)) // passing over
+        finder.cameraSettled(view(next), byHand = false) // passing over
         assertEquals(far, phone.openArea); assertFalse(phone.isLoading); assertTrue(finder.state.browsing)
-        finder.cameraSettled(view(far))
+        finder.cameraSettled(view(far), byHand = false)
         assertTrue(finder.exploringOnPurpose("far"))
-        finder.cameraSettled(view(Coordinate(47.5, 25.5)))
+        finder.cameraSettled(view(Coordinate(47.5, 25.5)), byHand = false)
         assertFalse(finder.state.browsing)
     }
 
@@ -220,21 +243,21 @@ class AreaFinderTest {
         finder.explore(far, "page"); arrives()
         finder.endExplore("back")
         assertNull(phone.openArea)
-        finder.cameraSettled(view(far))
+        finder.cameraSettled(view(far), byHand = false)
         assertFalse(phone.isLoading, "still flying to me")
-        finder.cameraSettled(view(town))
-        finder.cameraSettled(view(far))
+        finder.cameraSettled(view(town), byHand = false)
+        finder.cameraSettled(view(far), byHand = false)
         assertEquals(far, phone.loading, "zoomed in on it again")
     }
 
     @Test fun namesComeTileByTile() {
         val v = BoundingBox(44.2, 24.2, 46.8, 25.9)
-        finder.cameraSettled(v)
+        finder.cameraSettled(v, byHand = false)
         assertTrue(finder.state.names.isNotEmpty())
         assertEquals(1, phone.tileAsks.size, "one at a time")
         phone.tileAsks[0].second("""{"elements":[]}""")
         assertEquals(2, phone.tileAsks.size)
-        finder.cameraSettled(BoundingBox(40.0, 20.0, 50.0, 30.0))
+        finder.cameraSettled(BoundingBox(40.0, 20.0, 50.0, 30.0), byHand = false)
         assertEquals(emptyList(), finder.state.names)
     }
 
@@ -261,9 +284,9 @@ class AreaFinderTest {
         phone.recordingDay = true
         val past = Coordinate(45.5630, 25.5544)
         assertFalse(poiana.box.contains(past))
-        finder.cameraSettled(view(past))
+        finder.cameraSettled(view(past), byHand = false)
         phone.tileAsks[0].second("""{"elements":[{"type":"relation","id":1,"bounds":{"minlat":45.5648,"minlon":25.5421,"maxlat":45.5918,"maxlon":25.5667},"tags":{"name":"Poiana Brașov"}}]}""")
-        finder.cameraSettled(view(past))
+        finder.cameraSettled(view(past), byHand = false)
         assertEquals(listOf("poiana-brasov"), phone.loads)
         assertEquals("poiana-brasov", phone.openArea?.id)
         assertFalse(finder.state.browsing)

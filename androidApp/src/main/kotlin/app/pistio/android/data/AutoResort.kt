@@ -109,7 +109,7 @@ class AutoResort(
     /** I'm at [info]: downloads (if needed) and opens it. From the background check too, on any thread. */
     fun open(info: ResortInfo) { scope.launch { finder.arrive(info) } }
 
-    fun cameraSettled(view: BoundingBox) = finder.cameraSettled(view)
+    fun cameraSettled(view: BoundingBox, byHand: Boolean) = finder.cameraSettled(view, byHand)
     fun takeHoldCamera(): Boolean = finder.takeHoldCamera()
     fun explore(info: ResortInfo, from: String = "page") = finder.explore(info, from)
     fun endExplore(reason: String = "back") = finder.endExplore(reason)
