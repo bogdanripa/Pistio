@@ -255,7 +255,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
   even after the browser's refresh, its own list isn't kept up there.
 - Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
-  If it names Claude's robots (ClaudeBot, Claude-User, anthropic-ai), don't fetch its pages by any means: no browser, no script, not under our server's name either. When everybody else may,
+  If it closes the site to Claude's robots (ClaudeBot, Claude-User, anthropic-ai; read the rule under the names, it can also be an `Allow`), don't fetch its pages by any means: no browser, no script, not under our server's name either. When everybody else may,
   our server may too: write that in the notes and in your report, and ask for a copy of the page's HTML saved by a person. A connector can be written from that.
 - A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
 - An address can redirect to a site that already told us no. Ask without following redirects first (`curl` without `-L`), and look where it points.
@@ -280,3 +280,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When a list has a slope twice, open and closed, one row can be left over from earlier. Look at the ski pass alliance's own list for the same resort before you settle for `unknown`.
 - A tab that answers curl with the first tab's list may only want the page's own `x-requested-with` header. When names are empty, try the page in the local language.
 - When the piste map is drawn to scale, lay our ways over it, fitted on the lift stations: it shows two slopes side by side, or one way of ours that holds two of theirs.
+- A page can put the opening hours on top of its feed: after closing it draws "closed" while the feed still says open. Read the page's script for that, compare the two within
+  the hours, and give the server the feed's word with `hours`: it does the same.

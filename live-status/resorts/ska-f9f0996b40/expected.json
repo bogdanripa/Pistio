@@ -1,0 +1,161 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "9205",
+   "name": "4SB Grossberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9207",
+   "name": "6er-KB Papageno",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9211",
+   "name": "Bögrainlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9210",
+   "name": "Geierberglift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9209",
+   "name": "Schwaigalmlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9206",
+   "name": "sixpack Mooslehen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9212",
+   "name": "Rettenegglift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9208",
+   "name": "Verbindungslift Halsegg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "47983102",
+   "name": "Funslope filZOO",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290508",
+   "name": "2 Familienabfahrt Grossberg a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "295814",
+   "name": "2 Familienabfahrt Grossberg b",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290509",
+   "name": "2 Grossberg Rote Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290510",
+   "name": "2 Grossberg Schwarze Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "8691",
+   "name": "Piste Bögrain",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8690",
+   "name": "6 Piste Geierberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8990",
+   "name": "3 Piste Halsegg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8688",
+   "name": "4a Piste sixpack",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8991",
+   "name": "4b Piste sixpack",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8685",
+   "name": "1a Piste Papageno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8988",
+   "name": "1b Papageno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8692",
+   "name": "Piste Rettenegg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8992",
+   "name": "5 Piste Schwaigalm blau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8689",
+   "name": "5 Piste Schwaigalm rot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290511",
+   "name": "Skiroute Halsegg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "945591",
+   "name": "1c Verbindungspiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290512",
+   "name": "Verbindung Geierberg-Schwaigalm",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
