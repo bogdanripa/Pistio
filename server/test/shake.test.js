@@ -6,7 +6,7 @@ test('distance', () => {
   assert.ok(Math.abs(distanceM({ lat: 46, lon: 10 }, { lat: 46.001, lon: 10 }) - 111) < 2);
 });
 
-const opts = { waitMs: 80, gatherMs: 20, pickWaitMs: 80 };
+const opts = { waitMs: 80, gatherMs: 20, looseGatherMs: 40, pickWaitMs: 80 };
 
 test('everyone shaking together nearby sees everyone else; far away and too late do not', async () => {
   const m = createShakeMatcher(opts);
@@ -38,7 +38,7 @@ test('a friend who shakes while my phone is still looking is found, seconds late
   assert.deepEqual(await second, []);
   t.mock.timers.tick(6700);
   const friend = m.shake('b', {});
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(2000);
   assert.deepEqual(await third, ['b']);
   assert.deepEqual(await friend, ['a']);
   // Once a phone has said "nobody found", a later shake doesn't pair with it.
@@ -87,4 +87,63 @@ test('two friends shaking alone see nothing, even without positions', async () =
   const b = m.shake('b', {}, new Set(['a']));
   assert.deepEqual(await a, []);
   assert.deepEqual(await b, []);
+});
+
+// 28 December 2026, Poiana Brașov: two iPhones side by side, 6.6 s apart, both with a position, and nobody was found.
+// One of the positions must have been old or wrong.
+const here = { lat: 45.59, lon: 25.55, acc: 20 };
+const lodge = { lat: 45.6, lon: 25.55, acc: 20 }; // 1.1 km away
+const valley = { lat: 45.59, lon: 25.75, acc: 20 }; // 15 km away
+
+test('a wrong position a kilometre off: still found when it can only be them', async () => {
+  const m = createShakeMatcher(opts);
+  const [a, b] = [m.shake('a', here), m.shake('b', lodge)];
+  assert.deepEqual([await a, await b], [['b'], ['a']]);
+  assert.deepEqual(m.outcome('a'), { others: 1, how: 'unsure', nearest_m: 1100 });
+});
+
+test('two pairs at one resort: positions that fit win, and the pair with a wrong one still meets', async () => {
+  const m = createShakeMatcher(opts);
+  const [a, b] = [m.shake('a', here), m.shake('b', here)];
+  const [c, d] = [m.shake('c', lodge), m.shake('d', { ...lodge, lat: 45.62 })];
+  assert.deepEqual([await a, await b, await c, await d], [['b'], ['a'], ['d'], ['c']]);
+});
+
+test('a guess gives way to the friend who is surely there, on both phones', async () => {
+  const m = createShakeMatcher(opts);
+  const stranger = m.shake('stranger', lodge);
+  const a = m.shake('a', here); // only the stranger is shaking: a guess
+  const b = m.shake('b', here); // the friend, a moment later
+  assert.deepEqual([await a, await b, await stranger], [['b'], ['a'], []]);
+});
+
+test('unsure between two people: neither is guessed, and far away never counts', async () => {
+  const m = createShakeMatcher(opts);
+  const x = m.shake('x', { ...here, lat: 45.56 });
+  const y = m.shake('y', { ...here, lat: 45.63 });
+  const a = m.shake('a', here);
+  assert.deepEqual([await x, await y, await a], [[], [], []]);
+  const [n, f] = [m.shake('n', here), m.shake('f', valley)];
+  assert.deepEqual([await n, await f], [[], []]);
+});
+
+test('asked again: a lost answer is given again, a new shake starts over', async () => {
+  const m = createShakeMatcher(opts);
+  await Promise.all([m.shake('a', here), m.shake('b', here)]);
+  assert.deepEqual(await m.shake('a', here, new Set(), { again: true }), ['b']);
+  assert.deepEqual(await m.shake('a', here), []);
+  // Still nobody: asking again keeps looking, and a friend who shakes 25 s after me is found.
+  assert.deepEqual(await m.shake('c', here, new Set(), { wait: 20 }), []);
+  const c = m.shake('c', here, new Set(), { wait: 20, again: true });
+  const d = m.shake('d', here);
+  assert.deepEqual([await c, await d], [['d'], ['c']]);
+});
+
+test('confirming in short requests: they confirm between two of mine', async () => {
+  const m = createShakeMatcher(opts);
+  await Promise.all([m.shake('a', here), m.shake('b', here)]);
+  assert.equal(await m.pick('a', 'b', { wait: 10 }), false);
+  const b = m.pick('b', 'a');
+  assert.equal(await m.pick('a', 'b', { wait: 10 }), true);
+  assert.equal(await b, true);
 });
