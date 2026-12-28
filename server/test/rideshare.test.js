@@ -33,6 +33,16 @@ test('same area: area ids decide when both have one, else distance', () => {
   assert.equal(sameArea(null, here, 25000), false);
 });
 
+test('same area: two phones may know one ski area under different ids', () => {
+  const marc = { lat: 45.59, lon: 25.55, area: 'poiana-brasov', paused: false, updated_at: t - 30 };
+  const antonio = { ...marc, lat: 45.58, area: 'osm-poiana-brașov-4558-2555' };
+  assert.equal(sameArea(marc, antonio, 25000), true);
+  assert.equal(sameArea(marc, { ...antonio, area: 'ska-e057dafbfd' }, 25000), true);
+  assert.equal(sameArea(marc, { ...antonio, area: 'ska-249b71bbd0' }, 25000), false);
+  const share = { area: antonio.area };
+  assert.equal(visibleShare({ viewerId: 'google:1', viewerLoc: marc, ownerId: 'google:2', ownerLoc: antonio, share, t, maxAgeS: 900, maxM: 25000 }), true);
+});
+
 test('a share is visible to friends live at the same ski area only', () => {
   const share = { area: 'madonna-di-campiglio' };
   const base = { viewerId: 'google:ana', viewerLoc: here, ownerId: 'google:bogdan',

@@ -1,3 +1,4 @@
+import { liveArea } from './areaids.js';
 import { worldOf } from './testaccounts.js';
 // Share a ride: "I'm heading to Rifugio Graffer, follow me?"
 //
@@ -73,7 +74,7 @@ export function sameArea(mine, theirs, maxM) {
   if (!mine || !theirs) return false;
   if ((mine.lat === 0 && mine.lon === 0) || (theirs.lat === 0 && theirs.lon === 0)) return false;
   const apart = distanceM(mine, theirs);
-  return mine.area && theirs.area ? mine.area === theirs.area && apart <= AREA_SPAN_M : apart <= maxM;
+  return mine.area && theirs.area ? liveArea(mine.area) === liveArea(theirs.area) && apart <= AREA_SPAN_M : apart <= maxM;
 }
 
 /** Still going: not ended by the sharer and not past its 30 minutes. */
@@ -88,7 +89,7 @@ export function visibleShare({ viewerId, viewerLoc, ownerId, ownerLoc, share, t,
   if (!sameWorld(viewerId, ownerId)) return false;
   if (!viewerLoc || viewerLoc.paused || viewerLoc.updated_at < t - maxAgeS) return false;
   if (!ownerLoc || ownerLoc.paused || ownerLoc.updated_at < t - maxAgeS) return false;
-  if (share.area && viewerLoc.area && share.area !== viewerLoc.area) return false;
+  if (share.area && viewerLoc.area && liveArea(share.area) !== liveArea(viewerLoc.area)) return false;
   return sameArea(viewerLoc, ownerLoc, maxM);
 }
 

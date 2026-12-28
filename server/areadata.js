@@ -1,5 +1,6 @@
 // What a ski area's phones send and ask for: its map, lift waits, and the apps' diagnostic logs.
 
+import { areaIds, liveArea } from './areaids.js';
 import { areaCache } from './areacache.js';
 import { openRidden } from './community.js';
 import { HttpError, RAW, clientIp, now, readJson, sendRaw, str } from './http.js';
@@ -11,9 +12,9 @@ export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaF
   // GET /api/queues: live waits, usual ones and today's forecast at a ski area.
   const queues = areaCache(async (area) => {
     const t = now();
-    const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = $1 AND measured_at > $2',
-      [area, t - HISTORY_DAYS * 86400]);
-    return { area, now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t),
+    const r = await q('SELECT lift_id, wait_s, measured_at, ride_s, slot, day_type FROM queue_samples WHERE area = ANY($1) AND measured_at > $2',
+      [areaIds(area), t - HISTORY_DAYS * 86400]);
+    return { now: t, lifts: liveWaits(r.rows, t), rides: liftRides(r.rows, t), typical: typicalWaits(r.rows, t),
       today: todayForecast(r.rows, t) };
   });
 
@@ -56,8 +57,8 @@ export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaF
       if (!samples.length || isSandbox(me)) return { ok: true, stored: 0 };
       // The crowd's usual ride per lift, to judge rides sent without the lift's length (apps before build 12).
       const t = now();
-      const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = $1 AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',
-        [area, [...new Set(samples.map((x) => x.liftId))], t - HISTORY_DAYS * 86400]);
+      const hist = await q('SELECT lift_id, ride_s, measured_at FROM queue_samples WHERE area = ANY($1) AND lift_id = ANY($2) AND ride_s IS NOT NULL AND measured_at > $3',
+        [areaIds(area), [...new Set(samples.map((x) => x.liftId))], t - HISTORY_DAYS * 86400]);
       const typical = liftRides(hist.rows, t, TYPICAL_RIDE_SAMPLES);
       let stored = 0, longer = 0;
       for (const x of samples) {
@@ -74,7 +75,7 @@ export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaF
           longer += u.rowCount;
         }
       }
-      if (stored || longer) queues.forget(area);
+      if (stored || longer) queues.forget(liveArea(area));
       await openRidden(q, area, me, samples);
       await live.ridden(area, samples);
       return { ok: true, stored };
@@ -88,7 +89,7 @@ export function areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaF
     'GET /api/queues': async (req) => {
       const area = str(new URL(req.url, 'http://x').searchParams.get('area'), 80);
       if (!area) throw new HttpError(400, 'no_area');
-      return queues.get(area);
+      return { area, ...await queues.get(liveArea(area)) };
     },
 
     /**
