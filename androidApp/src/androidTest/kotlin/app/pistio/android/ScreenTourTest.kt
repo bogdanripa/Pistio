@@ -82,6 +82,31 @@ class ScreenTourTest {
         }
     }
 
+    /** Location never asked, then refused twice (Android asks no more): "Turn on location" is the big button. */
+    private fun locationOff(size: String = "") {
+        T.disclosureAnswered()
+        T.mapsSaved()
+        T.signedIn()
+        T.inst.runOnMainSync { T.c.settings.update { it.copy(language = lang) } }
+        scenario = T.launch()
+        step("never asked") { rule.waitFor(hasTestTag("find_me"), 30_000); Thread.sleep(1_000); shot("02-location-never-asked$size") }
+        if (android.os.Build.VERSION.SDK_INT < 30) return // older ones need "Don't ask again" ticked
+        step("refused") {
+            repeat(2) {
+                rule.onNode(hasTestTag("find_me")).performScrollTo()
+                tapTag("find_me")
+                check(T.tapSystem(*T.DENY)) { "the phone didn't ask" }
+                Thread.sleep(1_000)
+            }
+            rule.waitFor(hasText(texts.turnOnLocationInSettings), 10_000)
+            shot("02-location-refused$size")
+        }
+    }
+
+    @Test fun t02c_locationOff() = locationOff()
+
+    @Test fun t02d_locationOffLargestText() { T.shell("settings put system font_scale 2.0"); locationOff("-largest-text") }
+
     @Test fun t03_skiScreenAndSlope() {
         start(mayrhofen, "friendsskiing")
         step("start") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("03-ski-start"); microphone() }

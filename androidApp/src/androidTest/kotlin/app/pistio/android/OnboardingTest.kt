@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** First launch: sign-in with no prompts, location from "Find me", "How do you ski?" with the "Your name" step and its validation. */
+/** First launch: sign-in with no prompts, location from "Turn on location", "How do you ski?" with the "Your name" step and its validation. */
 @RunWith(AndroidJUnit4::class)
 class OnboardingTest {
     @get:Rule val rule = createEmptyComposeRule()
@@ -29,7 +29,7 @@ class OnboardingTest {
 
     @Test fun firstLaunch_allowLocation_thenSignInScreen() {
         T.launch()
-        // Nothing is asked over the sign-in screen: location comes from "Find me", when someone wants it.
+        // Nothing is asked over the sign-in screen: location comes from "Turn on location", when someone wants it.
         rule.waitText("Sign in with Google")
         assertFalse("no prompt at launch", T.systemShows(T.ALLOW.first(), 3_000))
         T.shot("signin")
@@ -40,9 +40,9 @@ class OnboardingTest {
         rule.waitText("Where are you skiing?")
         T.shot("away-find-me")
         Thread.sleep(600) // touches right after the first questions are ignored
-        rule.tapText("Find me")
+        rule.tapText("TURN ON LOCATION")
         assertTrue("location prompt", T.tapSystem(*T.ALLOW))
-        rule.waitGone(hasText("Find me"))
+        rule.waitGone(hasText("TURN ON LOCATION"))
         assertTrue(granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
@@ -56,10 +56,10 @@ class OnboardingTest {
         // No location: the Ski tab still opens, and says what location is for.
         rule.waitText("Where are you skiing?")
         Thread.sleep(600) // touches right after the first questions are ignored
-        rule.tapText("Find me")
+        rule.tapText("TURN ON LOCATION")
         assertTrue("location prompt", T.tapSystem(*T.DENY))
         assertFalse(granted(Manifest.permission.ACCESS_FINE_LOCATION))
-        rule.waitText("EXPLORE RESORTS")
+        rule.waitText("Explore resorts")
     }
 
     @Test fun reviewerSignInDialog_opensAndCancels() {
