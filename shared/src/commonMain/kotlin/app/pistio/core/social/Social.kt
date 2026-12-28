@@ -205,11 +205,27 @@ object Invites {
             // The landing page the web link redirects to, if that's what got copied.
             s.contains("invite.html?d=") -> s.substringAfter("invite.html?d=")
             else -> s
-        }.substringBefore('?').substringBefore('#').trimEnd('/')
+        }.takeWhile { !it.isWhitespace() }.substringBefore('?').substringBefore('#').trimEnd('/')
         return runCatching {
             val bytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(payload)
             json.decodeFromString(Invite.serializer(), bytes.decodeToString())
         }.getOrNull()?.takeIf { it.fromId.isNotBlank() && it.fromName.isNotBlank() }
+    }
+
+    /**
+     * The invite Google Play passed on from the invite page (site/invite.html puts `invite=<payload>` in the store link's
+     * referrer), as a link to open; null if the install came from somewhere else.
+     */
+    fun fromInstall(referrer: String): String? =
+        referrer.replace("%3D", "=", ignoreCase = true).replace("%26", "&").split('&')
+            .firstOrNull { it.startsWith("invite=") }?.removePrefix("invite=")
+            ?.let { WEB + it }?.takeIf { parse(it) != null }
+
+    /** On the sign-in screen: the invite in [link] that signing in will accept; null if it isn't one. */
+    fun waiting(link: String, lang: Lang): String? {
+        val invite = parse(link) ?: return null
+        val group = invite.groupName
+        return if (invite.link && group != null) lang.texts.inviteWaitingGroup(group) else lang.texts.inviteWaiting(invite.fromName)
     }
 
     /** The text sent with the link. */

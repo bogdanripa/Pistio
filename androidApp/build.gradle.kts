@@ -176,6 +176,8 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play.services)
     implementation(libs.googleid)
+    // The invite someone came from, passed on by Google Play (WaitingInvite).
+    implementation(libs.installreferrer)
     // Wear OS companion link.
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)

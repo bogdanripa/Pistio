@@ -1632,5 +1632,10 @@
   "placeNoStairs": "Pas de marches",
   "placeShared": "Tout de suite sur ta carte. Les autres le voient quand un autre skieur l'ajoute aussi, ou après notre vérification.",
   "placeAdded": "Sur ta carte : {name}",
-  "placeByYou": "Ton ajout. Les autres le voient quand un autre skieur l'ajoute aussi, ou après notre vérification."
+  "placeByYou": "Ton ajout. Les autres le voient quand un autre skieur l'ajoute aussi, ou après notre vérification.",
+  "invitePasteTitle": "Un ami t'a invité ?",
+  "invitePasteText": "Colle son lien. Vous êtes amis dès que tu te connectes.",
+  "inviteWaiting": "{name} t'a invité. Connecte-toi et vous êtes amis.",
+  "inviteWaitingGroup": "Connecte-toi et tu es dans « {g} ».",
+  "invitePasteWrong": "Ce n'est pas une invitation Pistio. Rouvre le lien de ton ami."
 }

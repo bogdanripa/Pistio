@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthenticationServices
+import Shared
 
 /// The website's night sky: deep navy gradient, a scatter of stars, faint ridge lines.
 struct NightSky: View {
@@ -82,9 +83,14 @@ struct SplashView: View {
 /// Sign in with Apple or Google, on the website's night sky with its poster headline.
 struct SignInView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var reviewOpen = false
+    @State private var linkCopied = false
 
     var body: some View { trackedBody.tracked("SignInView") }
+
+    /// The invite takes the room of the text about the app on small phones, so the sign-in buttons stay on the first screen.
+    private var invited: Bool { linkCopied || model.pendingInvite != nil }
 
     private var trackedBody: some View {
         ZStack {
@@ -94,14 +100,25 @@ struct SignInView: View {
             ViewThatFits(in: .vertical) {
                 content(headline: 64)
                 content(headline: 50)
-                ScrollView { content(headline: 50) }
+                if invited { content(headline: 50, about: false); content(headline: 36, about: false) }
+                ScrollView { content(headline: invited ? 36 : 50, about: !invited) }
             }
         }
+        .onAppear(perform: lookForLink)
+        .onChange(of: phase) { _, now in if now == .active { lookForLink() } }
         .environment(\.colorScheme, .dark) // the clock: NightWindow
         .sheet(isPresented: $reviewOpen) { ReviewerSignInSheet().presentationDetents([.medium]) }
     }
 
-    private func content(headline: CGFloat) -> some View {
+    /// Whether a link was copied (the invite page does it on the way to the App Store). This doesn't read it, so iOS asks nothing.
+    private func lookForLink() {
+        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { found in
+            let link = (try? found.get())?.contains(.probableWebURL) ?? false
+            Task { @MainActor in linkCopied = link }
+        }
+    }
+
+    private func content(headline: CGFloat, about: Bool = true) -> some View {
         let account = model.account
         return VStack(alignment: .leading, spacing: 0) {
             Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
@@ -117,10 +134,13 @@ struct SignInView: View {
             .font(.display(headline)).minimumScaleFactor(0.6).lineLimit(1)
             .obliqueLikeTheSite()
             .padding(.top, 30)
-            Text(texts.recordYourDayGetVoice)
-                .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
+            if about {
+                Text(texts.recordYourDayGetVoice)
+                    .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
+            }
             Spacer(minLength: 24)
             VStack(spacing: 12) {
+                InviteAtSignIn(linkCopied: linkCopied)
                 SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
                     account.signInWithApple(r)
                     Task { await model.connectServer() }
@@ -159,11 +179,47 @@ struct SignInView: View {
                 #endif
                 Text(texts.whileYouSkiFriendsAtTheSame)
                     .font(.body(12)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true) // whole, never "…"
                     .frame(maxWidth: .infinity)
             }
             PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
         }
         .padding(.horizontal, 28).padding(.vertical, 16)
+    }
+}
+
+/// Above the sign-in buttons: who invited you, or, when a link was copied, a way to paste it. Apple's own Paste button is
+/// the permission to read it.
+private struct InviteAtSignIn: View {
+    @Environment(AppModel.self) private var model
+    let linkCopied: Bool
+    @State private var wrong = false
+
+    var body: some View {
+        Group {
+            if let link = model.pendingInvite, let text = Invites.shared.waiting(link: link, lang: model.speech.lang) {
+                Label(text, systemImage: "person.2.fill")
+                    .font(.body(16, .bold)).foregroundStyle(Color.brandTeal)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if linkCopied {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(texts.invitePasteTitle).font(.body(16, .bold)).foregroundStyle(.white)
+                        Text(wrong ? texts.invitePasteWrong : texts.invitePasteText)
+                            .font(.body(13)).foregroundStyle(.white.opacity(0.8))
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    // usage: AppModel.pasteInvite logs it
+                    PasteButton(payloadType: String.self) { pasted in
+                        Task { @MainActor in wrong = !model.pasteInvite(pasted.first ?? "") }
+                    }
+                    .buttonBorderShape(.capsule).controlSize(.large).tint(Color.brandBlue)
+                }
+                .padding(14)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
     }
 }
 

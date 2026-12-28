@@ -200,6 +200,25 @@ class SocialAndLanguageTest {
     }
 
     @Test
+    fun anInviteSurvivesTheStore() {
+        val sent = SocialGraph().invite("ana", "Ana", null, null, now)
+        val payload = Invites.encode(sent.invite)
+        // Google Play hands over the invite page's referrer.
+        assertEquals(sent.link, Invites.fromInstall("invite=$payload"))
+        assertEquals(sent.link, Invites.fromInstall("utm_source=x&invite=$payload"))
+        assertEquals(sent.link, Invites.fromInstall("invite%3D$payload"))
+        assertNull(Invites.fromInstall("utm_source=google-play&utm_medium=organic"))
+        assertNull(Invites.fromInstall("invite=broken"))
+        // Pasted: the link alone, or the whole message it came in.
+        assertEquals(sent.invite, Invites.parse(sent.link + "\n"))
+        assertEquals(sent.invite, Invites.parse(Invites.message(sent.invite, sent.link, Lang.EN)))
+        assertEquals(sent.invite, Invites.parse("Look: ${sent.link} see you there"))
+        assertEquals("Ana invited you. Sign in and you're friends.", Invites.waiting(sent.link, Lang.EN))
+        assertEquals("Sign in and you're in \"Crew\".", Invites.waiting(Invites.link(sent.invite.copy(groupId = "g", groupName = "Crew", link = true)), Lang.EN))
+        assertNull(Invites.waiting("https://example.com", Lang.EN))
+    }
+
+    @Test
     fun serverStateWinsForFriendsAndSharedGroups() {
         val local = SocialGraph().newGroup("Just us", "me", now, null)
             .copy(friends = listOf(Friend("old", "Old", now)))
