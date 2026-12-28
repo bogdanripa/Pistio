@@ -1,0 +1,68 @@
+{
+  "area": "ska-c1bb413462",
+  "name": "Zauchensee-Flachauwinkl",
+  "source": "https://www.zauchensee.at/de/winter/lifte-pisten.html",
+  "hosts": [
+    "www.zauchensee.at",
+    "www.skiamade.com"
+  ],
+  "timeZone": "Europe/Vienna",
+  "closes": "16:00",
+  "hours": {
+    "area": "08:30-16:00",
+    "lifts": {
+      "423": "08:00-16:00",
+      "427": "08:00-16:00",
+      "429": "08:00-16:00"
+    },
+    "until": "2027-02-05"
+  },
+  "expect": {
+    "lifts": 18,
+    "slopes": 29
+  },
+  "items": {
+    "387": ["osm-way-30754007", "osm-way-449506163"],
+    "389": ["osm-way-32653516"],
+    "390": ["osm-way-254342390"],
+    "391": ["osm-way-254342392"],
+    "392": ["osm-way-46915217"],
+    "393": ["osm-way-46914538", "osm-way-46914782"],
+    "394": ["osm-way-254153544"],
+    "395": ["osm-way-30754010"],
+    "396": ["osm-way-32653530"],
+    "399": ["osm-way-224460963", "osm-way-254154564", "osm-way-254154566", "osm-way-320164836", "osm-way-449507941"],
+    "400": ["osm-way-46914583"],
+    "401": ["osm-way-30754013"],
+    "402": ["osm-way-32653523", "osm-way-405739200"],
+    "403": ["osm-way-32653511"],
+    "408": ["osm-way-70081893", "osm-way-326009760"],
+    "409": ["osm-way-30754006"],
+    "416": ["osm-way-30754011"],
+    "417": ["osm-way-32653526"],
+    "425": ["osm-way-49063158"],
+    "426": ["osm-way-49063163"],
+    "427": ["osm-way-23037873"],
+    "428": ["osm-way-23037875"],
+    "430": ["osm-way-320164854"],
+    "lift|Beginnerlift Flachauwinkl": ["osm-way-449400837"],
+    "421": ["osm-way-23037870"],
+    "422": ["osm-way-23037872"],
+    "418": ["osm-way-46913407"],
+    "420": ["osm-way-449491419"],
+    "419": ["osm-way-32653512"],
+    "429": ["osm-way-32653509"],
+    "423": ["osm-way-97019597"],
+    "388": ["osm-way-32653515", "osm-way-46914872", "osm-way-46914873", "osm-way-49063370", "osm-way-53812440", "osm-way-254342388", "osm-way-254342389", "osm-way-254342391", "osm-way-326009758", "osm-way-449503413", "osm-way-449503414", "osm-way-449506162"],
+    "397": ["osm-way-46928492", "osm-way-49063157", "osm-way-254152630", "osm-way-320164801"],
+    "398": ["osm-way-46915465", "osm-way-254152168"],
+    "404": ["osm-way-399946596"],
+    "405": ["osm-way-32653513", "osm-way-49063162"],
+    "406": ["osm-way-32653503", "osm-way-32653508", "osm-way-32653514"],
+    "407": ["osm-way-32653505", "osm-way-49063161"],
+    "414": ["osm-way-320164815", "osm-way-320164865", "osm-way-320164816"],
+    "lift|6 SB Sunshine Shuttle": ["osm-way-150970670"],
+    "slope|Sunshine Piste|medium": ["osm-way-449510923"],
+    "slope|Beginners Area Flachauwinkl|easy": ["osm-way-449400838"]
+  }
+}

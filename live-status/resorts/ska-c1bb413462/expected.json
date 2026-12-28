@@ -1,0 +1,287 @@
+{
+ "updatedAt": 1798465575,
+ "items": [
+  {
+   "id": "421",
+   "name": "1 8er Rosskopfbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "426",
+   "name": "2 Unterbergbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "425",
+   "name": "3 Unterbergbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "427",
+   "name": "Gamskogelbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "430",
+   "name": "5 Gamskogelbahn II",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "416",
+   "name": "6 Seekarlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "422",
+   "name": "7 10er Schwarzwandbahn",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "428",
+   "name": "8 Tauernkarbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "417",
+   "name": "9 Tauernkarlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "418",
+   "name": "11 ÜL Kinderland",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "420",
+   "name": "12 ÜL See",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "419",
+   "name": "13 Kogelalmlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "429",
+   "name": "14 Highliner II",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "423",
+   "name": "15 8er Highliner I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "424",
+   "name": "16 Weltcupexpress",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "847",
+   "name": "Zauberteppich Kinderland",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "387",
+   "name": "1 Höchalmrinne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "388",
+   "name": "2 Rosskopfabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "389",
+   "name": "2 Rosskopfabfahrt Mitte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "390",
+   "name": "3 Kuchlberg-Rinne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "391",
+   "name": "3 Kuchlberg-Leit´n",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "392",
+   "name": "4 Unterberg-Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "393",
+   "name": "5 Gamskogel Weltcup-Abfahrt oberer Teil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "394",
+   "name": "5a Gamskogel Weltcup-Abfahrt (Kälberloch)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "395",
+   "name": "6 Gamskogel II Standard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "396",
+   "name": "7 Gamskogel Standard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "397",
+   "name": "9 Gamskogel Ostabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "398",
+   "name": "9 Gamskogel Ostabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "399",
+   "name": "10 Tauernkar Familienabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "400",
+   "name": "10 Tauernkar Zwölferhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "401",
+   "name": "10 Tauernkar",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "402",
+   "name": "11 Tauernkarlift Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "403",
+   "name": "12 Kogelalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "404",
+   "name": "13 Kogelalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "405",
+   "name": "13 Kogelalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "406",
+   "name": "14 Flachauwinkl 6er-Highliner II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "407",
+   "name": "14 Flachauwinkl 6er-Highliner II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "408",
+   "name": "15 Schiweg 8er-Highliner I",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "409",
+   "name": "15 Piste 8er-Highliner I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "939",
+   "name": "1 Skiroute Flachauwinkl",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "940",
+   "name": "2 Skiroute Rosskopf",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "414",
+   "name": "3 Skiroute Gamskogel Ost",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "415",
+   "name": "4 Skiroute Panoramahang",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift|6 SB Sunshine Shuttle",
+   "name": "6 SB Sunshine Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Beginnerlift Flachauwinkl",
+   "name": "Beginnerlift Flachauwinkl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope|Sunshine Piste|medium",
+   "name": "Sunshine Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Beginners Area Flachauwinkl|easy",
+   "name": "Beginners Area Flachauwinkl",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
