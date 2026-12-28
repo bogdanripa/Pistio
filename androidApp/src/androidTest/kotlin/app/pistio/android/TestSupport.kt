@@ -7,8 +7,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -20,13 +20,18 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.pistio.android.data.Ability
+import app.pistio.android.data.Friend
 import app.pistio.android.data.SkiAreas
 import app.pistio.android.data.TilePrefetch
 import app.pistio.core.Coordinate
+import app.pistio.core.Time
+import app.pistio.core.activity.ActivityKind
 import app.pistio.core.i18n.Lang
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Shared helpers for the instrumented UI tests. Every test starts from a fresh install: the test orchestrator clears
@@ -186,9 +191,9 @@ object T {
     fun friendsHere(names: List<String>, at: Coordinate) {
         val field = c.friends.javaClass.getDeclaredField("_friends").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
-        (field.get(c.friends) as kotlinx.coroutines.flow.MutableStateFlow<List<app.pistio.android.data.Friend>>).value = names.mapIndexed { i, name ->
-            app.pistio.android.data.Friend("tour-$i", name, app.pistio.android.data.Ability.INTERMEDIATE, Coordinate(at.latitude + i * 0.00004, at.longitude),
-                app.pistio.core.Time.now() - 20 - i * 60, app.pistio.core.activity.ActivityKind.STOPPED, null)
+        (field.get(c.friends) as MutableStateFlow<List<Friend>>).value = names.mapIndexed { i, name ->
+            Friend("tour-$i", name, Ability.INTERMEDIATE, Coordinate(at.latitude + i * 0.00004, at.longitude),
+                Time.now() - 20 - i * 60, ActivityKind.STOPPED, null)
         }
     }
 
