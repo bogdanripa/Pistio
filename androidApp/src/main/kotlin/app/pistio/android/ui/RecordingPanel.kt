@@ -230,6 +230,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
                     Text(line,
                         style = MaterialTheme.typography.labelLarge, color = Color.White,
                         modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }
             }

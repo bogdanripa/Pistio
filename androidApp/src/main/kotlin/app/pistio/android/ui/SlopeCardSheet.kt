@@ -321,10 +321,11 @@ internal fun WaySheet(vm: AppViewModel, sp: Speech, way: MapWay, map: app.pistio
                     FooterLink("report_problem", SlopeCard.problem(sp)) { problem = true }
                 }
                 thanks?.let { Text(it, color = Look.link, style = MaterialTheme.typography.bodySmall) }
-                Text(sp.texts.map + when (way.provenance) {
-                    Provenance.OPEN_STREET_MAP -> "OpenStreetMap"; Provenance.OFFICIAL -> sp.texts.resort
+                // OpenStreetMap, where nearly all come from, is credited in More only (Bogdan, 28 Dec 2026).
+                when (way.provenance) {
+                    Provenance.OPEN_STREET_MAP -> null; Provenance.OFFICIAL -> sp.texts.resort
                     Provenance.COMMUNITY -> sp.texts.pistioCommunity; Provenance.INFERRED -> sp.texts.inferredNotVerified
-                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }?.let { Text(sp.texts.map + it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

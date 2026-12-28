@@ -155,7 +155,7 @@ struct SlopeDetailView: View {
                 let now = Date().epoch
                 let said = way.status == OperatingStatus.closed ? nil : model.boards.of(model.map?.id)?.card(way: way, now: now, sp: model.speech)
                 LabeledContent(texts.status, value: said?.title ?? statusLabel)
-                LabeledContent(texts.source, value: said?.source ?? sourceLabel)
+                if let source = said?.source ?? sourceLabel { LabeledContent(texts.source, value: source) }
                 if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
             let names = model.speech.aliases?.forWay(wayId: way.id) ?? []
@@ -186,12 +186,13 @@ struct SlopeDetailView: View {
         }
     }
 
-    private var sourceLabel: String {
+    /// Nil for OpenStreetMap: it is credited in More only (Bogdan, 28 Dec 2026).
+    private var sourceLabel: String? {
         switch way.provenance {
         case .official: return texts.resortTitle
         case .community: return texts.pistioCommunityVerified
         case .inferred: return texts.inferredNotVerifiedTitle
-        default: return "OpenStreetMap"
+        default: return nil
         }
     }
 }
