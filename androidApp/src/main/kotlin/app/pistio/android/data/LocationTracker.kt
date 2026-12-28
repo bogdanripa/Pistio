@@ -188,6 +188,16 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         baroOn = on
     }
 
+    private val quality = app.pistio.core.activity.TrackQuality()
+    private val saver = GpsSaver(context)
+
+    /** How the GPS did since the last time, never where: now and then while recording, and at every pause and the end ([force]). */
+    private fun logQuality(force: Boolean = false) {
+        if (_state.value.demo) return
+        val r = quality.report(System.currentTimeMillis() / 1000.0, force) ?: return
+        app.pistio.android.Diag.log("recording", "gps_quality", r + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode))
+    }
+
     private val autoPause = app.pistio.core.activity.AutoPause()
     private var autoPauseMap: String? = null
 
@@ -209,11 +219,13 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             _state.update { it.copy(pause = change.reason) }
             setState(ActivityKind.STOPPED)
             app.pistio.android.Diag.log("recording", "pause", mapOf("reason" to change.reason.name.lowercase()))
+            logQuality(force = true)
             barometer(false)
         } else {
             _state.update { it.copy(pause = null) }
             app.pistio.android.Diag.log("recording", "resume", mapOf("reason" to change.reason.name.lowercase(),
                 "pausedS" to change.pausedFor.toInt(), "trigger" to change.trigger))
+            quality.start(System.currentTimeMillis() / 1000.0)
             barometer(true)
             analyse(force = true)
         }
@@ -230,6 +242,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         stateHold.reset()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
+        saver.reset()
         startClock()
         // A replay's morning so far, as if the day had been recorded since its first fix.
         replay?.let { loadDemo(it.soFar(System.currentTimeMillis() / 1000.0), isDemo = false) }
@@ -237,8 +250,10 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     private fun startClock() {
         clock?.cancel()
+        quality.start(System.currentTimeMillis() / 1000.0)
         clock = scope.launch {
             while (true) {
+                if (!_state.value.isPaused && !_state.value.demo) { saver.check(); logQuality() }
                 kotlinx.coroutines.delay(15_000)
                 tick()
             }
@@ -371,6 +386,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     /** "Undo" on an automatic start: the recording is dropped, never saved. */
     fun discardRecording() {
         app.pistio.android.Diag.log("recording", "discard", mapOf("points" to points.size))
+        saver.reset()
         barometer(false)
         autoPause.reset()
         clock?.cancel()
@@ -384,6 +400,8 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     fun stopRecording() {
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
+        if (!_state.value.isPaused) logQuality(force = true)
+        saver.reset()
         barometer(false)
         autoPause.reset()
         clock?.cancel()
@@ -440,6 +458,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             )
             // Every fix, poor ones too (they weigh less), decides whether to pause or resume.
             if (_state.value.isRecording && !_state.value.demo) autoPause.onFix(p, _state.value.state)?.let { apply(it) }
+            if (_state.value.isRecording && !_state.value.isPaused) quality.fix(p.time, loc.accuracy <= 50f, p.altitude)
             // Discard poor fixes; they ruin speeds and run detection.
             if (loc.accuracy > 50f) continue
             if (_state.value.isRecording && !_state.value.isPaused) {
