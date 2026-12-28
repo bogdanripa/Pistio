@@ -14,4 +14,6 @@ Rebuild:
     curl -L --compressed -o ski_areas.geojson https://tiles.openskimap.org/geojson/ski_areas.geojson
     python3 tools/skiareas/build.py ski_areas.geojson shared/catalog/skiareas.tsv
 
+The order matters: a phone that's in several areas opens the first one. Areas too big for a map of ours (Ski amadé, Dolomiti Superski) are last.
+
 Kept: operating downhill areas with at least one lift and one run.
