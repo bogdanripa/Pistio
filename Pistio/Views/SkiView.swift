@@ -135,7 +135,7 @@ struct SkiView: View {
         let opening = self.opening
         let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here && opening == nil
         ZStack(alignment: .bottom) {
-            map.ignoresSafeArea(edges: .top).modifier(MapVeil(area: opening?.id))
+            map.ignoresSafeArea(edges: .top).modifier(MapVeil(area: opening?.id, open: model.map?.id, saved: model.resorts.isSaved))
             // Dark mode: night under the tab bar. Its glass over the light map was grey, too pale for the white names.
             if scheme == .dark {
                 Color.clear.frame(height: 0).background(Color.brandNight, ignoresSafeAreaEdges: .bottom)

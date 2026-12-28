@@ -815,7 +815,7 @@
   "ofHere": "{members} z {count} na miejscu",
   "ofHereNow": "{n} z {all} tu teraz",
   "ofSlopesAndLiftsHave": "{map}% tras i wyciągów ma nazwę lub numer. Znasz brakującą? Stuknij i dodaj.",
-  "ofSlopesAndLiftsHaveA": "{map}% tras i wyciągów ma nazwę lub numer. Znasz brakującą? Dodaj ją w „Popraw mapę”.",
+  "ofSlopesAndLiftsHaveA": "{map}% tras i wyciągów ma nazwę lub numer. Znasz brakującą? Dodaj ją w Więcej > Ulepsz mapę.",
   "okEverySlopeColourIs": "OK, każdy kolor trasy pasuje.",
   "okIllKeepYouOff": "OK, omijam trasy: {list}.",
   "okWaiting": "OK, czekam 👍",

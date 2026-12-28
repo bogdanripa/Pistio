@@ -815,7 +815,7 @@
   "ofHere": "{members} din {count} au ajuns",
   "ofHereNow": "{n} din {all} sunt aici",
   "ofSlopesAndLiftsHave": "{map}% din pârtii și instalații au nume sau număr. Știi una care lipsește? Apasă pe ea și scrie-l.",
-  "ofSlopesAndLiftsHaveA": "{map}% din pârtii și instalații au nume sau număr. Știi una care lipsește? Pune-l din Ajută harta.",
+  "ofSlopesAndLiftsHaveA": "{map}% din pârtii și instalații au nume sau număr. Știi una care lipsește? Pune-l din Mai mult > Ajută harta.",
   "okEverySlopeColourIs": "OK, merge orice pârtie.",
   "okIllKeepYouOff": "OK, nu te duc pe {list}.",
   "okWaiting": "OK, aștept 👍",

@@ -805,7 +805,7 @@
   "ofHere": "{members} von {count} da",
   "ofHereNow": "{n} von {all} gerade hier",
   "ofSlopesAndLiftsHave": "{map} % der Pisten und Lifte haben Namen oder Nummer. Kennst du einen fehlenden? Antippen und eintragen.",
-  "ofSlopesAndLiftsHaveA": "{map} % der Pisten und Lifte haben Namen oder Nummer. Kennst du einen fehlenden? Trag ihn unter Mitmachen ein.",
+  "ofSlopesAndLiftsHaveA": "{map} % der Pisten und Lifte haben Namen oder Nummer. Kennst du einen fehlenden? Trag ihn unter Mehr > Karte verbessern ein.",
   "okEverySlopeColourIs": "OK, alle Farben sind gut.",
   "okIllKeepYouOff": "OK, ohne {list} Pisten.",
   "okWaiting": "OK, ich warte 👍",

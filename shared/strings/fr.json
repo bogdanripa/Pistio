@@ -805,7 +805,7 @@
   "ofHere": "{members} sur {count} sont là",
   "ofHereNow": "{n} sur {all} ici",
   "ofSlopesAndLiftsHave": "{map} % des pistes et remontées ont un nom ou un numéro. Il en manque un ? Touche-le pour l'ajouter.",
-  "ofSlopesAndLiftsHaveA": "{map} % des pistes et remontées ont un nom ou un numéro. Il en manque un ? Ajoute-le dans Contribuer.",
+  "ofSlopesAndLiftsHaveA": "{map} % des pistes et remontées ont un nom ou un numéro. Il en manque un ? Ajoute-le dans Plus > Améliorer la carte.",
   "okEverySlopeColourIs": "OK, toutes les couleurs vont.",
   "okIllKeepYouOff": "OK, pas de pistes {list}.",
   "okWaiting": "OK, j'attends 👍",
