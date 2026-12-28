@@ -6,4 +6,5 @@
 !server/strings/*.json
 !shared/catalog/skiareas.tsv
 !androidApp/build.gradle.kts
+!project.yml
 !live-status/resorts

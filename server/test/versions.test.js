@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { quietHours, CHANNEL_URLS, PLAY_FAILURES, androidBuild, playVersion } from '../versions.js';
+import { quietHours, CHANNEL_URLS, STORE_FAILURES, androidBuild, iosBuild, playVersion } from '../versions.js';
 
 const url = process.env.TEST_DATABASE_URL;
 let pool, server, base, app;
-let playShows = '1.0.8', playReads = 0;
 const told = [];
-const android = { version: '1.0.8', build: 80 };
+const shows = { play: '1.0.8', appstore: '1.0.8' };
+const own = { play: { version: '1.0.8', build: 80 }, appstore: { version: '1.0.8', build: 80 } };
+let reads = 0;
+const store = (channel) => async () => { reads++; return shows[channel]; };
 const playHtml = (v) => `<script>x({"141":[[["${v}"]],[[[36]],[[[26,"8.0"]]]]]})</script>`;
 const pushes = [];
 const push = { send: async (tokens, msg) => { pushes.push({ tokens: tokens.map((t) => t.token), msg }); return { sent: tokens.length, gone: [], skipped: 0 }; } };
@@ -27,7 +29,7 @@ before(async () => {
   app = createApp({
     pool, verify, push, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0, graceS: 0, batchS: 600 },
-    versionTiming: { sweepMs: 0, quiet: () => false, android, notifyAdmin: async (text) => { told.push(text); }, readPlay: async () => { playReads++; return playHtml(playShows); } },
+    versionTiming: { sweepMs: 0, quiet: () => false, own, stores: { play: store('play'), appstore: store('appstore') }, notifyAdmin: async (text) => { told.push(text); } },
     env: { RELEASE_KEY: 'rk' },
   });
   server = http.createServer(app);
@@ -122,43 +124,47 @@ test('one push per phone on an older build, none while recording, sent after the
   assert.deepEqual(row, { app_build: 24, channel: 'play' });
 });
 
-test('Google Play: a build is the newest once its own page there shows it', async () => {
-  const latest = async () => (await call('GET', '/api/app/latest?channel=play')).body;
-  await app.versions.checkPlay();
-  assert.deepEqual(await latest(), { channel: 'play', version: '1.0.8', build: 80, url: CHANNEL_URLS.play });
-  // Known now: Play isn't asked again until main has a newer build.
-  playReads = 0;
-  await app.versions.checkPlay();
-  assert.equal(playReads, 0);
-  // 90 is in review: the page still shows 80. Then main moves on to 100, and Play publishes 90.
-  Object.assign(android, { version: '1.0.9', build: 90 });
-  await app.versions.checkPlay();
-  assert.equal((await latest()).build, 80);
-  Object.assign(android, { version: '1.0.10', build: 100 });
-  playShows = '1.0.9';
-  await app.versions.checkPlay();
-  assert.equal((await latest()).build, 90);
+const newest = async (channel) => (await call('GET', `/api/app/latest?channel=${channel}`)).body;
+
+test('a build is the newest once its store has it out', async () => {
+  await app.versions.checkStores();
+  for (const c of ['play', 'appstore']) assert.deepEqual(await newest(c), { channel: c, version: '1.0.8', build: 80, url: CHANNEL_URLS[c] });
+  // Known now: the stores aren't asked again until main has a newer build.
+  reads = 0;
+  await app.versions.checkStores();
+  assert.equal(reads, 0);
+  // 90 is in review: the stores still have 80. Then main moves on to 100, and one store publishes 90.
+  own.play = own.appstore = { version: '1.0.9', build: 90 };
+  await app.versions.checkStores();
+  assert.equal((await newest('play')).build, 80);
+  own.play = own.appstore = { version: '1.0.10', build: 100 };
+  shows.play = '1.0.9';
+  await app.versions.checkStores();
+  assert.equal((await newest('play')).build, 90);
+  assert.equal((await newest('appstore')).build, 80);
 });
 
-test('Google Play unreadable for hours: Bogdan is told, once', async () => {
-  playShows = 'gone';
-  for (let i = 1; i < PLAY_FAILURES; i++) await assert.rejects(app.versions.checkPlay());
+test('a store unreadable for hours: Bogdan is told, once, and the other store goes on', async () => {
+  shows.play = null;
+  shows.appstore = '1.0.10';
+  for (let i = 1; i < STORE_FAILURES; i++) await app.versions.checkStores();
+  assert.equal((await newest('appstore')).build, 100);
   assert.equal(told.length, 0);
-  await assert.rejects(app.versions.checkPlay());
-  await assert.rejects(app.versions.checkPlay());
+  await app.versions.checkStores();
+  await app.versions.checkStores();
   assert.equal(told.length, 1);
   assert.match(told[0], /Google Play/);
-  // Works again: the count starts over.
-  playShows = '1.0.10';
-  await app.versions.checkPlay();
-  assert.equal((await call('GET', '/api/app/latest?channel=play')).body.build, 100);
+  shows.play = '1.0.10';
+  await app.versions.checkStores();
+  assert.equal((await newest('play')).build, 100);
 });
 
-test('this commit\'s Android build and the version on a Play page', () => {
-  const gradle = readFileSync(new URL('../../androidApp/build.gradle.kts', import.meta.url), 'utf8');
-  const own = androidBuild(gradle);
-  assert.ok(own.build >= 57);
-  assert.match(own.version, /^\d+\.\d+\.\d+$/);
+test('this commit\'s builds and the version on a Play page', () => {
+  const file = (at) => readFileSync(new URL(`../../${at}`, import.meta.url), 'utf8');
+  for (const b of [androidBuild(file('androidApp/build.gradle.kts')), iosBuild(file('project.yml'))]) {
+    assert.ok(b.build >= 57);
+    assert.match(b.version, /^\d+\.\d+\.\d+$/);
+  }
   assert.equal(playVersion(playHtml('1.0.13')), '1.0.13');
   assert.equal(playVersion('<html>Plus everything from 1.0.13 (56)</html>'), null);
 });
