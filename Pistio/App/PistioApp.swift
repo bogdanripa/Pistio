@@ -88,7 +88,13 @@ struct PistioApp: App {
             .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed) { _, answered in
                 guard answered else { return }
                 settling = true
-                Task { try? await Task.sleep(for: .seconds(0.5)); settling = false }
+                Task {
+                    // Counted from when the tabs are drawn: on a slow phone that took longer than the wait, and the second tap
+                    // picked a tab (Done sits where the tab bar comes).
+                    try? await Task.sleep(for: .milliseconds(50))
+                    try? await Task.sleep(for: .seconds(0.6))
+                    settling = false
+                }
             }
             .onChange(of: model.account.account?.id) { _, _ in
                 // Use the Google first name until the skier picks their own.
