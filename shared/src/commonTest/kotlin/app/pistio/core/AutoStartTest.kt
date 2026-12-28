@@ -82,9 +82,24 @@ class AutoStartTest {
     @Test
     fun tooEarlyAtTheSkiAreaAsksForACheckAtSeven() {
         assertTrue(engine().atCheck(at(village), now(hour = 5)).checkAtStart)
-        assertFalse(engine().atCheck(at(village), now(hour = 16)).checkAtStart)
         assertFalse(engine().atCheck(at(home), now(hour = 5)).checkAtStart)
         assertFalse(engine().atCheck(at(village), now(hour = 5, quiet = day)).checkAtStart)
+    }
+
+    @Test
+    fun anEveningAtTheSkiAreaAsksForACheckInTheMorning() {
+        for (hour in listOf(15, 21, 23)) assertTrue(engine().atCheck(at(village), now(hour = hour)).checkAtStart, "$hour:00")
+        assertFalse(engine().atCheck(at(village), now(hour = 10)).checkAtStart, "the lifts are watched already")
+        assertFalse(engine().atCheck(at(home), now(hour = 21)).checkAtStart)
+        assertFalse(engine().atCheck(at(village), now(hour = 21, enabled = false)).checkAtStart)
+        assertFalse(engine().atCheck(at(village), now(hour = 21, recording = true)).checkAtStart)
+        // Today's ski day or "Not today" says nothing about tomorrow.
+        assertTrue(engine().atCheck(at(village), now(hour = 21, quiet = day)).checkAtStart)
+        val skied = engine().apply { started(day) }
+        assertTrue(skied.atCheck(at(village), now(hour = 21)).checkAtStart)
+        assertFalse(skied.atCheck(at(village), now(hour = 12)).checkAtStart)
+        // And the check it asks for puts the fences up.
+        assertEquals(Action.ARM, skied.atCheck(at(village), now(hour = 7, day = "2026-12-19")).action)
     }
 
     @Test

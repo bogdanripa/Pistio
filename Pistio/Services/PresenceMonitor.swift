@@ -223,10 +223,19 @@ final class PresenceMonitor: NSObject {
         }
     }
 
-    /// The next check: in about 6 hours, or [at] a time (one request at a time: this replaces the last).
-    static func scheduleRefresh(at date: Date? = nil) {
+    private static let morningCheckKey = "presenceMorningCheck"
+
+    /// The check wanted just after 7:00, while I'm staying at a ski area. Kept: iOS holds one request at a time, and a
+    /// launch in between would put the usual one in its place.
+    private static var morningCheck: Date? {
+        get { (UserDefaults.standard.object(forKey: morningCheckKey) as? Date).flatMap { $0 > Date() ? $0 : nil } }
+        set { UserDefaults.standard.set(newValue, forKey: morningCheckKey) }
+    }
+
+    /// The next check: in about 6 hours, or at the time of the morning check (one request at a time: this replaces the last).
+    static func scheduleRefresh() {
         let r = BGAppRefreshTaskRequest(identifier: refreshTask)
-        r.earliestBeginDate = date ?? Date(timeIntervalSinceNow: 6 * 3600)
+        r.earliestBeginDate = morningCheck ?? Date(timeIntervalSinceNow: 6 * 3600)
         do { try BGTaskScheduler.shared.submit(r) } catch { Diag.log("presence", "refresh_schedule_failed", ["error": "\(error)"], level: "warn") }
     }
 
@@ -398,9 +407,11 @@ final class PresenceMonitor: NSObject {
             disarmLiftFences(reason: step.reason)
         default: break
         }
-        // At the ski area before skiing hours: look again when they start, not in 6 hours.
-        if step.checkAtStart, let start = cal.date(bySettingHour: Int(AutoStart.companion.FIRST_HOUR), minute: 1, second: 0, of: Date()) {
-            Self.scheduleRefresh(at: start)
+        // At the ski area outside skiing hours: look again when they start, not in 6 hours.
+        let start = step.checkAtStart ? cal.nextDate(after: Date(), matching: DateComponents(hour: Int(AutoStart.companion.FIRST_HOUR), minute: 1), matchingPolicy: .nextTime) : nil
+        if start != Self.morningCheck {
+            Self.morningCheck = start
+            Self.scheduleRefresh()
         }
         if let n = decision.nudge {
             // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).

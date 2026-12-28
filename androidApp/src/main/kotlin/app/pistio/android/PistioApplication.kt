@@ -49,6 +49,7 @@ class PistioApplication : Application() {
         // Every time the app goes to the background: which location requests are still on, and why (location bg_state).
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) runCatching { container.presence.logBgState() }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) runCatching { container.presence.checkHere() }
         })
     }
 }
