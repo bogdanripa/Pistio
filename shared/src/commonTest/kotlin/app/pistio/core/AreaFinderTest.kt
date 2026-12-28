@@ -107,6 +107,7 @@ class AreaFinderTest {
     @Test fun panningAwayEndsExploringAlsoWhenTheCameraWasThereFirst() {
         finder.onLocation(town)
         finder.explore(far, "page")
+        phone.questions.removeFirst()("""{"elements":[]}""")
         finder.cameraSettled(view(far))
         arrives()
         assertTrue(finder.state.browsing)
