@@ -1,0 +1,489 @@
+{
+  "area": "ska-ebc3833ff7",
+  "name": "Snow Space Salzburg",
+  "source": "https://www.snow-space.com/offenelifte",
+  "hosts": [
+    "www.snow-space.com"
+  ],
+  "timeZone": "Europe/Vienna",
+  "closes": "16:00",
+  "hours": {
+    "area": "08:30-16:00",
+    "lifts": {
+      "flachau|lift|Achterjet": "08:00-16:00",
+      "wagrain|lift|21 Grafenbergbahn 1": "08:00-16:00",
+      "wagrain|lift|22 Grafenbergbahn 2": "08:00-16:00",
+      "stjohann|lift|Alpendorf Gondelbahn": "08:00-16:00"
+    },
+    "until": "2027-01-31"
+  },
+  "expect": {
+    "lifts": 56,
+    "slopes": 83
+  },
+  "items": {
+    "flachau|lift|Achterjet": [
+      "osm-way-23149679"
+    ],
+    "flachau|lift|Starjet 3": [
+      "osm-way-23149613"
+    ],
+    "flachau|lift|Spacejet 1": [
+      "osm-way-23149709"
+    ],
+    "flachau|lift|Spacejet 2": [
+      "osm-way-23149649"
+    ],
+    "flachau|lift|Starjet 1": [
+      "osm-way-30745873"
+    ],
+    "flachau|lift|Starjet 2": [
+      "osm-way-23149659"
+    ],
+    "flachau|lift|1a Piggyjet ÜL": [
+      "osm-way-445855330"
+    ],
+    "flachau|lift|1b Hofleitenjet ÜL": [
+      "osm-way-445855262"
+    ],
+    "flachau|lift|5b Bingojet ÜL": [
+      "osm-way-151643577"
+    ],
+    "flachau|lift|Dinojet TL": [
+      "osm-way-151643500"
+    ],
+    "flachau|lift|Speedyjet TL": [
+      "osm-way-437944263"
+    ],
+    "flachau|lift|5e Rodeljet": [
+      "osm-way-1077895653"
+    ],
+    "flachau|lift|Spacejet 3": [
+      "osm-way-23149642"
+    ],
+    "flachau|lift|5a SL Lackner": [
+      "osm-way-151643497"
+    ],
+    "flachau|slope|1a Übungspiste Piggyjet|blue": [
+      "osm-way-1067628039"
+    ],
+    "flachau|slope|1b Übungspiste Hofleitenjet|blue": [
+      "osm-way-445858216"
+    ],
+    "flachau|slope|2 Abfahrt Skiweg (Starjet 2 Bergstation bis Spacejet 2 Talstation)|blue": [
+      "osm-way-23660089",
+      "osm-way-23660094",
+      "osm-way-170002016",
+      "osm-way-199093035",
+      "osm-way-449531832",
+      "osm-way-449713484",
+      "osm-way-449723268",
+      "osm-way-456994231",
+      "osm-way-729217790",
+      "osm-way-729217791",
+      "osm-way-449531282"
+    ],
+    "flachau|slope|5c Übungspiste Dinojet|blue": [
+      "osm-way-199079433"
+    ],
+    "flachau|slope|5d Übungspiste Speedyjet|blue": [
+      "osm-way-1469066971"
+    ],
+    "flachau|slope|1 Hermann Maier Weltcupstrecke (Abfahrt Starjet 1)|red": [
+      "osm-way-30754014"
+    ],
+    "flachau|slope|3 Abfahrt Starjet 3|red": [
+      "osm-way-23660079",
+      "osm-way-23660087",
+      "osm-way-23660099",
+      "osm-way-23660104",
+      "osm-way-199093064"
+    ],
+    "flachau|slope|4 Abfahrt Achterjet|red": [
+      "osm-way-199103993",
+      "osm-way-449721275"
+    ],
+    "flachau|slope|5 Abfahrt Spacejet 1|red": [
+      "osm-way-23660092",
+      "osm-way-151643490"
+    ],
+    "flachau|slope|6 Abfahrt Spacejet 2|red": [
+      "osm-way-449713483"
+    ],
+    "flachau|slope|7a Abfahrt Spacejet 3 (links)|red": [
+      "osm-way-23660083",
+      "osm-way-449710951"
+    ],
+    "flachau|slope|5b Übungspiste Bingojet|blue": [
+      "osm-way-151643606"
+    ],
+    "flachau|slope|7 Abfahrt Spacejet 3 (rechts)|red": [
+      "osm-way-199093075",
+      "osm-way-449533029",
+      "osm-way-449700655"
+    ],
+    "wagrain|lift|Panorama Link": [
+      "osm-way-810834060"
+    ],
+    "wagrain|lift|20 G-LINK Wagrain (130 Personen)": [
+      "osm-way-227817176"
+    ],
+    "wagrain|lift|15 Kogelalmbahn": [
+      "osm-way-23659561"
+    ],
+    "wagrain|lift|Rote 8er Gondel 1": [
+      "osm-way-23149620"
+    ],
+    "wagrain|lift|Sonntagskogelbahn 2": [
+      "osm-way-49225040"
+    ],
+    "wagrain|lift|6er Sesselbahn Hachau": [
+      "osm-way-22912882"
+    ],
+    "wagrain|lift|Sonntagskogelbahn 1": [
+      "osm-way-22912873"
+    ],
+    "wagrain|lift|13a Wagrainis Schnurlift": [
+      "osm-way-325933625"
+    ],
+    "wagrain|lift|13b Wagrainis Zauberteppich": [
+      "osm-way-199093052"
+    ],
+    "wagrain|lift|13c Edelweiss Schnurlift": [
+      "osm-way-325933626"
+    ],
+    "wagrain|lift|Bergschlepplift": [
+      "osm-way-199092958"
+    ],
+    "wagrain|lift|Egglift": [
+      "osm-way-151643508"
+    ],
+    "wagrain|lift|Übungslift Flying Mozart": [
+      "osm-way-449536781"
+    ],
+    "wagrain|lift|21 Grafenbergbahn 1": [
+      "osm-way-1551817347"
+    ],
+    "wagrain|lift|22 Grafenbergbahn 2": [
+      "osm-way-1551817348"
+    ],
+    "wagrain|lift|23a Schlepplift Grafenberg": [
+      "osm-way-1558568450"
+    ],
+    "wagrain|lift|23b Übungslift Grafenberg": [
+      "osm-way-449539136"
+    ],
+    "wagrain|lift|Seilbahn Flying Mozart 1": [
+      "osm-way-23149574"
+    ],
+    "wagrain|lift|Seilbahn Flying Mozart 2": [
+      "osm-way-199103987"
+    ],
+    "wagrain|lift|Rote 8er Gondel 2": [
+      "osm-way-199103990"
+    ],
+    "wagrain|lift|14 Topliner - Mulde": [
+      "osm-way-23659562"
+    ],
+    "wagrain|slope|11 Rote 8er Talabfahrt|blue": [
+      "osm-way-23660082",
+      "osm-way-675267279",
+      "osm-way-729220626",
+      "osm-way-729220627",
+      "osm-way-675267280"
+    ],
+    "wagrain|slope|13a Wagrainis Übungshang|blue": [
+      "osm-way-199093046"
+    ],
+    "wagrain|slope|13c Übungshang Edelweiss|blue": [
+      "osm-way-199093079",
+      "osm-way-325933627",
+      "osm-way-325933629"
+    ],
+    "wagrain|slope|18a Übungshang Flying Mozart|blue": [
+      "osm-way-449536780"
+    ],
+    "wagrain|slope|18b Bergschleppliftabfahrt|blue": [
+      "osm-way-199093043"
+    ],
+    "wagrain|slope|18c Eggliftabfahrt|blue": [
+      "osm-way-199093042",
+      "osm-way-223613070"
+    ],
+    "wagrain|slope|23a Piste Grafenberg Schlepplift|blue": [
+      "osm-way-1558802659"
+    ],
+    "wagrain|slope|23b Übungshang Grafenberg|blue": [
+      "osm-way-449539135"
+    ],
+    "wagrain|slope|24 Hachau Abfahrt|blue": [
+      "osm-way-49225038",
+      "osm-way-1558760771"
+    ],
+    "wagrain|slope|25 Sonntagskogel 1|blue": [
+      "osm-way-49225048",
+      "osm-way-253232930",
+      "osm-way-1157486115",
+      "osm-way-1157486116"
+    ],
+    "wagrain|slope|25a Skiweg Sonntagskogel|blue": [
+      "osm-way-392943115",
+      "osm-way-1157486098",
+      "osm-way-1157486099",
+      "osm-way-1157486100"
+    ],
+    "wagrain|slope|12 Abfahrt Rote 8er|red": [
+      "osm-way-23660081",
+      "osm-way-199093072"
+    ],
+    "wagrain|slope|14 Kammabfahrt|red": [
+      "osm-way-23659564"
+    ],
+    "wagrain|slope|15 Kogelalmabfahrt|red": [
+      "osm-way-23659566",
+      "osm-way-23659567",
+      "osm-way-1587703107"
+    ],
+    "wagrain|slope|16 Flying Mozart Talabfahrt|red": [
+      "osm-way-199093063"
+    ],
+    "wagrain|slope|17 Abfahrt Flying Mozart|red": [
+      "osm-way-23659568",
+      "osm-way-23659569",
+      "osm-way-30754022",
+      "osm-way-1349525643",
+      "osm-way-1587703106",
+      "osm-way-1587703108"
+    ],
+    "wagrain|slope|21 Kühberg Talabfahrt|red": [
+      "osm-way-49225071",
+      "osm-way-127222713",
+      "osm-way-449689070",
+      "osm-way-449689071",
+      "osm-way-1558760773",
+      "osm-way-1558760776",
+      "osm-way-1558760779"
+    ],
+    "wagrain|slope|22 Grafenberg Abfahrt 1|red": [
+      "osm-way-49225070",
+      "osm-way-1558760770",
+      "osm-way-1558760778"
+    ],
+    "wagrain|slope|25 Spathkogel|red": [
+      "osm-way-49225061"
+    ],
+    "wagrain|slope|26 Sonntagskogel 2|red": [
+      "osm-way-125079863",
+      "osm-way-392943122"
+    ],
+    "wagrain|slope|14 Steilhang Mulde|black": [
+      "osm-way-23659563",
+      "osm-way-199093084"
+    ],
+    "wagrain|slope|16a Hintere Widmoos|red": [
+      "osm-way-151643578"
+    ],
+    "wagrain|slope|16b Vordere Widmoos - FIS Strecke|red": [
+      "osm-way-23659572"
+    ],
+    "wagrain|slope|22 Vierer Abfahrt|red": [
+      "osm-way-449688232",
+      "osm-way-1558760777"
+    ],
+    "wagrain|slope|15 Giftabfahrt|black": [
+      "osm-way-199093045"
+    ],
+    "wagrain|slope|25 Spathkogel Steilhang|black": [
+      "osm-way-253232943"
+    ],
+    "stjohann|lift|Buchaubahn": [
+      "osm-way-143370523"
+    ],
+    "stjohann|lift|Strassalmbahn": [
+      "osm-way-253232926"
+    ],
+    "stjohann|lift|Alpendorf Gondelbahn": [
+      "osm-way-22912867"
+    ],
+    "stjohann|lift|Gernkogelbahn": [
+      "osm-way-49225051"
+    ],
+    "stjohann|lift|Hirschkogelbahn": [
+      "osm-way-49225057"
+    ],
+    "stjohann|lift|Obergassalmbahn": [
+      "osm-way-253232925"
+    ],
+    "stjohann|lift|Sonntagskogelbahn 3": [
+      "osm-way-22912870"
+    ],
+    "stjohann|lift|35b Übungslift Obergassalm": [
+      "osm-way-125064134"
+    ],
+    "stjohann|lift|Tellerlift Kreistenalm": [
+      "osm-way-463742199"
+    ],
+    "stjohann|lift|Tellerlift Obergassalm": [
+      "osm-way-118144053"
+    ],
+    "stjohann|lift|32 Stegbachlift": [
+      "osm-way-22912868"
+    ],
+    "stjohann|slope|31 Hirschkogel|blue": [
+      "osm-way-125069847"
+    ],
+    "stjohann|slope|33 Einfahrt Kessel|blue": [
+      "osm-way-547259392"
+    ],
+    "stjohann|slope|34 Buchau Skiweg|blue": [
+      "osm-way-159474520",
+      "osm-way-547259409",
+      "osm-way-1157411692"
+    ],
+    "stjohann|slope|35 Obergass|blue": [
+      "osm-way-49225049",
+      "osm-way-547259386",
+      "osm-way-253232939"
+    ],
+    "stjohann|slope|35a Übungshang Obergass|blue": [
+      "osm-way-125064176"
+    ],
+    "stjohann|slope|35b Übungshang Obergass|blue": [
+      "osm-way-1157486077"
+    ],
+    "stjohann|slope|36 Talabfahrt Alpendorf|blue": [
+      "osm-way-119058890",
+      "osm-way-125064125",
+      "osm-way-159474512",
+      "osm-way-159474515",
+      "osm-way-159474519",
+      "osm-way-449852810",
+      "osm-way-547259384",
+      "osm-way-547259407",
+      "osm-way-547259408",
+      "osm-way-1157411670",
+      "osm-way-1157411675",
+      "osm-way-1157411676",
+      "osm-way-1157411686",
+      "osm-way-159474516"
+    ],
+    "stjohann|slope|37a Übungshang Kreisten|blue": [
+      "osm-way-125064160",
+      "osm-way-125064165",
+      "osm-way-1053039617",
+      "osm-way-1053039618"
+    ],
+    "stjohann|slope|30 Sonntagskogel|red": [
+      "osm-way-49225054",
+      "osm-way-392943121"
+    ],
+    "stjohann|slope|30 Habergeiss-Ritt|black": [
+      "osm-way-49245642"
+    ],
+    "stjohann|slope|31 Hirschkogel|red": [
+      "osm-way-125069855"
+    ],
+    "stjohann|slope|34 Buchau Abfahrt|red": [
+      "osm-way-125064144",
+      "osm-way-143370559"
+    ],
+    "stjohann|slope|35 Obergass|red": [
+      "osm-way-49225046",
+      "osm-way-547259385"
+    ],
+    "stjohann|slope|32 Stegbach Abfahrt|black": [
+      "osm-way-125069842"
+    ],
+    "stjohann|slope|32a Schlangengrube|black": [
+      "osm-way-125069828",
+      "osm-way-1157486089"
+    ],
+    "stjohann|slope|33 Hexenschuss|black": [
+      "osm-way-253232942"
+    ],
+    "stjohann|slope|Snowpark Alpendorf|funpark": [
+      "osm-way-1157486092",
+      "osm-way-1157486093"
+    ],
+    "stjohann|slope|Speedstrecke Obergass|speedstrecke": [
+      "osm-way-1396209171"
+    ],
+    "shuttleberg|lift|6 SB Absolut Shuttle": [
+      "osm-way-159142564"
+    ],
+    "shuttleberg|lift|6 SB Family Shuttle": [
+      "osm-way-30765845"
+    ],
+    "shuttleberg|lift|6 SB Lumberjack Shuttle": [
+      "osm-way-553078197"
+    ],
+    "shuttleberg|lift|6 SB Powder Shuttle": [
+      "osm-way-159142594"
+    ],
+    "shuttleberg|lift|6 SB Sunshine Shuttle": [
+      "osm-way-150970670"
+    ],
+    "shuttleberg|lift|4 SB Bubble Shuttle": [
+      "osm-way-30765843"
+    ],
+    "shuttleberg|lift|Beginnerlift Flachauwinkl": [
+      "osm-way-449400837"
+    ],
+    "shuttleberg|slope|Beginners Area Flachauwinkl|blue": [
+      "osm-way-449400838"
+    ],
+    "shuttleberg|slope|Family Piste blau|blue": [
+      "osm-way-449513593"
+    ],
+    "shuttleberg|slope|Family Run Absolut - Family|blue": [
+      "osm-way-32654056",
+      "osm-way-32654057",
+      "osm-way-32654058",
+      "osm-way-32654059",
+      "osm-way-32654065",
+      "osm-way-449513590"
+    ],
+    "shuttleberg|slope|Family Run Powder|blue": [
+      "osm-way-32654072"
+    ],
+    "shuttleberg|slope|Panorama Piste|blue": [
+      "osm-way-454835832"
+    ],
+    "shuttleberg|slope|Absolut Piste|red": [
+      "osm-way-32654066",
+      "osm-way-32654069"
+    ],
+    "shuttleberg|slope|Bubble Piste|red": [
+      "osm-way-30765847",
+      "osm-way-449517692",
+      "osm-way-1362618534",
+      "osm-way-1362618535",
+      "osm-way-1363329938",
+      "osm-way-1363335079",
+      "osm-way-1363335080"
+    ],
+    "shuttleberg|slope|Family Piste rot|red": [
+      "osm-way-32654063",
+      "osm-way-32654067"
+    ],
+    "shuttleberg|slope|Powder Piste|red": [
+      "osm-way-32654073",
+      "osm-way-32654061"
+    ],
+    "shuttleberg|slope|Sunshine Piste|red": [
+      "osm-way-449510923"
+    ],
+    "shuttleberg|slope|Family Run Sunshine|blue": [
+      "osm-way-32654054"
+    ],
+    "zauchensee|lift|Highliner I": [
+      "osm-way-97019597"
+    ],
+    "zauchensee|slope|Highliner I Piste|red": [
+      "osm-way-30754006"
+    ],
+    "zauchensee|slope|Highliner I Skiweg|blue": [
+      "osm-way-326009760"
+    ]
+  }
+}
