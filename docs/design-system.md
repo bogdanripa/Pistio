@@ -126,6 +126,7 @@ Both first class. Dark is Night/Navy with teal glows, not grey.
 - **Empty state**: illustration or big icon, Anton one-liner, one action.
 - **Finished day**: "Finish ski day" opens the day in the Logbook: place and date, the map, the best run on a night card, then the numbers. Only finishing by hand opens it; "who did you ski with?" waits until it's closed.
 - **Permissions**: never at launch. Location is asked when the skier taps START or "Find me"; notifications when they turn on an alert or have friends to hear from. The words before the prompt say what it's for.
+- **The number on the app icon** is what waits in Pistio: unread messages and friend requests, nothing else. On Android every other notification goes through a channel from `Channels.offIcon`.
 - **Map status**: loading and offline show inside the search pill, not as a badge over the map.
 - **Lists**: Settings, logbook history, long search results only. Rows ≥ 56 pt, leading icon or badge on every row.
 

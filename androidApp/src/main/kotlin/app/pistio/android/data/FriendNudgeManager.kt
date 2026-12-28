@@ -1,7 +1,6 @@
 package app.pistio.android.data
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -156,7 +155,7 @@ class FriendNudgeManager(
     private fun notify(copy: FriendNudgeCopy) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, speech().texts.friends, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(Channels.offIcon(CHANNEL, speech().texts.friends, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 31,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_OPEN, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -178,7 +177,7 @@ class FriendNudgeManager(
 
     companion object {
         const val EXTRA_OPEN = "pistio.friendNudge"
-        private const val CHANNEL = "friends-nudge"
+        private const val CHANNEL = Channels.NUDGE
         private const val NOTIFICATION = 43
         private const val WORK = "friend-nudge"
     }

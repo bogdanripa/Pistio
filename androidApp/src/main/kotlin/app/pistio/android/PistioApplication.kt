@@ -29,6 +29,7 @@ class PistioApplication : Application() {
         // The old cache location (before tiles moved to files/): cleared once, off the main thread.
         cacheDir.resolve("osmdroid").takeIf { it.exists() }?.let { old -> Thread { runCatching { old.deleteRecursively() } }.start() }
         app.pistio.android.data.Connectivity.start(this)
+        app.pistio.android.data.Channels.moveOld(this)
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: android.app.Activity) { visibleActivities++ }

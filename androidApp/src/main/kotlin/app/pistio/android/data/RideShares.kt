@@ -179,14 +179,14 @@ class RideShareController(
         val sp = speech()
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(android.app.NotificationChannel("ride-shares",
+            nm.createNotificationChannel(Channels.offIcon(Channels.RIDE_SHARES,
                 sp.texts.sharedRides, android.app.NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = android.app.PendingIntent.getActivity(context, 22,
             android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
             android.app.PendingIntent.FLAG_IMMUTABLE)
         nm.notify(("share-" + s.id).hashCode(),
-            androidx.core.app.NotificationCompat.Builder(context, "ride-shares")
+            androidx.core.app.NotificationCompat.Builder(context, Channels.RIDE_SHARES)
                 .setSmallIcon(R.drawable.ic_stat_ski)
                 .setContentTitle(RideShares.notificationTitle(s, sp)).setContentText(RideShares.notificationText(sp))
                 .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)

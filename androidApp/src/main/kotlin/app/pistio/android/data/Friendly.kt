@@ -1,7 +1,6 @@
 package app.pistio.android.data
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -76,10 +75,10 @@ class NearbyAnnouncer(private val context: Context, private val speak: (String) 
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel("friends", sp.texts.friendsNearby, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(Channels.offIcon(Channels.NEARBY, sp.texts.friendsNearby, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 20, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(("nearby-" + a.friendId).hashCode(), NotificationCompat.Builder(context, "friends")
+        nm.notify(("nearby-" + a.friendId).hashCode(), NotificationCompat.Builder(context, Channels.NEARBY)
             .setSmallIcon(R.drawable.ic_stat_ski)
             .setContentTitle(a.title).setContentText(a.text)
             .setContentIntent(open).setAutoCancel(true)
