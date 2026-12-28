@@ -1,5 +1,6 @@
 # Piatra Neamț, Pârtia Cozla (ska-c132aaa77f)
 
+**Don't look for a source again** (Bogdan, 2026-12-28): the server no longer asks for this ski area. The map stays as it is.
 **State:** blocked, since 2026-12-28. The operator's site and Unde Schiem put a browser check in front of robots, and nobody who lets us in has a
 status per slope or lift. The slope itself may not have run since the winter of 2018-2019 (see "Is it still a ski area?").
 **Operator:** the company behind telegondolapiatraneamt.ro, by all signs: the town hall's home page links to that site as "PARTIA COZLA", and
