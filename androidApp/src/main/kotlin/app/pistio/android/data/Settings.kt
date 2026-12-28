@@ -41,6 +41,8 @@ data class SettingsState(
     val shareNewSlopes: Boolean = true,
     /** They know that these are sent: said once, before the first one goes. */
     val newSlopesTold: Boolean = false,
+    /** They know what Pistio's team can see of theirs: said once, to whoever had Pistio before the privacy page said it. */
+    val staffAccessTold: Boolean = true,
     val lastResortId: String? = null,
     /** Spoken turn-by-turn guidance while following a route. */
     val voiceGuidance: Boolean = true,
@@ -95,6 +97,8 @@ class Settings(context: Context) {
             // Whoever turned off "Help improve the map with my tracks" said no to this too.
             shareNewSlopes = prefs.getBoolean("shareNewSlopes", prefs.getBoolean("contributeTraces", true)),
             newSlopesTold = prefs.getBoolean("newSlopesTold", false),
+            // A new install has the page as it is now; the first answered question saves that.
+            staffAccessTold = prefs.getBoolean("staffAccessTold", !prefs.getBoolean("askedLevel", prefs.contains("ability"))),
             lastResortId = prefs.getString("lastResort", null),
             voiceGuidance = prefs.getBoolean("voiceGuidance", true),
             language = prefs.getString("language", "system") ?: "system",
@@ -127,7 +131,7 @@ class Settings(context: Context) {
     /** Every setting changed, by hand or not, except the name (its text is theirs). */
     private fun logChanges(old: SettingsState, new: SettingsState) {
         fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
-            "contributeTraces" to s.contributeTraces, "shareNewSlopes" to s.shareNewSlopes, "newSlopesTold" to s.newSlopesTold, "voiceGuidance" to s.voiceGuidance,
+            "contributeTraces" to s.contributeTraces, "shareNewSlopes" to s.shareNewSlopes, "newSlopesTold" to s.newSlopesTold, "staffAccessTold" to s.staffAccessTold, "voiceGuidance" to s.voiceGuidance,
             "language" to s.language, "skiDayReminders" to s.skiDayReminders, "autoStartDay" to s.autoStartDay, "notifyFriendDays" to s.notifyFriendDays,
             "prefGreen" to s.routePrefs.green.name, "prefBlue" to s.routePrefs.blue.name, "prefRed" to s.routePrefs.red.name, "prefBlack" to s.routePrefs.black.name,
             "askedLevel" to s.askedLevel, "nameConfirmed" to s.nameConfirmed, "messageRulesAgreed" to s.messageRulesAgreed)
@@ -147,6 +151,7 @@ class Settings(context: Context) {
             .putBoolean("contributeTraces", s.contributeTraces)
             .putBoolean("shareNewSlopes", s.shareNewSlopes)
             .putBoolean("newSlopesTold", s.newSlopesTold)
+            .putBoolean("staffAccessTold", s.staffAccessTold)
             .putString("lastResort", s.lastResortId)
             .putBoolean("voiceGuidance", s.voiceGuidance)
             .putString("language", s.language)

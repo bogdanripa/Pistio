@@ -1616,6 +1616,8 @@
   "newSlopesTitle": "You skied off our map",
   "newSlopesText": "When you ski between our slopes where the map shows nothing, Pistio sends that piece of your track. If several people ski the same way, it may be a slope we're missing. Other skiers never see whose track it was. You can turn this off in Settings.",
   "newSlopesDont": "Don't send",
+  "staffAccessTitle": "What our team can see",
+  "staffAccessText": "We're a small team making Pistio better. For that, we can see your data, including your location and ski days, and we hear who starts a ski day and where. Other skiers see no more than before.",
   "addPlaceHere": "Add a restaurant or toilets here",
   "addRestaurantHere": "At a place that's not here? Add it",
   "addToiletsHere": "At toilets that aren't here? Add them",

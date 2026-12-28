@@ -363,3 +363,30 @@ struct NewSlopesNote: View {
             }
     }
 }
+
+/// What Pistio's team can see: said once to whoever had an account before the privacy page said it. Never on a ski day.
+struct StaffAccessNote: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    private var due: Bool {
+        guard !model.recorder.isRecording, model.newSlopes.waiting == nil else { return false }
+        return model.demoStaffAccess || (!model.settings.staffAccessTold && !model.isGuest)
+    }
+
+    var body: some View {
+        let sp = model.speech
+        Color.clear
+            .alert(sp.texts.staffAccessTitle, isPresented: Binding(get: { due }, set: { _ in })) {
+                Button("OK") { Analytics.tap("staff_access_ok"); told() }.keyboardShortcut(.defaultAction)
+                Button(sp.texts.privacyPolicy) { Analytics.tap("staff_access_privacy"); told(); openURL(AppModel.staffAccessURL) }
+            } message: {
+                Text(sp.texts.staffAccessText)
+            }
+    }
+
+    private func told() {
+        model.demoStaffAccess = false
+        model.settings.staffAccessTold = true
+    }
+}

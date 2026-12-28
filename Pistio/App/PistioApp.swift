@@ -179,6 +179,7 @@ struct RootView: View {
         }
         .modifier(FriendRequestPromptModifier())
         .background { NewSlopesNote() }
+        .background { StaffAccessNote() }
         .sheet(isPresented: Binding(get: { model.friendNudge.afterDay }, set: { model.friendNudge.afterDay = $0 })) {
             AfterDayFriendsSheet().presentationDetents([.large])
         }

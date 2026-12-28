@@ -66,6 +66,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val waitingInvite = WaitingInvite(app, viewModelScope)
     val pendingInvite: StateFlow<String?> = waitingInvite.link
 
+    /** The screen tour asks for the note about what the team can see (StaffAccessNote). */
+    val demoStaffAccess = MutableStateFlow(false)
     val tab = MutableStateFlow(Tab.SKI)
     /** "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it. */
     val showFriendOnMap = MutableStateFlow<String?>(null)

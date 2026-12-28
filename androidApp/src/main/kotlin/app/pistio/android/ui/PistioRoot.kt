@@ -113,6 +113,7 @@ fun PistioRoot(vm: AppViewModel) {
         InviteWelcomeDialog(vm)
         FriendRequestDialog(vm)
         NewSlopesNote(vm)
+        StaffAccessNote(vm)
         AfterDayFriendsSheet(vm)
         BackgroundLocationOnce(vm)
         val explore by vm.showExplore.collectAsStateWithLifecycle()

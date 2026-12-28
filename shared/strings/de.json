@@ -1616,6 +1616,8 @@
   "newSlopesTitle": "Du warst abseits unserer Karte",
   "newSlopesText": "Fährst du zwischen unseren Pisten, wo die Karte nichts zeigt, sendet Pistio dieses Stück deines Tracks. Fahren dort mehrere, fehlt uns vielleicht eine Piste. Andere sehen nie, von wem der Track war. Aus geht's in den Optionen.",
   "newSlopesDont": "Nicht senden",
+  "staffAccessTitle": "Was unser Team sieht",
+  "staffAccessText": "Wir sind ein kleines Team und machen Pistio besser. Dafür können wir deine Daten sehen, auch Standort und Skitage, und erfahren, wer wo einen Skitag startet. Andere Skifahrer sehen nicht mehr als bisher.",
   "addPlaceHere": "Restaurant oder WC hier ergänzen",
   "addRestaurantHere": "Dein Lokal fehlt? Ergänz es",
   "addToiletsHere": "WC fehlt hier? Ergänz es",

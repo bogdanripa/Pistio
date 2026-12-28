@@ -139,6 +139,8 @@ final class AppModel {
     /// What I did that the server should know: shown at once, sent when there's a signal.
     let actions: UploadStore
     let newSlopes: NewSlopesStore
+    /// The screen tour asks for the note about what the team can see (`StaffAccessNote`).
+    var demoStaffAccess = false
     /// One-tap messages with friends ("You OK?", "Wait for me"): sent through `uploads`, received by push.
     let messages: QuickMessageStore
     /// Guests (no Google account) get demo friends to try regrouping; signed-in users never do.
@@ -656,6 +658,7 @@ final class AppModel {
     @ObservationIgnored private var lastDrawCheck = Date.distantPast
 
     static let privacyURL = URL(string: "https://pistioapp.com/privacy.html")!
+    static let staffAccessURL = URL(string: "https://pistioapp.com/privacy.html#staff")!
     static let termsURL = URL(string: "https://pistioapp.com/terms.html")!
 
     /// No account on this phone: friends, groups, chats and shared rides go. Ski days, maps and settings stay.
