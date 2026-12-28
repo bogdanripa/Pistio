@@ -1,0 +1,12 @@
+{
+ "t": 1798469984,
+ "responses": [
+  {
+   "url": "https://filzmoos.ski/_w/skigebiet?id=FM",
+   "status": 200,
+   "type": "application/json; charset=utf-8",
+   "modified": null,
+   "body": "{\"lifte\":[{\"id\":9205,\"offen\":true,\"sommer\":false},{\"id\":9207,\"offen\":true,\"sommer\":false},{\"id\":9211,\"offen\":true,\"sommer\":false},{\"id\":9210,\"offen\":true,\"sommer\":false},{\"id\":9209,\"offen\":true,\"sommer\":false},{\"id\":9206,\"offen\":true,\"sommer\":false},{\"id\":9212,\"offen\":true,\"sommer\":false},{\"id\":9208,\"offen\":true,\"sommer\":false}],\"pisten\":[{\"id\":36353983,\"offen\":true},{\"id\":36353984,\"offen\":true},{\"id\":2943249,\"offen\":true},{\"id\":47983102,\"offen\":true},{\"id\":290508,\"offen\":true},{\"id\":295814,\"offen\":true},{\"id\":290509,\"offen\":true},{\"id\":290510,\"offen\":false},{\"id\":8932,\"offen\":true},{\"id\":8691,\"offen\":true},{\"id\":8690,\"offen\":true},{\"id\":8990,\"offen\":true},{\"id\":8688,\"offen\":true},{\"id\":8991,\"offen\":true},{\"id\":8685,\"offen\":true},{\"id\":8988,\"offen\":true},{\"id\":8692,\"offen\":true},{\"id\":8992,\"offen\":true},{\"id\":8689,\"offen\":true},{\"id\":290511,\"offen\":true},{\"id\":945591,\"offen\":true},{\"id\":290512,\"offen\":true}],\"schnee\":{\"berg\":150,\"mitte\":105,\"tal\":80,\"stand\":\"25.12.2026\"},\"zeiten\":[{\"id\":9205,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9207,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9211,\"von\":\"09:00\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9210,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9209,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9206,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9212,\"von\":\"09:00\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"},{\"id\":9208,\"von\":\"08:30\",\"bis\":\"16:00\",\"datum\":\"2026-12-18\"}]}"
+  }
+ ]
+}
