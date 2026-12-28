@@ -2,7 +2,6 @@ package app.pistio.android.data
 
 import app.pistio.core.net.ServerApi
 import app.pistio.core.net.UploadQueue
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
