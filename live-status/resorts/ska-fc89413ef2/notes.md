@@ -21,7 +21,7 @@ A real evening session (Dorfgastein announces one for 30 December, 18:00 to 20:0
 **Hours:** each lift's own, from the same list; season 4 December 2026 to 4 April 2027, from the same page. On 24 December the lifts stop at 14:00, which `hours` can't say.
 
 **Compared on 2026-12-27, 17:23:** all 54 with the page in a browser: the same, apart from the evening rule. With the page's time set back to 14:45 in a test, that rule stays out
-and all 54 come out as the page draws them. **Not seen yet:** the page during the skiing day.
+and all 54 come out as the page draws them. **Compared on 2026-12-28 at 9:31, on a running day:** the same as the lift company's list on skigastein.com for every lift and slope on both. The list's time was 8:00.
 The Großarl company's list, from about 15:00 that day, had the same open and closed on the Großarl side. It had Dorfgastein open except D6 and D8, so that side's closing in the
 evening is a real change on our page.
 

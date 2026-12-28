@@ -1,6 +1,6 @@
 # Sportgastein (ska-b6b13fdcf2)
 
-**State:** working since 2026-12-27, from the operator's own page. Not yet seen on a day when Sportgastein was open.
+**State:** working since 2026-12-27, from the operator's own page.
 **Operator:** Gasteiner Bergbahnen AG, Bad Hofgastein, www.skigastein.com. The lifts' names and the slopes' numbers there are the ones on our map.
 **Source:** https://www.skigastein.com/lifte-pisten-winter/, official: one page for the whole valley, in plain HTML (1.2 MB). Ours is the block with the class
 `resort-SG`: 3 lifts and 13 slopes. The notes of ska-8ebbe708c3 say which block is which neighbour's.
@@ -18,7 +18,10 @@ avalanche danger, the road too). All its slopes said closed, but its three lifts
 - to `closed` when the report has today's date, its line begins with "heute geschlossen", and no slope is open: the operator's own words;
 - to `unknown` when only part of that holds: no slope open, or the line speaks of closed or stopped.
 
-A single lift stopped by wind can still say open. **Worth a look:** the page on a day when Sportgastein is open, and on a windy one.
+A single lift stopped by wind can still say open. **Worth a look:** the page on a windy day.
+
+**Compared on 2026-12-28 at 9:31, on a running day:** the same as the page, 2 of 3 lifts and 8 of 13 slopes open. The Kreuzkogellift had a third mark,
+`inpreparationlifts` ("in Vorbereitung"), 20 minutes after its opening time. It stays `unknown`: whether such a lift opens later that day isn't known.
 
 **Hours:** 8:30 to 15:30, Kreuzkogellift from 9:10, from the list's own column. https://www.skigastein.com/tickets-lifte/betriebszeiten-lifte/ gives longer days from
 1 February for the area next door and no times for Sportgastein, so `until` is 31 January on purpose: **the hours need an update then.** Season: daily to 11 April 2027, then

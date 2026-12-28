@@ -21,7 +21,9 @@ So the lift marks seem not to follow the day, or not always. `read()` makes an "
 - not one slope of the area is open, or
 - it's the Hohe Scharte Bahn and H1, H2 and H5, the slopes from its top, are all closed (so on 2026-12-27).
 
-A single lift stopped by wind can still say open. **Not seen yet:** the page during the skiing day. Worth a look on a windy day.
+A single lift stopped by wind can still say open. Worth a look on a windy day.
+
+**Compared on 2026-12-28 at 9:31, on a running day:** all 47 the same as the page, 16 of 17 lifts and 26 of 30 slopes open.
 
 **Hours:** from the list's own column and https://www.skigastein.com/tickets-lifte/betriebszeiten-lifte/: 8:30 to 15:30 until 31 January, to 16:00 from 1 February.
 `until` is 31 January on purpose: **the hours need an update then** (the season ends on 4 April 2027, Schlossalm partly on 11 April).
