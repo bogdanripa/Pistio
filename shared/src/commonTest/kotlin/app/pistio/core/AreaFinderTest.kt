@@ -26,7 +26,7 @@ class AreaFinderTest {
         override var openArea: ResortInfo? = null
         override var recordingDay = false
         override var downloaded = listOf(home, next, far)
-        override val catalog = SkiAreaCatalog.EMPTY
+        override var catalog = SkiAreaCatalog.EMPTY
         var loading: ResortInfo? = null
         override val isLoading get() = loading != null
         var failed: String? = null
@@ -237,5 +237,22 @@ class AreaFinderTest {
         assertNull(finder.hereInArea(c, phone.now))
         assertEquals(0, finder.kmTo(home, c))
         assertEquals("home", finder.areaAt(c)?.id)
+    }
+
+    /** Seen at Poiana Brașov on 2026-12-28: moving the map just past the preset's edge opened OpenStreetMap's copy of the same resort. */
+    @Test fun movingTheMapPastTheEdgeOfMyResortKeepsIt() {
+        val poiana = ResortInfo.presets.first { it.id == "poiana-brasov" }
+        phone.downloaded = listOf(poiana)
+        phone.catalog = SkiAreaCatalog.parse("id\tname\tcountry\tminLat\tminLon\tmaxLat\tmaxLon\ne057dafbfd\tPoiana Brașov\tRO\t45.5648\t25.5421\t45.5918\t25.5667")
+        finder.onLocation(poiana.box.center); arrives()
+        phone.recordingDay = true
+        val past = Coordinate(45.5630, 25.5544)
+        assertFalse(poiana.box.contains(past))
+        finder.cameraSettled(view(past))
+        phone.tileAsks[0].second("""{"elements":[{"type":"relation","id":1,"bounds":{"minlat":45.5648,"minlon":25.5421,"maxlat":45.5918,"maxlon":25.5667},"tags":{"name":"Poiana Brașov"}}]}""")
+        finder.cameraSettled(view(past))
+        assertEquals(listOf("poiana-brasov"), phone.loads)
+        assertEquals("poiana-brasov", phone.openArea?.id)
+        assertFalse(finder.state.browsing)
     }
 }

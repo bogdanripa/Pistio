@@ -87,8 +87,10 @@ const PRETEND = `${TEST_PREFIX}live`;
 const SKIER = `(${worldSql('user_id')} = 'real' OR user_id LIKE '${PRETEND}%')`;
 
 /** Two ski areas are built into the apps under an id of their own next to the catalog's (ResortInfo.presets in shared/). Here each is
- *  one: the id its connector's folder has. Without this, skiers there and people who found it in search would get two different answers. */
-const SAME_AREA = { 'poiana-brasov': 'ska-e057dafbfd', 'ska-fd830ae87b': 'madonna-di-campiglio' };
+ *  one: the id its connector's folder has. Without this, skiers there and people who found it in search would get two different answers.
+ *  The osm- ids: builds up to 57 could swap to OpenStreetMap's copy of the ski area they were in when the map was moved past its edge. */
+const SAME_AREA = { 'poiana-brasov': 'ska-e057dafbfd', 'ska-fd830ae87b': 'madonna-di-campiglio',
+  'osm-poiana-brașov-4558-2555': 'ska-e057dafbfd', 'osm-sinaia-4536-2551': 'ska-249b71bbd0', 'osm-livigno-4653-1012': 'ska-4c87ad2b81' };
 export const liveArea = (id) => (Object.hasOwn(SAME_AREA, id) ? SAME_AREA[id] : id);
 
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -210,11 +212,11 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const at = (id) => { const area = liveArea(id); if (!out.has(area)) out.set(area, { mountain: 0, town: 0, tz: null }); return out.get(area); };
     const here = await q(`SELECT area, count(*)::int AS n FROM locations WHERE area IS NOT NULL AND NOT paused AND day_start IS NOT NULL
       AND greatest(updated_at, coalesce(seen_at, 0)) > $1 AND NOT (lat = 0 AND lon = 0) AND ${SKIER} GROUP BY area`, [t - HERE_S]);
-    for (const r of here.rows) if (boxes.has(r.area)) at(r.area).mountain += r.n;
+    for (const r of here.rows) if (boxes.has(liveArea(r.area))) at(r.area).mountain += r.n;
     // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1, or a ski day that starts).
-    for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(r.area)) at(r.area).mountain ||= 1;
+    for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(liveArea(r.area))) at(r.area).mountain ||= 1;
     for (const s of (await q(`SELECT area, tz, monitored, seen_at FROM resort_stays WHERE seen_at > $1 AND ${SKIER}`, [t - 36 * 3600])).rows) {
-      if (boxes.has(s.area) && reliable(s, t)) { at(s.area).town++; at(s.area).tz = s.tz; }
+      if (boxes.has(liveArea(s.area)) && reliable(s, t)) { at(s.area).town++; at(s.area).tz = s.tz; }
     }
     return out;
   }
@@ -453,7 +455,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
      *  Without it: I'm looking from elsewhere, and an old answer is read again first (look). */
     'GET /api/live': async (req, me) => {
       const asked = new URL(req.url, 'http://x').searchParams, id = asked.get('area'), area = liveArea(id);
-      if (!boxes.has(id)) throw new HttpError(400, 'bad_area');
+      if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
       const t = now();
       if (asked.get('here') === '1') await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
         ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, t]);
