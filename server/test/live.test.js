@@ -23,7 +23,7 @@ const board = (a = 'open', b = 'closed') => ({ items: [{ id: 'a', name: 'Lift A'
 const rome = (h, m = 0) => Date.UTC(2026, 11, 22, h - 1, m) / 1000;
 
 let pool, server, base, app, t = rome(10), answer = board(), fetched = 0, refuse = null;
-let mountain = null;
+let mountain = null, boxes;
 const calls = [], told = [], connectors = new Map();
 before(async () => {
   pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
@@ -33,7 +33,7 @@ before(async () => {
   app = createApp({
     pool, verify: async (x) => ({ id: `google:${x}`, name: x, email: null }), push: { send: async () => ({ sent: 0, gone: [], skipped: 0 }) }, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 }, briefingTiming: { sweepMs: 0 }, eventOptions: { sweepMs: 0 },
-    resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ...['poiana-brasov', 'ska-e057dafbfd', 'madonna-di-campiglio', 'ska-fd830ae87b'].map((id) => [id, [45.5, 25.5, 45.6, 25.6]])]),
+    resortBoxes: boxes = new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ...['poiana-brasov', 'ska-e057dafbfd', 'madonna-di-campiglio', 'ska-fd830ae87b'].map((id) => [id, [45.5, 25.5, 45.6, 25.6]])]),
     liveOptions: {
       sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
       maps: { elements: async () => mountain, ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
@@ -56,7 +56,7 @@ const skiing = (user = 'google:1', area = 'ska-x') => pool.query(`INSERT INTO lo
 const staying = (user = 'google:2') => pool.query(`INSERT INTO resort_stays (user_id, token, area, area_name, lat, lon, top_lat, top_lon, tz, monitored, seen_at) VALUES ($1, 'k', 'ska-x', 'X', 45, 7, 45, 7, 'Europe/Rome', true, $2)`, [user, t]);
 const at = async (h, m, still = true) => { t = rome(h, m); if (still) await pool.query('UPDATE locations SET updated_at = $1', [t]); await app.live.tick(); };
 const job = async () => (await pool.query('SELECT * FROM live_jobs ORDER BY id DESC LIMIT 1')).rows[0];
-const area = async () => (await pool.query(`SELECT * FROM live_areas WHERE area = 'ska-x'`)).rows[0];
+const area = async (id = 'ska-x') => (await pool.query('SELECT * FROM live_areas WHERE area = $1', [id])).rows[0];
 const api = async (method, secret, body) => {
   const r = await fetch(`${base}/api/live/job`, { method, headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
@@ -421,13 +421,13 @@ test('a board read before opening with nothing open says it is early, not that a
 test('a ski day that starts counts someone there, also with sharing off: a resort without a connector goes to the routine', async () => {
   const start = (area, ts = t) => ({ category: 'recording', event: 'start', area, ts });
   t = rome(11);
-  await app.live.dayStarted('google:1', start('ska-x', t - 1900)); // came in late: nobody knows if they're still there
+  await app.live.dayStarted('google:1', start('ska-x', t - 5 * 3600)); // came in hours late: that day may be over
   await app.live.dayStarted('google:1', { ...start('ska-x'), event: 'day_finished' });
   await app.live.dayStarted('google:1', start('nowhere')); await app.live.dayStarted('google:1', start(null));
   await app.live.dayStarted(null, start('ska-x')); await app.live.dayStarted('google:pistio-test-a', start('ska-x'));
   await app.live.tick();
   assert.equal(await area(), undefined); assert.equal(calls.length, 0);
-  await app.live.dayStarted('google:1', start('ska-x', t - 60)); await app.live.tick();
+  await app.live.dayStarted('google:1', start('ska-x', t - 2000)); await app.live.tick(); // no signal for half an hour
   assert.equal(calls.length, 1);
   assert.ok(!JSON.stringify((await pool.query('SELECT * FROM live_areas')).rows).includes('google'));
 });
@@ -479,6 +479,34 @@ test('such a lift is shown as not known and stays in routes, unless it ran earli
     assert.equal(stopped.status, 'closed'); assert.ok(stopped.closedUntil > t);
     assert.equal((await read(13, 'closed')).status, 'closed');
   } finally { SPEC.items = items; mountain = null; }
+});
+
+test('Ski amadé is its parts put together: what we read there, and the routine for the others one by one', async () => {
+  const AMADE = 'ska-53a8bb068a', [gastein, grossarl, graukogel, snow] = ['ska-8ebbe708c3', 'ska-fc89413ef2', 'ska-44685c4951', 'ska-ebc3833ff7'];
+  const parts = [gastein, grossarl, graukogel, snow, 'ska-95848269aa'], hours = { [gastein]: { area: '08:30-16:00', until: '2027-01-31' }, [grossarl]: { area: '08:15-16:30', lifts: { a: '09:00-15:00' }, until: '2027-04-04' } };
+  for (const p of parts) boxes.set(p, [46, 10, 46.1, 10.1]);
+  for (const p of [gastein, grossarl]) connectors.set(p, { ...connector(), area: p, spec: { ...SPEC, area: p, source: `https://${p}.example/live`, hours: hours[p] } });
+  try {
+    const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+    const ask = async (more = '') => (await fetch(`${base}/api/live?area=${AMADE}${more}`, { headers: { authorization: `Bearer ${token}` } })).json();
+    t = rome(10); answer = board();
+    await app.live.dayStarted('google:1', { category: 'recording', event: 'start', area: AMADE, ts: t - 1930 });
+    assert.ok((await area(AMADE)).here_at);
+    const before = fetched; await app.live.tick();
+    assert.equal(fetched, before + 2); assert.equal(calls.length, 1, 'one part at a time');
+    await app.live.tick(); assert.equal(calls.length, 1);
+    const { area: id, read, status } = await ask('&here=1');
+    assert.equal(id, AMADE); assert.equal(read, true);
+    assert.equal(status.items.length, 6); assert.deepEqual(status.lifts, { open: 2, total: 4, mapped: 2 });
+    assert.deepEqual(status.items.find((i) => i.id === `${grossarl}:a`), { id: `${grossarl}:a`, name: 'Lift A', kind: 'lift', status: 'open', ways: ['osm-way-1'] });
+    assert.equal(status.hours.area, '08:15-16:30'); assert.equal(status.hours.until, '2027-01-31');
+    assert.equal(status.hours.lifts[`${grossarl}:a`], '09:00-15:00'); assert.equal(status.hours.lifts[`${gastein}:a`], '08:30-16:00');
+    // One part can't be read for hours: its lines aren't known, the other's stay.
+    await pool.query(`UPDATE live_areas SET snapshot = jsonb_set(snapshot, '{checkedAt}', to_jsonb($2::float8)), closures = '{}' WHERE area = $1`, [gastein, t - 4 * 3600]);
+    const later = (await ask('&here=1')).status;
+    assert.equal(later.checkedAt, t); assert.equal(later.stale, false); assert.equal(later.source, `https://${grossarl}.example/live`);
+    assert.equal(later.items.find((i) => i.id === `${gastein}:s`).status, 'unknown'); assert.equal(later.items.find((i) => i.id === `${grossarl}:s`).status, 'open');
+  } finally { for (const p of parts) boxes.delete(p); await pool.query('DELETE FROM live_areas'); }
 });
 
 test('a skier nobody can see live starts the checks with the ski area alone, and is not written down', async () => {

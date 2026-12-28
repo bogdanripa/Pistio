@@ -40,7 +40,7 @@ test('one message per person per day, with their name and the ski area', async (
     assert.equal((await logs(ana, { id: 'x', ts: nowS(), category: 'app', event: 'start' }, first)).stored, 2);
     assert.deepEqual(sent, [{ to: '40700000000', text: '⛷️ Ana 1 started their ski day at Pârtia Kalinderu.' }]);
     // The resort's live status starts from it too (live.js dayStarted).
-    assert.equal((await pool.query('SELECT here_at FROM live_areas WHERE area = $1', ['ska-728ca28d6c'])).rows[0].here_at, first.ts);
+    assert.ok((await pool.query('SELECT here_at FROM live_areas WHERE area = $1', ['ska-728ca28d6c'])).rows[0].here_at >= first.ts);
     await logs(ana, first); // the phone sends it again
     await logs(ana, start()); // stopped and started again
     assert.equal(sent.length, 1);
