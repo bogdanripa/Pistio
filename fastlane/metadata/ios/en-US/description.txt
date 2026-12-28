@@ -15,7 +15,7 @@ NAVIGATE THE MOUNTAIN
 SKI WITH FRIENDS
 • "Where is everyone?" shows who is already here, who is a few minutes away and who took another way.
 • Smart Meet Up picks the place where your whole group gets together soonest.
-• Share your location only with the crew you choose, and pause it at any time.
+• Of other skiers, only the crew you choose sees where you are. Pause it at any time.
 
 IMPROVE THE MAP TOGETHER
 • Report a closed slope, an icy patch or a lift that is down. Reports expire on their own.

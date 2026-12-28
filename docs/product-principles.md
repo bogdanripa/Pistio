@@ -80,7 +80,7 @@ Private by default; sharing is something you choose, and it stays local.
 - Friendships always go both ways, only after both accept. Never “following”.
 - Group members see each other only in group mode, only at the resort.
 - Nobody to see it, nothing sent: with no friend and nobody else in your groups, the live location isn't sent and friends' locations aren't asked for. One position per ski day remains, for "you skied near", fresh snow and season opening. Live location never leaves the phone outside a ski area.
-- One exception for our team: a WhatsApp to Bogdan names who started a ski day and at which ski area (his choice while Pistio is small, 2026-12-28). Never a position.
+- Pistio staff can access people's data, location included, with the sole goal of improving the app (Bogdan, 2026-12-28), and Bogdan gets a WhatsApp naming who started a ski day and where. So texts never say that only friends, or only you, can see something: say "other skiers". Typed messages stay unread unless reported.
 - One position per shake when adding a friend, never continuous location.
 
 ## Contagious
