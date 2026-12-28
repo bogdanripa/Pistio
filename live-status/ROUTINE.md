@@ -275,3 +275,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A list can hold one name twice: in two colours it's two slopes (put the colour in the `id`), in one colour with two statuses it's `unknown`. Read the dated notices under
   the list too: a slope can stay "open" there on days the notice closes it.
 - Numbers change when a resort renumbers its slopes. Look for this winter's piste map as a picture on the operator's site, and enlarge it part by part: it settles most of the LOOKs.
+- When a list has a slope twice, open and closed, one row can be left over from earlier. Look at the ski pass alliance's own list for the same resort before you settle for `unknown`.
+- A tab that answers curl with the first tab's list may only want the page's own `x-requested-with` header. When names are empty, try the page in the local language.
+- When the piste map is drawn to scale, lay our ways over it, fitted on the lift stations: it shows two slopes side by side, or one way of ours that holds two of theirs.

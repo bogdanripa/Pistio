@@ -1,0 +1,257 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "lift|4 SB Bubble Shuttle",
+   "name": "4 SB Bubble Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Beginnerlift Kleinarl",
+   "name": "Beginnerlift Kleinarl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Förderband K Magic Carpet",
+   "name": "Förderband K Magic Carpet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Champion Shuttle",
+   "name": "6 SB Champion Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Lumberjack Shuttle",
+   "name": "6 SB Lumberjack Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Powder Shuttle",
+   "name": "6 SB Powder Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Absolut Shuttle",
+   "name": "6 SB Absolut Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Family Shuttle",
+   "name": "6 SB Family Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|6 SB Sunshine Shuttle",
+   "name": "6 SB Sunshine Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Beginnerlift Flachauwinkl",
+   "name": "Beginnerlift Flachauwinkl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Förderband F Magic Carpet",
+   "name": "Förderband F Magic Carpet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Panorama Link",
+   "name": "Panorama Link",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Fürstwand Trail|route-easy",
+   "name": "Fürstwand Trail",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Lumberjack|medium",
+   "name": "Lumberjack",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Beginners Area Kleinarl|easy",
+   "name": "Beginners Area Kleinarl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Champion Piste|hard",
+   "name": "Champion Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Run Champion|easy",
+   "name": "Family Run Champion",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Bubble Piste|medium",
+   "name": "Bubble Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Run Bubble|easy",
+   "name": "Family Run Bubble",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Schüttalm Piste|medium",
+   "name": "Schüttalm Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Powder Piste|medium",
+   "name": "Powder Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Powder Trail|route-easy",
+   "name": "Powder Trail",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Run Powder|easy",
+   "name": "Family Run Powder",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Absolut Piste|medium",
+   "name": "Absolut Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Panorama Piste|easy",
+   "name": "Panorama Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Absolut Trail|route-easy",
+   "name": "Absolut Trail",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Run Absolut - Family|easy",
+   "name": "Family Run Absolut - Family",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Piste blau|easy",
+   "name": "Family Piste blau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Piste rot|medium",
+   "name": "Family Piste rot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Family Trail|route-easy",
+   "name": "Family Trail",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Sunshine Piste|medium",
+   "name": "Sunshine Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Beginners Area Flachauwinkl|easy",
+   "name": "Beginners Area Flachauwinkl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Black Trail|route-easy",
+   "name": "Black Trail",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Lumberjack Piste|medium",
+   "name": "Lumberjack Piste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Fun Run|medium",
+   "name": "Fun Run",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Family Run Sunshine|easy",
+   "name": "Family Run Sunshine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "wagrain|lift|14 Topliner - Mulde",
+   "name": "14 Topliner - Mulde",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "wagrain|slope|14 Kammabfahrt|red",
+   "name": "14 Kammabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "wagrain|slope|14 Steilhang Mulde|black",
+   "name": "14 Steilhang Mulde",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Highliner I",
+   "name": "Highliner I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|slope|Highliner I Piste|red",
+   "name": "Highliner I Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|slope|Highliner I Skiweg|blue",
+   "name": "Highliner I Skiweg",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+  "area": "ska-95848269aa",
+  "name": "Shuttleberg Flachauwinkl-Kleinarl",
+  "source": "https://www.skiamade.com/de/skigebiete/12-gipfel-skiregion/flachauwinkl-kleinarl/anlagen",
+  "hosts": ["www.skiamade.com", "www.snow-space.com"],
+  "timeZone": "Europe/Vienna",
+  "closes": "16:00",
+  "hours": {
+    "area": "08:45-16:00",
+    "lifts": {
+      "lift|6 SB Sunshine Shuttle": "08:30-16:00",
+      "wagrain|lift|14 Topliner - Mulde": "08:30-16:00",
+      "zauchensee|lift|Highliner I": "08:30-16:00"
+    },
+    "until": "2027-01-31"
+  },
+  "expect": {
+    "lifts": 14,
+    "slopes": 26
+  },
+  "items": {
+    "lift|4 SB Bubble Shuttle": ["osm-way-30765843"],
+    "lift|Beginnerlift Kleinarl": ["osm-way-449399879"],
+    "lift|6 SB Champion Shuttle": ["osm-way-30765841"],
+    "lift|6 SB Lumberjack Shuttle": ["osm-way-553078197"],
+    "lift|6 SB Powder Shuttle": ["osm-way-159142594"],
+    "lift|6 SB Absolut Shuttle": ["osm-way-159142564"],
+    "lift|6 SB Family Shuttle": ["osm-way-30765845"],
+    "lift|6 SB Sunshine Shuttle": ["osm-way-150970670"],
+    "lift|Beginnerlift Flachauwinkl": ["osm-way-449400837"],
+    "lift|Panorama Link": ["osm-way-810834060"],
+    "slope|Lumberjack Piste|medium": ["osm-way-833630329", "osm-way-1363329939"],
+    "slope|Schüttalm Piste|medium": ["osm-way-32654086", "osm-way-1363329943"],
+    "slope|Beginners Area Kleinarl|easy": ["osm-way-449399878"],
+    "slope|Beginners Area Flachauwinkl|easy": ["osm-way-449400838"],
+    "slope|Champion Piste|hard": ["osm-way-32654093", "osm-way-1362618532", "osm-way-1363335081", "osm-way-1363335082"],
+    "slope|Family Run Champion|easy": ["osm-way-464896075", "osm-way-1363341523"],
+    "slope|Bubble Piste|medium": ["osm-way-30765847", "osm-way-449517692", "osm-way-1362618534", "osm-way-1362618535", "osm-way-1363329938", "osm-way-1363335079", "osm-way-1363335080"],
+    "slope|Powder Piste|medium": ["osm-way-32654073", "osm-way-32654061"],
+    "slope|Absolut Piste|medium": ["osm-way-32654066", "osm-way-32654069"],
+    "slope|Panorama Piste|easy": ["osm-way-454835832"],
+    "slope|Family Run Absolut - Family|easy": ["osm-way-32654058", "osm-way-32654065", "osm-way-449513590"],
+    "slope|Family Piste blau|easy": ["osm-way-449513593"],
+    "slope|Family Piste rot|medium": ["osm-way-32654063", "osm-way-32654067"],
+    "slope|Family Trail|route-easy": ["osm-way-833630330"],
+    "slope|Sunshine Piste|medium": ["osm-way-449510923"],
+    "wagrain|lift|14 Topliner - Mulde": ["osm-way-23659562"],
+    "wagrain|slope|14 Kammabfahrt|red": ["osm-way-23659564"],
+    "wagrain|slope|14 Steilhang Mulde|black": ["osm-way-23659563"],
+    "zauchensee|lift|Highliner I": ["osm-way-97019597"],
+    "zauchensee|slope|Highliner I Piste|red": ["osm-way-30754006"],
+    "zauchensee|slope|Highliner I Skiweg|blue": ["osm-way-326009760"]
+  }
+}
