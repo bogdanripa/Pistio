@@ -129,6 +129,9 @@ fun SignInScreen(vm: AppViewModel) {
         val short = maxHeight < 800.dp
         // The smallest phones: Sign in is on the first screen, whole.
         val smallest = maxHeight < 700.dp
+        // Who invited you: signing in makes you friends. On short phones it takes the room of the text about the app.
+        val link by vm.pendingInvite.collectAsStateWithLifecycle()
+        val invite = link?.let { app.pistio.core.social.Invites.waiting(it, vm.container.speech().lang) }
         Column(Modifier.fillMaxSize().systemBarsPadding().then(if (short) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
             .padding(horizontal = 28.dp, vertical = 16.dp)) {
             Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
@@ -137,8 +140,8 @@ fun SignInScreen(vm: AppViewModel) {
             Text(texts.skiSnowboardCompanion, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp, color = Brand.Teal)
             Spacer(Modifier.height(30.dp))
-            val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (smallest) 40.sp else if (short) 48.sp else 60.sp,
-                lineHeight = if (smallest) 42.sp else if (short) 50.sp else 62.sp)
+            val big = androidx.compose.ui.text.TextStyle(fontFamily = PistioType.Display, fontSize = if (smallest && invite != null) 34.sp else if (smallest) 40.sp else if (short) 48.sp else 60.sp,
+                lineHeight = if (smallest && invite != null) 36.sp else if (smallest) 42.sp else if (short) 50.sp else 62.sp)
             Column(Modifier.obliqueLikeTheSite()) {
                 Text(texts.yourCrew, style = big, color = Color.White, maxLines = 1)
                 Text(texts.yourRuns, style = big.copy(brush = Brand.glow), maxLines = 1)
@@ -146,12 +149,10 @@ fun SignInScreen(vm: AppViewModel) {
                 Text(texts.mountain, style = big, color = Color.White, maxLines = 1)
             }
             Spacer(Modifier.height(14.dp))
-            Text(texts.recordYourDayGetVoice,
+            if (!short || invite == null) Text(texts.recordYourDayGetVoice,
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
-            // Who invited you: signing in makes you friends.
-            val invite by vm.pendingInvite.collectAsStateWithLifecycle()
-            invite?.let { app.pistio.core.social.Invites.waiting(it, vm.container.speech().lang) }?.let {
+            invite?.let {
                 Text(it, color = Brand.Teal, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
             }
