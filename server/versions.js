@@ -5,10 +5,15 @@
 // send their build and channel with their push token (PUT /api/push-token) and ask GET /api/app/latest when they
 // open, never on a timer. App Store builds only ever point to the App Store.
 //
+// Google Play needs no pipeline: once an hour the server reads Pistio's own page there (a build under review isn't on
+// it). When it shows the version of this commit's Android app (androidApp/build.gradle.kts), that build is out. So two
+// builds sent to Play must not share a version name.
+//
 // The push goes out once per phone and build, and never while that person is recording a ski day (their phone
 // shared a position in the last RECORDING_WINDOW_S): it waits for a sweep after the day ends. Nor at night
 // (20:00–07:00 UTC, the Alps' evening and night): the morning sweep catches up. Sweeps run every 10 minutes.
 
+import { readFileSync } from 'node:fs';
 import { allows } from './notifyprefs.js';
 import { onlyDayPosition, DAY_POSITION_QUIET_S } from './friendrequests.js';
 import { texts } from './texts.js';
@@ -49,8 +54,47 @@ export function quietHours(t) {
   return h >= QUIET_FROM_UTC || h < QUIET_TO_UTC;
 }
 
-export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, quiet = quietHours }) {
+/** { version, build } of the Android app in this commit, from its build.gradle.kts; null when it isn't there. */
+export function androidBuild(gradle) {
+  const build = /^\s*versionCode = (\d+)/m.exec(gradle)?.[1];
+  const version = /^\s*versionName = "([^"]+)"/m.exec(gradle)?.[1];
+  return build && version ? { version, build: Number(build) } : null;
+}
+
+function ownAndroidBuild() {
+  // Next to the server in the image (Dockerfile), in androidApp/ in the repository.
+  for (const at of ['./build.gradle.kts', '../androidApp/build.gradle.kts']) {
+    try { return androidBuild(readFileSync(new URL(at, import.meta.url), 'utf8')); } catch { /* the other place */ }
+  }
+  return null;
+}
+
+/** The version name on a Google Play page (in the data its scripts read: [[["1.0.13"]],[[[36…); null when it isn't there. */
+export const playVersion = (html) => /\[\[\["(\d+(?:\.\d+)+)"\]\],\[\[\[\d+/.exec(html)?.[1] ?? null;
+
+async function playPage() {
+  const r = await fetch(`${CHANNEL_URLS.play}&hl=en&gl=US`, { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`Google Play answered ${r.status}`);
+  return r.text();
+}
+
+export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey, quiet = quietHours, readPlay = playPage, android = ownAndroidBuild() }) {
   const latest = async (channel) => (await q('SELECT * FROM app_builds WHERE channel = $1', [channel])).rows[0] || null;
+
+  /** A channel's newest build. Never goes back. */
+  const publish = (channel, version, build, url) => q(
+    `INSERT INTO app_builds (channel, version, build, url, published_at) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (channel) DO UPDATE SET version = EXCLUDED.version, build = EXCLUDED.build, url = EXCLUDED.url,
+       published_at = EXCLUDED.published_at WHERE app_builds.build < EXCLUDED.build`,
+    [channel, version, build, url, now()]);
+
+  /** Is this commit's Android build out on Google Play? Asks Play only until it is. */
+  async function checkPlay() {
+    if (!android || (await latest('play'))?.build >= android.build) return;
+    const version = playVersion(await readPlay());
+    if (!version) throw new Error('no version on the Google Play page');
+    if (version === android.version) await publish('play', version, android.build, CHANNEL_URLS.play);
+  }
 
   /** Sends the update push to phones on an older build of a channel with a newer one, unless they're skiing. */
   async function flush() {
@@ -81,6 +125,7 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
 
   return {
     flush,
+    checkPlay,
     routes: {
       /** { channel, version, build, url? } from the release pipeline (Bearer RELEASE_KEY). A build never goes back. */
       'POST /api/app/builds': async (req) => {
@@ -93,10 +138,7 @@ export function versionRoutes({ q, HttpError, readJson, str, now, push, releaseK
         if (!channel || !build || build < 1 || !version) throw new HttpError(400, 'bad_build');
         // App Store builds only ever link to the App Store.
         const url = channel === 'appstore' ? CHANNEL_URLS.appstore : (str(b.url, 300) || CHANNEL_URLS[channel]);
-        await q(`INSERT INTO app_builds (channel, version, build, url, published_at) VALUES ($1, $2, $3, $4, $5)
-                 ON CONFLICT (channel) DO UPDATE SET version = EXCLUDED.version, build = EXCLUDED.build, url = EXCLUDED.url,
-                   published_at = EXCLUDED.published_at WHERE app_builds.build < EXCLUDED.build`,
-          [channel, version, build, url, now()]);
+        await publish(channel, version, build, url);
         return { ok: true, latest: await latest(channel) };
       },
 
