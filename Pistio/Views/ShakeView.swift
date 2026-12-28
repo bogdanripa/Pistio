@@ -68,9 +68,11 @@ struct ShakeView: View {
                             }
                         case .friends:
                             Button(sp.texts.done) { Analytics.tap("shake_done"); dismiss() }
+                                .font(.body(16, .bold)).controlSize(.large)
                                 .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                         case .nobody, .declined, .failed:
                             Button(sp.texts.shakeAgain) { Analytics.tap("shake_again"); phase = .ready }
+                                .font(.body(16, .bold)).controlSize(.large)
                                 .buttonStyle(.borderedProminent).tint(.brandTeal).foregroundStyle(Color.brandNavy)
                         case .ready:
                             // For anyone who can't shake (or a phone in a mitten): same as a shake.
