@@ -326,14 +326,14 @@ final class PistioServer {
 
     // MARK: Shake to add a friend
 
-    /// I shook my phone: who else is shaking nearby (any platform). Waits up to 15 s.
-    func shake(lat: Double?, lon: Double?, accuracy: Double?) async throws -> [ShakePerson] {
+    /// I shook my phone: who else is shaking nearby (any platform). Waits a few seconds; [again] asks once more for the same shake.
+    func shake(lat: Double?, lon: Double?, accuracy: Double?, again: Bool) async throws -> [ShakePerson] {
         let call = api.shake(lat: lat.map { KotlinDouble(value: $0) }, lon: lon.map { KotlinDouble(value: $0) },
-                             accuracy: accuracy.map { KotlinDouble(value: $0) })
+                             accuracy: accuracy.map { KotlinDouble(value: $0) }, again: again)
         return replies.shakePeople(s: try await ask(call))
     }
 
-    /// I confirmed them. Friends (the new graph) once they confirm me too within ~30 s, else nil.
+    /// I confirmed them. Friends (the new graph) once they confirm me too, nil when they haven't yet.
     func pickShake(_ id: String) async throws -> SocialGraph? {
         let s = try await ask(api.pickShake(id: id))
         return try replies.pickedShake(s: s)

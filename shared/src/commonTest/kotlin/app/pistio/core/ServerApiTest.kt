@@ -34,7 +34,8 @@ class ServerApiTest {
         assertEquals("""{"id":"i","expiresAt":2.0,"groupId":"g"}""",
             ServerApi.registerInvite(Invite("i", "me", "Ana", groupId = "g", createdAt = 1.0, expiresAt = 2.0)).body)
         assertNull(ServerApi.leaveGroup("g").body)
-        assertEquals("""{"accuracy":12.5}""", ServerApi.shake(null, 10.0, 12.5).body)
+        assertEquals("""{"wait":8,"accuracy":12.5}""", ServerApi.shake(null, 10.0, 12.5).body)
+        assertEquals("""{"wait":8,"again":true}""", ServerApi.shake(null, null, null, again = true).body)
     }
 
     @Test fun iWantToGoOrNot() {

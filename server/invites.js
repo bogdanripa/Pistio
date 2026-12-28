@@ -11,6 +11,17 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
     return (await q('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, user])).rowCount > 0;
   }
 
+  /**
+   * How long a phone's request may stay open, in ms. Newer apps say ({ wait } in seconds) and ask again. An older
+   * Android app doesn't, and there a request without an answer was cut after 15 s and sent again, up to four times,
+   * until it said "No connection" (logs of 24 and 26 December 2026): it gets its answer before that.
+   */
+  function waitFor(req, wait) {
+    const s = num(wait);
+    if (s !== null) return Math.max(2, Math.min(s, 15)) * 1000;
+    return /^Dalvik\//.test(req.headers['user-agent'] || '') ? 12000 : undefined;
+  }
+
   /** How a shake went, in the usage logs from the server's side: the evening review sees who didn't find each other. */
   function logShake(me, at, event, data) {
     q(`INSERT INTO logs (ts, user_id, platform, level, category, event, data)
@@ -119,8 +130,8 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
     },
 
     /**
-     * Shake to add a friend, step 1 { lat?, lon?, accuracy? }: waits up to 15 s for others shaking
-     * nearby, on any platform. -> { people: [{ id, name, picture? }] }
+     * Shake to add a friend, step 1 { lat?, lon?, accuracy?, wait?, again? }: waits up to [wait] s (15) for others
+     * shaking nearby, on any platform. [again]: the same shake, asked once more. -> { people: [{ id, name, picture? }] }
      */
     'POST /api/shake': async (req, me) => {
       const b = await readJson(req);
@@ -131,9 +142,10 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
       const fr = await q(`SELECT friend_id FROM friendships WHERE user_id = $1 UNION SELECT blocked_id FROM blocks WHERE user_id = $1
                           UNION SELECT user_id FROM blocks WHERE blocked_id = $1`, [me]);
       const asked = now();
-      const ids = await shakes.shake(me, pos, new Set(fr.rows.map((r) => r.friend_id)));
+      const ids = await shakes.shake(me, pos, new Set(fr.rows.map((r) => r.friend_id)), { wait: waitFor(req, b.wait), again: b.again === true });
       // Whether it worked, never where: a shake that finds nobody leaves no other trace.
-      logShake(me, asked, 'shake', { found: ids.length, position: 'lat' in pos, waited_s: Math.round((now() - asked) * 10) / 10 });
+      logShake(me, asked, 'shake', { found: ids.length, position: 'lat' in pos, waited_s: Math.round((now() - asked) * 10) / 10,
+        again: b.again === true || undefined, ...shakes.outcome(me) });
       if (!ids.length) return { people: [] };
       const r = await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = ANY($1)`, [ids]);
       return { people: ids.map((id) => r.rows.find((u) => u.id === id)).filter(Boolean)
@@ -141,7 +153,7 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
     },
 
     /**
-     * Step 2 { id }: I confirmed this person. Waits up to 30 s for them to confirm me too; only then
+     * Step 2 { id, wait? }: I confirmed this person. Waits up to [wait] s (30) for them to confirm me too; only then
      * are we friends (both ways). -> { matched: false } or { matched: true, joined, friend, friends, groups }
      */
     'POST /api/shake/pick': async (req, me) => {
@@ -150,7 +162,9 @@ export function inviteRoutes({ q, pool, verify, shakes, social, groups, moderati
       if (!them) throw new HttpError(400, 'no_id');
       let mutual;
       const asked = now();
-      try { mutual = await shakes.pick(me, them); } catch { throw new HttpError(409, 'not_shaken'); }
+      // Asked again after the answer got lost: they confirmed too, and it's done.
+      const already = (await q("SELECT 1 FROM friendships WHERE user_id = $1 AND friend_id = $2 AND via_invite = 'shake'", [me, them])).rowCount > 0;
+      try { mutual = already || await shakes.pick(me, them, { wait: waitFor(req, b.wait) }); } catch { throw new HttpError(409, 'not_shaken'); }
       logShake(me, asked, 'shake_pick', { matched: mutual, waited_s: Math.round((now() - asked) * 10) / 10 });
       if (!mutual) return { matched: false };
       // Both phones get here at the same moment. Insert the two rows in the same order on both sides

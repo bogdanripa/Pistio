@@ -8,6 +8,7 @@ import app.pistio.core.conditions.ReportKind
 import app.pistio.core.conditions.WebcamProblem
 import app.pistio.core.map.ResortInfo
 import app.pistio.core.presence.StayPoint
+import app.pistio.core.social.AskAgain
 import app.pistio.core.social.Invite
 import app.pistio.core.social.ShareDestination
 import app.pistio.core.PistioJson
@@ -126,14 +127,16 @@ object ServerApi {
     /** Report what they typed to me (the server keeps a copy of the last messages for us to read). */
     fun reportMessages(id: String, userId: String) = post("/api/message-reports") { put("id", id); put("userId", userId) }
 
-    /** I shook my phone: who else is shaking nearby (server/shake.js). Waits up to 15 s. */
-    fun shake(lat: Double?, lon: Double?, accuracy: Double?) = post("/api/shake", timeoutS = 25) {
+    /** I shook my phone: who else is shaking nearby (server/shake.js). [again]: the same shake, asked once more ([AskAgain]). */
+    fun shake(lat: Double?, lon: Double?, accuracy: Double?, again: Boolean = false) = post("/api/shake", timeoutS = AskAgain.ASK_S + 10) {
+        put("wait", AskAgain.ASK_S)
+        if (again) put("again", true)
         if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
         accuracy?.let { put("accuracy", it) }
     }
 
-    /** I confirmed them; the answer waits for them up to ~30 s. */
-    fun pickShake(id: String) = post("/api/shake/pick", timeoutS = 45) { put("id", id) }
+    /** I confirmed them. No answer from them yet: ask again ([AskAgain]). */
+    fun pickShake(id: String) = post("/api/shake/pick", timeoutS = AskAgain.ASK_S + 10) { put("id", id); put("wait", AskAgain.ASK_S) }
 
     // ---------------------------------------------------------------- groups (server/groups.js)
 
