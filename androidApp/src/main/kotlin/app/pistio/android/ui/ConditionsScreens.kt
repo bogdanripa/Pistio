@@ -798,7 +798,15 @@ fun FreshSnowRow(vm: AppViewModel, snow: FreshSnow, sp: Speech) {
 
 /** The away card's way in: EXPLORE RESORTS. */
 @Composable
-fun ExploreButton(vm: AppViewModel, sp: Speech) {
+fun ExploreButton(vm: AppViewModel, sp: Speech, big: Boolean = true) {
+    // Under "Turn on location", which is what's needed then: an outline.
+    if (!big) {
+        OutlinedButton(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true },
+            Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(2.dp, Look.link)) {
+            Text(sp.texts.exploreResorts, color = Look.link, fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        return
+    }
     Button(onClick = { app.pistio.android.Usage.tap("explore_open"); vm.showExplore.value = true }, colors = Look.blueButton(),
         modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Explore, null); Spacer(Modifier.width(8.dp))

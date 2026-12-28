@@ -127,7 +127,8 @@ Both first class. Dark is Night/Navy with teal glows, not grey.
 - **Map overlays**: friend bubbles with colored ring, piste badges, lift icons. No new floating map buttons (only a route preview's, while its pin is up).
 - **Empty state**: illustration or big icon, Anton one-liner, one action.
 - **Finished day**: "Finish ski day" opens the day in the Logbook: place and date, the map, the best run on a night card, then the numbers. Only finishing by hand opens it; "who did you ski with?" waits until it's closed.
-- **Permissions**: never at launch. Location is asked when the skier taps START or "Find me"; notifications when they turn on an alert or have friends to hear from. The words before the prompt say what it's for.
+- **Permissions**: never at launch. Location is asked when the skier taps START or "Turn on location"; notifications when they turn on an alert or have friends to hear from. The words before the prompt say what it's for.
+- **Location is off** (Bogdan, 28 Dec 2026): there is no START without it, so the Ski screen's card has "Turn on location" as its one big blue button (64 pt, Anton 20), with "to start your ski day" under it, and Explore as an outline below. Once refused, the title says location is off and the second line that the button leads to the settings. With location on, Explore is the big one again. Words in `LocationWords` (shared).
 - **The number on the app icon** is what waits in Pistio: unread messages and friend requests, nothing else. On Android every other notification goes through a channel from `Channels.offIcon`.
 - **Map status**: loading and offline show inside the search pill, not as a badge over the map.
 - **Lists**: Settings, logbook history, long search results only. Rows ≥ 56 pt, leading icon or badge on every row.

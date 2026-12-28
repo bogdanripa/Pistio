@@ -44,7 +44,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,10 +126,12 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
                 AreaLoadingChip(vm, sp)
                 return@Column
             }
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
             // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
             val location = rememberLocationAsk(vm, "away_card")
-            Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp),
+            // At the largest text the card with two buttons needs the logo's room on a small phone.
+            if (location.granted || androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f)
+                Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
+            Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp, location.blocked),
                 style = MaterialTheme.typography.titleMedium, color = Look.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(if (location.granted) sp.texts.pistioWakesUpWhenYou else LocationWords.why(sp),
                 style = MaterialTheme.typography.bodyMedium, color = Look.grey, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -138,21 +139,29 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
             nearest?.let { Text(it.label(sp), style = MaterialTheme.typography.titleSmall, color = Look.ink,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             if (!location.granted) {
-                if (location.blocked) Text(LocationWords.off(sp), style = MaterialTheme.typography.bodySmall, color = Look.grey)
-                OutlinedButton(onClick = {
+                // The one big button while location is off: without it there's no START.
+                Button(onClick = {
                     Usage.tap("find_me", mapOf("blocked" to location.blocked))
                     location.ask {}
-                }, Modifier.heightIn(min = 52.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, Look.link)) {
-                    Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp), tint = Look.link)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (location.blocked) LocationWords.openSettings(sp) else LocationWords.findMe(sp), color = Look.link, fontWeight = FontWeight.ExtraBold)
+                }, Modifier.heightIn(min = 64.dp).fillMaxWidth().testTag("find_me"), shape = RoundedCornerShape(16.dp),
+                    colors = Look.blueButton(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.MyLocation, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(LocationWords.turnOn(sp), Modifier.weight(1f, fill = false), fontFamily = PistioType.Display, fontSize = 20.sp,
+                                lineHeight = 26.sp, letterSpacing = 1.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                        Text(LocationWords.toStart(sp, location.blocked), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                 }
+                ExploreButton(vm, sp, big = false)
             } else if (rec.lastPoint == null) Text(sp.texts.waitingForYourLocation,
                 style = MaterialTheme.typography.bodySmall, color = Look.grey)
             val context = androidx.compose.ui.platform.LocalContext.current
             remember { app.pistio.android.data.FreshSnow.latest(context) }?.let { FreshSnowRow(vm, it, sp) }
-            ExploreButton(vm, sp)
+            if (location.granted) ExploreButton(vm, sp)
         }
     } }
 }
