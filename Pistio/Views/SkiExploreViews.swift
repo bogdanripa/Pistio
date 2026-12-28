@@ -274,12 +274,12 @@ private struct GlowBar: View {
 struct MapVeil: ViewModifier {
     /// The area on its way.
     let area: String?
-    /// The open one, and whether an area's map is on the phone: Apple's pictures of it are then too, so no waiting.
+    /// The open one, and whether an area's map is on the phone: Apple's pictures of it are then too, so a short wait does.
     let open: String?
     let saved: @MainActor (String) -> Bool
     /// There from the start, until the map has had a moment to draw.
     @State private var on = true
-    @State private var fresh = false
+    @State private var wait = 0
 
     func body(content: Content) -> some View {
         content
@@ -294,13 +294,13 @@ struct MapVeil: ViewModifier {
             }
             .task(id: [area, open]) {
                 if let area {
-                    fresh = !saved(area)
+                    wait = saved(area) ? 300 : 900
                     on = true // at once: a fade let the grid through
                     try? await Task.sleep(for: .seconds(4))
                 } else {
                     guard on else { return }
-                    // Just downloaded: time to zoom in on it. Nothing open: a moment to draw where I am.
-                    if open == nil || fresh { try? await Task.sleep(for: .milliseconds(900)) }
+                    // Just loaded: time to zoom in on it. Nothing open: a moment to draw where I am. Open from the start: none.
+                    try? await Task.sleep(for: .milliseconds(open == nil ? 900 : wait))
                 }
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.25)) { on = false }
