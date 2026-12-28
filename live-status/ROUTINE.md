@@ -270,3 +270,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A short connection by a lift station can carry one slope's name while other slopes need it too. Look at which ways touch it (OpenStreetMap's node lists show it),
   and leave it out when a closure of that one slope would cut off the others.
 - Our map of a small area can reach over to the next mountain, which has its own block on the operator's page. Read those few rows too, with the same ids and ways as the neighbour's connector.
+- A small ski area can have stood still for years while guides still describe it. Search the local news for its last season early on, and look at our own names and
+  OpenStreetMap's tags ("closed", `disused:`). Say what you found in the notes: a gondola there may only carry walkers.
