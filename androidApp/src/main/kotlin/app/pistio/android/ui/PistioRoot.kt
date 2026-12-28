@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -55,6 +58,9 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.Tab
 import app.pistio.core.Time
 import androidx.compose.material.icons.filled.Event
+
+/** How tall the tab bar is, above the phone's own strip. */
+private val TAB_BAR = 56.dp
 
 /** Five tabs: the map is home; friends, the logbook, events and everything else are one tap away. */
 @Composable
@@ -86,7 +92,9 @@ fun PistioRoot(vm: AppViewModel) {
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             // A group's chat has the whole screen.
-            if (tab != Tab.FRIENDS || groupChat == null) NavigationBar {
+            // Icons without words: 24 dp more for the map (Bogdan, 28 Dec 2026). The names are still said by TalkBack.
+            if (tab != Tab.FRIENDS || groupChat == null) NavigationBar(
+                Modifier.height(TAB_BAR + NavigationBarDefaults.windowInsets.asPaddingValues().calculateBottomPadding())) {
                 val tabs = listOf(
                     Triple(Tab.SKI, sp.texts.ski, Icons.Filled.DownhillSkiing),
                     Triple(Tab.FRIENDS, sp.texts.friends, Icons.Filled.Groups),
@@ -94,18 +102,14 @@ fun PistioRoot(vm: AppViewModel) {
                     Triple(Tab.EVENTS, sp.texts.eventsTab, Icons.Filled.Event),
                     Triple(Tab.MORE, sp.texts.moreTab, Icons.Filled.Menu),
                 )
-                val labelStyle = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0f, androidx.compose.ui.unit.TextUnitType.Sp))
-                val labelSize = tabLabelSize(tabs.map { it.second }, labelStyle, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
                 tabs.forEach { (t, label, icon) ->
                     val badge = if (t == Tab.FRIENDS) requests.incoming.size + unread else 0
                     NavigationBarItem(selected = tab == t, onClick = { Usage.tap("tab", mapOf("tab" to t.name.lowercase())); vm.tab.value = t },
                         icon = {
-                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, null) }
-                            else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, null) }
-                            else Icon(icon, null)
-                        },
-                        // One line, always whole, all the same size ([tabLabelSize]).
-                        label = { Text(label, maxLines = 1, softWrap = false, style = labelStyle.copy(fontSize = labelSize)) })
+                            if (badge > 0) androidx.compose.material3.BadgedBox(badge = { RedBadge(badge, sp, grows = false) }) { Icon(icon, label) }
+                            else if (t == Tab.EVENTS && newEvents) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(containerColor = Brand.Signal) }) { Icon(icon, label) }
+                            else Icon(icon, label)
+                        })
                 }
             }
         },

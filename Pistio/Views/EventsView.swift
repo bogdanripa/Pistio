@@ -437,6 +437,7 @@ struct EventDetailView: View {
         }
         .background(CardColor.page.ignoresSafeArea())
         .ownHeader { dismiss() }
+        .wholeScreen(in: .events)
         // What the list says is shown at once; the newest word on it (cancelled, sold out) replaces it.
         .task(id: slug) { await load() }
     }

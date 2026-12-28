@@ -75,7 +75,7 @@ class PermissionsTest {
         rule.waitGone(hasText("Pistio collects location data", substring = true), 20_000)
         assertTrue(T.c.presence.hasBackgroundPermission)
         // The ski day starts by itself now: More > Notifications has no "Needs … Allow all the time" link.
-        rule.tapText("More")
+        rule.tapTab("More")
         rule.tapText("Notifications")
         rule.waitText("Start my ski day automatically")
         assertFalse(rule.has("Needs location"))

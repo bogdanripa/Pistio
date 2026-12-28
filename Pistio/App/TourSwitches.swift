@@ -8,7 +8,7 @@ import Shared
 @MainActor
 enum TourSwitches {
     private static let languages = Lang.entries.map(\.tag)
-    static let names = languages + ["still", "moving", "newslopes", "staffaccess", "ownplace"]
+    static let names = languages + ["still", "moving", "newslopes", "staffaccess", "ownplace", "together", "apart"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -36,6 +36,14 @@ enum TourSwitches {
         case "staffaccess": AppModel.shared.demoStaffAccess = true
         // The card of a place they added: a tap on its pin, under their own dot.
         case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
+        // Three friends in one place, 3 km from me: one marker, in the middle of the map.
+        case "together":
+            AppModel.shared.friends.tourTogether = ["Marc", "Rafaela", "Andreea"].enumerated().map { i, name in
+                Friend(id: "tour-\(i)", name: name, ability: .intermediate, position: Coordinate(latitude: 47.1650 + Double(i) * 0.00004, longitude: 11.8050),
+                       updatedAt: Date().addingTimeInterval(Double(-20 - i * 60)), activity: .stopped)
+            }
+            AppModel.shared.showFriendOnMap = "tour-0"
+        case "apart": AppModel.shared.friends.tourTogether = nil
         default: break
         }
     }

@@ -49,8 +49,7 @@ struct SlopeSearchView: View {
                     } header: {
                         if rows.contains(where: { !$0.gone && $0.added == nil }) { FixHint(text: sp.texts.notHereListHint).textCase(nil) }
                     } footer: {
-                        Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100))
-                             + "\n\(map.attribution)")
+                        Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100)))
                     }
                 }
             } }
@@ -63,11 +62,23 @@ struct SlopeSearchView: View {
             }
             .searchable(text: $query, prompt: texts.nameNumberOrColour)
             .safeAreaInset(edge: .top) {
-                Picker(texts.type, selection: $filter) {
-                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(texts.type, selection: $filter) {
+                        ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    // How many are open and that it all works offline: here, not over the map.
+                    if let m = model.map {
+                        let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech))
+                            .font(.caption).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
+                            VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
+                .padding(.horizontal).padding(.bottom, 6)
+                .background(Color.brandPage)
             }
             .navigationTitle(texts.slopesLiftsTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -143,7 +154,7 @@ struct SlopeDetailView: View {
                 let now = Date().epoch
                 let said = way.status == OperatingStatus.closed ? nil : model.boards.of(model.map?.id)?.card(way: way, now: now, sp: model.speech)
                 LabeledContent(texts.status, value: said?.title ?? statusLabel)
-                LabeledContent(texts.source, value: said?.source ?? sourceLabel)
+                if let source = said?.source ?? sourceLabel { LabeledContent(texts.source, value: source) }
                 if let ref = way.ref { LabeledContent(texts.number, value: ref) }
             }
             let names = model.speech.aliases?.forWay(wayId: way.id) ?? []
@@ -174,12 +185,13 @@ struct SlopeDetailView: View {
         }
     }
 
-    private var sourceLabel: String {
+    /// Nil for OpenStreetMap: it is credited in More only (Bogdan, 28 Dec 2026).
+    private var sourceLabel: String? {
         switch way.provenance {
         case .official: return texts.resortTitle
         case .community: return texts.pistioCommunityVerified
         case .inferred: return texts.inferredNotVerifiedTitle
-        default: return "OpenStreetMap"
+        default: return nil
         }
     }
 }

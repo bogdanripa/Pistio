@@ -28,6 +28,7 @@ struct GroupMembersView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CardColor.page.ignoresSafeArea())
         .ownHeader { dismiss() }
+        .wholeScreen(in: .friends)
         .tracked("GroupMembersView")
     }
 

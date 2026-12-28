@@ -131,6 +131,7 @@ footer{background:var(--night);color:#8fa3d6;font-size:14px;padding:40px 0}
 footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center}
 footer a{color:#c9d6f5;text-decoration:none;margin-left:20px}
 footer a:hover{color:#fff}
+footer .wrap>span:first-child a{margin:0;text-decoration:underline}
 
 /* ---------- legal / support pages ---------- */
 .page-hero{background:linear-gradient(180deg,var(--night),var(--navy) 70%,var(--deep));color:#fff;padding:130px 0 90px;position:relative;overflow:hidden}

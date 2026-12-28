@@ -66,6 +66,8 @@ class RecordingTest {
         rule.waitFor(hasTestTag("start_panel"), 120_000)
         rule.tapText("START")
         rule.waitFor(hasTestTag("recording_panel"))
+        T.shot("recording-peek")
+        rule.onNode(hasTestTag("drawer_handle")).performClick() // a day opens at a peek, the map has the room
         rule.waitText("Your stats show up after your first run")
         assertTrue(T.c.tracker.state.value.isRecording)
         T.shot("recording-start")
@@ -110,6 +112,7 @@ class RecordingTest {
         rule.waitFor(hasTestTag("start_panel"), 120_000)
         rule.tapText("START")
         rule.waitFor(hasTestTag("recording_panel"))
+        rule.onNode(hasTestTag("drawer_handle")).performClick()
         rule.tapText("Pause")
         rule.waitText("Resume")
         assertTrue(T.c.tracker.state.value.isPaused)

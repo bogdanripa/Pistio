@@ -87,6 +87,24 @@ private fun LiveStat(value: String, unit: String, label: String, modifier: Modif
     }
 }
 
+/** The closed drawer: the clock and the day's three numbers on one row, their units in the labels. */
+@Composable
+private fun PeekNumbers(clock: String, since: String, st: app.pistio.core.activity.SkiDayStats, sp: Speech) {
+    @Composable fun androidx.compose.foundation.layout.RowScope.number(value: String, label: String, share: Float, color: Color = Color.White, end: Int = 8) =
+        Column(Modifier.weight(share).padding(end = end.dp)) {
+            FitText(value, fontFamily = PistioType.Display, fontSize = 26.sp, style = MaterialTheme.typography.headlineSmall, color = color, maxLines = 1, minScale = 0.6f)
+            FitText(label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.65f), maxLines = 1, minScale = 0.6f)
+        }
+    Row(Modifier.padding(top = 2.dp).testTag("peek_numbers")) {
+        number(clock, since, 1.4f)
+        if (st.runs > 0) {
+            number("${st.runs}", sp.texts.runs, 1.05f)
+            number(Format.speedNumber(st.topSpeed), sp.texts.maxKmh, 1.05f, Brand.Teal)
+            number(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), 0.8f, end = 0)
+        }
+    }
+}
+
 /** Recording: a red dot that breathes. */
 @Composable
 private fun PulsingDot() {
@@ -99,7 +117,7 @@ private fun PulsingDot() {
 }
 
 /**
- * Live day, as a drawer: peek (what I'm doing, the clock, three numbers), half (all numbers, Finish), full (all the way
+ * Live day, as a drawer: peek (what I'm doing, then the clock and three numbers on one row), half (all numbers, Finish), full (all the way
  * up: today's runs and lifts, scrolling, with Pause and Finish kept at the bottom). [stop]: 0 peek, 1 half, 2 full.
  */
 @Composable
@@ -127,7 +145,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
             ) { change, dy -> change.consume(); drag += dy }
         }
         .animateContentSize()) {
-    NightPanel(fill = stop == 2) {
+    NightPanel(fill = stop == 2, low = stop == 0) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
             onClickLabel = sp.texts.showMoreOrLess) { Usage.tap("drawer_handle"); onStop((stop + 1) % 3) }.testTag("drawer_handle"),
@@ -143,21 +161,24 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
                 Icon(k.imageVector, k.spokenName, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
             }
-            Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
+            if (stop == 0) FitText(app.pistio.core.activity.LiveStatus.peek(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f).testTag("live_status"))
+            else Text(app.pistio.core.activity.LiveStatus.line(s.state, s.pause, mapState?.first, s.lastPoint?.coordinate, sp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             app.pistio.core.activity.LiveStatus.altitude(s.altitude ?: s.lastPoint?.altitude, sp)?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Brand.Teal)
             }
         }
-        Row(verticalAlignment = Alignment.Bottom) {
+        if (stop == 0) PeekNumbers(s.startedAt?.let { Format.clock(now - it) } ?: "0:00", s.startedAt?.let { sp.texts.since + Format.time(it) }.orEmpty(), st, sp)
+        else Row(verticalAlignment = Alignment.Bottom) {
             Text(s.startedAt?.let { Format.clock(now - it) } ?: "0:00",
                 style = if (stop == 1) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineLarge, color = Color.White)
             Spacer(Modifier.width(10.dp))
             s.startedAt?.let { Text(sp.texts.since + Format.time(it), style = MaterialTheme.typography.labelSmall, color = label,
                 letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 6.dp)) }
         }
-        Spacer(Modifier.height(10.dp))
+        if (stop > 0) Spacer(Modifier.height(10.dp))
         // Undo stands in for the hint, the last run and the queue: the closed drawer has no room for one line more.
         val undo = remember(now.toLong(), s.startedAt) { vm.container.presence.undo(s.startedAt) }
         val canUndo = undo != app.pistio.core.presence.AutoStart.Undo.HIDDEN
@@ -168,6 +189,8 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
             }
         }
         if (canUndo && st.runs == 0) undoLine()
+        // At a peek the numbers stand beside the clock, and what's still to come waits until it's pulled up.
+        else if (stop == 0) Unit
         else if (st.runs == 0) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                 Icon(Icons.Filled.DownhillSkiing, null, tint = Brand.Teal)
@@ -180,9 +203,9 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
             LiveStat(Format.speedNumber(st.topSpeed), "km/h", sp.texts.topSpeed, Modifier.weight(1f), Brand.Teal)
             LiveStat(Format.distanceNumber(st.downhillDistance), Format.distanceUnit(st.downhillDistance), sp.texts.skiedTitle, Modifier.weight(1f))
         }
-        // The run just finished, readable at a glance on the lift, whatever the drawer's height.
+        // The run just finished.
         if (canUndo) { if (st.runs > 0) undoLine() }
-        else if (stop < 2) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
+        else if (stop == 1) app.pistio.core.activity.DayTimeline.lastRun(s.runs, s.state == app.pistio.core.activity.ActivityKind.SKIING, sp)?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.testTag("last_run"))
@@ -207,6 +230,7 @@ internal fun RecordingPanel(vm: AppViewModel, sp: Speech, stop: Int, onStop: (In
                     Text(line,
                         style = MaterialTheme.typography.labelLarge, color = Color.White,
                         modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     Text(sp.texts.shared, style = MaterialTheme.typography.labelSmall, color = Brand.Teal)
                 }
             }

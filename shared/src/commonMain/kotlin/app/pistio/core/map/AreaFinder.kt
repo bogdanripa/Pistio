@@ -304,7 +304,8 @@ class AreaFinder(private val phone: AreaFinderPhone) {
         lastView = view
         if (closed?.isAt(view.center) == false) closed = null
         val open = phone.openArea
-        if (deliberate && open != null && open.id == exploring?.id && open.isAt(view.center)) reached = true
+        // Also while its map is still loading: the camera flies there first, and may not move again when it's in.
+        if (deliberate && exploring?.isAt(view.center) == true) reached = true
         if (movedAway(view)) {
             log("exit", "reason" to "pan_away", "area" to open?.id)
             goHome()

@@ -46,6 +46,13 @@ struct MoreView: View {
                         row(sp.texts.settings, "gearshape")
                     }
                 }
+                // Who made the map: here and on the website, not on the map itself (Bogdan's decision, 28 Dec 2026).
+                if let licence = URL(string: OsmImporter.shared.MAP_LICENCE) {
+                    Section {
+                        Link(OsmImporter.shared.MAP_CREDIT, destination: licence).font(.footnote)
+                            .accessibilityIdentifier("mapCredits")
+                    }
+                }
             } }
             .brandList()
             .toolbar(.hidden, for: .navigationBar)

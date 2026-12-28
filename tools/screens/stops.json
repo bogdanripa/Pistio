@@ -47,6 +47,7 @@
     "SkiStartPanel.swift": "03 11",
     "SkiView.swift": {"*": "02 03 04 11", "NearbyBanner": "11c"},
     "SlopeSearchView.swift": "03",
+    "TabStrip.swift": "03 05 09 11",
     "WaySheet.swift": "03 11b 12_opening_hours"
   },
   "android": {
@@ -100,8 +101,7 @@
     "SkiParts.kt": {"*": "09 11", "RouteBanner": "", "VoiceButton": "03 04", "SearchFilter": "03", "SlopeSearch": "03", "FounderCard": "09b"},
     "SkiScreen.kt": {"*": "02 03 04 11", "NearbyBanner": "11"},
     "SkiStartPanel.kt": "03 11",
-    "SlopeCardSheet.kt": "03 11",
-    "TabLabels.kt": "all"
+    "SlopeCardSheet.kt": "03 11"
   },
   "shared": {
     "AccountDeletion.kt": "SettingsView.swift SkiParts.kt",

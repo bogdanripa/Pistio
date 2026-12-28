@@ -15,6 +15,12 @@ import kotlin.math.max
  */
 object OsmImporter {
     const val ATTRIBUTION = "Map data © OpenStreetMap contributors (ODbL)"
+    /** Who made the map, in More; a tap opens the licence. Not on the map itself (Bogdan's decision, 28 Dec 2026). */
+    const val MAP_CREDIT = "Map data © OpenStreetMap contributors (ODbL)"
+    const val MAP_LICENCE = "https://www.openstreetmap.org/copyright"
+    /** Android's relief background. */
+    const val RELIEF_CREDIT = "Relief © OpenTopoMap (CC-BY-SA)"
+    const val RELIEF_LICENCE = "https://opentopomap.org/about"
 
     /** Overpass QL for downhill pistes, lifts, huts, bars, toilets, lift stations, peaks and towns in a box. */
     fun overpassQuery(box: BoundingBox): String {

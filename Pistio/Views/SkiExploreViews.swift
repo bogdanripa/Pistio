@@ -30,30 +30,26 @@ struct ResortPickerPrompt: View {
 
     private var card: some View {
         VStack(spacing: 12) {
-            if model.resorts.isLoading || model.resorts.loading.failed != nil {
-                AreaLoadingChip()
-            } else {
-                Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
-                // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
-                let allowed = model.recorder.allowed
-                let blocked = !allowed && model.recorder.authorization != .notDetermined
-                Text(allowed ? model.speech.texts.youreNotAtASki : LocationWords.shared.title(sp: model.speech, blocked: blocked))
-                    .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
-                Text(allowed ? model.speech.texts.pistioWakesUpWhenYou
-                     : LocationWords.shared.why(sp: model.speech))
-                    .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
-                if let n = model.autoResort.nearest {
-                    Label(n.label(s: model.speech), systemImage: "mountain.2")
-                        .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
-                }
-                // A new button once refused: changed in place, it kept the height of its old, shorter words and cut the new ones.
-                if !allowed { turnOnLocation(blocked: blocked).id(blocked) }
-                explore(big: allowed)
-                if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
-                if allowed, model.recorder.lastPoint == nil {
-                    Text(model.speech.texts.waitingForYourLocation)
-                        .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
-                }
+            Image("Logo").resizable().scaledToFit().frame(height: 44).accessibilityLabel("Pistio")
+            // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
+            let allowed = model.recorder.allowed
+            let blocked = !allowed && model.recorder.authorization != .notDetermined
+            Text(allowed ? model.speech.texts.youreNotAtASki : LocationWords.shared.title(sp: model.speech, blocked: blocked))
+                .font(.body(17, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
+            Text(allowed ? model.speech.texts.pistioWakesUpWhenYou
+                 : LocationWords.shared.why(sp: model.speech))
+                .font(.body(14)).foregroundStyle(Color(uiColor: .secondaryLabel)).multilineTextAlignment(.center)
+            if let n = model.autoResort.nearest {
+                Label(n.label(s: model.speech), systemImage: "mountain.2")
+                    .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
+            }
+            // A new button once refused: changed in place, it kept the height of its old, shorter words and cut the new ones.
+            if !allowed { turnOnLocation(blocked: blocked).id(blocked) }
+            explore(big: allowed)
+            if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
+            if allowed, model.recorder.lastPoint == nil {
+                Text(model.speech.texts.waitingForYourLocation)
+                    .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
             }
         }
         .padding(24)
@@ -182,7 +178,137 @@ struct AreaName: View {
     }
 }
 
-/// "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again.
+/// A resort's map on its way, in the place its own card will take: which resort, a bar that moves, and after 20 s
+/// that the first time takes longer, with Try again. When it didn't open: why, and Try again.
+struct AreaLoadingCard: View {
+    @Environment(AppModel.self) private var model
+    let info: ResortInfo
+    let onClose: () -> Void
+
+    var body: some View {
+        let sp = model.speech, state = model.resorts.loading
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let slow = state.isSlow(now: ctx.date.epoch)
+            VStack(alignment: .leading, spacing: 10) {
+                if state.failed == nil {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(sp.texts.loading.uppercased()).font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                        Text(info.name.uppercased()).font(.display(28)).foregroundStyle(.white).fitLines(3, scale: 0.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.trailing, 44)
+                    .accessibilityElement(children: .combine)
+                    GlowBar()
+                    if slow { note(sp.texts.theFirstTimeCanTake) }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: state.keepsTrying ? "hourglass" : "wifi.exclamationmark").font(.title3)
+                            .foregroundStyle(state.keepsTrying ? Color.brandTeal : Color.brandSignal).accessibilityHidden(true)
+                        Text(state.keepsTrying ? sp.texts.mapServersAreBusyWell(name: info.name) : sp.texts.couldntLoadWithName(name: info.name))
+                            .font(.body(17, .bold)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier(state.keepsTrying ? "areaBusy" : "areaFailed")
+                    }
+                    .padding(.trailing, 44).padding(.vertical, 6)
+                }
+                if slow || state.failed != nil {
+                    Button { Analytics.tap("area_try_again"); model.resorts.retry() } label: {
+                        Text(sp.texts.tryAgain).font(.body(17, .heavy)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.brandBlue, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(TilePress())
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .background(Brand.hero, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(alignment: .topTrailing) {
+            Button { Analytics.tap("area_loading_close", ["area": info.id]); onClose() } label: {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(Color.white.opacity(0.15), in: Circle())
+                    .frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .padding(6)
+            .accessibilityLabel(sp.texts.close).accessibilityIdentifier("areaLoadingClose")
+        }
+        .padding(.horizontal).padding(.bottom, 8)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("areaLoadingCard")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.body(14, .semibold)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// How long is unknown: a glow that runs along a thin track. Still, and all of it lit, with Reduce Motion.
+private struct GlowBar: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var along = false
+
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(Brand.glow)
+                .frame(width: still ? g.size.width : g.size.width * 0.4)
+                .offset(x: still ? 0 : along ? g.size.width : -g.size.width * 0.4)
+        }
+        .frame(height: 6)
+        .background(Color.white.opacity(0.15))
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+        // One run at a time: an endless animation begun under the splash never moved.
+        .task(id: still) {
+            while !still, !Task.isCancelled {
+                var back = Transaction(); back.disablesAnimations = true
+                withTransaction(back) { along = false }
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(.easeInOut(duration: 1.3)) { along = true }
+                try? await Task.sleep(for: .milliseconds(1_350))
+            }
+        }
+    }
+}
+
+/// Over the map while a resort that isn't on the phone comes in: Apple's map shows a bare grid until its own pictures
+/// arrive, and again when it zooms in on the resort. For a few seconds at most: then the map is there to look around on.
+struct MapVeil: ViewModifier {
+    /// The area on its way.
+    let area: String?
+    /// The open one, and whether an area's map is on the phone: Apple's pictures of it are then too, so a short wait does.
+    let open: String?
+    let saved: @MainActor (String) -> Bool
+    /// There from the start, until the map has had a moment to draw.
+    @State private var on = true
+    @State private var wait = 0
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                ZStack {
+                    Color.brandPowder
+                    Image(systemName: "mountain.2.fill").font(.system(size: 96)).foregroundStyle(Color.brandBlue.opacity(0.12))
+                }
+                .ignoresSafeArea(edges: .top)
+                .opacity(on ? 1 : 0)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .task(id: [area, open]) {
+                if let area {
+                    wait = saved(area) ? 300 : 900
+                    on = true // at once: a fade let the grid through
+                    try? await Task.sleep(for: .seconds(4))
+                } else {
+                    guard on else { return }
+                    // Just loaded: time to zoom in on it. Nothing open: a moment to draw where I am. Open from the start: none.
+                    try? await Task.sleep(for: .milliseconds(open == nil ? 900 : wait))
+                }
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.25)) { on = false }
+            }
+    }
+}
+
+/// While a day records, or for a new copy of the open map: "Loading Sinaia…" right away; after 20 s "Still loading…" with Try again; on failure, why and Try again.
 struct AreaLoadingChip: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize

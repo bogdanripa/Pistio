@@ -358,7 +358,7 @@ struct WaySheet: View {
             if let thanks {
                 Text(thanks).font(.caption).foregroundStyle(Color.brandLink)
             }
-            Text(sp.texts.map + source(sp)).font(.body(12)).foregroundStyle(.secondary)
+            if let from = source(sp) { Text(sp.texts.map + from).font(.body(12)).foregroundStyle(.secondary) }
         }
     }
 
@@ -370,12 +370,13 @@ struct WaySheet: View {
         .buttonStyle(.plain)
     }
 
-    private func source(_ sp: Speech) -> String {
+    /// Nil for OpenStreetMap, where nearly all come from: it is credited in More only (Bogdan, 28 Dec 2026).
+    private func source(_ sp: Speech) -> String? {
         switch way.provenance {
         case .official: return sp.texts.resort
         case .community: return sp.texts.pistioCommunity
         case .inferred: return sp.texts.inferredNotVerified
-        default: return "OpenStreetMap"
+        default: return nil
         }
     }
 }

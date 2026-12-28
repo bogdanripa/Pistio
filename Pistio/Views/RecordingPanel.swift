@@ -21,6 +21,40 @@ struct LiveStat: View {
     }
 }
 
+/// The closed drawer: the clock and the day's three numbers on one row, their units in the labels.
+private struct PeekNumbers: View {
+    let start: Double?
+    let stats: SkiDayStats
+    let sp: Speech
+
+    var body: some View {
+        // Shares of the width, not four equal columns: the clock is the longest.
+        HStack(alignment: .top, spacing: 8) {
+            if let start {
+                column(sp.texts.since + Format.time(start), .white) { Text(Date(timeIntervalSince1970: start), style: .timer) }
+                    .layoutPriority(1)
+            }
+            Spacer(minLength: 0)
+            if stats.runs > 0 {
+                column(sp.texts.runs, .white) { Text("\(stats.runs)") }
+                Spacer(minLength: 0)
+                column(sp.texts.maxKmh, .brandTeal) { Text(Format.speedNumber(stats.topSpeed)) }
+                Spacer(minLength: 0)
+                column(Format.distanceUnit(stats.downhillDistance), .white) { Text(Format.distanceNumber(stats.downhillDistance)) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("peekNumbers")
+    }
+
+    private func column(_ label: String, _ color: Color, @ViewBuilder number: () -> Text) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            number().font(.display(26).monospacedDigit()).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label.uppercased()).font(.body(11, .bold)).tracking(0.5).foregroundStyle(.white.opacity(0.65)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
+}
+
 /// Recording: a red dot that breathes.
 struct PulsingDot: View {
     @State private var on = false
@@ -51,9 +85,9 @@ struct RecordingPanel: View {
         let sp = model.speech
         let stats = recorder.liveStats
         let label = Color.white.opacity(0.6)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: stop == .peek ? 6 : 12) {
             Capsule().fill(.white.opacity(0.4)).frame(width: 44, height: 5)
-                .frame(maxWidth: .infinity).padding(.top, -8).padding(.bottom, -2)
+                .frame(maxWidth: .infinity).padding(.top, stop == .peek ? -4 : -8).padding(.bottom, stop == .peek ? 0 : -2)
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture { Analytics.tap("drawer_handle"); withAnimation(.snappy) { stop = stop == .peek ? .half : stop == .half ? .full : .peek } }
                 .accessibilityLabel(sp.texts.showMoreOrLess)
@@ -70,15 +104,18 @@ struct RecordingPanel: View {
                                                       at: recorder.lastPoint?.coordinate) {
                     LiftIcon(kind: k, size: 20).foregroundStyle(.white)
                 }
-                Text(LiveStatus.shared.line(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map,
-                                            at: recorder.lastPoint?.coordinate, sp: sp))
+                Text(stop == .peek
+                     ? LiveStatus.shared.peek(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp)
+                     : LiveStatus.shared.line(activity: recorder.liveState, pause: recorder.pauseReason, map: model.map, at: recorder.lastPoint?.coordinate, sp: sp))
                     .font(.body(15, .bold)).foregroundStyle(.white).fitLines(2, scale: 0.8)
                 Spacer(minLength: 6)
                 if let alt = LiveStatus.shared.altitude(metres: recorder.altitude.map { KotlinDouble(value: $0) } ?? recorder.lastPoint?.altitude, sp: sp) {
                     Text(alt).font(.body(15, .heavy)).foregroundStyle(Color.brandTeal).monospacedDigit()
                 }
             }
-            if let start = recorder.points.first?.time {
+            if stop == .peek {
+                PeekNumbers(start: recorder.points.first?.time, stats: stats, sp: sp)
+            } else if let start = recorder.points.first?.time {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(Date(timeIntervalSince1970: start), style: .timer).font(.display(stop == .half ? 52 : 40).monospacedDigit()).foregroundStyle(.white)
                     Text(sp.texts.since + Format.time(start)).font(.body(11, .bold)).tracking(0.8).foregroundStyle(label)
@@ -88,6 +125,8 @@ struct RecordingPanel: View {
             // Undo stands in for the hint, the last run and the queue: the closed drawer has no room for one line more.
             if undo != .hidden, stats.runs == 0 {
                 undoLine
+            } else if stop == .peek {
+                // The numbers stand beside the clock, and what's still to come waits until it's pulled up.
             } else if stats.runs == 0 {
                 HStack(spacing: 10) {
                     Image(systemName: "figure.skiing.downhill").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.brandTeal)
@@ -102,10 +141,10 @@ struct RecordingPanel: View {
                     LiveStat(value: Format.distanceNumber(stats.downhillDistance), unit: Format.distanceUnit(stats.downhillDistance), label: sp.texts.skiedTitle)
                 }
             }
-            // The run just finished, readable at a glance on the lift, whatever the drawer's height.
+            // The run just finished.
             if undo != .hidden {
                 if stats.runs > 0 { undoLine }
-            } else if stop != .full, let last = DayTimeline.shared.lastRun(runs: recorder.liveRuns, skiing: recorder.liveState == .skiing, sp: sp) {
+            } else if stop == .half, let last = DayTimeline.shared.lastRun(runs: recorder.liveRuns, skiing: recorder.liveState == .skiing, sp: sp) {
                 Text(last).font(.body(14, .bold)).foregroundStyle(.white.opacity(0.85)).accessibilityIdentifier("lastRun")
             }
             if stop != .peek {
@@ -175,7 +214,7 @@ struct RecordingPanel: View {
             }
         }
         .frame(maxHeight: stop == .full ? .infinity : nil, alignment: .top)
-        .nightPanel()
+        .nightPanel(low: stop == .peek)
         .offset(y: max(drag, -24))
         .gesture(DragGesture(minimumDistance: 8)
             .onChanged { drag = $0.translation.height }

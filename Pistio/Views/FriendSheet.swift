@@ -772,6 +772,8 @@ struct WriteBox: View {
     let send: (String) -> Void
     @State private var draft = ""
     @FocusState private var focused: Bool
+    /// The keyboard opens with the box, not again each time its page comes back.
+    @State private var opened = false
 
     var body: some View {
         let sp = model.speech
@@ -801,6 +803,6 @@ struct WriteBox: View {
         .frame(minHeight: 64)
         .background(CardColor.tile, in: RoundedRectangle(cornerRadius: 20))
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(CardColor.edge, lineWidth: 2) }
-        .onAppear { focused = true }
+        .onAppear { if !opened { opened = true; focused = true } }
     }
 }

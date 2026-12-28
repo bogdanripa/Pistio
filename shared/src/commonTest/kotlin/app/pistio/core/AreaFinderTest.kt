@@ -103,6 +103,19 @@ class AreaFinderTest {
         assertEquals(1, phone.questions.size)
     }
 
+    /** The camera got there while the map was still loading, and didn't move again when it came. */
+    @Test fun panningAwayEndsExploringAlsoWhenTheCameraWasThereFirst() {
+        finder.onLocation(town)
+        finder.explore(far, "page")
+        phone.questions.removeFirst()("""{"elements":[]}""")
+        finder.cameraSettled(view(far))
+        arrives()
+        assertTrue(finder.state.browsing)
+        finder.cameraSettled(view(Coordinate(45.9, 26.5), 0.5))
+        assertFalse(finder.state.browsing)
+        assertNull(phone.openArea)
+    }
+
     /** A lookup answered while I was in Explore took me out of it. */
     @Test fun aLateLookupDoesNotEndExploring() {
         finder.onLocation(town)

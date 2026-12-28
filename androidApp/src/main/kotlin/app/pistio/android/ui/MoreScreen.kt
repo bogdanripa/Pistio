@@ -26,8 +26,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pistio.core.map.OsmImporter
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import app.pistio.android.AppViewModel
+
+/** Who made the map: the one place in the app that says so in a tap, now that it isn't on the map. Each opens its licence. */
+@Composable
+private fun MapCredits() {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(Modifier.testTag("map_credits")) {
+        listOf(OsmImporter.MAP_CREDIT to OsmImporter.MAP_LICENCE, OsmImporter.RELIEF_CREDIT to OsmImporter.RELIEF_LICENCE).forEach { (credit, licence) ->
+            Text(credit, Modifier.fillMaxWidth().clickable { Usage.tap("map_licence"); runCatching { uri.openUri(licence) } }
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp), style = MaterialTheme.typography.bodySmall, color = Look.link)
+        }
+    }
+}
 
 /** Everything that isn't skiing: reminders, improving the map, settings. */
 @Composable
@@ -56,6 +75,7 @@ fun MoreScreen(vm: AppViewModel) {
                 leadingContent = { Icon(Icons.Filled.Flag, null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                 modifier = Modifier.clickable { Usage.tap("report_problem"); problem = true })
+            MapCredits()
             HorizontalDivider()
         }
     }

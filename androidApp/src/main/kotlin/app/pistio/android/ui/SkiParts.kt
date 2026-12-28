@@ -257,6 +257,7 @@ internal enum class SearchFilter {
 }
 
 /** Search slopes and lifts by name, number or colour; picking one opens its details. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SlopeSearch(vm: AppViewModel, start: SearchFilter, onShow: (MapWay) -> Unit) {
     TrackScreen("slope_search")
@@ -264,7 +265,14 @@ internal fun SlopeSearch(vm: AppViewModel, start: SearchFilter, onShow: (MapWay)
     val map = mapState?.first ?: return
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(start) }
+    val boards by vm.container.boards.byArea.collectAsStateWithLifecycle()
     Column(Modifier.padding(horizontal = 16.dp)) {
+        // How many are open and that it all works offline: here, not over the map.
+        val counts = remember(map.id, boards) { app.pistio.core.conditions.AreaCounts.of(map, boards[map.id]?.board, app.pistio.core.Time.now()) }
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(counts.label(vm.container.speech()), Modifier.testTag("area_counts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SearchStatus(vm, vm.container.speech())
+        }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(texts.nameNumberOrColour) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchFilter.entries.forEach { f -> FilterChip(filter == f, { Usage.tap("search_filter", mapOf("filter" to f.name)); filter = f }, { Text(f.label) }) }
@@ -307,8 +315,7 @@ internal fun SlopeSearch(vm: AppViewModel, start: SearchFilter, onShow: (MapWay)
                 MissingLink("add_missing", sp.texts.addMissing) { adding = true }
             }
             item {
-                Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()) +
-                    "\n${map.attribution}",
+                Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()),
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp).navigationBarsPadding())
             }
         }

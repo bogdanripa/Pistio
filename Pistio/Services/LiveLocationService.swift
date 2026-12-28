@@ -142,8 +142,15 @@ final class ServerFriendsService: LiveLocationService {
     @ObservationIgnored var shows: (Friend) -> Bool = { $0.isFriend }
     /// Bumped when the mode changes, so views re-read `friends`.
     var modeTick = 0
+    #if DEBUG
+    /// The screen tour's made-up friends in one place (TourSwitches).
+    var tourTogether: [Friend]?
+    #endif
     var friends: [Friend] {
         _ = modeTick
+        #if DEBUG
+        if let tourTogether { return tourTogether }
+        #endif
         return isGuest() ? demo.friends : serverFriends.filter(shows)
     }
     var isDemo: Bool { isGuest() }

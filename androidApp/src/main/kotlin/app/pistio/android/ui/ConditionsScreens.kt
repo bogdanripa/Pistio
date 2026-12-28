@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WbCloudy
@@ -166,7 +168,7 @@ private fun iconTint(code: Int?): Color = when (ConditionsWords.symbol(code)) {
     "sun" -> Color(0xFFFFB300); "partly" -> Color(0xFFFFA000); "snow" -> Look.link; else -> Color(0xFF7A8699)
 }
 
-/** "−6°C at 2,000 m · 12 cm new · 4 cams ›" under the search bar on the Ski tab. Tap: the Conditions panel. */
+/** "☁ −6°" at the end of the search bar on the Ski tab. Tap: the Conditions panel, with the height, new snow and webcams. */
 @Composable
 fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     val sp = vm.container.speech()
@@ -175,14 +177,16 @@ fun ConditionsLine(vm: AppViewModel, info: ResortInfo, onTap: () -> Unit) {
     val c = all[q.key]
     // Once per area opened (kept 20 minutes); never polled.
     LaunchedEffect(q.key) { vm.container.weather.load(q) }
-    Surface(onClick = onTap, modifier = Modifier.testTag("conditions_line"), shape = RoundedCornerShape(50), color = Look.pair(Color.White.copy(alpha = 0.94f), Look.NavyCard), shadowElevation = 2.dp) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(weatherIcon(c?.main?.code), null, Modifier.size(18.dp), tint = iconTint(c?.main?.code))
-            Spacer(Modifier.width(6.dp))
-            Text(c?.let { ConditionsWords.line(it, sp) } ?: sp.texts.weatherAndWebcams,
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Icon(Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = Muted)
+    val whole = c?.let { ConditionsWords.line(it, sp) } ?: sp.texts.weatherAndWebcams
+    // usage: logged by the caller
+    Row(Modifier.testTag("conditions_line").clickable(onClick = onTap).semantics(mergeDescendants = true) { contentDescription = whole }
+        .heightIn(min = 48.dp).widthIn(min = 48.dp).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        // No weather yet (offline, signed out): a thermometer, because a lone cloud reads as "cloudy".
+        Icon(if (c?.main?.code == null) Icons.Filled.Thermostat else weatherIcon(c?.main?.code), null, Modifier.size(20.dp), tint = iconTint(c?.main?.code))
+        ConditionsWords.brief(c)?.let {
+            Spacer(Modifier.width(5.dp))
+            Text(it, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = 1, softWrap = false)
         }
     }
 }
