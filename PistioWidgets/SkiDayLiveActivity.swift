@@ -24,7 +24,7 @@ struct SkiDayLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label { Text(s.activityLabel) } icon: { ActivityIcon(state: s, size: 16) }
-                        .font(.caption.weight(.semibold)).foregroundStyle(tint(s))
+                        .font(.caption.weight(.semibold)).foregroundStyle(statusColor(s))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !s.isEnded {
@@ -51,11 +51,11 @@ struct SkiDayLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                ActivityIcon(state: s, size: 18).foregroundStyle(tint(s))
+                ActivityIcon(state: s, size: 18).foregroundStyle(statusColor(s))
             } compactTrailing: {
                 Text(String(format: "%.1f km", s.distanceKm)).font(.caption2.monospacedDigit())
             } minimal: {
-                ActivityIcon(state: s, size: 18).foregroundStyle(tint(s))
+                ActivityIcon(state: s, size: 18).foregroundStyle(statusColor(s))
             }
         }
     }
@@ -77,7 +77,7 @@ private func shown(_ context: ActivityViewContext<SkiDayAttributes>) -> SkiDayAt
     return s
 }
 
-private func tint(_ s: SkiDayAttributes.ContentState) -> Color { s.isEnded ? .orange : brandTeal }
+private func statusColor(_ s: SkiDayAttributes.ContentState) -> Color { s.isEnded ? .orange : brandTeal }
 
 private func symbol(_ activity: String) -> String {
     switch activity {
@@ -117,12 +117,12 @@ private struct LockScreenView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                ActivityIcon(state: state, size: 26).font(.title2).foregroundStyle(tint(state)).frame(width: 30)
+                ActivityIcon(state: state, size: 26).font(.title2).foregroundStyle(statusColor(state)).frame(width: 30)
                 Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(attributes.dayTitle).font(.headline)
                     if state.isEnded {
-                        Text(state.activityLabel).font(.caption.weight(.semibold)).foregroundStyle(tint(state)).lineLimit(2)
+                        Text(state.activityLabel).font(.caption.weight(.semibold)).foregroundStyle(statusColor(state)).lineLimit(2)
                     } else {
                         Text([state.activityLabel, state.place ?? attributes.resortName].compactMap { $0 }.joined(separator: " · "))
                             .font(.caption).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
