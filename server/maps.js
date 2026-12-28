@@ -179,11 +179,17 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     return (bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(bytes) : bytes).toString('utf8');
   }
 
-  /** The tags of every slope and lift on one area's published map, by way id; null when it has none. */
-  async function ways(id) {
+  /** Everything on one area's published map; null when it has none. */
+  async function elements(id) {
     const a = areas.find((x) => x.id === id);
     const body = a && await read(a);
-    return body ? new Map(JSON.parse(body).elements.filter((e) => e.type === 'way' && e.tags).map((e) => [e.id, e.tags])) : null;
+    return body ? JSON.parse(body).elements : null;
+  }
+
+  /** The tags of every slope and lift on one area's published map, by way id; null when it has none. */
+  async function ways(id) {
+    const all = await elements(id);
+    return all ? new Map(all.filter((e) => e.type === 'way' && e.tags).map((e) => [e.id, e.tags])) : null;
   }
 
   /** Areas whose points someone is waiting for, so ten phones asking make one fetch. */
@@ -345,5 +351,5 @@ export function createMaps({ pool, overpass, store, areas, heightsAt = createTer
     } finally { running = false; }
   }
 
-  return { get, run, due, publish, points, prepare, fillPoints, fillHeights, dropClosed, dropFrom, fetchAgain, ways };
+  return { get, run, due, publish, points, prepare, fillPoints, fillHeights, dropClosed, dropFrom, fetchAgain, ways, elements };
 }
