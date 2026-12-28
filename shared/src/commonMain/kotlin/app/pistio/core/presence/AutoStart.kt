@@ -62,7 +62,7 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     /** Undo on the Ski screen, for a recording that started by itself. ASK: there's a real track to lose by now. */
     enum class Undo { HIDDEN, AT_ONCE, ASK }
 
-    /** [reason] is for the log. [checkAtStart]: too early now, so look again just after [FIRST_HOUR]. */
+    /** [reason] is for the log. [checkAtStart]: too early or too late now, so look again the next time it's just after [FIRST_HOUR]. */
     data class Step(val action: Action, val reason: String, val checkAtStart: Boolean = false)
 
     /** The fences to put up, or [why] there are none (for the log). */
@@ -112,13 +112,20 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         val why = notToday(now) ?: if (resort == null) "left_area" else blocked(now)
         if (why != null || resort == null) {
             val on = state.area != null || arming != null || burst != null
-            return Step(if (on) Action.DISARM else Action.NOTHING, why ?: "", checkAtStart = why == "hours" && now.hour < FIRST_HOUR)
+            return Step(if (on) Action.DISARM else Action.NOTHING, why ?: "", checkAtStart = resort != null && lookAgainAtStart(now))
         }
         val armed = state.area == resort.id && state.areaDay == now.day
         if (armed || arming == resort.id) return Step(Action.NOTHING, "")
         arming = resort.id
         return Step(Action.ARM, "")
     }
+
+    /**
+     * At a ski area outside skiing hours: whether the next morning needs a check of its own. In the evening it does whatever
+     * today was (skied, "Not today"): tomorrow is another day, and nothing else is sure to look before the first lift.
+     */
+    private fun lookAgainAtStart(now: Moment): Boolean =
+        if (now.hour < FIRST_HOUR) notToday(now) == null else now.hour >= LAST_HOUR && now.enabled && !now.recording
 
     /**
      * The map [atCheck] asked for ([map] null: it couldn't be had, and the next check asks again). Up to [max] fences

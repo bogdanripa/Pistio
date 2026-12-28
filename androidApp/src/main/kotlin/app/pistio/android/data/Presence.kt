@@ -265,6 +265,21 @@ class PresenceManager(private val context: Context) {
         }
     }
 
+    private var lastCheckHere = 0L
+
+    /**
+     * The app came on screen: where am I? The ski-area circles only tell of arriving, so someone who opens Pistio in the
+     * morning at the ski area they slept at would get no lift fences until the next 6-hour check. iPhone: checkHere.
+     */
+    fun checkHere() {
+        val now = System.currentTimeMillis()
+        if (!monitoring || container.tracker.state.value.isRecording || now - lastCheckHere < 60_000) return
+        lastCheckHere = now
+        container.scope.launch {
+            runCatching { check("app_opened") }.onFailure { Diag.error("presence", "check_here_failed", it) }
+        }
+    }
+
     /** One background check: where am I (one network-grade fix unless [given]), and what to do about it. */
     @SuppressLint("MissingPermission")
     suspend fun check(reason: String, given: Location? = null): PresenceDecision? {
@@ -319,12 +334,15 @@ class PresenceManager(private val context: Context) {
         }
         if (step.checkAtStart) morningCheck()
         decision.nudge?.let { n ->
-            // Arrived: get the ski area's map ready before they open the app.
-            if (n.kind != NudgeKind.FINISH) decision.resort?.let { container.autoResort.open(it) }
+            // With the app on screen there's no need to say it: the area is open, with its START button.
+            val onScreen = n.kind != NudgeKind.FINISH && (context.applicationContext as PistioApplication).isVisible
+            // Arrived: get the ski area's map ready before they open the app. Not over one being explored on screen.
+            if (n.kind != NudgeKind.FINISH && !(onScreen && container.autoResort.browsing.value)) decision.resort?.let { container.autoResort.open(it) }
             // "Welcome to Sinaia" is an arrival notice: More > Notifications can turn it off (start reminders stay).
             val arrival = container.notificationSettings.current.value.arrival
-            if (n.kind != NudgeKind.WELCOME || arrival) notify(n.kind, n.title, n.text)
-            Diag.log("presence", "nudge", mapOf("kind" to n.kind.name.lowercase(), "area" to n.resortId, "shown" to (n.kind != NudgeKind.WELCOME || arrival)))
+            val shown = !onScreen && (n.kind != NudgeKind.WELCOME || arrival)
+            if (shown) notify(n.kind, n.title, n.text)
+            Diag.log("presence", "nudge", mapOf("kind" to n.kind.name.lowercase(), "area" to n.resortId, "shown" to shown))
             if (n.kind != NudgeKind.FINISH) decision.resort?.let { r -> container.scope.launch { announceFriendsHere(r, sample.coordinate) } }
         }
         // Re-pick the 20 nearest ski areas after a long move.
@@ -346,11 +364,12 @@ class PresenceManager(private val context: Context) {
     /** Their ids (tests: the debug hook fires one of them). */
     val liftFenceIds: List<String> get() = auto.fences.map { it.id }
 
-    /** One background check (a network fix) just after 7:00, when the lift fences may be armed. */
+    /** One background check (a network fix) the next time it's just after 7:00, when the lift fences may be armed. */
     private fun morningCheck() {
         val now = java.time.LocalDateTime.now()
-        val at = now.toLocalDate().atTime(AutoStart.FIRST_HOUR, 1)
-        val delay = java.time.Duration.between(now, at).toMillis().coerceAtLeast(0)
+        val today = now.toLocalDate().atTime(AutoStart.FIRST_HOUR, 1)
+        val at = if (today.isAfter(now)) today else today.plusDays(1)
+        val delay = java.time.Duration.between(now, at).toMillis()
         WorkManager.getInstance(context).enqueueUniqueWork(MORNING, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<PresenceWorker>().addTag("morning").setInitialDelay(delay, TimeUnit.MILLISECONDS).build())
     }
@@ -814,6 +833,8 @@ class PresenceWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val d = runCatching { presence.check(when { "periodic" in tags -> "periodic"; "morning" in tags -> "morning"; else -> "now" }) }
             .onFailure { Diag.error("presence", "worker_failed", it) }.getOrNull()
         Diag.log("presence", "worker_done", mapOf("zone" to d?.zone?.name?.lowercase(), "area" to d?.resort?.id, "ok" to (d != null)))
+        // The morning check found no place (a phone asleep in a hotel): the lifts would go unwatched, so a few more tries.
+        if (d == null && "morning" in tags && presence.monitoring && runAttemptCount < 3) return Result.retry()
         return Result.success()
     }
 }
