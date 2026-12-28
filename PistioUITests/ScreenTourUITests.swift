@@ -916,6 +916,39 @@ final class ScreenTourUITests: XCTestCase {
         shot("first-questions-done-twice")
     }
 
+    /// A new skier's way in, from the sign-in screen itself (stop 15 starts after it): level, country, level again, Done.
+    /// Two people in a row stopped on this screen on build 55, without ever using anything below its first page.
+    func test20_first_questions_after_sign_in() {
+        launch(signedIn: false)
+        let developer = app.buttons["Developer sign-in (test builds only)"]
+        XCTAssertTrue(developer.waitForExistence(timeout: 20))
+        developer.tap()
+        let country = app.buttons["whereDoYouLive"], done = app.buttons["onboardingDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        sleep(6) // the name is looked up for five seconds at most, and Done waits for it
+        print("first questions: Done in sight before scrolling: \(done.isHittable), at \(done.frame), window \(app.frame)")
+        shot("first-questions-signed-in")
+        let levels = ["beginner", "intermediate", "advanced"].compactMap { Self.texts[$0] as? String }
+        for level in levels {
+            let b = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", level)).firstMatch
+            if b.exists, b.isHittable { b.tap(); b.tap() }
+        }
+        for _ in 0..<4 where !country.isHittable { pageDown() }
+        country.tap()
+        sleep(2)
+        let before = done.frame.minY
+        app.swipeDown(velocity: .fast) // the list of countries goes away without a choice
+        sleep(2)
+        pageDown()
+        print("first questions: Done moved from \(before) to \(done.frame.minY)")
+        for _ in 0..<5 where !done.isHittable { pageDown() }
+        shot("first-questions-signed-in-end")
+        XCTAssertTrue(done.isHittable, "Done can be reached")
+        XCTAssertTrue(done.isEnabled, "Done can be pressed")
+        done.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15), "past the first questions")
+    }
+
     func test12_my_messages() {
         myMessages(["-demoGroup", "YES", "-demoMine", "YES"], "")
     }
