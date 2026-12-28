@@ -49,8 +49,7 @@ struct SlopeSearchView: View {
                     } header: {
                         if rows.contains(where: { !$0.gone && $0.added == nil }) { FixHint(text: sp.texts.notHereListHint).textCase(nil) }
                     } footer: {
-                        Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100))
-                             + "\n\(map.attribution)")
+                        Text(texts.ofSlopesAndLiftsHaveA(map: Int(map.namedCoverage * 100)))
                     }
                 }
             } }

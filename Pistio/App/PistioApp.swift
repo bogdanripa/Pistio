@@ -149,7 +149,8 @@ struct RootView: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             TabView(selection: $model.selectedTab) {
-                SkiView().withoutSystemBar().tag(AppModel.Tab.ski)
+                // Down to our own strip from the first moment: iOS's bar still takes its room as the app starts.
+                SkiView().ignoresSafeArea(.container, edges: .bottom).withoutSystemBar().tag(AppModel.Tab.ski)
                 FriendsView().withoutSystemBar().tag(AppModel.Tab.friends)
                 LogbookView().withoutSystemBar().tag(AppModel.Tab.logbook)
                 EventsView().withoutSystemBar().tag(AppModel.Tab.events)

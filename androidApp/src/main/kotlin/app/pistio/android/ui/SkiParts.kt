@@ -315,8 +315,7 @@ internal fun SlopeSearch(vm: AppViewModel, start: SearchFilter, onShow: (MapWay)
                 MissingLink("add_missing", sp.texts.addMissing) { adding = true }
             }
             item {
-                Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()) +
-                    "\n${map.attribution}",
+                Text(texts.ofSlopesAndLiftsHave((map.namedCoverage * 100).toInt()),
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp).navigationBarsPadding())
             }
         }

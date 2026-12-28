@@ -292,16 +292,16 @@ struct MapVeil: ViewModifier {
             .task(id: area) {
                 if area != nil {
                     since = .now
-                    withAnimation(.easeOut(duration: 0.15)) { on = true }
+                    on = true // at once: a fade let the grid through
                     try? await Task.sleep(for: .seconds(4))
                 } else {
                     guard on else { return }
                     // The start: a moment to draw. Loaded: time to zoom in on it; a map saved on the phone needs less.
-                    let wait = since.map { Date().timeIntervalSince($0) > 0.6 ? 900 : 300 } ?? 1_200
+                    let wait = since.map { Date().timeIntervalSince($0) > 0.6 ? 900 : 0 } ?? 1_200
                     try? await Task.sleep(for: .milliseconds(wait))
                 }
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.4)) { on = false }
+                withAnimation(.easeOut(duration: 0.25)) { on = false }
             }
     }
 }

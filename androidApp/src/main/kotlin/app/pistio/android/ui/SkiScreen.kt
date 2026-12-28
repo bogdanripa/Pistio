@@ -336,7 +336,12 @@ fun SkiScreen(vm: AppViewModel) {
     fun backToMe() {
         locateJob?.cancel()
         if (!vm.tracker.hasPermission) { locationAsk.ask { backToMe() }; return }
-        if (browsing) auto.endExplore()
+        if (browsing) {
+            // Where I was last, right away: the fix can take a while, or not come, and the card is already about home.
+            focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, if (away) 8_000.0 else 1_500.0) }
+                ?: map?.takeIf { opening != null }?.boundingBox ?: focus
+            auto.endExplore()
+        }
         awayDismissed = false
         locateJob = uiScope.launch { focus = locateWhileExploring(vm, context, null) ?: focus }
     }
