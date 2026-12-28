@@ -44,6 +44,26 @@ class PermissionsTest {
         rule.waitText("EXPLORE RESORTS")
     }
 
+    /** START pressed right after allowing location: nothing while the day runs, and the question once it's over. */
+    @SdkSuppress(minSdkVersion = 29)
+    @Test fun backgroundDisclosure_waitsForTheDayToEnd() {
+        T.grantLocation()
+        T.signedIn()
+        T.startAt(T.AWAY)
+        T.inst.runOnMainSync { T.c.tracker.startRecording() }
+        T.launch()
+        T.at(T.AWAY)
+        Thread.sleep(8_000)
+        assertFalse("not while recording", rule.has("Pistio collects location data"))
+        assertFalse("still to be asked", asked)
+        T.inst.runOnMainSync { T.c.tracker.discardRecording() }
+        rule.waitText("Pistio collects location data", 20_000)
+        assertFalse("not answered yet", asked)
+        rule.tapText("No thanks")
+        rule.waitGone(hasText("Pistio collects location data", substring = true))
+        assertTrue("answered", asked)
+    }
+
     @SdkSuppress(minSdkVersion = 29)
     @Test fun backgroundDisclosure_accept_allowAllTheTime() {
         disclosureShown()
