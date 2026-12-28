@@ -559,7 +559,7 @@ class RecordingService : LifecycleService() {
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, texts.skiDayRecording, NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(Channels.offIcon(CHANNEL, texts.skiDayRecording, NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val st = tracker.state.value
@@ -604,7 +604,7 @@ class RecordingService : LifecycleService() {
     }
 
     companion object {
-        private const val CHANNEL = "recording"
+        private const val CHANNEL = Channels.RECORDING
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
         private const val ACTION_FINISH = "finish"

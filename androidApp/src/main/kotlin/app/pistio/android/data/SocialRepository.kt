@@ -80,6 +80,8 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
     var onNewFriends: (List<app.pistio.core.social.Friend>) -> Unit = {}
     /** Called with every GET /api/social reply (quick messages ride along with it). */
     var onSocialReply: (String) -> Unit = {}
+    /** After a sync: the requests still waiting for my answer, and when the server was asked (ms). */
+    var onRequests: (Set<String>, Long) -> Unit = { _, _ -> }
 
     private val _blocked = MutableStateFlow<List<RequestPerson>>(emptyList())
     /** People I blocked, as the server last said (the Friends tab lists them, to unblock). */
@@ -206,12 +208,14 @@ class SocialRepository(dir: File, private val server: PistioServer, private val 
             for (i in book.openInvites(Time.now())) if (i in book.graph.sentInvites) runCatching { server.registerInvite(i) }
             for (g in book.pendingGroups) pushGroup(g.id)
             val account = book.account
+            val asked = System.currentTimeMillis()
             val raw = server.socialSync()
             withContext(Dispatchers.Main.immediate) {
                 val got = book.sync(raw, account) ?: return@withContext
                 if (got.newRequests > 0) app.pistio.android.Diag.log("friends", "request_received", mapOf("count" to got.newRequests))
                 if (got.newFriends.isNotEmpty()) onNewFriends(got.newFriends)
                 onSocialReply(raw)
+                onRequests(book.requests.incoming.map { it.id }.toSet(), asked)
             }
         }
     }

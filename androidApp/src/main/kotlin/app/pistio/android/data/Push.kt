@@ -109,7 +109,7 @@ class PushRegistrar(
         val body = data["body"].orEmpty()
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(DAY_CHANNEL, sp.texts.friendsSkiing, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(Channels.offIcon(DAY_CHANNEL, sp.texts.friendsSkiing, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 32,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -172,6 +172,20 @@ class PushRegistrar(
         runCatching { nm.activeNotifications.filter { it.id == MESSAGE_ID && it.tag != null && it.tag !in stillUnread }.forEach { nm.cancel(it.tag, it.id) } }
     }
 
+    /** Requests answered in the app, or taken back: their notifications go. [waiting]: what the server said when asked at [asked] (ms). */
+    fun requestsAnswered(waiting: Set<String>, asked: Long) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val keep = waiting.map { "friend-$it".hashCode() }.toSet()
+        runCatching { nm.activeNotifications.filter { it.notification.channelId == CHANNEL && it.postTime < asked && it.id !in keep }.forEach { nm.cancel(it.tag, it.id) } }
+    }
+
+    /** What the shade holds as the app opens, so a number on the icon can be explained from the logs. Kinds only, no words. */
+    fun logShade() {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val kinds = runCatching { nm.activeNotifications.mapNotNull { it.notification.channelId } }.getOrDefault(emptyList())
+        if (kinds.isNotEmpty()) Diag.log("push", "in_shade", mapOf("n" to kinds.size, "channels" to kinds.sorted().joinToString(" ")))
+    }
+
     /** "New Pistio version": tap opens where it's installed from (Google Play or the website's APK). */
     private fun update(data: Map<String, String>) {
         val title = data["title"] ?: return
@@ -179,7 +193,7 @@ class PushRegistrar(
             else data["url"] ?: return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL, speech().texts.appUpdates, NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(Channels.offIcon(UPDATE_CHANNEL, speech().texts.appUpdates, NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(context, 33, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -197,7 +211,7 @@ class PushRegistrar(
         val title = data["title"] ?: return
         val body = data["body"].orEmpty()
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(BRIEFING_CHANNEL, speech().texts.n7AmWeather, NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(Channels.offIcon(BRIEFING_CHANNEL, speech().texts.n7AmWeather, NotificationManager.IMPORTANCE_DEFAULT))
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(FreshSnow.EXTRA_RESORT, true).putExtra(EXTRA_BRIEFING, true).putExtra(FreshSnow.EXTRA_AREA, data["areaName"])
             .apply {
@@ -220,7 +234,7 @@ class PushRegistrar(
         val sp = speech()
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(GROUP_CHANNEL, sp.texts.groups, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(Channels.offIcon(GROUP_CHANNEL, sp.texts.groups, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 33,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIENDS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -242,7 +256,7 @@ class PushRegistrar(
         val title = data["title"] ?: return
         val body = data["body"].orEmpty()
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(EVENT_CHANNEL, speech().texts.events, NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(Channels.offIcon(EVENT_CHANNEL, speech().texts.events, NotificationManager.IMPORTANCE_DEFAULT))
         val id = ("event-" + data["what"] + data["slug"]).hashCode()
         val open = PendingIntent.getActivity(context, id,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_EVENT, data["slug"].orEmpty()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -311,17 +325,21 @@ class PushRegistrar(
         if (kind == "friend_day") { friendDay(data, sp); return }
         val name = data["name"].orEmpty()
         val title = FriendRequestPrompt.pushTitle(kind, name, sp.lang)
+        // Only a request waits for an answer, so only it counts on the icon.
+        val channel = if (kind == "friend_accepted") Channels.NEW_FRIENDS else CHANNEL
         val body = if (kind == "friend_accepted") sp.texts.youreFriendsOnPistioNowYoull
         else sp.texts.openPistioToAcceptSkiing
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, sp.texts.friendRequests, NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(
+                if (kind == "friend_accepted") Channels.offIcon(channel, sp.texts.aNewFriends, NotificationManager.IMPORTANCE_DEFAULT)
+                else NotificationChannel(channel, sp.texts.friendRequests, NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(context, 31,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FRIENDS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(("friend-" + (data["requestId"] ?: name)).hashCode(),
-            NotificationCompat.Builder(context, CHANNEL)
+            NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_ski)
                 .setContentTitle(title).setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -334,11 +352,11 @@ class PushRegistrar(
 
     companion object {
         const val CHANNEL = "friend-requests"
-        const val DAY_CHANNEL = "friend-days"
-        const val UPDATE_CHANNEL = "app-updates"
-        const val GROUP_CHANNEL = "friend-groups"
-        const val BRIEFING_CHANNEL = "briefing"
-        const val EVENT_CHANNEL = "events"
+        const val DAY_CHANNEL = Channels.FRIEND_DAYS
+        const val UPDATE_CHANNEL = Channels.UPDATES
+        const val GROUP_CHANNEL = Channels.GROUPS
+        const val BRIEFING_CHANNEL = Channels.BRIEFING
+        const val EVENT_CHANNEL = Channels.EVENTS
         /** Opens this event, or the list when it's empty. */
         const val EXTRA_EVENT = "app.pistio.EVENT"
         const val EXTRA_BRIEFING = "app.pistio.BRIEFING"

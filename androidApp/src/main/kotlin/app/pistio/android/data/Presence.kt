@@ -708,7 +708,7 @@ class PresenceManager(private val context: Context) {
 
     private fun channel() {
         val sp = container.speech()
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(Channels.offIcon(CHANNEL,
             // High: arriving, the day starting by itself (with Undo) and it being saved are worth a banner (once a day at most).
             sp.texts.skiDay, NotificationManager.IMPORTANCE_HIGH))
     }
@@ -789,7 +789,7 @@ class PresenceManager(private val context: Context) {
         const val ACTION_NOT_TODAY = "app.pistio.NOT_TODAY"
         const val ACTION_DISMISS = "app.pistio.DISMISS"
         const val ACTION_UNDO = "app.pistio.UNDO_AUTO_START"
-        private const val CHANNEL = "reminders"
+        private const val CHANNEL = Channels.SKI_DAY
         private const val NOTIFICATION = 42
         private const val PERIODIC = "presence"
         private const val MOVED = "moved"
@@ -930,7 +930,7 @@ class BurstService : android.app.Service() {
 
     private fun notification(): android.app.Notification {
         val sp = container.speech()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,
+        getSystemService(NotificationManager::class.java).createNotificationChannel(Channels.offIcon(CHANNEL,
             sp.texts.skiDayStart, NotificationManager.IMPORTANCE_MIN))
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ski)
@@ -942,7 +942,7 @@ class BurstService : android.app.Service() {
     }
 
     companion object {
-        private const val CHANNEL = "burst"
+        private const val CHANNEL = Channels.BURST
         private const val NOTIFICATION_ID = 4301
 
         fun start(context: Context) { ContextCompat.startForegroundService(context, Intent(context, BurstService::class.java)) }

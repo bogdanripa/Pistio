@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         // Requests put off with "Later" are asked about again each time Pistio comes to the front.
         vm.social.putOff.value = emptySet()
         vm.container.friendNudge.refresh()
+        vm.container.scope.launch(kotlinx.coroutines.Dispatchers.Default) { vm.container.push.logShade() }
         // Friends server session (silently, for accounts signed in before it existed), then sync.
         val activity = this
         lifecycleScope.launch { vm.container.connectServer(activity) }
