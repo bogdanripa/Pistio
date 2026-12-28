@@ -213,7 +213,10 @@ export function settledAt(spec) {
 export function together(parts, t) {
   const fresh = parts.filter(({ status: s }) => !s.stale && t - s.checkedAt <= GOOD_FOR_S && contextAt(s.checkedAt, s.tz).localDate === contextAt(t, s.tz).localDate);
   const told = fresh.length ? fresh : parts, main = told.toSorted((a, b) => b.status.items.length - a.status.items.length)[0].status;
-  const items = parts.flatMap((p) => p.status.items.map((i) => ({ ...i, id: `${p.area}:${i.id}`, ...(fresh.includes(p) || i.closedUntil || i.opens ? {} : { status: 'unknown' }) })));
+  const all = parts.toSorted((a, b) => fresh.includes(b) - fresh.includes(a)).flatMap((p) => p.status.items.map((i) => ({ ...i, id: `${p.area}:${i.id}`, ...(fresh.includes(p) || i.closedUntil || i.opens ? {} : { status: 'unknown' }) })));
+  // Maps overlap, so two parts can have the same lift: told once, by the part that knows best.
+  const twin = (a, b) => a.kind === b.kind && a.name === b.name && a.ways.some((w) => b.ways.includes(w));
+  const items = all.filter((i, n) => !all.slice(0, n).some((o) => twin(o, i)));
   const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => i.ways.length).length }; };
   const timed = parts.filter((p) => p.status.hours), days = timed.map((p) => span(p.status.hours.area)), others = new Set(told.map((p) => p.status.thirdParty).filter(Boolean));
   const hours = timed.length ? {

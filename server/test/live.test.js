@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
+import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow, together } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, checkSpec, contextAt, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { doubtedLifts } from '../livereach.js';
@@ -481,6 +481,12 @@ test('such a lift is shown as not known and stays in routes, unless it ran earli
   } finally { SPEC.items = items; mountain = null; }
 });
 
+test('a lift on two maps is told by the part that was read last enough', () => {
+  const t = rome(12), part = (area, status, checkedAt) => ({ area, status: { source: area, thirdParty: null, updatedAt: null, checkedAt, stale: false, tz: 'Europe/Vienna', hours: null, failing: false, items: [{ id: 'a', name: 'A', kind: 'lift', status, ways: ['osm-way-1'] }] } });
+  const { items, lifts } = together([part('old', 'closed', t - 4 * 3600), part('new', 'open', t)], t);
+  assert.deepEqual(items.map((i) => [i.id, i.status]), [['new:a', 'open']]); assert.deepEqual(lifts, { open: 1, total: 1, mapped: 1 });
+});
+
 test('Ski amadé is its parts put together: what we read there, and the routine for the others one by one', async () => {
   const AMADE = 'ska-53a8bb068a', [gastein, grossarl, graukogel, snow] = ['ska-8ebbe708c3', 'ska-fc89413ef2', 'ska-44685c4951', 'ska-ebc3833ff7'];
   const parts = [gastein, grossarl, graukogel, snow, 'ska-95848269aa'], hours = { [gastein]: { area: '08:30-16:00', until: '2027-01-31' }, [grossarl]: { area: '08:15-16:30', lifts: { a: '09:00-15:00' }, until: '2027-04-04' } };
@@ -495,6 +501,8 @@ test('Ski amadé is its parts put together: what we read there, and the routine 
     const before = fetched; await app.live.tick();
     assert.equal(fetched, before + 2); assert.equal(calls.length, 1, 'one part at a time');
     await app.live.tick(); assert.equal(calls.length, 1);
+    assert.equal((await ask('&here=1')).status.items.length, 4, 'what is on both maps is told once; lift B is on none');
+    await pool.query(`UPDATE live_areas SET snapshot = replace(snapshot::text, 'osm-way-', 'osm-way-9')::jsonb WHERE area = $1`, [gastein]);
     const { area: id, read, status } = await ask('&here=1');
     assert.equal(id, AMADE); assert.equal(read, true);
     assert.equal(status.items.length, 6); assert.deepEqual(status.lifts, { open: 2, total: 4, mapped: 2 });
