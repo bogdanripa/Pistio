@@ -949,6 +949,14 @@ final class ScreenTourUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].isHittable, "nothing opened over the map")
         shot("first-questions-done-twice")
+        for i in 1...6 { // TEMPORARY, taken out before the merge
+            launch(["-onboarding", "YES"])
+            XCTAssertTrue(done.waitForExistence(timeout: 20))
+            sleep(1)
+            done.doubleTap()
+            XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15), "double tap \(i)")
+            XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected, "double tap \(i): another tab")
+        }
         launch(["-onboarding", "YES"] + Self.largest)
         sleep(2)
         shot("first-questions-largest-text")
