@@ -95,7 +95,12 @@ class ScreenTourTest {
             repeat(2) {
                 rule.onNode(hasTestTag("find_me")).performScrollTo()
                 tapTag("find_me")
-                check(T.tapSystem(*T.DENY)) { "the phone didn't ask" }
+                // At the largest text the phone's own question is taller than a small screen: its last answer is further down.
+                val refused = T.tapSystem(*T.DENY, timeoutMs = 5_000) || run {
+                    T.device.swipe(T.device.displayWidth / 2, T.device.displayHeight * 3 / 4, T.device.displayWidth / 2, T.device.displayHeight / 4, 20)
+                    T.tapSystem(*T.DENY)
+                }
+                check(refused) { "the phone didn't ask, or its answers can't be reached" }
                 Thread.sleep(1_000)
             }
             rule.waitFor(hasText(texts.turnOnLocationInSettings), 10_000)
