@@ -46,9 +46,10 @@ fun ShakePicture(moment: ShakeMoment, still: Boolean, top: Dp, modifier: Modifie
     }
     val drawn = remember { HashMap<Int, DrawnLayer>() }
     Canvas(modifier.clipToBounds()) {
-        val scale = (size.height - top.toPx()) / ShakeArt.HEIGHT.toFloat()
+        val clock = top.toPx()
+        val scale = (size.height - clock) / ShakeArt.HEIGHT.toFloat()
         withTransform({
-            translate((size.width - ShakeArt.WIDTH.toFloat() * scale) / 2, top.toPx())
+            translate((size.width - ShakeArt.WIDTH.toFloat() * scale) / 2, clock)
             scale(scale, scale, Offset.Zero)
         }) {
             for (p in ShakeArt.pieces(moment, seconds, still)) {
