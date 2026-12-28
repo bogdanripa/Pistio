@@ -273,7 +273,7 @@ class SkiExploreTest {
         val s = away()
         exploreSinaia()
         assertTrue("camera on Sinaia first", near(s, sinaia.box.center, 8_000.0, 40_000))
-        rule.waitForIdle(); Thread.sleep(2_000) // settled there
+        T.mapRests(s) { rule.waitForIdle() } // it flies there twice: when picked, and when its map is in
         val panned = Coordinate(44.9, 25.9) // ~60 km from Sinaia, ~70 km from home
         T.panMap(s, panned, 10.0)
         rule.waitGone(exploringBar, 15_000)

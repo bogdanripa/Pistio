@@ -355,7 +355,7 @@ fun SkiScreen(vm: AppViewModel) {
             onTogetherTap = { Usage.tap("map_friends_together", mapOf("n" to it.size)); together = it },
             onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
             onMoved = { if (plan == null) Usage.mapMoved(it) },
-            onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
+            onCameraSettled = { view, byHand -> cameraView = view; if (plan == null) auto.cameraSettled(view, byHand) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
         MapTopShade()
 
         val previewing = plan

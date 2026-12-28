@@ -581,10 +581,11 @@ struct SkiView: View {
                 viewRegion = r
                 let view = BoundingBox(minLatitude: r.center.latitude - r.span.latitudeDelta / 2, minLongitude: r.center.longitude - r.span.longitudeDelta / 2,
                                        maxLatitude: r.center.latitude + r.span.latitudeDelta / 2, maxLongitude: r.center.longitude + r.span.longitudeDelta / 2)
+                let byHand = camera.positionedByUser
                 settle?.cancel()
                 settle = Task {
                     try? await Task.sleep(for: .seconds(1))
-                    if !Task.isCancelled, model.previews.state == nil { model.autoResort.cameraSettled(view) }
+                    if !Task.isCancelled, model.previews.state == nil { model.autoResort.cameraSettled(view, byHand: byHand) }
                 }
             }
             // Tap a slope or lift (within ~22 points of the line) for its details.
