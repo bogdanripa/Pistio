@@ -3,12 +3,13 @@
 // It goes by the apps' own log line, not by PUT /api/location: that one never comes from people who don't share their
 // location. Phones send their logs within a minute or so, at most 15 minutes later in the pocket, or once back online.
 //
-// The ski area and never who: privacy.html says only friends see where someone is. One message per person per day, so a
+// It says who and at which ski area (Bogdan asked for the name, 2026-12-28; privacy.html says so). The name goes nowhere
+// else: not into our logs. One message per person per day, so a
 // stop and a new start is no news. Nothing for the store reviewers' login and our test accounts, nor for phones without
 // an account, which today are our simulators.
 
 import { isSandbox } from './testaccounts.js';
-import { whatsappToBogdan } from './whatsapp.js';
+import { nameInText, whatsappToBogdan } from './whatsapp.js';
 
 /** A day starts at midnight here, as on /admin/ (overview.js). */
 const TZ = 'Europe/Bucharest';
@@ -27,8 +28,9 @@ export function skiDayNotice({ q, env, resorts, now, log = console, ...options }
     const before = await q(`SELECT 1 FROM logs WHERE user_id = $1 AND category = 'recording' AND event = 'start' AND id < $2
         AND (ts AT TIME ZONE '${TZ}')::date = (to_timestamp($3) AT TIME ZONE '${TZ}')::date LIMIT 1`, [me, id, e.ts]);
     if (before.rowCount) return;
+    const name = nameInText((await q('SELECT name FROM users WHERE id = $1', [me])).rows[0]?.name);
     const late = now() - e.ts > LATE_S ? `, at ${clock.format(e.ts * 1000)} Romanian time` : '';
-    await send(`⛷️ Someone started their ski day${place ? ` at ${place}` : ''}${late}.`);
+    await send(`⛷️ ${name || 'Someone'} started their ski day${place ? ` at ${place}` : ''}${late}.`);
   }
 
   /** Call it once per log line, when it's stored under [id]. Returns at once. */

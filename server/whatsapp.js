@@ -2,12 +2,17 @@
 // WA_GATEWAY_TOKEN (Gepetel's key; Bogdan's choice) and SIGNUP_WHATSAPP_TO (his number, digits only) are set. That key can
 // write to anyone as Gepetel: use it only for the notices he asked for (signups.js, skidays.js), and only to him.
 
+import { NO_NAME } from './accounts.js';
+
 const GATEWAY = 'https://wa-gateway-coolify.bogdanripa.com/api';
 
 /** Waits before each new try, when the gateway is restarting or can't be reached. */
 const RETRY_MS = [30_000, 5 * 60_000];
 
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms).unref());
+
+/** A name as it goes into a message, on one line. Null when they haven't picked one. */
+export const nameInText = (name) => (name && name !== NO_NAME ? name.replace(/\s+/g, ' ').trim() || null : null);
 
 /** Sends a text to Bogdan, trying again when it fails; throws once it gives up. Null when it's off. */
 export function whatsappToBogdan({ env, fetchImpl = fetch, retryMs = RETRY_MS }) {

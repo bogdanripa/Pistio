@@ -33,18 +33,20 @@ async function withApp(fn, env = ENV) {
   try { await fn({ post, logs, sent, signIn: async (t) => (await post('/api/session', { idToken: t })).token }); } finally { server.close(); }
 }
 
-test('one message per person per day, with the ski area and no name', async () => {
+test('one message per person per day, with their name and the ski area', async () => {
   await withApp(async ({ logs, sent, signIn }) => {
-    const ana = await signIn('1'), ben = await signIn('2'), first = start();
+    const ana = await signIn('1'), ben = await signIn('2'), noName = await signIn('5'), first = start();
+    await pool.query(`UPDATE users SET name = 'Skier' WHERE id = 'google:5'`);
     assert.equal((await logs(ana, { id: 'x', ts: nowS(), category: 'app', event: 'start' }, first)).stored, 2);
-    assert.deepEqual(sent, [{ to: '40700000000', text: '⛷️ Someone started their ski day at Pârtia Kalinderu.' }]);
+    assert.deepEqual(sent, [{ to: '40700000000', text: '⛷️ Ana 1 started their ski day at Pârtia Kalinderu.' }]);
     // The resort's live status starts from it too (live.js dayStarted).
     assert.equal((await pool.query('SELECT here_at FROM live_areas WHERE area = $1', ['ska-728ca28d6c'])).rows[0].here_at, first.ts);
     await logs(ana, first); // the phone sends it again
     await logs(ana, start()); // stopped and started again
     assert.equal(sent.length, 1);
     await logs(ben, start(nowS(), null), start());
-    assert.deepEqual(sent.slice(1).map((s) => s.text), ['⛷️ Someone started their ski day.']);
+    await logs(noName, start(nowS(), 'not one of ours'));
+    assert.deepEqual(sent.slice(1).map((s) => s.text), ['⛷️ Ana 2 started their ski day.', '⛷️ Someone started their ski day.']);
   });
 });
 
@@ -54,7 +56,7 @@ test('yesterday does not hide today, and a late one says when', async () => {
     await logs(eva, start(nowS() - 3 * 86400));
     assert.equal(sent.length, 0);
     await logs(eva, start(nowS() - 23 * 3600));
-    assert.match(sent[0].text, /^⛷️ Someone started their ski day at Pârtia Kalinderu, at \d\d:\d\d Romanian time\.$/);
+    assert.match(sent[0].text, /^⛷️ Ana 3 started their ski day at Pârtia Kalinderu, at \d\d:\d\d Romanian time\.$/);
     await pool.query(`UPDATE logs SET ts = ts - interval '1 day' WHERE user_id = 'google:3'`);
     await logs(eva, start());
     assert.equal(sent.length, 2);
