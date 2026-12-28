@@ -64,6 +64,21 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
     static let shared = CrashReports()
     func start() { MXMetricManager.shared.add(self) }
 
+    /// How often iOS ended the app in the background in the last day, and why: a ski day stops recording then.
+    func didReceive(_ payloads: [MXMetricPayload]) {
+        for p in payloads {
+            guard let b = p.applicationExitMetrics?.backgroundExitData else { continue }
+            let counts = ["normal": b.cumulativeNormalAppExitCount, "abnormal": b.cumulativeAbnormalExitCount,
+                          "memory_limit": b.cumulativeMemoryResourceLimitExitCount, "memory_pressure": b.cumulativeMemoryPressureExitCount,
+                          "cpu_limit": b.cumulativeCPUResourceLimitExitCount, "watchdog": b.cumulativeAppWatchdogExitCount,
+                          "bad_access": b.cumulativeBadAccessExitCount, "locked_file": b.cumulativeSuspendedWithLockedFileExitCount,
+                          "task_timeout": b.cumulativeBackgroundTaskAssertionTimeoutExitCount].filter { $0.value > 0 }
+            guard !counts.isEmpty else { continue }
+            let hours = Int(p.timeStampEnd.timeIntervalSince(p.timeStampBegin) / 3600)
+            Task { @MainActor in Diag.log("app", "background_exits", counts.merging(["hours": hours]) { a, _ in a }) }
+        }
+    }
+
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for p in payloads {
             for c in p.crashDiagnostics ?? [] {

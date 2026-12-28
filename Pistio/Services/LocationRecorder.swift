@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import CoreMotion
+import UserNotifications
 import Observation
 import Shared
 import UIKit
@@ -59,6 +60,7 @@ final class LocationRecorder: NSObject {
     @ObservationIgnored private var lastCheckpoint = Date.distantPast
     @ObservationIgnored private var analysing = false
     @ObservationIgnored private let recording = RecordingFile(LocationRecorder.checkpointURL)
+    @ObservationIgnored private let quality = TrackQuality()
     /// Ticks while recording: standing still sends no fixes, yet auto-pause and the live state must move on.
     @ObservationIgnored private var clock: Timer?
     /// Keeps a recording alive in the background, and lets iOS resume it after relaunching the app (iOS 17).
@@ -173,6 +175,7 @@ final class LocationRecorder: NSObject {
     func resume() {
         guard isRecording, restoredFromCheckpoint else { return }
         restoredFromCheckpoint = false
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.endedNotice])
         leaveAwayMode()
         beginBackgroundUpdates()
         startGPS()
@@ -329,6 +332,7 @@ final class LocationRecorder: NSObject {
         isDemo = false
         isRecording = true
         restoredFromCheckpoint = false
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.endedNotice])
         leaveAwayMode()
         beginBackgroundUpdates()
         startGPS()
@@ -363,6 +367,7 @@ final class LocationRecorder: NSObject {
 
     func stopRecording() {
         Diag.log("ui", "day_stop", ["points": points.count])
+        if !isPaused { logQuality(force: true) }
         isRecording = false
         stopClock()
         autoPause.reset()
@@ -423,12 +428,14 @@ final class LocationRecorder: NSObject {
             setState(.stopped)
             onStateChange?()
             Diag.log("recording", "pause", ["reason": change.reason.name.lowercased()])
+            logQuality(force: true)
             lowPower()
         } else {
             pauseReason = nil
             onStateChange?()
             Diag.log("recording", "resume", ["reason": change.reason.name.lowercased(), "pausedS": Int(change.pausedFor),
                                              "trigger": change.trigger])
+            quality.start(now: Date().epoch)
             fullPower()
             analyse(force: true)
         }
@@ -464,7 +471,32 @@ final class LocationRecorder: NSObject {
         onStateChange?()
     }
 
+    /// How the GPS did since the last time, never where: now and then while recording, and at every pause and the end ([force]).
+    private func logQuality(force: Bool = false) {
+        guard !isDemo, let r = quality.report(now: Date().epoch, force: force) else { return }
+        Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a })
+    }
+
+    /// iOS ends the app while a day records, most often because it was swiped away in the app switcher. Nothing brings it
+    /// back until it's opened again, and the day goes on from there: say so. Called on the way out, so it waits for the notification.
+    func appWillTerminate(speech: Speech) {
+        guard isRecording, !isDemo else { return }
+        recording.save(points, wait: true)
+        Diag.log("recording", "app_ended", ["paused": isPaused, "points": points.count], level: "warn")
+        Diag.save()
+        let content = UNMutableNotificationContent()
+        content.title = speech.texts.recordingEndedTitle
+        content.body = speech.texts.recordingEndedText
+        content.sound = .default
+        content.userInfo = ["kind": "recording_ended"]
+        let done = DispatchSemaphore(value: 0)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.endedNotice, content: content, trigger: nil)) { @Sendable _ in done.signal() }
+        _ = done.wait(timeout: .now() + 2)
+    }
+    private static let endedNotice = "pistio.recording.ended"
+
     private func startClock() {
+        quality.start(now: Date().epoch)
         clock?.invalidate()
         clock = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -480,6 +512,7 @@ final class LocationRecorder: NSObject {
     /// ("On a lift" becomes "Stopped" a minute after getting off) instead of sticking at the last thing it saw.
     private func tick() {
         guard isRecording, !isDemo, !isPaused else { return }
+        logQuality()
         let now = Date().epoch
         if let change = autoPause.tick(now: now, activity: liveState) { apply(change); return }
         guard !analysing, let last = points.last, now - last.time >= 20 else { return }
@@ -530,6 +563,9 @@ final class LocationRecorder: NSObject {
                                    speed: loc.speed >= 0 ? KotlinDouble(value: loc.speed) : nil)
             // Every fix, poor ones too (they weigh less), decides whether to pause or resume.
             if isRecording, !isDemo, let change = autoPause.onFix(p: point, activity: liveState) { apply(change) }
+            if isRecording, !isPaused {
+                quality.fix(time: point.time, usable: loc.horizontalAccuracy <= 50, altitude: point.altitude)
+            }
             // Discard poor fixes; they ruin speeds and run detection.
             guard loc.horizontalAccuracy <= 50 else { continue }
             lastPoint = point
