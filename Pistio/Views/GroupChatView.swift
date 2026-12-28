@@ -165,7 +165,12 @@ struct GroupChatView: View {
         VStack(spacing: 0) {
             ChatHeader(name: g.name, line: GroupChat.shared.hereLine(people: people, group: group, mode: mode, iAmHere: model.onLocation, sp: sp),
                        elsewhere: elsewhere, back: { dismiss() }, trailing: {
-                Button { Analytics.tap("group_members"); members = true } label: {
+                Button {
+                    Analytics.tap("group_members")
+                    // The keyboard goes first: it came back by itself with the page, over the box.
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    members = true
+                } label: {
                     Image(systemName: "person.3.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 48, height: 48).background(CardColor.sent, in: RoundedRectangle(cornerRadius: 16))
                 }
