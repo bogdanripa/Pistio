@@ -114,7 +114,7 @@ internal fun LevelScreen(vm: AppViewModel) {
             Text(texts.pistioPicksRoutesYoullEnjoy, color = Look.grey)
             Ability.entries.forEach { a ->
                 val on = s.ability == a
-                Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.page, RoundedCornerShape(16.dp))
+                Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
                     .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
                     Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
                     Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)

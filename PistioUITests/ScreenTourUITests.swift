@@ -949,6 +949,9 @@ final class ScreenTourUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].isHittable, "nothing opened over the map")
         shot("first-questions-done-twice")
+        launch(["-onboarding", "YES"] + Self.largest)
+        sleep(2)
+        shot("first-questions-largest-text")
     }
 
     func test12_my_messages() {

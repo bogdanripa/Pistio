@@ -46,7 +46,7 @@ struct LevelView: View {
 
     @ViewBuilder private var trackedBody: some View {
         let settings = model.settings
-        ScrollView {
+        ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(texts.howDoYouSki).font(.title.bold()).foregroundStyle(Color.brandInk)
                 Text(texts.pistioPicksRoutesYoullEnjoy)
@@ -69,7 +69,7 @@ struct LevelView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                NameField(name: $name).padding(.top, 6)
+                NameField(name: $name).padding(.top, 6).id("name")
                 VStack(alignment: .leading, spacing: 6) {
                     Text(texts.whereDoYouLive).font(.headline).foregroundStyle(Color.brandInk)
                     Button { Analytics.tap("where_do_you_live"); choosing = true } label: {
@@ -108,15 +108,17 @@ struct LevelView: View {
             .padding(24)
         }
         // Always in sight: at the end of the page, people picked a level over and over and never found the way on.
-        .safeAreaInset(edge: .bottom, spacing: 0) { doneBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { doneBar(page) } }
         .background(Color.brandPaper)
         .sheet(isPresented: $choosing) { CountryPicker(chosen: country, canClear: false) { country = $0 } }
         .task { let likely = await model.events.likelyHome(); if country == nil { country = model.events.book.home ?? likely } }
     }
 
-    private var doneBar: some View {
+    private func doneBar(_ page: ScrollViewProxy) -> some View {
         Button {
             Analytics.tap("onboarding_done", ["country": country != nil])
+            // Something typed that isn't a name (an email, one letter): the field says why, and may be off the screen.
+            if !name.isEmpty, DisplayName.shared.problem(raw: name) != nil { withAnimation { page.scrollTo("name", anchor: .center) }; return }
             model.confirmName(name)
             if let country { model.events.live(in: country, from: "onboarding") }
             model.settings.askedLevel = true
