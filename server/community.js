@@ -1,3 +1,4 @@
+import { areaIds } from './areaids.js';
 import { isSandbox, worldOf, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
 import { HERE_S } from './conditions.js';
@@ -41,8 +42,8 @@ export async function openRidden(q, area, me, rides) {
   // Kept as taken back at the time of the ride, so an older report that waited offline can't bring it back.
   const { rows } = await q(`UPDATE way_votes v SET vote = 'withdraw', observed = r.at
     FROM unnest($2::text[], $3::double precision[]) AS r (id, at)
-    WHERE v.area = $1 AND v.way_id = r.id AND v.kind IN ('CLOSURE', '${GOOD}') AND v.vote = 'confirm' AND v.observed < r.at
-      AND ${worldSql('v.user_id')} = $4 RETURNING v.way_id AS id, v.kind`, [area, [...last.keys()], [...last.values()], worldOf(me)]);
+    WHERE v.area = ANY($1) AND v.way_id = r.id AND v.kind IN ('CLOSURE', '${GOOD}') AND v.vote = 'confirm' AND v.observed < r.at
+      AND ${worldSql('v.user_id')} = $4 RETURNING v.way_id AS id, v.kind`, [areaIds(area), [...last.keys()], [...last.values()], worldOf(me)]);
   if (rows.length) console.log(JSON.stringify({ category: 'community', event: 'ridden_open', votes: rows.length, kinds: [...new Set(rows.map((r) => r.kind))] }));
   return [...new Set(rows.map((r) => r.id))];
 }
@@ -79,12 +80,13 @@ export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin 
       }), '', 'Decide: https://pistioapp.com/admin/closed/'].join('\n')).catch(() => {});
   }
 
+  // A skier's phone may have used two ids for this ski area: only their newest word on a slope counts.
   // One snapshot replaces the client's previous list for this resort. Never return individual votes.
   async function snapshot(area, me, t) {
     const world = worldOf(me);
     const { rows: [traffic] } = await q(`SELECT count(*)::int AS active FROM locations
-      WHERE area = $1 AND updated_at > $2 AND NOT paused AND day_start IS NOT NULL
-        AND ${worldSql('user_id')} = $3`, [area, t - window, world]);
+      WHERE area = ANY($1) AND updated_at > $2 AND NOT paused AND day_start IS NOT NULL
+        AND ${worldSql('user_id')} = $3`, [areaIds(area), t - window, world]);
     const required = 2 + Math.floor(traffic.active / step);
     const { rows } = await q(`SELECT way_id AS "wayId", kind,
       count(*) FILTER (WHERE vote = 'confirm')::int AS confirmations,
@@ -93,10 +95,12 @@ export function communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin 
       min(expires) AS "refreshAt", max(expires) FILTER (WHERE vote = 'confirm') AS "expiresAt",
       max(vote) FILTER (WHERE user_id = $4) AS mine,
       coalesce(bool_or(vote = 'confirm' AND kind = '${GOOD}' AND user_id IN (SELECT id FROM users WHERE id = ANY($5) OR email_hash = ANY($5))), false) AS trusted
-      FROM way_votes WHERE area = $1 AND expires > $2 AND vote <> 'withdraw'
+      FROM (SELECT DISTINCT ON (way_id, kind, user_id) * FROM way_votes WHERE area = ANY($1)
+        ORDER BY way_id, kind, user_id, observed DESC) v
+      WHERE expires > $2 AND vote <> 'withdraw'
         AND ${worldSql('user_id')} = $3
       GROUP BY way_id, kind HAVING bool_or(vote = 'confirm')
-      ORDER BY "observedAt" DESC, way_id, kind`, [area, t, world, me, admins]);
+      ORDER BY "observedAt" DESC, way_id, kind`, [areaIds(area), t, world, me, admins]);
     return { area, asOf: t, required, reports: rows.map(({ trusted, ...r }) => {
       const good = r.kind === GOOD;
       const closed = good || r.kind === 'CLOSURE';

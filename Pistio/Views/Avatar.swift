@@ -88,7 +88,10 @@ struct MyPhotoRow: View {
         let side = min(image.size.width, image.size.height)
         let target = CGSize(width: 512, height: 512)
         let scale = 512 / side
-        let renderer = UIGraphicsImageRenderer(size: target)
+        // One pixel per point: by default it's the screen's three, and a 1536 px photo is more than the server takes.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: target, format: format)
         let out = renderer.image { _ in
             let w = image.size.width * scale, h = image.size.height * scale
             image.draw(in: CGRect(x: (512 - w) / 2, y: (512 - h) / 2, width: w, height: h))

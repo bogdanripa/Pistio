@@ -7,6 +7,7 @@
 // per person per day, and goes quiet (no sound) for someone who is skiing right now. Without push
 // credentials, or past the cap, the notes still reach the app with /api/social and show on open.
 
+import { liveArea } from './areaids.js';
 import { sameArea, sameWorld } from './rideshare.js';
 import { isSkiing } from './friendrequests.js';
 import { texts } from './texts.js';
@@ -132,15 +133,14 @@ export function dayStartRoutes(ctx) {
     // "Filip is already skiing" only while he really is: his phone is still sending this day's fixes
     // (fresh, same day_start) from the same ski area. Finished, gone quiet or on the bus home: no line.
     const r = await q(
-      `SELECT n.id, n.friend_id, u.name, n.area_name, n.created_at FROM day_start_notices n
+      `SELECT n.id, n.friend_id, u.name, n.area_name, n.created_at, n.area, l.area AS now_area FROM day_start_notices n
          JOIN users u ON u.id = n.friend_id
          JOIN locations l ON l.user_id = n.friend_id
         WHERE n.recipient_id = $1 AND n.created_at > $2 AND NOT n.pushed
           AND l.updated_at > $3 AND NOT l.paused
           AND l.day_start IS NOT NULL AND abs(l.day_start - n.day_start) < $4
-          AND (n.area IS NULL OR l.area = n.area)
         ORDER BY n.created_at`, [me, t - NOTICE_S, t - ACTIVE_S, SAME_DAY_S]);
-    return r.rows.map((n) => ({ id: String(n.id), friendId: n.friend_id, name: n.name, areaName: n.area_name || undefined, at: n.created_at }));
+    return r.rows.filter((n) => !n.area || (n.now_area && liveArea(n.now_area) === liveArea(n.area))).map((n) => ({ id: String(n.id), friendId: n.friend_id, name: n.name, areaName: n.area_name || undefined, at: n.created_at }));
   }
 
   // Notification settings (PUT /api/notifications, friendDays included) live in reengage.js.

@@ -238,3 +238,29 @@ test('a starting webcam we move or rename follows the list; one a moderator hid 
   await app.conditions.seed([{ ...w, name: 'After', lat: 11 }]);
   assert.deepEqual((await pool.query(`SELECT name, lat, status FROM webcams WHERE page_url = $1`, [w.pageUrl])).rows, [{ name: 'After', lat: 11, status: 'hidden' }]);
 });
+
+test('a ski area phones know under two ids: one list of reports and one of lift waits', async () => {
+  const path = '/api/community/reports', t = nowS(), ids = ['poiana-brasov', 'osm-poiana-brașov-4558-2555', 'ska-e057dafbfd'];
+  const people = await Promise.all([0, 1, 2].map((i) => signIn(`c-two-ids-${i}`, `Two${i}`)));
+  const said = (i, area, vote, observedAt) => call('PUT', path, people[i], { area, wayId: 'osm-way-77', kind: 'CLOSURE', vote, observedAt });
+  const seen = async (area) => (await call('GET', `${path}?area=${encodeURIComponent(area)}`, people[0])).body;
+  for (let i = 0; i < 3; i++) assert.equal((await said(i, ids[i], 'confirm', t - 60)).status, 200);
+  for (const id of ids) {
+    const all = await seen(id);
+    assert.equal(all.area, id); // the app goes by the id it asked with
+    assert.equal(all.reports[0].confirmations, 3); assert.equal(all.reports[0].avoid, true);
+  }
+  // The same skier again under another id: counted once, and only their newest word.
+  await said(0, ids[1], 'confirm', t - 40);
+  assert.equal((await seen(ids[2])).reports[0].confirmations, 3);
+  await said(0, ids[2], 'withdraw', t - 30);
+  assert.equal((await seen(ids[0])).reports[0].confirmations, 2);
+  // An older report that waited offline under another id can't bring it back.
+  await said(0, ids[0], 'confirm', t - 35);
+  assert.equal((await seen(ids[0])).reports[0].confirmations, 2);
+
+  const waits = async (area) => (await call('GET', `/api/queues?area=${encodeURIComponent(area)}`, people[0])).body;
+  assert.equal((await waits(ids[0])).lifts.length, 0);
+  await call('POST', '/api/queues', people[1], { area: ids[1], samples: [{ liftId: 'w-ruia', wait: 120, measuredAt: t - 60, ride: 400 }] });
+  for (const id of ids) { const w = await waits(id); assert.equal(w.area, id); assert.equal(w.lifts.length, 1); }
+});

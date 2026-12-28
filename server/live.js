@@ -17,6 +17,7 @@
 //   (blocked) or has no board (unsupported) waits a month. And then only if skiers are there.
 
 import crypto from 'node:crypto';
+import { liveArea } from './areaids.js';
 import { HERE_S } from './conditions.js';
 import { reliable } from './briefing.js';
 import { closedIn, wayName } from './closedways.js';
@@ -86,13 +87,6 @@ const MAX_RUNNING = 2, MAX_DAILY = 10, LEASE_S = 3600, MAX_RUN_S = 3 * 3600, MER
 /** Our pretend skiers count as skiers here (POST /api/auth/test, slot "live1"). Other test and review accounts don't. */
 const PRETEND = `${TEST_PREFIX}live`;
 const SKIER = `(${worldSql('user_id')} = 'real' OR user_id LIKE '${PRETEND}%')`;
-
-/** Two ski areas are built into the apps under an id of their own next to the catalog's (ResortInfo.presets in shared/). Here each is
- *  one: the id its connector's folder has. Without this, skiers there and people who found it in search would get two different answers.
- *  The osm- ids: builds up to 57 could swap to OpenStreetMap's copy of the ski area they were in when the map was moved past its edge. */
-const SAME_AREA = { 'poiana-brasov': 'ska-e057dafbfd', 'ska-fd830ae87b': 'madonna-di-campiglio',
-  'osm-poiana-brașov-4558-2555': 'ska-e057dafbfd', 'osm-sinaia-4536-2551': 'ska-249b71bbd0', 'osm-livigno-4653-1012': 'ska-4c87ad2b81' };
-export const liveArea = (id) => (Object.hasOwn(SAME_AREA, id) ? SAME_AREA[id] : id);
 
 /**
  * Ski areas made of others in our catalog, too big for a published map and a status of their own (validBox): whoever is there may be at
