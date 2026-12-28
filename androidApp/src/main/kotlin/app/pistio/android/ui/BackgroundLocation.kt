@@ -60,8 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.Diag
+import app.pistio.android.Tab
 import app.pistio.android.Usage
 import app.pistio.core.i18n.Speech
 import com.google.android.gms.common.api.ResolvableApiException
@@ -99,7 +101,7 @@ fun rememberBackgroundGranted(vm: AppViewModel): Boolean {
  * Android 11+ is the "Allow all the time" choice in Settings). Declining keeps everything else working.
  */
 @Composable
-fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (granted: Boolean) -> Unit) {
+fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () -> Unit = {}, onDone: (granted: Boolean) -> Unit) {
     TrackScreen("background_disclosure", from)
     val sp = vm.container.speech()
     val context = LocalContext.current
@@ -165,6 +167,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onDone: (grante
                     Button(onClick = {
                         Usage.tap("background_location_continue", mapOf("from" to from))
                         Diag.log("permission", "background_disclosure", mapOf("event" to "accepted", "from" to from))
+                        onAccept()
                         val fg = vm.tracker.hasPermission
                         when {
                             !fg -> askForeground.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -202,8 +205,10 @@ fun openAppSettings(context: Context) {
 }
 
 /**
- * Once, at a calm moment (signed in, location already allowed, not skiing): the disclosure, so automatic start can
- * work. Never again after an answer; More > Notifications offers it any time after that.
+ * Once, at a calm moment (signed in, location already allowed, not skiing, the Ski tab in front): the disclosure, so
+ * automatic start can work. Someone who presses START right after allowing location gets it when that day is over.
+ * Never again after an answer; More > Notifications offers it any time after that. Only an answer counts: shown to a
+ * phone already back in the pocket, it would otherwise never be seen.
  */
 @Composable
 fun BackgroundLocationOnce(vm: AppViewModel) {
@@ -215,13 +220,24 @@ fun BackgroundLocationOnce(vm: AppViewModel) {
     val granted = rememberBackgroundGranted(vm)
     var asked by remember { mutableStateOf(prefs.getBoolean("disclosureAsked", false)) }
     var show by remember { mutableStateOf(false) }
-    LaunchedEffect(asked, granted, rec.isRecording, rec.lastPoint != null, settings.autoStartDay) {
+    val owner = LocalLifecycleOwner.current
+    val tab by vm.tab.collectAsStateWithLifecycle()
+    val explore by vm.showExplore.collectAsStateWithLifecycle()
+    val page by vm.resortPage.collectAsStateWithLifecycle()
+    val afterDay by vm.container.friendNudge.afterDay.collectAsStateWithLifecycle()
+    // Not over the day just finished (the Logbook opens it), a resort's page or another question.
+    val calm = tab == Tab.SKI && !explore && page == null && !afterDay
+    val answered = { asked = true; prefs.edit().putBoolean("disclosureAsked", true).apply() }
+    LaunchedEffect(asked, granted, rec.isRecording, rec.lastPoint != null, settings.autoStartDay, calm) {
         // A few seconds after a fix: the map is up and the foreground prompt is long gone.
-        if (asked || granted || rec.isRecording || !settings.autoStartDay || !vm.tracker.hasPermission || rec.lastPoint == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(4_000)
-        if (!vm.tracker.state.value.isRecording) { show = true; asked = true; prefs.edit().putBoolean("disclosureAsked", true).apply() }
+        if (asked || granted || rec.isRecording || !settings.autoStartDay || !calm || !vm.tracker.hasPermission || rec.lastPoint == null) return@LaunchedEffect
+        // Four seconds on screen: leaving the app starts them again.
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            kotlinx.coroutines.delay(4_000)
+            if (!vm.tracker.state.value.isRecording) show = true
+        }
     }
-    if (show) BackgroundLocationDisclosure(vm, "first_run") { show = false }
+    if (show) BackgroundLocationDisclosure(vm, "first_run", onAccept = answered) { answered(); show = false }
 }
 
 /** Google Location Accuracy is off: why that matters, and Android's own question to turn it on. Gone once it's on. */
