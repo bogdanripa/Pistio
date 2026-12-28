@@ -126,9 +126,11 @@ internal fun WelcomeCard(vm: AppViewModel, sp: Speech, onClose: (() -> Unit)? = 
                 AreaLoadingChip(vm, sp)
                 return@Column
             }
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
             // Not allowed to look yet: ask here, with the reason, instead of claiming where I am or waiting for a fix.
             val location = rememberLocationAsk(vm, "away_card")
+            // At the largest text the card with two buttons needs the logo's room on a small phone.
+            if (location.granted || androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f)
+                Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(36.dp))
             Text(if (location.granted) sp.texts.youreNotAtASki else LocationWords.title(sp, location.blocked),
                 style = MaterialTheme.typography.titleMedium, color = Look.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(if (location.granted) sp.texts.pistioWakesUpWhenYou else LocationWords.why(sp),

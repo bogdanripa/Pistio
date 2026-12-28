@@ -129,7 +129,8 @@ fun SkiScreen(vm: AppViewModel) {
     val drawerFull = rec.isRecording && drawer == 2
     // The mic (56 dp + 8 gap) shows whenever it fits under the top, and always with the drawer at a peek or no day running.
     // On a short phone it gives way only while the drawer is half open, where it would cover the location button.
-    val roomForMic = !rec.isRecording || drawer == 0 ||
+    // With location off the "Turn on location" card is what counts: at the largest text the mic covered the location button.
+    val roomForMic = (!rec.isRecording && vm.tracker.hasPermission) || (rec.isRecording && drawer == 0) ||
         panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     val selectedPoiState by vm.selectedPoi.collectAsStateWithLifecycle()
     val selectedWayState by vm.selectedWay.collectAsStateWithLifecycle()

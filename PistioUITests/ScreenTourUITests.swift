@@ -128,12 +128,18 @@ final class ScreenTourUITests: XCTestCase {
         launch(at: Self.bucharest)
         guard here(el("findMe"), 20) else { return XCTFail("no button to turn location on") }
         shot("location-never-asked")
+        // Refused while the card is open, at a text size where the new words need a line more than the old ones.
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"], at: Self.bucharest)
+        guard here(el("findMe"), 20) else { return XCTFail("no button to turn location on") }
         el("findMe").tap()
         let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
             .matching(NSPredicate(format: "label BEGINSWITH 'Don' OR label BEGINSWITH 'Nu '")).firstMatch
         guard refuse.waitForExistence(timeout: 10) else { return XCTFail("the phone didn't ask") }
         refuse.tap()
         sleep(1)
+        shot("location-refused-bigger-text")
+        launch(at: Self.bucharest)
+        _ = here(el("awayCard"), 20)
         shot("location-refused")
         launch(Self.largest, at: Self.bucharest)
         _ = here(el("awayCard"), 20)

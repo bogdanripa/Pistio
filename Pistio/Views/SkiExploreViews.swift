@@ -46,7 +46,8 @@ struct ResortPickerPrompt: View {
                     Label(n.label(s: model.speech), systemImage: "mountain.2")
                         .font(.body(14, .semibold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
                 }
-                if !allowed { turnOnLocation(blocked: blocked) }
+                // A new button once refused: changed in place, it kept the height of its old, shorter words and cut the new ones.
+                if !allowed { turnOnLocation(blocked: blocked).id(blocked) }
                 explore(big: allowed)
                 if let snow = FreshSnow.latest { FreshSnowRow(snow: snow) }
                 if allowed, model.recorder.lastPoint == nil {
