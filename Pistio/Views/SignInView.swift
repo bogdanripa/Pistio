@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthenticationServices
+import Shared
 
 /// The website's night sky: deep navy gradient, a scatter of stars, faint ridge lines.
 struct NightSky: View {
