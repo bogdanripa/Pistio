@@ -44,6 +44,10 @@ No tracking, no ads, no third-party analytics, no data sold. Data is encrypted i
 | Messages (one-tap and typed, 1:1 with friends and group members) | Yes | App functionality | Apple: "Emails or Text Messages"; Play: Messages > "Other in-app messages". Kept 14 days; reported ones up to 12 months |
 | Audio (voice commands) | – | – | Processed on device, not collected |
 
+**Staff access (2026-12-28):** the privacy page says Pistio staff can access data, location included, only to improve the app.
+Not yet in the stores' forms: add **Analytics** next to App functionality for precise location, fitness, name and user ID
+(both stores count understanding use to improve the app as that) before the next release.
+
 Account deletion: More > Delete account (in-app) and the privacy page (web).
 
 ## Play Data safety for the combined release (draft, 2026-12-24; nothing submitted)
