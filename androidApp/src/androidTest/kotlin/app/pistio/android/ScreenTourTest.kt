@@ -434,6 +434,10 @@ class ScreenTourTest {
             T.inst.runOnMainSync { T.c.newSlopes.demo() }
             rule.waitFor(hasTestTag("new_slopes_ok")); shot("09-skied-off-the-map"); rule.tapText(texts.newSlopesDont)
         }
+        step("what the team can see") {
+            vm { it.demoStaffAccess.value = true }
+            rule.waitFor(hasTestTag("staff_access_ok")); shot("09-what-the-team-can-see"); rule.tapText("OK")
+        }
     }
 
     /** Both share buttons of the Founding Skier card, with an earned badge. */

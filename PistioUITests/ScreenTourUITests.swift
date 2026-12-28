@@ -275,6 +275,22 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// What Pistio's team can see: said once to whoever had an account before.
+    func test04e_what_the_team_can_see() {
+        for size in [[], Self.largest] {
+            launch(size)
+            guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
+            func ask() -> Bool {
+                Self.turn("staffaccess")
+                return app.alerts.firstMatch.waitForExistence(timeout: 20)
+            }
+            func close() { app.alerts.buttons["OK"].firstMatch.tap() }
+            guard ask() else { return XCTFail("the note isn't there") }
+            question("what-the-team-can-see" + (size.isEmpty ? "" : "-largest-text"), dismiss: close, ask: ask)
+            close()
+        }
+    }
+
     /// A day that started by itself: Undo in the drawer, closed and half way up, and its question.
     func test04b_day_started_by_itself() {
         startedByItself()

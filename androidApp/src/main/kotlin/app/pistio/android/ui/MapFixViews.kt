@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -261,5 +262,26 @@ fun NewSlopesNote(vm: AppViewModel) {
         text = { Text(NewSlopes.text(sp), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { Usage.tap("new_slopes_ok"); vm.container.newSlopes.answer(send = true) }, modifier = Modifier.testTag("new_slopes_ok")) { Text("OK") } },
         dismissButton = { TextButton(onClick = { Usage.tap("new_slopes_dont_send"); vm.container.newSlopes.answer(send = false) }) { Text(NewSlopes.dontSend(sp)) } },
+    )
+}
+
+/** What Pistio's team can see: said once to whoever had an account before the privacy page said it. Never on a ski day. */
+@Composable
+fun StaffAccessNote(vm: AppViewModel) {
+    val settings by vm.settings.state.collectAsStateWithLifecycle()
+    val slopes by vm.container.newSlopes.waiting.collectAsStateWithLifecycle()
+    val rec by vm.tracker.state.collectAsStateWithLifecycle()
+    val demo by vm.demoStaffAccess.collectAsStateWithLifecycle()
+    if (rec.isRecording || slopes != null) return
+    if (!demo && (settings.staffAccessTold || vm.container.account.isGuest)) return
+    val sp = vm.container.speech()
+    val uri = LocalUriHandler.current
+    fun told() { vm.demoStaffAccess.value = false; vm.settings.update { it.copy(staffAccessTold = true) } }
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(sp.texts.staffAccessTitle) },
+        text = { Text(sp.texts.staffAccessText, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { Usage.tap("staff_access_ok"); told() }, modifier = Modifier.testTag("staff_access_ok")) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { Usage.tap("staff_access_privacy"); told(); uri.openUri("${app.pistio.android.data.PRIVACY_URL}#staff") }) { Text(sp.texts.privacyPolicy) } },
     )
 }

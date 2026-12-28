@@ -1616,6 +1616,8 @@
   "newSlopesTitle": "Tu as skié hors de notre carte",
   "newSlopesText": "Quand tu skies entre nos pistes là où la carte ne montre rien, Pistio envoie ce bout de tracé. Si plusieurs personnes passent par là, c'est peut-être une piste qui nous manque. Les autres ne voient jamais à qui était le tracé. Tu peux désactiver ça dans Réglages.",
   "newSlopesDont": "Ne pas envoyer",
+  "staffAccessTitle": "Ce que voit notre équipe",
+  "staffAccessText": "On est une petite équipe et on améliore Pistio. Pour ça, on peut voir tes données, y compris ta position et tes journées de ski, et on sait qui commence une journée de ski et où. Les autres skieurs ne voient rien de plus qu'avant.",
   "addPlaceHere": "Ajouter ici un resto ou des toilettes",
   "addRestaurantHere": "Tu es dans un endroit absent ? Ajoute-le",
   "addToiletsHere": "Des toilettes absentes d'ici ? Ajoute-les",

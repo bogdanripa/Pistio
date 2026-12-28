@@ -8,7 +8,7 @@ import Shared
 @MainActor
 enum TourSwitches {
     private static let languages = Lang.entries.map(\.tag)
-    static let names = languages + ["still", "moving", "newslopes", "ownplace"]
+    static let names = languages + ["still", "moving", "newslopes", "staffaccess", "ownplace"]
 
     static let ownPlace = Notification.Name("app.pistio.tour.ownplace")
 
@@ -32,6 +32,8 @@ enum TourSwitches {
         case "moving": UIView.setAnimationsEnabled(true)
         // The note about slopes skied off the map: it comes once, after a real day.
         case "newslopes": AppModel.shared.newSlopes.waiting = ""
+        // What the team can see: said once, to accounts from before.
+        case "staffaccess": AppModel.shared.demoStaffAccess = true
         // The card of a place they added: a tap on its pin, under their own dot.
         case "ownplace": NotificationCenter.default.post(name: ownPlace, object: nil)
         default: break

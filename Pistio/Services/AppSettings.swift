@@ -101,6 +101,10 @@ final class AppSettings {
     var newSlopesTold: Bool {
         didSet { UserDefaults.standard.set(newSlopesTold, forKey: "newSlopesTold"); if newSlopesTold != oldValue { Analytics.setting("newSlopesTold", newSlopesTold) } }
     }
+    /// They know what Pistio's team can see of theirs: said once, to whoever had Pistio before the privacy page said it.
+    var staffAccessTold: Bool {
+        didSet { UserDefaults.standard.set(staffAccessTold, forKey: "staffAccessTold"); if staffAccessTold != oldValue { Analytics.setting("staffAccessTold", staffAccessTold) } }
+    }
     /// Pilot moderators can verify/reject community edits directly.
     var moderatorMode: Bool {
         didSet { UserDefaults.standard.set(moderatorMode, forKey: "moderatorMode"); if moderatorMode != oldValue { Analytics.setting("moderatorMode", moderatorMode) } }
@@ -152,7 +156,12 @@ final class AppSettings {
         let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
         routePrefs = RoutePreferences(green: choice("prefGreen", base.green), blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
-        askedLevel = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
+        let asked = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
+        askedLevel = asked
+        // A new install has the page as it is now. Kept at once: by the next launch it isn't new any more.
+        let told = d.object(forKey: "staffAccessTold") as? Bool ?? !asked
+        staffAccessTold = told
+        d.set(told, forKey: "staffAccessTold")
         if let id = d.string(forKey: "userID") { deviceID = id } else {
             deviceID = UUID().uuidString
             d.set(deviceID, forKey: "userID")

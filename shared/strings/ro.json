@@ -1632,6 +1632,8 @@
   "newSlopesTitle": "Ai schiat în afara hărții",
   "newSlopesText": "Când schiezi între pârtiile noastre pe unde harta nu arată nimic, Pistio trimite bucata aia de traseu. Dacă trec mai mulți pe acolo, poate e o pârtie care ne lipsește. Ceilalți schiori nu văd niciodată al cui e traseul. Poți opri asta din Setări.",
   "newSlopesDont": "Nu trimite",
+  "staffAccessTitle": "Ce vede echipa Pistio",
+  "staffAccessText": "Suntem o echipă mică și vrem să facem Pistio mai bun. De asta putem vedea datele tale, inclusiv locația și zilele de schi, și aflăm cine începe o zi de schi și unde. Ceilalți schiori nu văd nimic în plus.",
   "addToMap": "Adaugă",
   "addPlaceHere": "Adaugă un restaurant sau o toaletă aici",
   "addRestaurantHere": "Ești la unul care nu apare? Adaugă-l",
