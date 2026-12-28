@@ -314,6 +314,7 @@ fun SkiModeChip(vm: AppViewModel, modifier: Modifier = Modifier) {
         // Same shape and height as the other chips in its row (Report, Toilets, Food).
         val ink = if (current != null) Color.White else MaterialTheme.colorScheme.onSurface
         androidx.compose.material3.AssistChip(onClick = { Usage.tap("mode_open"); open = true },
+            modifier = Modifier.heightIn(min = MAP_CHIP), shape = androidx.compose.foundation.shape.CircleShape,
             label = { Text(current?.name ?: sp.texts.friendsNearbyFilter, fontWeight = if (current != null) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false) },
             leadingIcon = { Icon(if (current != null) Icons.Filled.Groups else Icons.Filled.People, null, Modifier.size(18.dp)) },
             colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(

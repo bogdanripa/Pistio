@@ -620,6 +620,7 @@
   "liftHoursMost": "Die meisten Lifte: {hours}",
   "liftHoursUnknown": "Zeiten noch unbekannt",
   "liftClosedByTimetable": "Heute zu, laut Fahrplan",
+  "maxKmh": "Max km/h",
   "openVoiceSettings": "Stimmeinstellungen öffnen",
   "ownVoice": "Pistios eigene Stimme",
   "ownVoiceAbout": "Diese Stimme macht ein Computer, direkt auf deinem Handy, also auch ohne Empfang. Sie ist kein echter Mensch.",

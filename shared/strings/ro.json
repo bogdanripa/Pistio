@@ -627,6 +627,7 @@
   "liftHoursMost": "Cele mai multe instalații: {hours}",
   "liftHoursUnknown": "Încă nu știm programul",
   "liftClosedByTimetable": "Azi e închis, după program",
+  "maxKmh": "Max km/h",
   "openVoiceSettings": "Deschide setările de voce",
   "ownVoice": "Vocea lui Pistio",
   "ownVoiceAbout": "Vocea asta e făcută de un computer, chiar pe telefonul tău, așa că merge și fără semnal. Nu e o persoană reală.",

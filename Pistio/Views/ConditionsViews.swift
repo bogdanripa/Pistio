@@ -16,18 +16,19 @@ struct ConditionsLine: View {
         let q = model.conditionsQuery(info)
         let c = model.weather.cached(q)
         Button(action: { Analytics.tap("conditions_expand", ["area": info.id]); onTap() }) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: WeatherIcon.name(c?.main?.code.map { Int(truncating: $0) }))
                     .weatherStyle(c?.main?.code.map { Int(truncating: $0) })
-                Text(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.texts.weatherAndWebcams)
-                    .fitLines(2, scale: 0.85)
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                if let t = ConditionsWords.shared.brief(c: c) { Text(t).lineLimit(1).fixedSize() }
             }
-            .font(.body(14, .semibold)).foregroundStyle(Color.brandInk)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .overMap(in: Capsule())
+            .font(.body(16, .bold)).foregroundStyle(Color.brandInk)
+            .padding(.horizontal, 10)
+            .frame(minWidth: 48, minHeight: 48)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The whole line is said; the panel shows it.
+        .accessibilityLabel(c.flatMap { ConditionsWords.shared.line(c: $0, s: sp) } ?? sp.texts.weatherAndWebcams)
         .accessibilityHint(sp.texts.opensTheConditions)
         .accessibilityIdentifier("conditionsLine")
         // Once per area opened (cached 20 minutes); never polled. By key, not area: it changes when the map opens.

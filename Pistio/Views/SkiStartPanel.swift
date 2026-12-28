@@ -88,8 +88,9 @@ struct StartPanel: View {
 
 extension View {
     /// Night-sky bottom panel shared by Start and the live day.
-    func nightPanel() -> some View {
-        padding(.horizontal, 22).padding(.vertical, 18)
+    /// [low]: the live day at a peek, with less air.
+    func nightPanel(low: Bool = false) -> some View {
+        padding(.horizontal, 22).padding(.vertical, low ? 12 : 18)
             .background(Brand.hero, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30))
             .shadow(color: .black.opacity(0.25), radius: 12, y: -2)
     }

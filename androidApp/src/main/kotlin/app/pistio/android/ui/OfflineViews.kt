@@ -46,17 +46,18 @@ import app.pistio.core.social.FriendLive
 import app.pistio.core.social.OfflineState
 
 /**
- * In the search bar, under the counts: what works with no signal. All good and online is only a small cloud after its
- * words; without a signal, or while the area is still being saved, the words stand out.
+ * What works with no signal, in the list search opens. In the search bar over the map ([onMap]) only when there's
+ * something to know: no signal, or the area is still being saved.
  */
 @Composable
-fun SearchStatus(vm: AppViewModel, sp: Speech) {
+fun SearchStatus(vm: AppViewModel, sp: Speech, onMap: Boolean = false) {
     val map by vm.mapState.collectAsStateWithLifecycle()
     val online by Connectivity.online.collectAsStateWithLifecycle()
     val pending by vm.container.uploads.pending.collectAsStateWithLifecycle()
     val actions by vm.container.actions.pending.collectAsStateWithLifecycle()
     val id = map?.first?.id ?: return
     val state = OfflineState.of(online, vm.resorts.isSaved(id))
+    if (onMap && !state.onMap) return
     val ok = state == OfflineState.AVAILABLE_OFFLINE || state == OfflineState.OFFLINE_READY
     val tint = if (online) MaterialTheme.colorScheme.onSurfaceVariant else if (ok) MaterialTheme.colorScheme.onSurface else Look.warning
     Row(Modifier.testTag("offlineBadge"), verticalAlignment = Alignment.CenterVertically) {

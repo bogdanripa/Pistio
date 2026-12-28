@@ -129,7 +129,10 @@ Both first class. Dark is Night/Navy with teal glows, not grey.
 - **Finished day**: "Finish ski day" opens the day in the Logbook: place and date, the map, the best run on a night card, then the numbers. Only finishing by hand opens it; "who did you ski with?" waits until it's closed.
 - **Permissions**: never at launch. Location is asked when the skier taps START or "Find me"; notifications when they turn on an alert or have friends to hear from. The words before the prompt say what it's for.
 - **The number on the app icon** is what waits in Pistio: unread messages and friend requests, nothing else. On Android every other notification goes through a channel from `Channels.offIcon`.
-- **Map status**: loading and offline show inside the search pill, not as a badge over the map.
+- **Room for the map** (Bogdan, 28 Dec 2026, after a skier's "too much info, little room left for the map"): while skiing the map has about half the screen, also on a small phone and with large text. On top, one line with three places to tap (search, "☁ −7°", where I am), then one row of chips, Report first. At the bottom the live drawer opens at a peek: what I'm doing in one line, then the clock, runs, top speed and km in one row. Counts, "Available offline", the weather's height, webcams, the last run and "resumes when you move" are one tap or pull away. Before adding anything over the map, find it a place behind one of these.
+- **Friends in one place** share a marker: the one seen last in front, up to two faces beside, "Marc +2 · 20 min ago". They come apart as you zoom in; a tap lists them. Rules in `FriendsTogether` (shared).
+- **Map credits** (OpenStreetMap, OpenTopoMap) are in More, with their licences, and on the website; never on the map (Bogdan's decision, 28 Dec 2026).
+- **Map status**: loading, and offline when there's no signal or the area isn't saved yet, show inside the search pill, not as a badge over the map. All well says nothing there; the list search opens does.
 - **Lists**: Settings, logbook history, long search results only. Rows ≥ 56 pt, leading icon or badge on every row.
 
 ## Voice and copy

@@ -627,6 +627,7 @@
   "liftHoursMost": "Większość wyciągów: {hours}",
   "liftHoursUnknown": "Godziny jeszcze nieznane",
   "liftClosedByTimetable": "Dziś nieczynne według rozkładu",
+  "maxKmh": "Max km/h",
   "openVoiceSettings": "Otwórz ustawienia głosu",
   "ownVoice": "Własny głos Pistio",
   "ownVoiceAbout": "Ten głos tworzy komputer, prosto w telefonie, więc działa bez zasięgu. To nie jest prawdziwa osoba.",

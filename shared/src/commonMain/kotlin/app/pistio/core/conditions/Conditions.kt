@@ -358,6 +358,8 @@ enum class WebcamProblem(val key: String) {
 object ConditionsWords {
     fun temp(c: Double?): String = c?.let { ConditionsText.temp(it) } ?: "–"
     fun line(c: ResortConditions, s: Speech): String? = ConditionsText.line(c, s.lang)
+    /** "−6°" in the search bar; the whole [line] is what the screen reader says, and the panel behind it shows the rest. */
+    fun brief(c: ResortConditions?): String? = c?.main?.tempC?.let { ConditionsText.temp(it) }
     fun weather(code: Int?, s: Speech): String = Sky.of(code)?.label(s.lang) ?: ""
 
     /** One symbol family for both apps: sun, partly, cloud, fog, rain, snow, storm. */

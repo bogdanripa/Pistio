@@ -7,7 +7,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.pistio.android.Usage
 import app.pistio.android.data.texts
@@ -81,7 +80,6 @@ import app.pistio.android.AppViewModel
 import app.pistio.core.BoundingBox
 import app.pistio.core.Time
 import app.pistio.core.map.MapWay
-import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.PointOfInterest
 import app.pistio.core.routing.Need
 import app.pistio.core.community.LiveReportStyle
@@ -117,15 +115,13 @@ fun SkiScreen(vm: AppViewModel) {
     var shaking by remember { mutableStateOf(false) }
     ShakeHost(vm, sp, shaking) { shaking = false }
     var showConditions by remember { mutableStateOf(false) }
-    // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens half way.
-    // On a short phone or with big text it opens at a peek: half way it would cover the map, Report and the search bar.
-    val roomy = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 700 && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
-    var drawer by remember(rec.startedAt) { mutableIntStateOf(if (roomy) 1 else 0) }
-    // Where the top's cards end and the bottom panel starts: the map's credits and the mic show only with room between (the mic needs less).
+    // The live drawer: 0 peek, 1 half, 2 full (all the way up, over the search bar and the cards). A new day opens at a
+    // peek on every phone: the map is what people look at while skiing.
+    var drawer by remember(rec.startedAt) { mutableIntStateOf(0) }
+    // Where the top's cards end and the bottom panel starts: the mic shows only with room between.
     var topEnds by remember { mutableFloatStateOf(0f) }
     var panelStarts by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val shortPhone = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
-    val roomForCredits = panelStarts - topEnds > with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     val drawerFull = rec.isRecording && drawer == 2
     // The mic (56 dp + 8 gap) shows whenever it fits under the top, and always with the drawer at a peek or no day running.
     // On a short phone it gives way only while the drawer is half open, where it would cover the location button.
@@ -255,6 +251,11 @@ fun SkiScreen(vm: AppViewModel) {
         vm.openFriendSheet.value = null
         friendSheet = id
     }
+    // Several friends under one marker: tapped, who they are.
+    var together by remember { mutableStateOf<List<String>>(emptyList()) }
+    if (together.isNotEmpty()) ModalBottomSheet(onDismissRequest = { together = emptyList() }) {
+        TogetherSheet(together, friends, group, sp, pictureOf) { id -> together = emptyList(); friendSheet = id }
+    }
     friendSheet?.let { id -> FriendSheet(vm, id, onDismiss = { friendSheet = null }) }
     // Friends already skiing here today (before my day starts): on the Start card instead of the tagline.
     val friendsLoadedAt by vm.container.friends.loadedAt.collectAsStateWithLifecycle()
@@ -336,6 +337,7 @@ fun SkiScreen(vm: AppViewModel) {
         SkiMap(map, items, focus, Modifier.fillMaxSize(), onPoiTap = { if (plan == null) { Usage.tap("map", mapOf("poi" to it.id)); vm.selectedPoi.value = it; vm.selectedWay.value = null } },
             onWayTap = { if (plan == null) { Usage.tap("map", mapOf("way" to it.id)); vm.selectedWay.value = it; vm.selectedPoi.value = null } },
             onFriendTap = { Usage.tap("map_friend"); friendSheet = it },
+            onTogetherTap = { Usage.tap("map_friends_together", mapOf("n" to it.size)); together = it },
             onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
             onMoved = { if (plan == null) Usage.mapMoved(it) },
             onCameraSettled = { cameraView = it; if (plan == null) auto.cameraSettled(it) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
@@ -345,13 +347,19 @@ fun SkiScreen(vm: AppViewModel) {
         if (previewing != null) PreviewLayer(vm, sp, previewing, map, control)
         else Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { topEnds = it.boundsInRoot().bottom }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The chips' own 48 dp of touch leaves the rest of the gap.
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
             SearchPill(
                 // No area open: the pill searches ski areas (Explore, typing).
                 title = map?.name ?: sp.texts.searchSkiAreas,
                 placeholder = map == null,
-                status = { SearchStatus(vm, sp) },
-                hint = if (map != null) remember(map.id, board, minute) { app.pistio.core.conditions.AreaCounts.of(map, board, Time.now()) }.label(sp) else null,
+                status = { SearchStatus(vm, sp, onMap = true) },
+                conditions = {
+                    if (map != null) openInfo?.let { info ->
+                        ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true }
+                    }
+                },
                 onClick = {
                     if (map != null) { Usage.tap("top_search"); searchStart = SearchFilter.ALL; showSearch = true }
                     else {
@@ -367,21 +375,14 @@ fun SkiScreen(vm: AppViewModel) {
                     else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
-            val openInfo by vm.resorts.info.collectAsStateWithLifecycle()
-            if (map != null && !drawerFull) openInfo?.let { info ->
-                // Half under the drawer it's only a sliver: not drawn, its place kept.
-                var ends by remember { mutableFloatStateOf(0f) }
-                Box(Modifier.onGloballyPositioned { ends = it.positionInRoot().y + it.size.height }.graphicsLayer { alpha = if (ends > panelStarts + 8.dp.toPx()) 0f else 1f }) {
-                    ConditionsLine(vm, info) { app.pistio.android.Usage.tap("conditions_expand", mapOf("area" to info.id)); showConditions = true }
-                }
-            }
             // Scrolls sideways when the chips don't fit, like the iPhone's row; a chip never wraps.
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
             if (map != null && !(shortPhone && route?.awaitingStart == true)) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SkiModeChip(vm)
-                // Things to do here: only when I'm here (not exploring another area, not away).
+                // Things to do here: only when I'm here (not exploring another area, not away). Report first: a group's
+                // long name pushed it off the screen's edge.
                 if (onLocation) ReportChip(sp.texts.report) { Usage.tap("report"); reporting = true }
+                SkiModeChip(vm)
                 if (onLocation) MapChip("nearby_toilets", sp.texts.toilets, Icons.Filled.Wc) { vm.findNearby(Need.TOILETS) }
                 if (onLocation) MapChip("nearby_food", sp.texts.food, Icons.Filled.Restaurant) { vm.findNearby(Need.FOOD) }
                 if (onLocation && group == null && route == null && friends.isNotEmpty() && rec.lastPoint != null) {
@@ -394,16 +395,9 @@ fun SkiScreen(vm: AppViewModel) {
 
         if (previewing == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (drawerFull) Modifier.fillMaxHeight().statusBarsPadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Not side by side in a row: what the microphone answers is as wide as the screen and left the credits no room.
-            // The mic stays whenever it fits (PR 145, PR 243); the credits need a little more room.
+            // The mic stays whenever it fits (PR 145, PR 243). The map's credits are in More and on the website, not here
+            // (Bogdan's decision, 28 Dec 2026).
             if (!drawerFull && roomForMic) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                if (map != null && roomForCredits) {
-                    FitText(OsmImporter.ATTRIBUTION + " · relief © OpenTopoMap", style = MaterialTheme.typography.labelSmall,
-                        // Small print: it grows a little with the text size, not twice, or it covers the map.
-                        fontSize = (9 * minOf(1f, 1.3f / androidx.compose.ui.platform.LocalDensity.current.fontScale)).sp, color = Color(0xFF444444), maxLines = 3, minScale = 0.6f,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(end = 68.dp).fillMaxWidth()
-                            .background(Color.White.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
-                }
                 // A little smaller where 56 dp would reach over the chips.
                 VoiceButton(vm, Modifier.align(Alignment.BottomEnd), small = panelStarts - topEnds < with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() })
             }
@@ -550,32 +544,38 @@ fun SkiScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun SearchPill(title: String, hint: String?, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false,
+private fun SearchPill(title: String, conditions: @Composable () -> Unit, onClick: () -> Unit, onLocate: () -> Unit, placeholder: Boolean = false,
                        status: @Composable () -> Unit = {}) {
-    // usage: logged by the caller
-    Surface(Modifier.fillMaxWidth().testTag("top_search").clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp,
-        color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Search, null, tint = Look.ink)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                if (placeholder) Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                else Text(title, style = MaterialTheme.typography.titleMedium, color = Look.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                status()
+    // One line, three places to tap: search, the weather, where I am. How many slopes and lifts, and that the area works
+    // offline, are in the list search opens (Bogdan, 28 Dec 2026: more room for the map).
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            // usage: logged by the caller
+            Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).testTag("top_search").clickable(onClick = onClick).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, null, tint = Look.ink)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    if (placeholder) FitText(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else FitText(title, style = MaterialTheme.typography.titleMedium, color = Look.ink)
+                    status()
+                }
             }
+            conditions()
             // usage: logged by the caller
             IconButton(onClick = onLocate) { Icon(Icons.Filled.MyLocation, texts.showWhereIAm, tint = Look.link) }
         }
     }
 }
 
+/** How tall the chips over the map are. */
+internal val MAP_CHIP = 40.dp
+
 /** The Waze-style report button: warm and loud against the cold map so it's easy to find with gloves on. */
 @Composable
 private fun ReportChip(label: String, onClick: () -> Unit) {
     // usage: logged by the caller
-    AssistChip(onClick = onClick, label = { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) },
+    AssistChip(onClick = onClick, modifier = Modifier.heightIn(min = MAP_CHIP), shape = CircleShape, label = { Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) },
         leadingIcon = { Icon(Icons.Filled.Campaign, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFC2410C), labelColor = Color.White, leadingIconContentColor = Color.White),
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
@@ -583,17 +583,40 @@ private fun ReportChip(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun MapChip(control: String, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    AssistChip(onClick = { Usage.tap(control); onClick() }, label = { Text(label, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
+    AssistChip(onClick = { Usage.tap(control); onClick() }, modifier = Modifier.heightIn(min = MAP_CHIP), shape = CircleShape, label = { Text(label, maxLines = 1, softWrap = false) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
         colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp), border = null)
 }
 
-/** Night-sky bottom panel shared by Start and the live day. */
+/** Night-sky bottom panel shared by Start and the live day. [low]: the live day at a peek, with less air. */
 @Composable
-internal fun NightPanel(fill: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun NightPanel(fill: Boolean = false, low: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val tall = if (fill) Modifier.fillMaxHeight() else Modifier
     Surface(Modifier.fillMaxWidth().then(tall), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), shadowElevation = 16.dp, color = Color.Transparent) {
-        Column(tall.background(Brand.hero).padding(horizontal = 22.dp, vertical = 18.dp), content = content)
+        Column(tall.background(Brand.hero).padding(start = 22.dp, end = 22.dp, top = if (low) 10.dp else 18.dp, bottom = if (low) 12.dp else 18.dp), content = content)
+    }
+}
+
+/** Friends standing in one place on the map: who, and how long ago. Tap one for their card. */
+@Composable
+private fun TogetherSheet(ids: List<String>, friends: List<app.pistio.android.data.Friend>, group: app.pistio.core.group.RegroupSummary?, sp: app.pistio.core.i18n.Speech,
+                          pictureOf: (String) -> String?, onPick: (String) -> Unit) {
+    TrackScreen("friends_together")
+    Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
+        Text(sp.texts.friends, style = MaterialTheme.typography.titleLarge, color = Look.ink, modifier = Modifier.padding(bottom = 8.dp))
+        ids.forEach { id ->
+            val f = friends.firstOrNull { it.id == id }
+            val name = (f?.name ?: group?.members?.firstOrNull { it.id == id }?.name ?: return@forEach).removeSuffix(" (demo)")
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("together_friend").clickable { Usage.tap("map_friend", mapOf("from" to "together")); onPick(id) },
+                verticalAlignment = Alignment.CenterVertically) {
+                PersonAvatar(name, pictureOf(id), 44)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    FitText(name, style = MaterialTheme.typography.titleMedium, color = Look.ink)
+                    f?.let { Text(app.pistio.core.social.FriendLive.ago(Time.now() - it.updatedAt, sp), style = MaterialTheme.typography.bodyMedium, color = Look.grey) }
+                }
+            }
+        }
     }
 }
 

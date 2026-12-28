@@ -107,6 +107,8 @@ sealed interface MapItem {
                       val highlight: Boolean = false,
                       /** On a lift: its kind, drawn in the status badge. */
                       val liftKind: app.pistio.core.map.LiftKind? = null) : MapItem
+    /** Friends in one place at this zoom ([FriendsTogether]): the first one's marker, the others' faces beside it. */
+    data class Together(val friends: List<Friend>, val label: String) : MapItem
 }
 
 /** Counters for the "PistioPerf" log (adb logcat -s PistioPerf). */
@@ -186,6 +188,7 @@ fun SkiMap(
     onPoiTap: (PointOfInterest) -> Unit = {},
     onWayTap: (app.pistio.core.map.MapWay) -> Unit = {},
     onFriendTap: (String) -> Unit = {},
+    onTogetherTap: (List<String>) -> Unit = {},
     onAreaTap: (String) -> Unit = {},
     /** The map was moved by a finger; how many metres it shows from top to bottom now. */
     onMoved: (Double) -> Unit = {},
@@ -204,6 +207,9 @@ fun SkiMap(
     val tap = rememberUpdatedState(onPoiTap)
     val wayTap = rememberUpdatedState(onWayTap)
     val friendTap = rememberUpdatedState(onFriendTap)
+    val togetherTap = rememberUpdatedState(onTogetherTap)
+    // In quarter steps: friends come together and apart as you zoom, and a pan changes nothing.
+    var zoomStep by remember { androidx.compose.runtime.mutableDoubleStateOf(14.0) }
     val areaTap = rememberUpdatedState(onAreaTap)
     val settled = rememberUpdatedState(onCameraSettled)
     val movedByHand = rememberUpdatedState(onMoved)
@@ -229,7 +235,7 @@ fun SkiMap(
             }
             addMapListener(object : org.osmdroid.events.MapListener {
                 override fun onScroll(event: org.osmdroid.events.ScrollEvent?): Boolean { moved(); return false }
-                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { moved(); return false }
+                override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean { zoomStep = (zoomLevelDouble * 4).roundToInt() / 4.0; moved(); return false }
                 private fun moved() { control?.moves?.tryEmit(Unit); removeCallbacks(report); postDelayed(report, 1000) }
             })
         }
@@ -262,6 +268,7 @@ fun SkiMap(
             mapView.invalidate()
         }
     }
+    @Suppress("NAME_SHADOWING") val items = remember(items, zoomStep) { together(items, zoomStep, context.resources.displayMetrics.density) }
     // Overlays of the last items, reused for items that haven't changed (a GPS fix only moves your dot).
     val made = remember { HashMap<MapItem, ArrayDeque<Overlay>>() }
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { view ->
@@ -277,7 +284,7 @@ fun SkiMap(
         made.clear()
         var created = 0
         val overlays = items.map { item ->
-            val o = old[item]?.removeFirstOrNull() ?: run { created++; makeItem(view, item, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }) }
+            val o = old[item]?.removeFirstOrNull() ?: run { created++; makeItem(view, item, { id -> friendTap.value(id) }, { id -> areaTap.value(id) }, { ids -> togetherTap.value(ids) }) }
             made.getOrPut(item) { ArrayDeque() }.addLast(o)
             o
         }
@@ -302,7 +309,7 @@ fun SkiMap(
     }
 }
 
-private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}, onAreaTap: (String) -> Unit = {}): Overlay =
+private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit = {}, onAreaTap: (String) -> Unit = {}, onTogetherTap: (List<String>) -> Unit = {}): Overlay =
     when (item) {
         is MapItem.Paths -> PathsOverlay(item.styles)
         is MapItem.Line -> Polyline(view).apply {
@@ -361,7 +368,32 @@ private fun makeItem(view: MapView, item: MapItem, onFriendTap: (String) -> Unit
             setAnchor(Marker.ANCHOR_CENTER, FRIEND_TAIL_FRACTION)
             if (item.id.isNotEmpty()) setOnMarkerClickListener { _, _ -> onFriendTap(item.id); true }
         }
+        is MapItem.Together -> Marker(view).apply {
+            position = item.friends.first().at.geo()
+            title = item.label
+            icon = android.graphics.drawable.BitmapDrawable(view.resources,
+                friendBubble(view.resources.displayMetrics.density, item.friends.first(), item.friends.drop(1).take(2), item.label))
+            setAnchor(Marker.ANCHOR_CENTER, FRIEND_TAIL_FRACTION)
+            setOnMarkerClickListener { _, _ -> onTogetherTap(item.friends.map { it.id }); true }
+        }
     }
+
+/** [items] with friends whose markers would cover each other at [zoom] as one [MapItem.Together], where the first of them was. */
+private fun together(items: List<MapItem>, zoom: Double, density: Float): List<MapItem> {
+    val friends = items.filterIsInstance<MapItem.Friend>().filter { it.id.isNotEmpty() }.associateBy { it.id }
+    if (friends.size < 2) return items
+    val sp = app.pistio.android.data.AppLanguage.speech
+    // osmdroid's metres per pixel, for the tile size it draws on this screen.
+    val scale = org.osmdroid.util.TileSystem.GroundResolution(friends.values.first().at.latitude, zoom) * density
+    val bunches = app.pistio.core.social.FriendsTogether.of(friends.values.map {
+        app.pistio.core.social.FriendsTogether.Someone(it.id, it.name, it.at, it.stale, it.minutesAgo, alone = it.highlight || it.concern)
+    }, scale, sp).filter { it.size > 1 }
+    if (bunches.isEmpty()) return items
+    val taken = bunches.flatten().map { it.id }.toSet()
+    val at = items.indexOfFirst { it is MapItem.Friend }
+    return items.take(at) + bunches.map { b -> MapItem.Together(b.map { friends.getValue(it.id) }, app.pistio.core.social.FriendsTogether.label(b, sp)) } +
+        items.drop(at).filterNot { it is MapItem.Friend && it.id in taken }
+}
 
 private const val FRIEND_TAIL_FRACTION = 50f / 74f
 
@@ -449,22 +481,29 @@ internal fun friendColor(name: String): Int {
     return friendPalette[(h % friendPalette.size).toInt()]
 }
 
-/** Draws the friend marker: 74 dp tall, avatar on top, tail tip at 50 dp, name pill below. */
-private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bitmap {
+/**
+ * Draws the friend marker: 74 dp tall, avatar on top, tail tip at 50 dp, name pill below. [beside]: up to two more who
+ * stand there too, half behind [f]; [shared]: the name pill's words for all of them.
+ */
+private fun friendBubble(density: Float, f: MapItem.Friend, beside: List<MapItem.Friend> = emptyList(), shared: String? = null): android.graphics.Bitmap {
     val clean = f.name.removeSuffix(" (demo)")
     val first = clean.split(" ").firstOrNull().orEmpty().ifEmpty { clean }
-    val label = if (f.stale) (if (f.minutesAgo < 60) "$first · " + texts.minAgo(maxOf(1, f.minutesAgo))
+    val label = shared ?: if (f.stale) (if (f.minutesAgo < 60) "$first · " + texts.minAgo(maxOf(1, f.minutesAgo))
         else "$first · " + texts.hAgo(f.minutesAgo / 60)) else first
-    val initials = clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
     val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * density; typeface = android.graphics.Typeface.DEFAULT_BOLD; color = 0xFF0B1B3F.toInt() }
     val pillW = text.measureText(label) + 14f * density
-    val w = maxOf(56f * density, pillW + 6f * density)
+    val w = maxOf((if (beside.isEmpty()) 56f else 112f) * density, pillW + 6f * density)
     val h = 74f * density
     val bmp = android.graphics.Bitmap.createBitmap(w.toInt(), h.toInt(), android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
     val alpha = if (f.stale) 150 else 255
     val cx = w / 2; val cy = 24f * density; val r = 19f * density
     val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(3f * density, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+    beside.forEachIndexed { i, b ->
+        val x = cx + (if (i == 0) -31f else 31f) * density; val small = 17f * density
+        c.drawCircle(x, cy + 2f * density, small + 3f * density, shadow)
+        face(c, density, b, x, cy, small)
+    }
     c.drawCircle(cx, cy + 2f * density, r + 3f * density, shadow)
     // Tail
     val tail = android.graphics.Path().apply {
@@ -473,21 +512,7 @@ private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bi
     c.drawPath(tail, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
     // Ring and avatar
     if (f.highlight) c.drawCircle(cx, cy, r + 6f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Brand.Teal.toArgb() })
-    c.drawCircle(cx, cy, r + 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
-    c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (f.concern) 0xFFC62828.toInt() else friendColor(clean); this.alpha = alpha })
-    val photo = f.photo
-    if (photo != null && !f.concern) {
-        // Their picture, centre-cropped into the circle.
-        val side = minOf(photo.width, photo.height)
-        val src = android.graphics.Rect((photo.width - side) / 2, (photo.height - side) / 2, (photo.width + side) / 2, (photo.height + side) / 2)
-        val save = c.save()
-        c.clipPath(android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) })
-        c.drawBitmap(photo, src, android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha })
-        c.restoreToCount(save)
-    } else {
-        val ini = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * density; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; this.alpha = alpha }
-        c.drawText(initials, cx, cy - (ini.descent() + ini.ascent()) / 2, ini)
-    }
+    face(c, density, f, cx, cy, r)
     // Status dot
     f.status?.let { s ->
         val sx = cx + r * 0.75f; val sy = cy - r * 0.75f
@@ -512,4 +537,26 @@ private fun friendBubble(density: Float, f: MapItem.Friend): android.graphics.Bi
     text.alpha = alpha
     c.drawText(label, cx - text.measureText(label) / 2, (top + bottom) / 2 - (text.descent() + text.ascent()) / 2, text)
     return bmp
+}
+
+/** A white ring with someone's picture in it, or their initials on their colour. */
+private fun face(c: android.graphics.Canvas, density: Float, f: MapItem.Friend, cx: Float, cy: Float, r: Float) {
+    val clean = f.name.removeSuffix(" (demo)")
+    val initials = clean.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    val alpha = if (f.stale) 150 else 255
+    c.drawCircle(cx, cy, r + 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; this.alpha = alpha })
+    c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (f.concern) 0xFFC62828.toInt() else friendColor(clean); this.alpha = alpha })
+    val photo = f.photo
+    if (photo != null && !f.concern) {
+        // Their picture, centre-cropped into the circle.
+        val side = minOf(photo.width, photo.height)
+        val src = android.graphics.Rect((photo.width - side) / 2, (photo.height - side) / 2, (photo.width + side) / 2, (photo.height + side) / 2)
+        val save = c.save()
+        c.clipPath(android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) })
+        c.drawBitmap(photo, src, android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha })
+        c.restoreToCount(save)
+    } else {
+        val ini = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * density; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; this.alpha = alpha }
+        c.drawText(initials, cx, cy - (ini.descent() + ini.ascent()) / 2, ini)
+    }
 }

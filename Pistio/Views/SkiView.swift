@@ -91,13 +91,15 @@ struct SkiView: View {
     @State private var reporting = false
     @State private var shaking = false
     @State private var friendSheet: FriendID?
+    /// Several friends under one marker: tapped, who they are.
+    @State private var together: FriendsHere?
     @State private var settle: Task<Void, Never>?
     @State private var awayDismissed = false
     /// Around the visible map: labels outside it aren't drawn.
     @State private var viewBox: ViewBox?
     @State private var track = LiveTrackLayer()
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
-    @State private var drawer: RecordingPanel.Stop = .half
+    @State private var drawer: RecordingPanel.Stop = .peek
     @MainActor private static var openedFriend = false
     /// "Show on map": the friend framed on the map, their pin highlighted for a moment and their heading route drawn.
     @State private var shownFriend: String?
@@ -107,7 +109,6 @@ struct SkiView: View {
     @State private var previewStep: Int?
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    private var largeText: Bool { typeSize.isAccessibilitySize }
     /// A short phone (the iPhone SE's 667 pt; a 13 mini is 812): the friends nudge and the Start card together don't
     /// fit, and the search bar at the largest text sizes pushed itself under the status bar (build 41). The screen's
     /// height, not a measured frame: frames settle in steps, and the map's was under 680 pt even on an 18 Pro.
@@ -115,9 +116,6 @@ struct SkiView: View {
         ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 1_000) < 700
     }
 
-    private var besideMic: Bool { largeText || compactHeight }
-    /// Where a new day's drawer opens: half way, or as a peek where half the numbers would cover the map's buttons.
-    private var firstStop: RecordingPanel.Stop { compactHeight ? .peek : .half }
 
     @Environment(\.colorScheme) private var scheme
 
@@ -141,14 +139,11 @@ struct SkiView: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             if !previewing { VStack(spacing: 8) {
-                // At the largest text sizes the search bar and the cards leave no room for two buttons one above the
-                // other: "my location" sits beside the microphone instead of under it.
-                // On a short phone too; with the drawer half way up there it has no room for either: they wait for the peek.
-                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil || besideMic {
-                    HStack(spacing: 4) {
+                // On a short phone the drawer half way up leaves no room for the microphone: it waits for the peek.
+                if !drawerFull, !(compactHeight && model.recorder.isRecording && drawer == .half), model.map != nil {
+                    HStack {
                         Spacer()
-                        if besideMic { locationButton }
-                        if model.map != nil { VoiceButton() }
+                        VoiceButton()
                     }
                     .padding(.horizontal)
                 }
@@ -188,7 +183,6 @@ struct SkiView: View {
         // (and the whole screen) up under the status bar. minHeight 0 makes the frame take the space it's offered
         // even when the cards want more (without it, a flexible frame grows to its content).
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-        .overlay(alignment: .topTrailing) { if !drawerFull, !besideMic, !previewing { locationButton } }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
             Text("\(spanKm)").font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -285,6 +279,7 @@ struct SkiView: View {
                 friendSheet = FriendID(id: id)
             }
         }
+        .modifier(TogetherTapped(ids: $together, friend: $friendSheet))
         .sheet(item: $friendSheet) { f in
             FriendSheet(friendId: f.id)
         }
@@ -373,9 +368,9 @@ struct SkiView: View {
             centredOnMe = true
             camera = .region(BoundingBox.companion.around(c: me, metres: 3_000).region)
         }
-        // A new day opens the drawer where it starts again. So does a day that goes on after the app was closed: on a
-        // short phone the half-way drawer would hide the location button, the way back from another area.
-        .onChange(of: model.recorder.isRecording, initial: true) { _, _ in drawer = firstStop }
+        // A new day opens the drawer at a peek, and so does a day that goes on after the app was closed: the map is what
+        // people look at while skiing.
+        .onChange(of: model.recorder.isRecording, initial: true) { _, _ in drawer = .peek }
         .onChange(of: model.map?.id) { _, _ in
             // An area you zoomed into, or your own again after moving the map away: the camera stays where you put it.
             guard model.map != nil, model.previews.state == nil else { return }
@@ -403,44 +398,41 @@ struct SkiView: View {
 
     private var topBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(model.map?.name ?? model.speech.texts.searchSkiAreas)
-                        .font(.body(17, model.map == nil ? .regular : .bold))
-                        .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.85)
-                    if let m = model.map {
-                        // Counts and the offline badge on one line when they fit: a taller search bar pushed itself
-                        // under the status bar on the iPhone SE (build 41).
-                        let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech)).font(.caption).foregroundStyle(.secondary)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
-                            VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
-                        }
+            // One line, three places to tap: search, the weather, where I am. How many slopes and lifts, and that the area
+            // works offline, are in the list search opens (Bogdan, 28 Dec 2026: more room for the map).
+            HStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInk)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(model.map?.name ?? model.speech.texts.searchSkiAreas)
+                            .font(.body(17, model.map == nil ? .regular : .bold))
+                            .foregroundStyle(model.map == nil ? Color.secondary : Color.brandInk).fitLines(2, scale: 0.7)
+                        OfflineBadge(onMap: true)
                     }
+                    Spacer(minLength: 0)
                 }
-                Spacer()
+                .padding(.leading, 16).padding(.vertical, 6)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    // An area open: its slopes and lifts. None (away): Explore, typing straight away.
+                    if model.map != nil { Analytics.tap("top_search"); showSearch = true }
+                    else { Analytics.tap("topbar_search_areas"); model.exploreSearch = true; model.showExplore = true }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("topSearch")
+                // "☁ −6°": at a ski area, or exploring one.
+                if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
+                    ConditionsLine(info: info) { showConditions = true }
+                }
+                locationButton
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .overMap(in: RoundedRectangle(cornerRadius: 28))
-            .contentShape(RoundedRectangle(cornerRadius: 28))
-            .onTapGesture {
-                // An area open: its slopes and lifts. None (away): Explore, typing straight away.
-                if model.map != nil { Analytics.tap("top_search"); showSearch = true }
-                else { Analytics.tap("topbar_search_areas"); model.exploreSearch = true; model.showExplore = true }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("topSearch")
-            // "−6°C at 2,000 m · 12 cm new · 4 cams ›": at a ski area, or exploring one.
-            if model.map != nil, !model.autoResort.away || model.autoResort.browsing, let info = model.resorts.currentInfo {
-                ConditionsLine(info: info) { showConditions = true }
-            }
+            .overMap(in: RoundedRectangle(cornerRadius: 26))
             // On a short phone the route's card with Go reaches up over them: they wait until the route starts or closes.
             if model.map != nil, !(compactHeight && model.navigator.route != nil && model.navigator.awaitingStart) {
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
-                    SkiModeChip()
                     // Only on location: reporting, nearby places and the group need me there (exploring hides them).
                     if model.onLocation {
                     // Waze-style live report: warm and loud against the cold map, easy to hit with gloves on.
@@ -449,6 +441,10 @@ struct SkiView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Color(argb: LiveReportStyle.shared.color(kind: .crowding)))
+                    }
+                    // After Report: a group's long name pushed it off the screen's edge.
+                    SkiModeChip()
+                    if model.onLocation {
                     Button { Analytics.tap("nearby_toilets"); model.navigator.reply(model.navigator.findNearby(.toilets)) } label: {
                         Label(model.speech.texts.toilets, systemImage: "toilet")
                     }
@@ -497,11 +493,11 @@ struct SkiView: View {
             else { backToMe() }
         } label: {
             Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.brandLink)
-                .frame(width: 48, height: 48).overMap(in: RoundedRectangle(cornerRadius: 12))
+                .frame(width: 48, height: 48).contentShape(Rectangle())
         }
         .accessibilityLabel(model.speech.texts.myLocation)
         .accessibilityIdentifier("mapLocate")
-        .padding(.trailing, 10).padding(.top, 6)
+        .padding(.trailing, 4)
     }
 
     private var map: some View {
@@ -589,7 +585,7 @@ struct SkiView: View {
             // The map runs under the status bar and the search bar; keep its controls (and its
             // centre) below them instead of under the clock.
             // A finger in that strip doesn't move the map: a preview has no search bar there, and wants all of it.
-            .safeAreaPadding(.top, model.previews.active ? 0 : 170)
+            .safeAreaPadding(.top, model.previews.active ? 0 : 116)
             .mapControls {
                 if !model.previews.active {
                     MapCompass()
@@ -624,6 +620,34 @@ struct SkiView: View {
 
     private func picture(_ id: String) -> String? { model.social.person(id)?.picture }
 
+    /// Everyone on the map, those standing together under one marker (`FriendsTogether`). By the map's zoom in quarter
+    /// steps, so a pan changes nothing.
+    private var friendsHere: [FriendsHere] {
+        let all: [FriendOnMap]
+        if let g = model.regroup.summary {
+            all = g.members.filter { $0.status != .paused }.map { m in
+                FriendOnMap(id: m.id, name: m.name, at: m.position, picture: picture(m.id), concern: m.concern)
+            }
+        } else {
+            all = model.friends.friends.filter { !$0.sharingPaused }.map { f in
+                FriendOnMap(id: f.id, name: f.name, at: f.position, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
+                            liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),
+                            updatedAt: f.updatedAt, stale: f.isStale())
+            }
+        }
+        guard let first = all.first else { return [] }
+        let sp = model.speech
+        let someone = all.map { f in
+            FriendsTogether.Someone(id: f.id, name: f.name, at: f.at, stale: f.stale,
+                                    minutesAgo: Int32(max(0, min(1_000_000, Date().timeIntervalSince(f.updatedAt ?? Date()) / 60))),
+                                    alone: f.concern || f.id == model.rideShares.leaderId || f.id == spotlight)
+        }
+        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return FriendsTogether.shared.of(all: someone, metresPerPoint: FriendsTogether.shared.metresPerPoint(latitude: first.at.latitude, zoom: zoom), sp: sp)
+            .map { FriendsHere(friends: $0.compactMap { byId[$0.id] }, label: FriendsTogether.shared.label(together: $0, sp: sp)) }
+            .filter { !$0.friends.isEmpty }
+    }
+
     /// The other ski areas named on the map.
     private var otherAreas: [ResortInfo] { model.autoResort.names.filter { $0.id != model.map?.id } }
 
@@ -650,23 +674,22 @@ struct SkiView: View {
                     if let r = m.route {
                         MapPolyline(coordinates: r.geometry.map(\.cl)).stroke(Color.brandNavy.opacity(0.35), lineWidth: 4)
                     }
-                    Annotation("", coordinate: m.position.cl, anchor: .bottom) {
-                        FriendBubble(name: m.name, picture: picture(m.id), concern: m.concern)
-                            .onTapGesture { Analytics.tap("map_friend", ["group": true]); friendSheet = FriendID(id: m.id) }
-                    }
                 }
-            } else {
-                // Group mode or friends nearby: the service already shows only who the mode says. Whoever turned sharing
-                // off has no place on the map (the friends list says "Location paused").
-                ForEach(model.friends.friends.filter { !$0.sharingPaused }) { f in
-                    Annotation("", coordinate: f.position.cl, anchor: .bottom) {
-                        FriendBubble(name: f.name, picture: picture(f.id), status: f.activity.color, statusSymbol: f.activity.symbol,
-                                     liftKind: LiveStatus.shared.friendLiftKind(activity: f.activity, map: model.map, at: f.position),
-                                     updatedAt: f.updatedAt, stale: f.isStale(), highlight: f.id == model.rideShares.leaderId || f.id == spotlight)
-                            .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
-                            .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
-                            .onTapGesture { Analytics.tap("map_friend"); friendSheet = FriendID(id: f.id) }
-                    }
+            }
+            // Group mode or friends nearby: the service already shows only who the mode says. Whoever turned sharing off
+            // has no place on the map (the friends list says "Location paused").
+            ForEach(friendsHere) { h in
+                let f = h.friends[0]
+                Annotation("", coordinate: f.at.cl, anchor: .bottom) {
+                    FriendBubble(name: f.name, picture: f.picture, status: f.status, statusSymbol: f.statusSymbol, liftKind: f.liftKind,
+                                 updatedAt: f.updatedAt, stale: f.stale, concern: f.concern, highlight: f.id == model.rideShares.leaderId || f.id == spotlight,
+                                 beside: Array(h.friends.dropFirst().prefix(2)), shared: h.friends.count > 1 ? h.label : nil)
+                        .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
+                        .onTapGesture {
+                            if h.friends.count > 1 { Analytics.tap("map_friends_together", ["n": h.friends.count]); together = h }
+                            else { Analytics.tap("map_friend", ["group": model.regroup.summary != nil]); friendSheet = FriendID(id: f.id) }
+                        }
                 }
             }
             if let p = model.navigator.nearbyPanel {

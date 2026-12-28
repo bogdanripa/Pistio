@@ -65,6 +65,13 @@ object LiveStatus {
     fun line(activity: ActivityKind?, pause: PauseReason?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
         if (pause != null) paused(pause, sp) else line(activity, map, at, sp)
 
+    /**
+     * The closed drawer's status line, short enough for one line: "Skiing Red Sulinar", "Paused". The dot beside it says
+     * it's recording; the longer [line] is there once the drawer is pulled up.
+     */
+    fun peek(activity: ActivityKind?, pause: PauseReason?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
+        if (pause != null) sp.texts.paused else what(activity, map, at, sp)
+
     /** The status line while recording (not paused). */
     fun line(activity: ActivityKind?, map: ResortMap?, at: Coordinate?, sp: Speech): String =
         sp.texts.recording + " · " + what(activity, map, at, sp)

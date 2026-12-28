@@ -176,6 +176,7 @@ class LiveActivityTest {
             assertEquals(LiveMode.PAUSED, LiveStatus.mode(a, PauseReason.AUTO))
             assertEquals("Paused · resumes when you move", LiveStatus.line(a, PauseReason.AUTO, null, null, sp))
             assertEquals("Paused", LiveStatus.line(a, PauseReason.MANUAL, null, null, sp))
+            assertEquals("Paused", LiveStatus.peek(a, PauseReason.AUTO, null, null, sp), "the closed drawer has one line")
             assertEquals("Paused", LiveStatus.label(a, PauseReason.AUTO, sp))
             assertEquals(ActivityKind.STOPPED, LiveStatus.mode(a, PauseReason.MANUAL).activity)
         }

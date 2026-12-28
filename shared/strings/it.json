@@ -620,6 +620,7 @@
   "liftHoursMost": "Quasi tutti gli impianti: {hours}",
   "liftHoursUnknown": "Orari non ancora noti",
   "liftClosedByTimetable": "Oggi chiuso, secondo l'orario",
+  "maxKmh": "Max km/h",
   "openVoiceSettings": "Apri impostazioni voce",
   "ownVoice": "La voce di Pistio",
   "ownVoiceAbout": "Questa voce la crea un computer, direttamente sul telefono, quindi funziona senza campo. Non è una persona vera.",

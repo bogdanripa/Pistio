@@ -63,11 +63,23 @@ struct SlopeSearchView: View {
             }
             .searchable(text: $query, prompt: texts.nameNumberOrColour)
             .safeAreaInset(edge: .top) {
-                Picker(texts.type, selection: $filter) {
-                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(texts.type, selection: $filter) {
+                        ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    // How many are open and that it all works offline: here, not over the map.
+                    if let m = model.map {
+                        let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech))
+                            .font(.caption).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { counts.lineLimit(1).fixedSize(); OfflineBadge().lineLimit(1).fixedSize() }
+                            VStack(alignment: .leading, spacing: 0) { counts; OfflineBadge() }
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
+                .padding(.horizontal).padding(.bottom, 6)
+                .background(Color.brandPage)
             }
             .navigationTitle(texts.slopesLiftsTitle)
             .navigationBarTitleDisplayMode(.inline)

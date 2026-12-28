@@ -250,6 +250,9 @@ enum class OfflineState {
         }
     }
 
+    /** Said in the search bar too, not only in its list: anything but "all is well", which would only take the map's room. */
+    val onMap: Boolean get() = this != AVAILABLE_OFFLINE
+
     /** Badge text. [pending]: uploads waiting for a connection. */
     fun label(sp: Speech, pending: Int = 0): String = when (this) {
         AVAILABLE_OFFLINE -> sp.texts.availableOffline
