@@ -44,6 +44,8 @@ struct PistioApp: App {
     @Environment(\.scenePhase) private var scenePhase
     /// The in-app splash ("powered by La Monitori") on a cold start only.
     @State private var splash = true
+    /// The splash still wants its dark window: let go just before it fades, or the first screen shows dark for a moment.
+    @State private var night = true
     /// It wasn't on screen (or never was yet): coming back from a system question or the app switcher is the same visit.
     @State private var left = true
     var body: some Scene {
@@ -62,7 +64,7 @@ struct PistioApp: App {
                     RootView()
                 }
             }
-            .background { NightWindow(on: splash || (model.account.account == nil && !model.account.deleted)).accessibilityHidden(true) }
+            .background { NightWindow(on: night || (model.account.account == nil && !model.account.deleted)).accessibilityHidden(true) }
             .overlay {
                 if splash {
                     SplashView().transition(.opacity)
@@ -70,6 +72,8 @@ struct PistioApp: App {
                             // `-splashSeconds 6` (launch argument) holds it longer, for screenshots.
                             let hold = UserDefaults.standard.double(forKey: "splashSeconds")
                             try? await Task.sleep(for: .seconds(hold > 0 ? hold : 1.2))
+                            night = false
+                            try? await Task.sleep(for: .milliseconds(60))
                             withAnimation(.easeOut(duration: 0.35)) { splash = false }
                         }
                 }

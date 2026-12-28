@@ -256,9 +256,15 @@ private struct GlowBar: View {
         .background(Color.white.opacity(0.15))
         .clipShape(Capsule())
         .accessibilityHidden(true)
-        .onAppear {
-            guard !still else { return }
-            withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { along = true }
+        // One run at a time: an endless animation begun under the splash never moved.
+        .task(id: still) {
+            while !still, !Task.isCancelled {
+                var back = Transaction(); back.disablesAnimations = true
+                withTransaction(back) { along = false }
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(.easeInOut(duration: 1.3)) { along = true }
+                try? await Task.sleep(for: .milliseconds(1_350))
+            }
         }
     }
 }
@@ -268,7 +274,9 @@ private struct GlowBar: View {
 struct MapVeil: ViewModifier {
     /// The area on its way.
     let area: String?
-    @State private var on = false
+    /// There from the start, until the map has had a moment to draw.
+    @State private var on = true
+    @State private var since: Date?
 
     func body(content: Content) -> some View {
         content
@@ -283,14 +291,14 @@ struct MapVeil: ViewModifier {
             }
             .task(id: area) {
                 if area != nil {
-                    // A map saved on the phone opens before this.
-                    try? await Task.sleep(for: .milliseconds(250))
-                    guard !Task.isCancelled else { return }
-                    withAnimation(.easeOut(duration: 0.2)) { on = true }
+                    since = .now
+                    withAnimation(.easeOut(duration: 0.15)) { on = true }
                     try? await Task.sleep(for: .seconds(4))
                 } else {
                     guard on else { return }
-                    try? await Task.sleep(for: .milliseconds(900))
+                    // The start: a moment to draw. Loaded: time to zoom in on it; a map saved on the phone needs less.
+                    let wait = since.map { Date().timeIntervalSince($0) > 0.6 ? 900 : 300 } ?? 1_200
+                    try? await Task.sleep(for: .milliseconds(wait))
                 }
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.4)) { on = false }

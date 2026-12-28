@@ -188,6 +188,8 @@ fun SkiScreen(vm: AppViewModel) {
         val me = rec.lastPoint?.coordinate
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
     }
+    // Picked in Explore: over there right away, as on the iPhone, not over the old valley until the map is here.
+    LaunchedEffect(opening?.id) { opening?.let { if (browsing && auto.exploringOnPurpose(it.id)) focus = it.box } }
     LaunchedEffect(selectedWayState?.id) { selectedWayState?.let { focus = BoundingBox.enclosing(it.geometry) } }
     // Tapped on a resort page: its card or list, once that area's map is here.
     val wanted by vm.wantedOnMap.collectAsStateWithLifecycle()
