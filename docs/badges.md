@@ -4,7 +4,7 @@ The initial catalog contains Founding Skier. A signed-in skier can see their own
 
 ## Qualification
 
-- The first 10,000 accounts to reach three recorded days and three activated referrals receive lifetime access. The server allocates each number and records the entitlement in one transaction. Account deletion retires the number.
+- The first 10,000 accounts to reach three recorded days and three activated referrals receive lifetime access. Numbers start at 37, so the 10,000 places run from 37 to 10,036. The server allocates each number and records the entitlement in one transaction. Account deletion retires the number.
 - The first eligible invitation accepted within 24 hours of signup wins. It must have been registered before the account was created and must still be valid. An existing friendship, self-invite, review account or account with a qualifying day cannot generate a new referral. One verified day activates a referral.
 - Release apps flag new uploads for verification. Older uploads are never scanned. Debug and replay builds are excluded. Skiing can be recorded offline with live sharing off. Progress appears after sync when Settings is reopened.
 - A day counts once per UTC start date. A recording must finish after signup. GPX, SKIZ and marked simulations are excluded. A qualifying track has at least 20 points and 10 plausible downhill intervals in a known ski area totaling at least 60 seconds and 150 metres. The day needs at least 3 runs and 300 metres of descent in total. A run is at least 30 metres of descent, and a new one starts only after climbing back up at least 30 metres. Identical coordinate sequences cannot earn credit twice. These are plausibility checks. A modified client can fabricate a plausible track.
