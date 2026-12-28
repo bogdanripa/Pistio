@@ -1,0 +1,731 @@
+{
+ "updatedAt": 1798465995,
+ "items": [
+  {
+   "id": "229",
+   "name": "1 ÜL Königslehen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "231",
+   "name": "7 ÜL Fichtelland",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "232",
+   "name": "2 8er Königslehenbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "233",
+   "name": "3 8er Königslehenbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "234",
+   "name": "6 10er Hochbifangbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "235",
+   "name": "4 Kemahdhöhebahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "236",
+   "name": "5 Hochbifangbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "223",
+   "name": "1 FIS-Hochbifang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "224",
+   "name": "2 Nössler",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "225",
+   "name": "3 Hauber",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "226",
+   "name": "4 Ascher",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "227",
+   "name": "5 Familien-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "228",
+   "name": "6 FIS Standard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "387",
+   "name": "1 Höchalmrinne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "388",
+   "name": "2 Rosskopfabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "389",
+   "name": "2 Rosskopfabfahrt Mitte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "390",
+   "name": "3 Kuchlberg-Rinne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "391",
+   "name": "3 Kuchlberg-Leit´n",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "392",
+   "name": "4 Unterberg-Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "397",
+   "name": "9 Gamskogel Ostabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "399",
+   "name": "10 Tauernkar Familienabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "401",
+   "name": "10 Tauernkar",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "403",
+   "name": "12 Kogelalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "404",
+   "name": "13 Kogelalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "405",
+   "name": "13 Kogelalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "406",
+   "name": "14 Flachauwinkl 6er-Highliner II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "407",
+   "name": "14 Flachauwinkl 6er-Highliner II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "408",
+   "name": "15 Schiweg 8er-Highliner I",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "409",
+   "name": "15 Piste 8er-Highliner I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Achterjet",
+   "name": "Achterjet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Starjet 3",
+   "name": "Starjet 3",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Spacejet 1",
+   "name": "Spacejet 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Spacejet 2",
+   "name": "Spacejet 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Starjet 1",
+   "name": "Starjet 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Starjet 2",
+   "name": "Starjet 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|1a Piggyjet ÜL",
+   "name": "1a Piggyjet ÜL",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|1b Hofleitenjet ÜL",
+   "name": "1b Hofleitenjet ÜL",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|5b Bingojet ÜL",
+   "name": "5b Bingojet ÜL",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Dinojet TL",
+   "name": "Dinojet TL",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Speedyjet TL",
+   "name": "Speedyjet TL",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|5e Rodeljet",
+   "name": "5e Rodeljet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|5f Minijet",
+   "name": "5f Minijet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "flachau|lift|Spacejet 3",
+   "name": "Spacejet 3",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "flachau|lift|5a SL Lackner",
+   "name": "5a SL Lackner",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "flachau|slope|1a Übungspiste Piggyjet|blue",
+   "name": "1a Übungspiste Piggyjet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|1b Übungspiste Hofleitenjet|blue",
+   "name": "1b Übungspiste Hofleitenjet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|2 Abfahrt Skiweg (Starjet 2 Bergstation bis Spacejet 2 Talstation)|blue",
+   "name": "2 Abfahrt Skiweg (Starjet 2 Bergstation bis Spacejet 2 Talstation)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|5c Übungspiste Dinojet|blue",
+   "name": "5c Übungspiste Dinojet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|5d Übungspiste Speedyjet|blue",
+   "name": "5d Übungspiste Speedyjet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|5f Minijet|blue",
+   "name": "5f Minijet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|L Abfahrt Starjet 2|blue",
+   "name": "L Abfahrt Starjet 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|1 Hermann Maier Weltcupstrecke (Abfahrt Starjet 1)|red",
+   "name": "1 Hermann Maier Weltcupstrecke (Abfahrt Starjet 1)",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "flachau|slope|3 Abfahrt Starjet 3|red",
+   "name": "3 Abfahrt Starjet 3",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|4 Abfahrt Achterjet|red",
+   "name": "4 Abfahrt Achterjet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|5 Abfahrt Spacejet 1|red",
+   "name": "5 Abfahrt Spacejet 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|6 Abfahrt Spacejet 2|red",
+   "name": "6 Abfahrt Spacejet 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|6a Abfahrt Spacejet 2|red",
+   "name": "6a Abfahrt Spacejet 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|7a Abfahrt Spacejet 3 (links)|red",
+   "name": "7a Abfahrt Spacejet 3 (links)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "flachau|slope|4a Verbindungsabfahrt (Waldgasthof - Abfahrt Achterjet)|blue",
+   "name": "4a Verbindungsabfahrt (Waldgasthof - Abfahrt Achterjet)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "flachau|slope|5b Übungspiste Bingojet|blue",
+   "name": "5b Übungspiste Bingojet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "flachau|slope|7 Abfahrt Spacejet 3 (rechts)|red",
+   "name": "7 Abfahrt Spacejet 3 (rechts)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "shuttleberg|lift|6 SB Absolut Shuttle",
+   "name": "6 SB Absolut Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|lift|6 SB Family Shuttle",
+   "name": "6 SB Family Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|lift|6 SB Powder Shuttle",
+   "name": "6 SB Powder Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|lift|6 SB Sunshine Shuttle",
+   "name": "6 SB Sunshine Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|lift|Beginnerlift Flachauwinkl",
+   "name": "Beginnerlift Flachauwinkl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Beginners Area Flachauwinkl|blue",
+   "name": "Beginners Area Flachauwinkl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Family Piste blau|blue",
+   "name": "Family Piste blau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Family Run Absolut - Family|blue",
+   "name": "Family Run Absolut - Family",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Panorama Piste|blue",
+   "name": "Panorama Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Absolut Piste|red",
+   "name": "Absolut Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Family Piste rot|red",
+   "name": "Family Piste rot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Powder Piste|red",
+   "name": "Powder Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Sunshine Piste|red",
+   "name": "Sunshine Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "shuttleberg|slope|Family Trail|skiroute",
+   "name": "Family Trail",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Highliner II",
+   "name": "Highliner II",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "zauchensee|lift|Highliner I",
+   "name": "Highliner I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Rosskopfbahn",
+   "name": "Rosskopfbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Unterbergbahn I",
+   "name": "Unterbergbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Kogelalmlift",
+   "name": "Kogelalmlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Unterbergbahn II",
+   "name": "Unterbergbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Übungslift See",
+   "name": "Übungslift See",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "zauchensee|lift|Übungslift Kinderland",
+   "name": "Übungslift Kinderland",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "eben|lift|EUB Popolo 1",
+   "name": "EUB Popolo 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "eben|lift|SBK Popolo 2",
+   "name": "SBK Popolo 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "eben|lift|ÜL Topolino 1",
+   "name": "ÜL Topolino 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "eben|lift|ÜL Topolino 2",
+   "name": "ÜL Topolino 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "eben|slope|P1 Popolo I|medium",
+   "name": "P1 Popolo I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "eben|slope|P2a Popolo II a|easy",
+   "name": "P2a Popolo II a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "eben|slope|T1 Topolino I|easy",
+   "name": "T1 Topolino I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "eben|slope|T2 Topolino II|easy",
+   "name": "T2 Topolino II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "eben|slope|P2b Popolo II b|medium",
+   "name": "P2b Popolo II b",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "fageralm|lift|Fageralmbahn (Fageralm)",
+   "name": "Fageralmbahn (Fageralm)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Vorderfager I",
+   "name": "Vorderfager I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Vorderfager II",
+   "name": "Vorderfager II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Mitterfager",
+   "name": "Mitterfager",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Hinterfager",
+   "name": "Hinterfager",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Übungslift",
+   "name": "Übungslift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|2 Jägerlift-Abfahrt|medium",
+   "name": "2 Jägerlift-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|2a Jägerlift-Skiweg|easy",
+   "name": "2a Jägerlift-Skiweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|3 Vorderfager I|easy",
+   "name": "3 Vorderfager I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|3a Vorderfager II|easy",
+   "name": "3a Vorderfager II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|4 Mitterfager|easy",
+   "name": "4 Mitterfager",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|5 Hinterfager|medium",
+   "name": "5 Hinterfager",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|6 Hüttenabfahrt|easy",
+   "name": "6 Hüttenabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|7 permanente Rennstrecke|medium",
+   "name": "7 permanente Rennstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|8 Übungspiste|easy",
+   "name": "8 Übungspiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|9 Mitterfagerroute|easy",
+   "name": "9 Mitterfagerroute",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|K1 Luna Loop|route-easy",
+   "name": "K1 Luna Loop",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|K2 Funny Fox|route-easy",
+   "name": "K2 Funny Fox",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|K3 Chilly Joe|route-easy",
+   "name": "K3 Chilly Joe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|1 Forstau, Talabfahrt|medium",
+   "name": "1 Forstau, Talabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "fageralm|slope|1a Talabfahrt, Skiweg|easy",
+   "name": "1a Talabfahrt, Skiweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "filzmoos|lift|4SB Grossberg",
+   "name": "4SB Grossberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|lift|6er-KB Papageno",
+   "name": "6er-KB Papageno",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|lift|Bögrainlift",
+   "name": "Bögrainlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|slope|2 Familienabfahrt Grossberg a|others",
+   "name": "2 Familienabfahrt Grossberg a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|slope|Piste Bögrain|others",
+   "name": "Piste Bögrain",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|slope|1a Piste Papgeno|medium",
+   "name": "1a Piste Papgeno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|slope|1b Piste Papageno 1b|medium",
+   "name": "1b Piste Papageno 1b",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "filzmoos|slope|1c Verbindung Papageno-Bögrain|easy",
+   "name": "1c Verbindung Papageno-Bögrain",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
