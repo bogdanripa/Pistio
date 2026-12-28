@@ -1625,6 +1625,7 @@
   "recordingEndedText": "Pistio a été fermé. Touche pour reprendre et laisse-le ouvert en arrière-plan.",
   "batterySaverTitle": "L'économiseur de batterie coupe l'enregistrement",
   "batterySaverText": "Écran éteint, ton téléphone réduit le GPS et tes descentes se perdent. Désactive l'économiseur pendant que tu skies.",
+  "notRecordingTap": "N'enregistre plus. Touche pour reprendre.",
   "staffAccessTitle": "Ce que voit notre équipe",
   "staffAccessText": "On est une petite équipe et on améliore Pistio. Pour ça, on peut voir tes données, y compris ta position et tes journées de ski, et on sait qui commence une journée de ski et où. Les autres skieurs ne voient rien de plus qu'avant.",
   "addPlaceHere": "Ajouter ici un resto ou des toilettes",

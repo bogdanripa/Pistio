@@ -16,19 +16,21 @@ private let brandTeal = Color(red: 0 / 255, green: 216 / 255, blue: 204 / 255)
 struct SkiDayLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SkiDayAttributes.self) { context in
-            LockScreenView(attributes: context.attributes, state: context.state)
+            LockScreenView(attributes: context.attributes, state: shown(context))
                 .activityBackgroundTint(Color.black.opacity(0.55))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let a = context.attributes, s = context.state
+            let a = context.attributes, s = shown(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label { Text(s.activityLabel) } icon: { ActivityIcon(state: s, size: 16) }
-                        .font(.caption.weight(.semibold)).foregroundStyle(brandTeal)
+                        .font(.caption.weight(.semibold)).foregroundStyle(tint(s))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(timerInterval: a.startedAt...Date.distantFuture, countsDown: false)
-                        .font(.caption.monospacedDigit().weight(.semibold)).multilineTextAlignment(.trailing).frame(maxWidth: 70)
+                    if !s.isEnded {
+                        Text(timerInterval: a.startedAt...Date.distantFuture, countsDown: false)
+                            .font(.caption.monospacedDigit().weight(.semibold)).multilineTextAlignment(.trailing).frame(maxWidth: 70)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
                     if let place = s.place { Text(place).font(.headline).lineLimit(1) }
@@ -49,20 +51,39 @@ struct SkiDayLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                ActivityIcon(state: s, size: 18).foregroundStyle(brandTeal)
+                ActivityIcon(state: s, size: 18).foregroundStyle(tint(s))
             } compactTrailing: {
                 Text(String(format: "%.1f km", s.distanceKm)).font(.caption2.monospacedDigit())
             } minimal: {
-                ActivityIcon(state: s, size: 18).foregroundStyle(brandTeal)
+                ActivityIcon(state: s, size: 18).foregroundStyle(tint(s))
             }
         }
     }
 }
 
+private extension SkiDayAttributes.ContentState {
+    var isEnded: Bool { activity == Self.ended }
+}
+
+/// What to show: the app's last word, unless it was closed or hasn't been heard from for a while. Then the day isn't
+/// recording, and saying it is would cost the skier their runs.
+private func shown(_ context: ActivityViewContext<SkiDayAttributes>) -> SkiDayAttributes.ContentState {
+    var s = context.state
+    guard context.isStale, !s.isEnded else { return s }
+    s.activity = SkiDayAttributes.ContentState.ended
+    s.activityLabel = context.attributes.labels.notRecording ?? "Pistio"
+    s.liftKind = nil
+    s.guidance = nil
+    return s
+}
+
+private func tint(_ s: SkiDayAttributes.ContentState) -> Color { s.isEnded ? .orange : brandTeal }
+
 private func symbol(_ activity: String) -> String {
     switch activity {
     case "skiing": return "figure.skiing.downhill"
     case "paused": return "pause.circle.fill"
+    case SkiDayAttributes.ContentState.ended: return "exclamationmark.triangle.fill"
     default: return "snowflake"
     }
 }
@@ -96,12 +117,16 @@ private struct LockScreenView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                ActivityIcon(state: state, size: 26).font(.title2).foregroundStyle(brandTeal).frame(width: 30)
+                ActivityIcon(state: state, size: 26).font(.title2).foregroundStyle(tint(state)).frame(width: 30)
                 Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(attributes.dayTitle).font(.headline)
-                    Text([state.activityLabel, state.place ?? attributes.resortName].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    if state.isEnded {
+                        Text(state.activityLabel).font(.caption.weight(.semibold)).foregroundStyle(tint(state)).lineLimit(2)
+                    } else {
+                        Text([state.activityLabel, state.place ?? attributes.resortName].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    }
                 }
                 Spacer()
                 Button(intent: StopSkiDayIntent()) {
@@ -121,8 +146,11 @@ private struct LockScreenView: View {
                 Stat(value: state.altitude.map { "\($0)" } ?? "–", label: attributes.labels.altitude + " (m)")
                 Divider().overlay(.white.opacity(0.3))
                 VStack(spacing: 2) {
-                    Text(timerInterval: attributes.startedAt...Date.distantFuture, countsDown: false)
-                        .font(.title.weight(.bold).monospacedDigit()).multilineTextAlignment(.center)
+                    Group {
+                        // No clock while nothing records.
+                        if state.isEnded { Text("–") } else { Text(timerInterval: attributes.startedAt...Date.distantFuture, countsDown: false) }
+                    }
+                    .font(.title.weight(.bold).monospacedDigit()).multilineTextAlignment(.center)
                     Text(attributes.labels.duration).font(.caption).foregroundStyle(.white.opacity(0.75))
                 }
                 .frame(maxWidth: .infinity)

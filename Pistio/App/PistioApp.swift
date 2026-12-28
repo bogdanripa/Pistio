@@ -16,6 +16,7 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
+        AppModel.shared.liveActivity.appWillTerminate()
         AppModel.shared.recorder.appWillTerminate(speech: AppModel.shared.speech)
     }
 

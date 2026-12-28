@@ -1625,6 +1625,7 @@
   "recordingEndedText": "Pistio was closed. Tap to keep recording, and leave it open in the background.",
   "batterySaverTitle": "Battery Saver stops your recording",
   "batterySaverText": "With the screen off, your phone turns down the GPS and your runs go missing. Turn Battery Saver off while you ski.",
+  "notRecordingTap": "Not recording. Tap to go on.",
   "staffAccessTitle": "What our team can see",
   "staffAccessText": "We're a small team making Pistio better. For that, we can see your data, including your location and ski days, and we hear who starts a ski day and where. Other skiers see no more than before.",
   "addPlaceHere": "Add a restaurant or toilets here",

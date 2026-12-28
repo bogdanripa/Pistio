@@ -51,11 +51,12 @@ final class PresenceMonitor: NSObject {
         manager.showsBackgroundLocationIndicator = false
         manager.allowsBackgroundLocationUpdates = false
         // Builds up to 28 started significant-change monitoring, which iOS keeps running across launches and
-        // updates (the status-bar arrow) until the app stops it: stop it, and visits, every launch.
-        manager.stopMonitoringSignificantLocationChanges()
+        // updates (the status-bar arrow) until the app stops it: stop it, and visits, every launch. A day that's
+        // recording needs it (LocationRecorder), and turns it off itself.
+        if !model.recorder.isRecording { manager.stopMonitoringSignificantLocationChanges() }
         manager.stopMonitoringVisits()
         manager.stopUpdatingLocation()
-        Diag.log("location", "slc_stopped", ["regions": manager.monitoredRegions.count])
+        Diag.log("location", "slc_stopped", ["recording": model.recorder.isRecording, "regions": manager.monitoredRegions.count])
         center.delegate = self
         let sp = model.speech
         center.setNotificationCategories([
@@ -185,8 +186,8 @@ final class PresenceMonitor: NSObject {
     /// Turns monitoring on or off to match the setting and permission.
     func refresh() {
         logAccess()
-        // Significant-change monitoring keeps the status-bar location arrow on all the time: never used (build 29).
-        manager.stopMonitoringSignificantLocationChanges()
+        // Significant-change monitoring keeps the status-bar location arrow on all the time: only while a day records.
+        if !model.recorder.isRecording { manager.stopMonitoringSignificantLocationChanges() }
         guard model.settings.skiDayReminders, hasAlwaysPermission else {
             endBurst("none")
             _ = auto.disarm()
