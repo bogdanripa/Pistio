@@ -85,6 +85,20 @@ class ScreenTourTest {
     @Test fun t03_skiScreenAndSlope() {
         start(mayrhofen, "friendsskiing")
         step("start") { rule.waitFor(hasTestTag("start_panel"), 120_000); Thread.sleep(4_000); shot("03-ski-start"); microphone() }
+        // Three friends in one place: one marker, and a tap says who.
+        step("friends together") {
+            val at = Coordinate(47.1650, 11.8050)
+            T.friendsHere(listOf("Marc", "Rafaela", "Andreea"), at)
+            T.panMap(scenario, at, 15.0)
+            Thread.sleep(4_000)
+            shot("03-friends-together")
+            // The marker stands on the middle of the map: its face is a little above.
+            T.tapMapAbove(scenario, at, 40)
+            rule.waitFor(hasTestTag("together_friend"), 10_000)
+            shot("03-friends-together-list")
+            T.device.pressBack()
+            T.friendsHere(emptyList(), at)
+        }
         step("conditions") {
             tapTag("conditions_line")
             shot("03-conditions"); down(); shot("03-conditions-below")

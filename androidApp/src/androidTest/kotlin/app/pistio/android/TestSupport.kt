@@ -182,6 +182,34 @@ object T {
         }
     }
 
+    /** Made-up friends within a few metres of [at], until the friends server answers again. */
+    fun friendsHere(names: List<String>, at: Coordinate) {
+        val field = c.friends.javaClass.getDeclaredField("_friends").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(c.friends) as kotlinx.coroutines.flow.MutableStateFlow<List<app.pistio.android.data.Friend>>).value = names.mapIndexed { i, name ->
+            app.pistio.android.data.Friend("tour-$i", name, app.pistio.android.data.Ability.INTERMEDIATE, Coordinate(at.latitude + i * 0.00004, at.longitude),
+                app.pistio.core.Time.now() - 20 - i * 60, app.pistio.core.activity.ActivityKind.STOPPED, null)
+        }
+    }
+
+    /** A finger on the map, [dp] above where it shows [at]. */
+    fun tapMapAbove(s: ActivityScenario<MainActivity>, at: Coordinate, dp: Int) {
+        var x = 0; var y = 0
+        s.onActivity { a ->
+            fun find(v: View): org.osmdroid.views.MapView? = when (v) {
+                is org.osmdroid.views.MapView -> v
+                is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            find(a.window.decorView)?.let { m ->
+                val p = m.projection.toPixels(org.osmdroid.util.GeoPoint(at.latitude, at.longitude), null)
+                val o = IntArray(2).also(m::getLocationOnScreen)
+                x = o[0] + p.x; y = o[1] + p.y - (dp * m.resources.displayMetrics.density).toInt()
+            }
+        }
+        device.click(x, y)
+    }
+
     /** East–west kilometres the map shows (its width: a portrait screen is twice as tall). */
     fun mapSpanKm(s: ActivityScenario<MainActivity>): Double? {
         var out: Double? = null

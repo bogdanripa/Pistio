@@ -123,6 +123,15 @@ final class ScreenTourUITests: XCTestCase {
         sleep(4)
         shot("ski-start")
         XCTAssertTrue(here(el("voiceButton"), 5), "the microphone isn't on the map")
+        // Three friends in one place: one marker, and a tap says who.
+        Self.turn("together")
+        if here(el("friendsTogether"), 10) {
+            sleep(2)
+            shot("friends-together")
+            el("friendsTogether").tap()
+            if here(el("togetherFriend"), 5) { shot("friends-together-list"); close() } else { XCTFail("the friends in one place aren't listed") }
+        } else { XCTFail("friends in one place don't share a marker") }
+        Self.turn("apart")
         if tap(id: "conditionsLine") {
             shot("conditions")
             app.swipeUp()

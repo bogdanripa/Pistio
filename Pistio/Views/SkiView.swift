@@ -686,6 +686,10 @@ struct SkiView: View {
                                  beside: Array(h.friends.dropFirst().prefix(2)), shared: h.friends.count > 1 ? h.label : nil)
                         .scaleEffect(f.id == spotlight ? 1.25 : 1, anchor: .bottom)
                         .animation(.spring(response: 0.35, dampingFraction: 0.5), value: spotlight)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(h.label)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier(h.friends.count > 1 ? "friendsTogether" : "friendOnMap")
                         .onTapGesture {
                             if h.friends.count > 1 { Analytics.tap("map_friends_together", ["n": h.friends.count]); together = h }
                             else { Analytics.tap("map_friend", ["group": model.regroup.summary != nil]); friendSheet = FriendID(id: f.id) }
