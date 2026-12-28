@@ -20,6 +20,7 @@ struct ShakeView: View {
     @State private var phase: Phase = .ready
     @State private var shaker = ShakeDetector()
     @State private var qrLink: String?
+    @State private var searching: Task<Void, Never>?
 
     var body: some View { trackedBody.tracked("ShakeView") }
 
@@ -132,7 +133,7 @@ struct ShakeView: View {
             if let qrLink { InviteQRView(link: qrLink).presentationDetents([.large]) }
         }
         .onAppear { shaker.start { if canShake { shook("shake") } }; BumpToFriend.shared.addFriendScreen(true) }
-        .onDisappear { shaker.stop(); BumpToFriend.shared.addFriendScreen(false) }
+        .onDisappear { searching?.cancel(); shaker.stop(); BumpToFriend.shared.addFriendScreen(false) }
     }
 
     /// Shaking again after "nobody found" just works: no button to tap first while the friend is already shaking.
@@ -190,42 +191,66 @@ struct ShakeView: View {
         let fresh = loc.map { -$0.timestamp.timeIntervalSinceNow < 600 } ?? false
         let began = Date()
         let ms = { Int(-began.timeIntervalSinceNow * 1000) }
-        Diag.log("friends", "shake_sent", ["how": how, "position": fresh, "session": model.server.hasSession])
-        Task {
+        Diag.log("friends", "shake_sent", ["how": how, "position": fresh, "accuracy": fresh ? loc.map { Int($0.horizontalAccuracy) } : nil,
+                                           "age_s": fresh ? loc.map { Int(-$0.timestamp.timeIntervalSinceNow) } : nil, "session": model.server.hasSession])
+        searching = Task {
             // Straight to the server: the friend is shaking right now, and a full sync first costs a second or more.
             if !model.server.hasSession { await model.connectServer() }
-            do {
-                // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
-                let friendIds = Set(model.social.graph.friends.map { $0.id })
-                let people = try await model.server.shake(lat: fresh ? loc?.coordinate.latitude : nil,
-                                                          lon: fresh ? loc?.coordinate.longitude : nil,
-                                                          accuracy: fresh ? loc?.horizontalAccuracy : nil)
-                    .filter { !friendIds.contains($0.id) }
-                phase = people.isEmpty ? .nobody : .found(people)
-                Diag.log("friends", "shake_answer", ["found": people.count, "ms": ms()])
-                if !people.isEmpty { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-            } catch {
-                phase = .failed
-                Diag.log("friends", "shake_failed", ["error": (error as NSError).code, "ms": ms()], level: "warn")
+            // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
+            let friendIds = Set(model.social.graph.friends.map { $0.id })
+            let search = AskAgain(forS: AskAgain.companion.SEARCH_S)
+            var asks = 0
+            var failure = 0
+            while !Task.isCancelled {
+                var status = 200
+                do {
+                    let people = try await model.server.shake(lat: fresh ? loc?.coordinate.latitude : nil,
+                                                              lon: fresh ? loc?.coordinate.longitude : nil,
+                                                              accuracy: fresh ? loc?.horizontalAccuracy : nil, again: asks > 0)
+                        .filter { !friendIds.contains($0.id) }
+                    if !people.isEmpty {
+                        phase = .found(people)
+                        Diag.log("friends", "shake_answer", ["found": people.count, "ms": ms(), "asks": asks + 1])
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        return
+                    }
+                } catch {
+                    status = PistioServer.status(of: error)
+                    failure = (error as NSError).code
+                }
+                asks += 1
+                guard let pause = search.pauseS(elapsedS: -began.timeIntervalSinceNow, status: Int32(status)) else { break }
+                if pause.doubleValue > 0 { try? await Task.sleep(for: .seconds(pause.doubleValue)) }
             }
+            guard !Task.isCancelled else { return }
+            phase = search.answered ? .nobody : .failed
+            if search.answered { Diag.log("friends", "shake_answer", ["found": 0, "ms": ms(), "asks": asks]) }
+            else { Diag.log("friends", "shake_failed", ["error": failure, "ms": ms(), "asks": asks], level: "warn") }
         }
     }
 
     private func confirm(_ p: ShakePerson) {
         phase = .confirming(p)
         Task {
-            do {
-                if let graph = try await model.server.pickShake(p.id) {
-                    model.social.apply(server: graph)
-                    phase = .friends(p.name)
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                } else {
-                    phase = await alreadyFriends(p) ? .friends(p.name) : .declined(p.name)
-                }
-            } catch {
+            let began = Date()
+            let wait = AskAgain(forS: AskAgain.companion.CONFIRM_S)
+            var graph: SocialGraph?
+            while true {
+                var status = 200
+                do { graph = try await model.server.pickShake(p.id) } catch { status = PistioServer.status(of: error) }
+                guard graph == nil, let pause = wait.pauseS(elapsedS: -began.timeIntervalSinceNow, status: Int32(status)) else { break }
+                if pause.doubleValue > 0 { try? await Task.sleep(for: .seconds(pause.doubleValue)) }
+            }
+            if let graph {
+                model.social.apply(server: graph)
+                phase = .friends(p.name)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } else if await alreadyFriends(p) {
                 // The answer can get lost (poor signal on a lift, a server hiccup) after the friendship
                 // was made: check the friends list before saying it failed.
-                phase = await alreadyFriends(p) ? .friends(p.name) : .failed
+                phase = .friends(p.name)
+            } else {
+                phase = wait.answered ? .declined(p.name) : .failed
             }
             let how = switch phase { case .friends: "friends"; case .declined: "not_confirmed"; default: "failed" }
             Diag.log("friends", "shake_confirmed", ["result": how])

@@ -72,10 +72,14 @@ import app.pistio.android.Usage
 import app.pistio.android.data.PistioServer
 import app.pistio.core.i18n.Speech
 import app.pistio.core.net.ShakePerson
+import app.pistio.core.social.AskAgain
 import app.pistio.core.social.Invites
 import app.pistio.core.social.ShakeCounter
 import app.pistio.core.social.ShakeMoment
 import app.pistio.core.social.SkiGroup
+import app.pistio.core.social.SocialGraph
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
@@ -109,20 +113,37 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
         val loc = lastLocation(context)
         val began = SystemClock.elapsedRealtime()
         fun ms() = (SystemClock.elapsedRealtime() - began).toInt()
-        Diag.log("friends", "shake_sent", mapOf("how" to how, "position" to (loc != null), "session" to vm.container.server.hasSession))
+        Diag.log("friends", "shake_sent", mapOf("how" to how, "position" to (loc != null),
+            "accuracy" to loc?.accuracy?.toInt(), "age_s" to loc?.let { (System.currentTimeMillis() - it.time) / 1000 }, "session" to vm.container.server.hasSession))
         scope.launch {
             // Straight to the server: the friend is shaking right now, and a full sync first costs a second or more.
             if (!vm.container.server.hasSession) runCatching { vm.container.connectServer(null) }
-            phase = try {
-                // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
-                val friendIds = vm.container.social.graph.value.friends.map { it.id }.toSet()
-                val people = vm.container.server.shake(loc?.latitude, loc?.longitude, loc?.accuracy?.toDouble())
-                    .filter { it.id !in friendIds }
-                Diag.log("friends", "shake_answer", mapOf("found" to people.size, "ms" to ms()))
-                if (people.isEmpty()) ShakePhase.Nobody else ShakePhase.Found(people)
-            } catch (e: Exception) {
-                Diag.log("friends", "shake_failed", mapOf("status" to PistioServer.status(e), "ms" to ms()), "warn")
-                ShakePhase.Failed
+            // Already friends: leave them out silently (the server does too); one new person left goes straight to confirm.
+            val friendIds = vm.container.social.graph.value.friends.map { it.id }.toSet()
+            val search = AskAgain(AskAgain.SEARCH_S)
+            var asks = 0
+            var people: List<ShakePerson>
+            var status: Int
+            do {
+                val r = runCatching {
+                    vm.container.server.shake(loc?.latitude, loc?.longitude, loc?.accuracy?.toDouble(), again = asks > 0)
+                }
+                r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                asks++
+                people = r.getOrDefault(emptyList()).filter { it.id !in friendIds }
+                status = r.exceptionOrNull()?.let { PistioServer.status(it) } ?: 200
+                val pause = if (people.isEmpty()) search.pauseS(ms() / 1000.0, status) else null
+                if (pause != null) delay((pause * 1000).toLong())
+            } while (pause != null)
+            if (people.isNotEmpty() || search.answered) {
+                Diag.log("friends", "shake_answer", mapOf("found" to people.size, "ms" to ms(), "asks" to asks))
+            } else {
+                Diag.log("friends", "shake_failed", mapOf("status" to status, "ms" to ms(), "asks" to asks), "warn")
+            }
+            phase = when {
+                people.isNotEmpty() -> { haptics.performHapticFeedback(HapticFeedbackType.LongPress); ShakePhase.Found(people) }
+                search.answered -> ShakePhase.Nobody
+                else -> ShakePhase.Failed
             }
         }
     }
@@ -137,14 +158,24 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
     fun confirm(p: ShakePerson) {
         phase = ShakePhase.Confirming(p)
         scope.launch {
-            phase = try {
-                val st = vm.container.server.pickShake(p.id)
-                if (st != null) { vm.social.apply(st); haptics.performHapticFeedback(HapticFeedbackType.LongPress); ShakePhase.Friends(p.name) }
-                else if (alreadyFriends(p.id)) ShakePhase.Friends(p.name) else ShakePhase.Declined(p.name)
-            } catch (e: Exception) {
+            val began = SystemClock.elapsedRealtime()
+            val wait = AskAgain(AskAgain.CONFIRM_S)
+            var st: SocialGraph?
+            do {
+                val r = runCatching { vm.container.server.pickShake(p.id) }
+                r.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                st = r.getOrNull()
+                val status = r.exceptionOrNull()?.let { PistioServer.status(it) } ?: 200
+                val pause = if (st == null) wait.pauseS((SystemClock.elapsedRealtime() - began) / 1000.0, status) else null
+                if (pause != null) delay((pause * 1000).toLong())
+            } while (pause != null)
+            phase = when {
+                st != null -> { vm.social.apply(st); haptics.performHapticFeedback(HapticFeedbackType.LongPress); ShakePhase.Friends(p.name) }
                 // The answer can get lost (poor signal on a lift, a server hiccup) after the friendship
                 // was made: check the friends list before saying it failed.
-                if (alreadyFriends(p.id)) ShakePhase.Friends(p.name) else ShakePhase.Failed
+                alreadyFriends(p.id) -> ShakePhase.Friends(p.name)
+                wait.answered -> ShakePhase.Declined(p.name)
+                else -> ShakePhase.Failed
             }
             Diag.log("friends", "shake_confirmed", mapOf("result" to when (phase) {
                 is ShakePhase.Friends -> "friends"; is ShakePhase.Declined -> "not_confirmed"; else -> "failed"

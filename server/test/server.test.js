@@ -193,6 +193,9 @@ test('shake: both see each other, friends only once both confirm (Apple and Goog
   assert.deepEqual(second.body.friends.map((f) => f.id), ['apple:shake-ios']);
   assert.deepEqual((await call('GET', '/api/social', ios)).body.friends.map((f) => f.id), ['google:shake-android']);
 
+  // The answer got lost and the phone asks again: still friends.
+  assert.equal((await call('POST', '/api/shake/pick', ios, { id: 'google:shake-android', wait: 2 })).body.matched, true);
+
   // Far apart: nobody found.
   const far = await signIn('shake-far', 'Far');
   const [c, d] = await Promise.all([

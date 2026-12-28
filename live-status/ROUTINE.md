@@ -272,3 +272,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - Our map of a small area can reach over to the next mountain, which has its own block on the operator's page. Read those few rows too, with the same ids and ways as the neighbour's connector.
 - A small ski area can have stood still for years while guides still describe it. Search the local news for its last season early on, and look at our own names and
   OpenStreetMap's tags ("closed", `disused:`). Say what you found in the notes: a gondola there may only carry walkers.
+- A list can hold one name twice: in two colours it's two slopes (put the colour in the `id`), in one colour with two statuses it's `unknown`. Read the dated notices under
+  the list too: a slope can stay "open" there on days the notice closes it.
+- Numbers change when a resort renumbers its slopes. Look for this winter's piste map as a picture on the operator's site, and enlarge it part by part: it settles most of the LOOKs.

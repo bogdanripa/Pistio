@@ -43,6 +43,11 @@ for f in d['features']:
     if key in seen: continue
     seen.add(key)
     out.append('\t'.join([p['id'][:10], name, cc] + ['%.4f' % v for v in box]) + '\n')
-out.sort()
+def too_big(line):
+    # As validBox in server/overpass.js, with the 1 km the apps add on every side.
+    a, b, c, d = map(float, line.split('\t')[3:7])
+    return c - a + 2000 / 110540 > 0.4 or d - b + 2000 / (111320 * max(0.1, math.cos(math.radians((a + c) / 2)))) > 0.5
+# Phones open the first area in the list that they're in. Ski amadé and the like go last, so a skier in Gastein gets Gastein, which has a map of ours.
+out.sort(key=lambda line: (too_big(line), line))
 open(sys.argv[2], 'w').write('id\tname\tcountry\tminLat\tminLon\tmaxLat\tmaxLon\n' + ''.join(out))
 print(len(out))

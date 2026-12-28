@@ -94,6 +94,28 @@ const SAME_AREA = { 'poiana-brasov': 'ska-e057dafbfd', 'ska-fd830ae87b': 'madonn
   'osm-poiana-brașov-4558-2555': 'ska-e057dafbfd', 'osm-sinaia-4536-2551': 'ska-249b71bbd0', 'osm-livigno-4653-1012': 'ska-4c87ad2b81' };
 export const liveArea = (id) => (Object.hasOwn(SAME_AREA, id) ? SAME_AREA[id] : id);
 
+/**
+ * Ski areas made of others in our catalog, too big for a published map and a status of their own (validBox): whoever is there may be at
+ * any of [parts], so each of those is read, and the answer is theirs put together. Written by hand: some boxes in the catalog are just too wide.
+ * Ski amadé: Snow Space, Shuttleberg, Zauchensee, Radstadt-Altenmarkt, Filzmoos, Schladming-Dachstein, Hochkönig, Großarl-Dorfgastein
+ * and Gastein's three. Dolomiti Superski: Cortina, Kronplatz, Alta Badia, Val Gardena, Seiser Alm, Val di Fassa, Carezza, Arabba,
+ * Marmolada, Drei Zinnen, Latemar, Cermis, San Martino, Gitschberg, Plose, San Pellegrino, Lusia, Civetta.
+ * Planai, Flachau, Lagazuoi and other areas inside one of these aren't listed again.
+ */
+const GROUPS = {
+  'ska-53a8bb068a': { tz: 'Europe/Vienna', parts: ['ska-ebc3833ff7', 'ska-95848269aa', 'ska-c1bb413462', 'ska-6d993fe595', 'ska-f9f0996b40', 'ska-1fd29b0215', 'ska-31ba9e7c28',
+    'ska-fc89413ef2', 'ska-8ebbe708c3', 'ska-b6b13fdcf2', 'ska-44685c4951'] },
+  'ska-e7e3d13c43': { tz: 'Europe/Rome', parts: ['ska-56ced770e4', 'ska-0295b1657f', 'ska-04d84a3789', 'ska-fca6e2a279', 'ska-dcb15d6d85', 'ska-9b2093b6f5', 'ska-4962137f68',
+    'ska-ab79617040', 'ska-a848fe66f4', 'ska-3768b8c925', 'ska-748fee00e4', 'ska-6cec3bb376', 'ska-11b4273361', 'ska-6ff57b9fc9', 'ska-525c3d6dae', 'ska-26affab63c', 'ska-4984dcad2a', 'ska-00e3880c19'] },
+};
+const groupOf = (id) => (Object.hasOwn(GROUPS, id) ? GROUPS[id] : null);
+/** The areas with a status of their own that [id] stands for. */
+export const partsOf = (id) => groupOf(id)?.parts ?? [liveArea(id)];
+/** A ski day whose start we hear of up to this much later is most likely still going on: phones send their logs once they have signal. */
+const DAY_LATE_S = 4 * 3600;
+/** As old as an answer may be for the apps to go by it (LiveBoard.GOOD_FOR in shared/). */
+const GOOD_FOR_S = 3 * 3600;
+
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 
@@ -188,6 +210,31 @@ export function settledAt(spec) {
   return minutesOf(day?.opens ?? '08:30') + 90;
 }
 
+/**
+ * One status for a group out of its parts' ([{ area, status }], as for one area). The apps judge a status as a whole, by one age: so
+ * what a part said too long ago is "not known" here, and the age is that of the oldest part that still counts.
+ */
+export function together(parts, t) {
+  const fresh = parts.filter(({ status: s }) => !s.stale && t - s.checkedAt <= GOOD_FOR_S && contextAt(s.checkedAt, s.tz).localDate === contextAt(t, s.tz).localDate);
+  const told = fresh.length ? fresh : parts, main = told.toSorted((a, b) => b.status.items.length - a.status.items.length)[0].status;
+  const all = parts.toSorted((a, b) => fresh.includes(b) - fresh.includes(a)).flatMap((p) => p.status.items.map((i) => ({ ...i, id: `${p.area}:${i.id}`, ...(fresh.includes(p) || i.closedUntil || i.opens ? {} : { status: 'unknown' }) })));
+  // Maps overlap, so two parts can have the same lift: told once, by the part that knows best.
+  const twin = (a, b) => a.kind === b.kind && a.name === b.name && a.ways.some((w) => b.ways.includes(w));
+  const items = all.filter((i, n) => !all.slice(0, n).some((o) => twin(o, i)));
+  const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => i.ways.length).length }; };
+  const timed = parts.filter((p) => p.status.hours), days = timed.map((p) => span(p.status.hours.area)), others = new Set(told.map((p) => p.status.thirdParty).filter(Boolean));
+  const hours = timed.length ? {
+    area: `${days.map((d) => d.opens).sort()[0]}-${days.map((d) => d.closes).sort().at(-1)}`,
+    // The group's day is the longest of its parts', so every lift says its own.
+    lifts: Object.fromEntries(timed.flatMap((p) => p.status.items.filter((i) => i.kind === 'lift').map((i) => [`${p.area}:${i.id}`, p.status.hours.lifts?.[i.id] ?? p.status.hours.area]))),
+    until: timed.map((p) => p.status.hours.until).sort()[0],
+  } : null;
+  return {
+    source: main.source, thirdParty: [...others].join(', ') || null, updatedAt: told.some((p) => p.status.updatedAt === null) ? null : Math.min(...told.map((p) => p.status.updatedAt)),
+    checkedAt: Math.min(...told.map((p) => p.status.checkedAt)), stale: !fresh.length, tz: main.tz, hours, lifts: count('lift'), slopes: count('slope'), failing: parts.some((p) => p.status.failing), items,
+  };
+}
+
 /** The call to the routine's own address. Answers its session's address; throws with .status when it said no. */
 export function createRoutine(env, fetchImpl = fetch) {
   const url = env.LIVE_ROUTINE_URL, token = env.LIVE_ROUTINE_TOKEN;
@@ -209,17 +256,28 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
   const api = env.LIVE_API || 'https://pistioapp.com/api/live/job';
   const middle = (area) => { const [a, b, c, d] = boxes.get(area); return { lat: Number(((a + c) / 2).toFixed(4)), lon: Number(((b + d) / 2).toFixed(4)) }; };
 
-  /** Who is where: area -> { mountain, town, tz }. Counts only, and only ski areas of our catalog. */
+  /** Who is where: area -> { mountain, town, tz, group? }. Counts only, and only ski areas of our catalog. [group]: nobody is known to
+   *  be right there, only somewhere in that group. */
   async function skiers(t) {
     const out = new Map();
-    const at = (id) => { const area = liveArea(id); if (!out.has(area)) out.set(area, { mountain: 0, town: 0, tz: null }); return out.get(area); };
+    const at = (area) => { if (!out.has(area)) out.set(area, { mountain: 0, town: 0, tz: null }); return out.get(area); };
+    /** Calls [note] with the entry of the area [id], or of every part of the group [id]. */
+    const each = (id, note) => {
+      const group = groupOf(id);
+      for (const area of partsOf(id)) {
+        if (!boxes.has(area)) continue;
+        const isNew = !out.has(area), who = at(area);
+        if (group && isNew) Object.assign(who, { group: id, tz: group.tz }); else if (!group) delete who.group;
+        note(who);
+      }
+    };
     const here = await q(`SELECT area, count(*)::int AS n FROM locations WHERE area IS NOT NULL AND NOT paused AND day_start IS NOT NULL
       AND greatest(updated_at, coalesce(seen_at, 0)) > $1 AND NOT (lat = 0 AND lon = 0) AND ${SKIER} GROUP BY area`, [t - HERE_S]);
-    for (const r of here.rows) if (boxes.has(liveArea(r.area))) at(r.area).mountain += r.n;
+    for (const r of here.rows) each(r.area, (who) => { who.mountain += r.n; });
     // Skiers nobody can see live send no position, only that someone is at this ski area (GET /api/live with here=1, or a ski day that starts).
-    for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) if (boxes.has(liveArea(r.area))) at(r.area).mountain ||= 1;
+    for (const r of (await q('SELECT area FROM live_areas WHERE here_at > $1', [t - HERE_S])).rows) each(r.area, (who) => { who.mountain ||= 1; });
     for (const s of (await q(`SELECT area, tz, monitored, seen_at FROM resort_stays WHERE seen_at > $1 AND ${SKIER}`, [t - 36 * 3600])).rows) {
-      if (boxes.has(liveArea(s.area)) && reliable(s, t)) { at(s.area).town++; at(s.area).tz = s.tz; }
+      if (reliable(s, t)) each(s.area, (who) => { who.town++; who.tz = s.tz; });
     }
     return out;
   }
@@ -379,6 +437,8 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     try {
       const t = now(), there = await skiers(t);
       const rows = new Map((await q('SELECT * FROM live_areas WHERE area = ANY($1)', [[...there.keys()]])).rows.map((r) => [r.area, r]));
+      // For a group the routine looks at one part after the other, so its parts don't use up the day's runs all at once.
+      const busy = new Set((await q(`SELECT area FROM live_jobs WHERE status IN ('queued', 'running', 'merging')`)).rows.flatMap((j) => Object.keys(GROUPS).filter((g) => GROUPS[g].parts.includes(j.area))));
       await Promise.all([...there].map(async ([area, who]) => {
         try {
           const row = rows.get(area) || {}, tz = await zoneOf(area, row, who);
@@ -386,6 +446,10 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
           const local = contextAt(t, tz), connector = connectors.get(area);
           const why = dueNow({ t, local, ...who, closes: connector?.spec.closes, settled: connector ? settledAt(connector.spec) : null, row });
           if (!why) return;
+          if (who.group && !connector) {
+            if (why === 'closing' || busy.has(who.group) || row.wait_until > t) return;
+            busy.add(who.group);
+          }
           await save(area, { tz, last_try: t, ...(why === 'closing' ? { closing_day: local.localDate } : {}) });
           if (connector) await refresh(area, connector, row, who, t);
           // The check after closing never starts work on a new resort.
@@ -424,9 +488,11 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
 
   /** Someone rode these lifts ({ liftId, measuredAt, alone }): open again, as for skiers' own reports (community.js openRidden). */
   async function ridden(id, rides) {
-    const area = liveArea(id);
     const sure = rides.filter((r) => r.alone);
-    if (!sure.length) return;
+    if (sure.length) for (const area of partsOf(id)) await rode(area, sure);
+  }
+
+  async function rode(area, sure) {
     const row = (await q('SELECT snapshot FROM live_areas WHERE area = $1', [area])).rows[0], at = {};
     for (const i of row?.snapshot?.items || []) {
       const last = Math.max(0, ...sure.filter((r) => i.ways.includes(r.liftId)).map((r) => r.measuredAt));
@@ -438,9 +504,18 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
   /** A phone's log line [e] says its ski day started: someone is at that ski area, also with sharing off (privacy.html). Never written down who. */
   async function dayStarted(me, e) {
     const area = liveArea(e.area);
-    if (!me || e.category !== 'recording' || e.event !== 'start' || !boxes.has(area) || now() - e.ts > HERE_S) return;
+    if (!me || e.category !== 'recording' || e.event !== 'start' || !(boxes.has(area) || groupOf(area)) || now() - e.ts > DAY_LATE_S) return;
     await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
-      ON CONFLICT (area) DO UPDATE SET here_at = greatest(live_areas.here_at, EXCLUDED.here_at)`, [area, me, e.ts]);
+      ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, now()]);
+  }
+
+  /** What the apps hear about one area; null when it was never read. */
+  async function statusOf(area, t) {
+    const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0], spec = connectors.get(area)?.spec;
+    if (!row?.snapshot) return null;
+    const tz = spec?.timeZone || row.tz || 'UTC', items = shownNow({ ...row, hours: spec?.hours, tz, t });
+    const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
+    return { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items };
   }
 
   const routes = {
@@ -476,18 +551,14 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
      *  Without it: I'm looking from elsewhere, and an old answer is read again first (look). */
     'GET /api/live': async (req, me) => {
       const asked = new URL(req.url, 'http://x').searchParams, id = asked.get('area'), area = liveArea(id);
-      if (!boxes.has(area)) throw new HttpError(400, 'bad_area');
-      const t = now();
+      if (!boxes.has(area) && !groupOf(area)) throw new HttpError(400, 'bad_area');
+      const t = now(), parts = partsOf(area);
       if (asked.get('here') === '1') await q(`INSERT INTO live_areas (area, here_at) SELECT $1, $3 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
         ON CONFLICT (area) DO UPDATE SET here_at = EXCLUDED.here_at`, [area, me, t]);
-      else await look(area, me, t);
-      const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0];
-      const spec = connectors.get(area)?.spec;
+      else await Promise.all(parts.map((p) => look(p, me, t)));
+      const told = (await Promise.all(parts.map(async (p) => ({ area: p, status: await statusOf(p, t) })))).filter((p) => p.status);
       // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
-      if (!row?.snapshot) return { area: id, now: t, read: !!spec, status: null };
-      const tz = spec?.timeZone || row.tz || 'UTC', items = shownNow({ ...row, hours: spec?.hours, tz, t });
-      const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
-      return { area: id, now: t, read: !!spec, status: { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items } };
+      return { area: id, now: t, read: parts.some((p) => connectors.has(p)), status: !told.length ? null : groupOf(area) ? together(told, t) : told[0].status };
     },
   };
 
