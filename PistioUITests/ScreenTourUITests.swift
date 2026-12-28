@@ -1069,7 +1069,7 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Back to the Ski tab from wherever the stop before ended; false when it can't be done, or a day is still running.
     private func home(start: Bool) -> Bool {
-        let ski = app.tabBars.buttons.element(boundBy: 0)
+        let ski = app.buttons["tab.0"]
         for _ in 0..<4 where !(ski.exists && ski.isHittable) {
             back()
             if !(ski.exists && ski.isHittable) { close() }
@@ -1077,7 +1077,7 @@ final class ScreenTourUITests: XCTestCase {
         guard ski.exists, ski.isHittable else { return false }
         // Pages opened inside a tab would still be there: tapping the tab that's open goes back to its first page.
         for i in [1, 3, 4, 0] {
-            let t = app.tabBars.buttons.element(boundBy: i)
+            let t = app.buttons["tab.\(i)"]
             t.tap()
             t.tap()
         }
@@ -1100,7 +1100,7 @@ final class ScreenTourUITests: XCTestCase {
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     private func tab(_ i: Int) {
-        let t = app.tabBars.buttons.element(boundBy: i)
+        let t = app.buttons["tab.\(i)"]
         if here(t, 30) { t.tap() } else { XCTFail("no tab bar") }
     }
 

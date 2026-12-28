@@ -136,6 +136,7 @@ struct GroupChatView: View {
         }
         .background(CardColor.page.ignoresSafeArea())
         .ownHeader { dismiss() }
+        .wholeScreen(in: .friends)
         .navigationDestination(isPresented: $members) { GroupMembersView(groupId: groupId) { dismiss() } }
         .sheet(item: $card) { FriendSheet(friendId: $0.id) }
         .messageRules($askRules) { writing = true }

@@ -13,6 +13,8 @@ final class AppModel {
     enum Tab: Hashable { case ski, friends, logbook, events, more }
 
     var selectedTab: Tab = .ski
+    /// Pages open now that take the whole screen, in each tab: the tab strip is away while there is one.
+    var wholeScreenPages: [Tab: Int] = [:]
     /// The day just finished on the screen, for the Logbook to open; nil once it has.
     var finishedDay: String?
     @ObservationIgnored private var finishedByHand = false

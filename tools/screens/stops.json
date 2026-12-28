@@ -47,6 +47,7 @@
     "SkiStartPanel.swift": "03 11",
     "SkiView.swift": {"*": "02 03 04 11", "NearbyBanner": "11c"},
     "SlopeSearchView.swift": "03",
+    "TabStrip.swift": "03 05 09 11",
     "WaySheet.swift": "03 11b 12_opening_hours"
   },
   "android": {

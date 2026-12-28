@@ -54,7 +54,7 @@ final class GroupChatUITests: XCTestCase {
 
         row.tap()
         XCTAssertTrue(el("newLine").waitForExistence(timeout: 10), "“3 new” above the first unseen message")
-        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "no tab bar in the chat")
+        XCTAssertFalse(app.buttons["tab.0"].exists, "no tab bar in the chat")
         shot("chat")
 
         el("quickSuggestion").tap()

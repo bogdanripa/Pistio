@@ -139,34 +139,23 @@ struct ResortPageItem: Identifiable { let info: ResortInfo; var id: String { inf
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var homeIndicator: CGFloat = 0
 
     var body: some View {
         @Bindable var model = model
-        let sp = model.speech
-        TabView(selection: Binding(get: { model.selectedTab }, set: { Analytics.tap("tab", ["tab": "\($0)"]); model.selectedTab = $0 })) {
-            SkiView()
-                .tabBarLook()
-                .tabItem { Label(sp.texts.ski, systemImage: "figure.skiing.downhill") }
-                .tag(AppModel.Tab.ski)
-            FriendsView()
-                .tabBarLook()
-                .tabItem { Label(sp.texts.friends, systemImage: "person.2") }
-                .badge(model.waiting)
-                .tag(AppModel.Tab.friends)
-            LogbookView()
-                .tabBarLook()
-                .tabItem { Label(sp.texts.logbook, systemImage: "book.closed") }
-                .tag(AppModel.Tab.logbook)
-            EventsView()
-                .tabBarLook()
-                .tabItem { Label(sp.texts.eventsTab, systemImage: "calendar") }
-                .badge(model.events.newOnes)
-                .tag(AppModel.Tab.events)
-            MoreView()
-                .tabBarLook()
-                .tabItem { Label(sp.texts.moreTab, systemImage: "ellipsis.circle") }
-                .tag(AppModel.Tab.more)
+        VStack(spacing: 0) {
+            TabView(selection: $model.selectedTab) {
+                SkiView().withoutSystemBar().tag(AppModel.Tab.ski)
+                FriendsView().withoutSystemBar().tag(AppModel.Tab.friends)
+                LogbookView().withoutSystemBar().tag(AppModel.Tab.logbook)
+                EventsView().withoutSystemBar().tag(AppModel.Tab.events)
+                MoreView().withoutSystemBar().tag(AppModel.Tab.more)
+            }
+            if model.wholeScreenPages[model.selectedTab, default: 0] == 0 { TabStrip(homeIndicator: homeIndicator) }
         }
+        // The keyboard covers the strip instead of pushing it up; each tab makes its own room for it.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeIndicator = $0 }
         .onChange(of: model.waiting, initial: true) { _, n in UNUserNotificationCenter.current().setBadgeCount(n) }
         // A newer build: a banner at the top, over any tab.
         .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
@@ -186,13 +175,7 @@ struct RootView: View {
     }
 }
 
-/// The tab bar follows the phone. Left alone, its glass takes the light look over the light map and keeps it on the
-/// dark tabs too, where the picked one was dark blue on Night.
-private struct TabBarLook: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    func body(content: Content) -> some View { content.toolbarColorScheme(scheme == .dark ? .dark : nil, for: .tabBar) }
-}
-
 private extension View {
-    func tabBarLook() -> some View { modifier(TabBarLook()) }
+    /// `TabStrip` is the tab bar.
+    func withoutSystemBar() -> some View { toolbar(.hidden, for: .tabBar) }
 }
