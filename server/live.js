@@ -25,6 +25,7 @@ import { createRateLimiter } from './testflight.js';
 import { ConnectorError, contextAt, readBoard, span } from './liveparse.js';
 import { createLiveFetch } from './livefetch.js';
 import { auditMatches, knownClosed } from './livematch.js';
+import { doubtedLifts } from './livereach.js';
 
 export const LIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS live_areas (
@@ -137,6 +138,7 @@ const EARLY_MIN = 15;
  *   that moves on by itself, so that word only counts once the board has closed at least half of the lifts whose day is over.
  * - From a third party that gives no time, lifts that said open yesterday are only believed once one of them changed today, or the
  *   morning is well on its way (carriedOver).
+ * - A lift listed as closed that an open slope needs (doubted, livereach.js) isn't known: the list contradicts itself.
  * - An open from well before today's opening isn't today's. Read in the last quarter of an hour before, it counts: the next read is
  *   as far away, and a lift would be "not known" just when people get on it.
  * - A board read outside opening hours with not one lift (or slope) open says it's night, not that anything is closed today.
@@ -148,13 +150,14 @@ export function shownNow({ snapshot, closures, ridden = {}, hours = null, tz, t 
   const night = (kind) => atNight && !snapshot.items.some((i) => i.kind === kind && i.status === 'open'), asleep = { lift: night('lift'), slope: night('slope') };
   const over = known && said?.localDate === now.localDate ? snapshot.items.filter((i) => i.kind === 'lift' && said.localTime >= (span(known.lifts?.[i.id]) || day).closes) : [];
   const evening = over.length > 0 && over.filter((i) => i.status !== 'open').length * 2 >= over.length;
-  return snapshot.items.map((i) => {
+  return snapshot.items.map(({ doubted, openOn: _, ...i }) => {
     const rode = i.kind === 'lift' && ridden[i.id] > (snapshot.updatedAt ?? snapshot.checkedAt - RIDE_S) && t - ridden[i.id] < CLOSURE_S ? ridden[i.id] : null;
     const h = known && span((i.kind === 'lift' && known.lifts?.[i.id]) || known.area);
     const out = { ...i };
     if (snapshot.carried && i.kind === 'lift' && i.status === 'open') out.status = 'unknown';
     if (rode && out.status !== 'open') Object.assign(out, { status: 'open', riddenAt: rode });
     else if (asleep[i.kind]) { if (i.status !== 'unknown') out.status = 'unknown'; }
+    else if (doubted) out.status = 'unknown';
     else if (closures[i.id] > t) out.closedUntil = closures[i.id];
     const extended = h && evening && said.localTime >= h.closes;
     if (h && (now.localTime < h.opens || now.localTime >= h.closes) && !extended && !(rode && contextAt(rode, tz).localTime >= h.closes)) {
@@ -294,6 +297,23 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       ON CONFLICT (area) DO UPDATE SET ${names.map((n) => `${n} = EXCLUDED.${n}`).join(', ')}`, [area, ...Object.values(fields)]);
   };
 
+  /**
+   * Marks the lifts of [snapshot] that can't all be closed (doubtedLifts). Not one that was open earlier today (openOn, kept from the
+   * snapshot [before]): it did stop, and the slope is still open for those who are up there.
+   */
+  async function noteDoubts(area, snapshot, before, tz) {
+    const today = contextAt(snapshot.checkedAt, tz).localDate, was = new Map((before?.items || []).map((i) => [i.id, i.openOn])), lifts = snapshot.items.filter((i) => i.kind === 'lift');
+    for (const i of lifts) {
+      const openOn = i.status === 'open' && !snapshot.carried ? today : was.get(i.id);
+      if (openOn === today) i.openOn = today;
+    }
+    const some = (kind, status) => snapshot.items.some((i) => i.kind === kind && i.status === status);
+    if (snapshot.stale || snapshot.carried || !some('slope', 'open') || !some('lift', 'open') || !some('lift', 'closed')) return;
+    const map = await maps?.elements(area).catch(() => null), doubted = map ? doubtedLifts(snapshot.items, map) : new Set();
+    for (const i of lifts) if (doubted.has(i.id) && i.openOn !== today) i.doubted = true;
+    if (doubted.size) record('lifts_doubted', { area, lifts: [...doubted] });
+  }
+
   async function refresh(area, connector, row, there, t) {
     const started = Date.now(), { spec, version } = connector;
     const open = (await q(`SELECT * FROM live_jobs WHERE area = $1 AND status IN ('queued', 'running', 'merging')`, [area])).rows[0];
@@ -310,6 +330,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
       const thirdParty = spec.thirdParty ?? null;
       const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
+      await noteDoubts(area, snapshot, row.snapshot, spec.timeZone);
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
       record('refreshed', { area, version, ms: Date.now() - started, stale, carried: !!snapshot.carried, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {

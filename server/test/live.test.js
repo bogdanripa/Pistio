@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -10,6 +10,7 @@ import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
 import { checkAnswer, checkSpec, contextAt, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { doubtedLifts } from '../livereach.js';
 import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
 
@@ -22,6 +23,7 @@ const board = (a = 'open', b = 'closed') => ({ items: [{ id: 'a', name: 'Lift A'
 const rome = (h, m = 0) => Date.UTC(2026, 11, 22, h - 1, m) / 1000;
 
 let pool, server, base, app, t = rome(10), answer = board(), fetched = 0, refuse = null;
+let mountain = null;
 const calls = [], told = [], connectors = new Map();
 before(async () => {
   pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
@@ -34,7 +36,7 @@ before(async () => {
     resortBoxes: new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ...['poiana-brasov', 'ska-e057dafbfd', 'madonna-di-campiglio', 'ska-fd830ae87b'].map((id) => [id, [45.5, 25.5, 45.6, 25.6]])]),
     liveOptions: {
       sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
-      maps: { ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
+      maps: { elements: async () => mountain, ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
       get: async () => { fetched++; if (refuse) throw refuse; return { url: 'https://x.example/feed', status: 200, type: 'application/json', body: JSON.stringify(answer) }; },
       routine: async (text) => { if (refuse?.status) throw refuse; calls.push(JSON.parse(text)); return 'https://claude.ai/code/session_1'; },
     },
@@ -428,6 +430,55 @@ test('a ski day that starts counts someone there, also with sharing off: a resor
   await app.live.dayStarted('google:1', start('ska-x', t - 60)); await app.live.tick();
   assert.equal(calls.length, 1);
   assert.ok(!JSON.stringify((await pool.query('SELECT * FROM live_areas')).rows).includes('google'));
+});
+
+/** A lift from the village (1000 m) to 1400, one on to 2000 and a slope up there; [more]: other ways on the map. */
+const MOUNTAIN = (() => {
+  const node = (id, h, lat) => ({ type: 'node', id, h, lat, lon: 25 }), way = (id, tags, ...nodes) => ({ type: 'way', id, tags, nodes });
+  const nodes = [node(1, 1000, 45), node(2, 1400, 45.01), node(3, 1405, 45.0102), node(4, 2000, 45.03), node(5, 1995, 45.0302), node(6, 1700, 45.045), node(7, 1420, 45.0103), node(8, 1980, 45.0304), node(9, 1000, 45.06)];
+  return (...more) => [...nodes, way(1, { aerialway: 'gondola' }, 1, 2), way(2, { aerialway: 'chair_lift' }, 3, 4), way(7, { 'piste:type': 'downhill' }, 5, 6), ...more.map((m) => way(...m))];
+})();
+
+test('a lift listed as closed that an open slope needs is not known', async () => {
+  const of = (first, second, slope, more = []) => [{ id: 'a', kind: 'lift', status: first, ways: ['osm-way-1'] }, { id: 'b', kind: 'lift', status: second, ways: ['osm-way-2'] }, { id: 's', kind: 'slope', status: slope, ways: ['osm-way-7'] }, ...more];
+  const doubts = (items, map = MOUNTAIN()) => [...doubtedLifts(items, map)];
+  assert.deepEqual(doubts(of('open', 'closed', 'open')), ['b']);
+  assert.deepEqual(doubts(of('open', 'closed', 'closed')), []);
+  assert.deepEqual(doubts(of('open', 'hold', 'open')), []);
+  assert.deepEqual(doubts(of('closed', 'closed', 'open')), [], 'no lift runs at all: ski touring');
+  // Two ways up, and nobody can tell which one runs; one that isn't closed explains the slope.
+  const third = [3, { aerialway: 'gondola' }, 7, 8], c = (status) => [{ id: 'c', kind: 'lift', status, ways: ['osm-way-3'] }];
+  assert.deepEqual(doubts(of('open', 'closed', 'open', c('closed')), MOUNTAIN(third)), ['b', 'c']);
+  assert.deepEqual(doubts(of('open', 'closed', 'open', c('unknown')), MOUNTAIN(third)), []);
+  // A lift the list doesn't have, from the next valley.
+  assert.deepEqual(doubts(of('open', 'closed', 'open'), MOUNTAIN([4, { aerialway: 'gondola' }, 9, 4])), []);
+  // A drag lift only up there explains nothing. Without heights nobody knows the way down.
+  assert.deepEqual(doubts(of('open', 'closed', 'open'), MOUNTAIN([5, { aerialway: 't-bar' }, 6, 5])), ['b']);
+  assert.deepEqual(doubts(of('open', 'closed', 'open'), MOUNTAIN().map(({ h, ...e }) => e)), []);
+});
+
+test('the real case: Sinaia with only a slope at 2000 m and the two lifts from town open', () => {
+  const { items } = JSON.parse(readFileSync(new URL('../../live-status/resorts/ska-249b71bbd0/connector.json', import.meta.url), 'utf8'));
+  const { elements } = JSON.parse(readFileSync(new URL('../../shared/src/jvmTest/resources/sinaia-osm.json', import.meta.url), 'utf8'));
+  const list = (...open) => Object.entries(items).map(([id, ways]) => ({ id, ways, kind: id.startsWith('lift-') ? 'lift' : 'slope', status: open.includes(id) ? 'open' : 'closed' }));
+  assert.deepEqual([...doubtedLifts(list('Laptici_1', 'lift-3', 'lift-4'), elements)].sort(), ['lift-1', 'lift-12', 'lift-2']);
+  assert.equal(doubtedLifts(list('Laptici_1', 'lift-2', 'lift-3', 'lift-4'), elements).size, 0);
+  assert.equal(doubtedLifts(list('lift-3', 'lift-4'), elements).size, 0);
+});
+
+test('such a lift is shown as not known and stays in routes, unless it ran earlier that day', async () => {
+  connectors.set('ska-x', connector()); mountain = MOUNTAIN();
+  const { items } = SPEC; SPEC.items = { a: ['osm-way-1'], b: ['osm-way-2'], s: ['osm-way-7'] };
+  try {
+    const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+    const lift = async () => { const { status } = await (await fetch(`${base}/api/live?area=ska-x&here=1`, { headers: { authorization: `Bearer ${token}` } })).json(); return status?.items.find((i) => i.id === 'b'); };
+    const read = async (h, b) => { t = rome(h); answer = board('open', b); await lift(); await app.live.tick(); return lift(); };
+    assert.deepEqual(await read(10, 'closed'), { id: 'b', name: 'Lift B', kind: 'lift', status: 'unknown', ways: ['osm-way-2'] });
+    assert.equal((await read(11, 'open')).status, 'open');
+    const stopped = await read(12, 'closed');
+    assert.equal(stopped.status, 'closed'); assert.ok(stopped.closedUntil > t);
+    assert.equal((await read(13, 'closed')).status, 'closed');
+  } finally { SPEC.items = items; mountain = null; }
 });
 
 test('a skier nobody can see live starts the checks with the ski area alone, and is not written down', async () => {
