@@ -101,6 +101,20 @@ class AreaFinder(private val phone: AreaFinderPhone) {
     val known: List<ResortInfo> get() = (phone.downloaded + ResortInfo.presets).distinctBy { it.id }
     private val listed: List<ResortInfo> get() = tiles.values.flatten()
 
+    /**
+     * One ski area can come under several ids: a preset's, the bundled list's, and OpenStreetMap's own ("osm-...", with an
+     * outline that reaches a little further). The one to open: the preset, else the list's entry, because hours and live
+     * status belong to those. An OpenStreetMap copy saved on this phone stays when the other one isn't (no signal).
+     */
+    private fun proper(a: ResortInfo): ResortInfo {
+        if (ResortInfo.preset(a.id) != null) return a
+        val entry = phone.catalog.entryOf(a) ?: return a
+        ResortInfo.presets.firstOrNull { ResortInfo.presetsInCatalog[it.id] == entry.id }?.let { return it }
+        if (!a.id.startsWith("osm-")) return a
+        val saved = phone.downloaded
+        return if (saved.any { it.id == a.id } && saved.none { it.id == entry.id }) a else entry
+    }
+
     private fun show(new: Whereabouts) {
         if (new == state) return
         state = new
@@ -185,7 +199,9 @@ class AreaFinder(private val phone: AreaFinderPhone) {
     }
 
     /** I'm at [info]: opens it. Also for the arrival noticed in the background. */
-    fun arrive(info: ResortInfo) {
+    fun arrive(info: ResortInfo) = open(proper(info))
+
+    private fun open(info: ResortInfo) {
         if (closed?.id == info.id) closed = null
         if (phone.openArea?.id == info.id) { show(state.copy(away = false)); return }
         if (phone.justFailed(info)) return
@@ -323,8 +339,8 @@ class AreaFinder(private val phone: AreaFinderPhone) {
     }
 
     /** The ski area under [c]: known or listed ones, else the bundled list (its tile not loaded, no signal). */
-    private fun areaUnder(c: Coordinate): ResortInfo? = AreaBrowser.areaAt(c, known, listed)
-        ?: phone.catalog.near(c, 5_000.0).filter { it.box.contains(c) }.minByOrNull { it.box.center.distanceTo(c) }
+    private fun areaUnder(c: Coordinate): ResortInfo? = (AreaBrowser.areaAt(c, known, listed)
+        ?: phone.catalog.near(c, 5_000.0).filter { it.box.contains(c) }.minByOrNull { it.box.center.distanceTo(c) })?.let { proper(it) }
 
     private fun browse(info: ResortInfo) {
         if (closed?.id == info.id) return

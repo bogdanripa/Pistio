@@ -520,7 +520,7 @@ test('a board without numbers: the same name is the same, and two of ours by tha
 
 test('a ski area with two ids has one board, whichever id the phone knows', async () => {
   const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
-  for (const [folder, other] of [['ska-e057dafbfd', 'poiana-brasov'], ['madonna-di-campiglio', 'ska-fd830ae87b']]) {
+  for (const [folder, other] of [['ska-e057dafbfd', 'poiana-brasov'], ['madonna-di-campiglio', 'ska-fd830ae87b'], ['ska-e057dafbfd', 'osm-poiana-brașov-4558-2555']]) {
     connectors.set(folder, { ...connector(), spec: { ...connector().spec, area: folder } });
     const ask = async (id, q = '') => { const r = await fetch(`${base}/api/live?area=${id}${q}`, { headers: { authorization: `Bearer ${token}` } }); return { body: await r.json() }; };
     const before = fetched;
