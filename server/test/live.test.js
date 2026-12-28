@@ -416,6 +416,20 @@ test('a board read before opening with nothing open says it is early, not that a
   assert.deepEqual(at(8, 50, items, rome(8, 45)), [['closed', true, null], ['closed', true, null], ['closed', true, null]]);
 });
 
+test('a ski day that starts counts someone there, also with sharing off: a resort without a connector goes to the routine', async () => {
+  const start = (area, ts = t) => ({ category: 'recording', event: 'start', area, ts });
+  t = rome(11);
+  await app.live.dayStarted('google:1', start('ska-x', t - 1900)); // came in late: nobody knows if they're still there
+  await app.live.dayStarted('google:1', { ...start('ska-x'), event: 'day_finished' });
+  await app.live.dayStarted('google:1', start('nowhere')); await app.live.dayStarted('google:1', start(null));
+  await app.live.dayStarted(null, start('ska-x')); await app.live.dayStarted('google:pistio-test-a', start('ska-x'));
+  await app.live.tick();
+  assert.equal(await area(), undefined); assert.equal(calls.length, 0);
+  await app.live.dayStarted('google:1', start('ska-x', t - 60)); await app.live.tick();
+  assert.equal(calls.length, 1);
+  assert.ok(!JSON.stringify((await pool.query('SELECT * FROM live_areas')).rows).includes('google'));
+});
+
 test('a skier nobody can see live starts the checks with the ski area alone, and is not written down', async () => {
   connectors.set('ska-x', connector());
   const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;

@@ -24,7 +24,7 @@ const start = (ts = nowS(), area = 'ska-728ca28d6c') => ({ id: `e${nextId++}`, t
 async function withApp(fn, env = ENV) {
   const sent = [];
   const fetchImpl = async (_url, o) => { const b = JSON.parse(o.body); sent.push({ to: b.to, text: b.text.body }); return new Response('', { status: 200 }); };
-  const server = http.createServer(createApp({ pool, env, overpass: {}, latestApk: async () => null, verify: async (t) => ({ id: `google:${t}`, name: `Ana ${t}` }),
+  const server = http.createServer(createApp({ pool, env, overpass: {}, resortBoxes: new Map([['ska-728ca28d6c', [45.3, 25.4, 45.5, 25.6]]]), latestApk: async () => null, verify: async (t) => ({ id: `google:${t}`, name: `Ana ${t}` }),
     signupOptions: { fetchImpl: async () => new Response('') }, skiDayOptions: { fetchImpl, retryMs: [] } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const post = async (path, body, token) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: 'POST',
@@ -38,6 +38,8 @@ test('one message per person per day, with the ski area and no name', async () =
     const ana = await signIn('1'), ben = await signIn('2'), first = start();
     assert.equal((await logs(ana, { id: 'x', ts: nowS(), category: 'app', event: 'start' }, first)).stored, 2);
     assert.deepEqual(sent, [{ to: '40700000000', text: '⛷️ Someone started their ski day at Pârtia Kalinderu.' }]);
+    // The resort's live status starts from it too (live.js dayStarted).
+    assert.equal((await pool.query('SELECT here_at FROM live_areas WHERE area = $1', ['ska-728ca28d6c'])).rows[0].here_at, first.ts);
     await logs(ana, first); // the phone sends it again
     await logs(ana, start()); // stopped and started again
     assert.equal(sent.length, 1);
