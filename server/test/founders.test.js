@@ -88,7 +88,7 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   await Promise.all([day('a2',1), day('a3',1), day('a3',1)]);
   const earnedOn = (await progress('a')).earnedOn;
   assert.match(earnedOn, /^\d{4}-\d{2}-\d{2}$/);
-  assert.deepEqual(await progress('a'), { days:3, activated:3, badge:1, earnedOn, lifetime:true, remaining:9999 });
+  assert.deepEqual(await progress('a'), { days:3, activated:3, badge:37, earnedOn, lifetime:true, remaining:9999 });
   const app = createApp({ pool, backupStore: { async put() {}, async list() { return []; } }, verify: async token => ({ id: token === 'new' ? 'new' : 'a', name: 'Founder' }),
     dayStartTiming: { sweepMs: 0 }, versionTiming: { sweepMs: 0 }, reengageTiming: { sweepMs: 0 } });
   const server = http.createServer(app);
@@ -104,7 +104,7 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   assert.deepEqual(await response.json(), await progress('a'));
   const headers = { authorization: 'Bearer ' + token };
   const catalog = await (await fetch(base + '/badges', { headers })).json();
-  assert.equal(catalog.badges[0].badge, 1);
+  assert.equal(catalog.badges[0].badge, 37);
   assert.equal(catalog.badges[0].earnedOn, earnedOn);
   const share = id => fetch(base + '/badges/share', { method: 'POST', headers, body: JSON.stringify({ id }) });
   assert.equal((await share('b')).status, 404);
@@ -140,14 +140,15 @@ test('founder attribution, activation, sequential awards and the final slot', { 
   const reports = await pool.query(readFileSync(new URL('../reports/badges.sql', import.meta.url), 'utf8'));
   assert.equal(reports[1].rows[0].activated_link_pct, '100.00');
   assert.equal(reports[0].rows[0].kind, 'founding_skier');
+  await migrate(pool); // a restart keeps the count and the numbers
   await pool.query('UPDATE founder_counter SET issued = 9999');
   await Promise.all(['b1','b2','b3','c1','c2','c3'].map(id => day(id,1)));
   const pair = await Promise.all(['b','c'].map(progress));
   assert.equal(pair.filter(p => p.lifetime).length, 1);
-  assert.equal(pair.find(p => p.lifetime).badge, 10000);
+  assert.equal(pair.find(p => p.lifetime).badge, 10036);
   assert.equal((await progress('a')).remaining, 0);
   await pool.query("DELETE FROM users WHERE id='a1'");
-  assert.equal((await progress('a')).badge, 1);
+  assert.equal((await progress('a')).badge, 37);
 });
 
 test('a badge step is tried twice and never throws', async t => {

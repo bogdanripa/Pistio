@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 
+// 10,000 places, numbered from 37 (Bogdan, 2026-12-28). `issued` counts the places given out, not the last number.
+const PLACES = 10000, FIRST_NUMBER = 37, LAST_NUMBER = FIRST_NUMBER + PLACES - 1;
+
 // The badge row is the lifetime entitlement. Never recycle numbers after account deletion.
 export const FOUNDER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS founder_counter (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-  issued integer NOT NULL DEFAULT 0 CHECK (issued BETWEEN 0 AND 10000)
+  issued integer NOT NULL DEFAULT 0 CHECK (issued BETWEEN 0 AND ${PLACES})
 );
 INSERT INTO founder_counter DEFAULT VALUES ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS founder_days (
@@ -21,11 +24,13 @@ CREATE INDEX IF NOT EXISTS founder_referrer ON founder_referrals(referrer);
 CREATE TABLE IF NOT EXISTS badge_awards (
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind text NOT NULL,
-  badge integer CHECK (badge BETWEEN 1 AND 10000),
+  badge integer,
   awarded_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, kind), UNIQUE (kind, badge),
   CHECK (kind <> 'founding_skier' OR badge IS NOT NULL)
 );
+ALTER TABLE badge_awards DROP CONSTRAINT IF EXISTS badge_awards_badge_check;
+ALTER TABLE badge_awards ADD CONSTRAINT badge_awards_badge_check CHECK (badge BETWEEN 1 AND ${LAST_NUMBER});
 CREATE TABLE IF NOT EXISTS badge_shares (
   invite_id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind text NOT NULL, earned boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
@@ -71,7 +76,7 @@ export async function founderProgress(db, id) {
       (SELECT count(*)::int FROM founder_referrals r WHERE r.referrer = $1
         AND EXISTS (SELECT 1 FROM founder_days d WHERE d.user_id = r.skier)) AS activated,
       a.badge, to_char(a.awarded_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS "earnedOn",
-      10000 - issued AS remaining FROM founder_counter LEFT JOIN badge_awards a
+      ${PLACES} - issued AS remaining FROM founder_counter LEFT JOIN badge_awards a
         ON a.user_id = $1 AND a.kind = 'founding_skier'`, [id]);
   return { ...row, lifetime: row.badge !== null };
 }
@@ -98,8 +103,8 @@ export async function recordVerifiedDay(pool, skier, day, hash = null, endedAt =
         if (p.lifetime || p.days < founder.requiredDays || p.activated < founder.requiredFriends) continue;
         // A transactional counter avoids sequence gaps on conflict or rollback.
         const claim = await db.query(`WITH ticket AS (
-          UPDATE founder_counter SET issued = issued + 1 WHERE issued < 10000 RETURNING issued
-        ) INSERT INTO badge_awards (user_id, kind, badge) SELECT $1, 'founding_skier', issued FROM ticket RETURNING badge`, [id]);
+          UPDATE founder_counter SET issued = issued + 1 WHERE issued < ${PLACES} RETURNING issued
+        ) INSERT INTO badge_awards (user_id, kind, badge) SELECT $1, 'founding_skier', issued + ${FIRST_NUMBER - 1} FROM ticket RETURNING badge`, [id]);
         awards.push(claim.rowCount ? 'awarded' : 'capacity_reached');
       }
     }
@@ -114,7 +119,7 @@ export async function recordVerifiedDay(pool, skier, day, hash = null, endedAt =
 }
 
 // One catalog for both clients. Add milestones only after measuring rarity.
-const founder = { kind: 'founding_skier', title: 'Founding Skier', requiredDays: 3, requiredFriends: 3, limit: 10000 };
+const founder = { kind: 'founding_skier', title: 'Founding Skier', requiredDays: 3, requiredFriends: 3, limit: PLACES };
 
 export async function badges(pool, me) {
   const progress = await founderProgress(pool, me);
