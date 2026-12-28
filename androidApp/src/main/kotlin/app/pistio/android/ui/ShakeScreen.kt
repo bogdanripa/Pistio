@@ -1,6 +1,6 @@
 package app.pistio.android.ui
 
-import androidx.compose.foundation.layout.systemBarsPadding
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -11,12 +11,16 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -48,11 +53,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +75,7 @@ import app.pistio.core.net.ShakePerson
 import app.pistio.core.social.AskAgain
 import app.pistio.core.social.Invites
 import app.pistio.core.social.ShakeCounter
+import app.pistio.core.social.ShakeMoment
 import app.pistio.core.social.SkiGroup
 import app.pistio.core.social.SocialGraph
 import kotlinx.coroutines.CancellationException
@@ -189,13 +197,18 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
 
     FullScreenDialog(onDismissRequest = onDismiss) {
         LightStatusBarIcons()
-        BoxWithConstraints(Modifier.fillMaxSize().background(Brand.hero).systemBarsPadding().padding(bottom = DialogFoot)) {
+        val clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Night).navigationBarsPadding().padding(bottom = DialogFoot)) {
+            // The picture stays, with the X on it; the words scroll under it when they have to: a small phone, large text.
+            val room = maxHeight - clock
+            // Smaller on a short phone, so that every way to add a friend is there without scrolling.
+            val high = minOf(maxWidth * 0.8f, room * (if (LocalDensity.current.fontScale > 1.4f) 0.26f else if (room < 600.dp) 0.3f else 0.38f))
+            ShakePicture(moment(phase), still = remember { !ValueAnimator.areAnimatorsEnabled() }, top = clock,
+                modifier = Modifier.fillMaxWidth().height(high + clock).clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)))
             Column(
-                // Scrolls only when it has to: a small phone with the largest text.
-                // The top strip is the close button's: nothing scrolls under it.
-                Modifier.fillMaxWidth().padding(top = 60.dp).verticalScroll(rememberScrollState()).heightIn(min = maxHeight - 60.dp)
-                    .padding(horizontal = 24.dp).padding(bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
+                Modifier.fillMaxWidth().padding(top = high + clock).verticalScroll(rememberScrollState()).heightIn(min = room - high)
+                    .padding(horizontal = 24.dp).padding(bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.weight(0.6f))
                 Text(title(phase, sp), color = Color.White, fontFamily = PistioType.Display, fontSize = 30.sp, lineHeight = 36.sp, textAlign = TextAlign.Center)
@@ -230,24 +243,27 @@ fun ShakeDialog(vm: AppViewModel, sp: Speech, onDismiss: () -> Unit, sendLink: (
                 }
                 Spacer(Modifier.weight(1f))
                 if (phase !is ShakePhase.Friends) {
-                    // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
-                    TextButton(onClick = { Usage.tap("shake_show_qr"); qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
-                        Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
-                        Spacer(Modifier.width(8.dp))
-                        Text(sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = { Usage.tap("shake_send_link"); onDismiss(); sendLink() }) {
-                        Icon(Icons.Filled.Link, null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text(sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+                    // Their own 48 dp each is room enough between them.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Next to you but no Pistio yet: they scan this with the camera, install, and open it again.
+                        TextButton(onClick = { Usage.tap("shake_show_qr"); qrLink = vm.social.createInvite(vm.userId, vm.settings.current.displayName, null, vm.map?.id).link }) {
+                            Icon(Icons.Filled.QrCode, null, tint = Brand.Teal)
+                            Spacer(Modifier.width(8.dp))
+                            Text(sp.texts.theyDontHavePistioShow, color = Brand.Teal, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { Usage.tap("shake_send_link"); onDismiss(); sendLink() }) {
+                            Icon(Icons.Filled.Link, null, tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text(sp.texts.notNextToYouSend, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
             // The way out, in every state.
-            IconButton(onClick = { Usage.tap("shake_close"); onDismiss() }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("shake_close")) {
-                Box(Modifier.size(36.dp).background(Brand.Night.copy(alpha = 0.6f), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, sp.texts.close, tint = Color.White, modifier = Modifier.size(20.dp))
+            IconButton(onClick = { Usage.tap("shake_close"); onDismiss() }, modifier = Modifier.align(Alignment.TopEnd).padding(top = clock).padding(8.dp).testTag("shake_close")) {
+                // White, so it stands out from the night sky and the moving picture.
+                Box(Modifier.size(40.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, sp.texts.close, tint = Brand.Night, modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -298,6 +314,14 @@ private fun qrBitmap(text: String): android.graphics.Bitmap {
     val bmp = android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.RGB_565)
     for (x in 0 until m.width) for (y in 0 until m.height) bmp.setPixel(x, y, if (m.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
     return bmp
+}
+
+/** What the picture shows: a friend appears for real only once they are one. */
+private fun moment(p: ShakePhase): ShakeMoment = when (p) {
+    ShakePhase.Ready -> ShakeMoment.SHOW
+    ShakePhase.Searching -> ShakeMoment.LOOKING
+    is ShakePhase.Friends -> ShakeMoment.FRIENDS
+    is ShakePhase.Found, is ShakePhase.Confirming, ShakePhase.Nobody, is ShakePhase.Declined, ShakePhase.Failed -> ShakeMoment.REST
 }
 
 private fun title(p: ShakePhase, sp: Speech): String = when (p) {
