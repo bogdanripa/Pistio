@@ -278,13 +278,12 @@ class PistioServer(context: Context) {
 
     // Shake to add a friend
 
-    /** I shook my phone: who else is shaking nearby (iPhone or Android). Waits up to 15 s. */
-    suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?): List<ShakePerson> {
-        app.pistio.android.Diag.log("shake", "shake", mapOf("accuracy" to accuracy))
-        return ServerReply.shakePeople(ask(ServerApi.shake(lat, lon, accuracy)))
+    /** I shook my phone: who else is shaking nearby (iPhone or Android). Waits a few seconds; [again] asks once more for the same shake. */
+    suspend fun shake(lat: Double?, lon: Double?, accuracy: Double?, again: Boolean): List<ShakePerson> {
+        return ServerReply.shakePeople(ask(ServerApi.shake(lat, lon, accuracy, again)))
     }
 
-    /** I confirmed them: friends (the new graph) once they confirm me too within ~30 s, else null. */
+    /** I confirmed them: friends (the new graph) once they confirm me too, null when they haven't yet. */
     suspend fun pickShake(id: String): SocialGraph? = ServerReply.pickedShake(ask(ServerApi.pickShake(id)))
 
     /** A JSON body to [path]: the HTTP status, 0 when there was no answer (offline, timeout), 401 without a session. */

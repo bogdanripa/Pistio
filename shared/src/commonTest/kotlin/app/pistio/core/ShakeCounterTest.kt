@@ -23,10 +23,13 @@ class ShakeCounterTest {
     @Test
     fun aGentleShakeDoesNotCountButIsRemembered() {
         val c = ShakeCounter()
-        assertEquals(0, c.swing(2.0, from = 0.0, seconds = 3.0).size)
+        assertEquals(0, c.swing(1.7, from = 0.0, seconds = 3.0).size)
         assertEquals(0, c.joltCount)
-        assertEquals(2.0, c.strongest)
+        assertEquals(1.7, c.strongest)
     }
+
+    @Test
+    fun aCarefulShakeInGlovesCounts() = assertEquals(1, ShakeCounter().swing(2.0, from = 0.0, seconds = 2.0).size)
 
     @Test
     fun oneBumpIsNoShake() {

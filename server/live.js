@@ -98,15 +98,19 @@ export const liveArea = (id) => (Object.hasOwn(SAME_AREA, id) ? SAME_AREA[id] : 
  * Ski areas made of others in our catalog, too big for a published map and a status of their own (validBox): whoever is there may be at
  * any of [parts], so each of those is read, and the answer is theirs put together. Written by hand: some boxes in the catalog are just too wide.
  * Ski amadé: Snow Space, Shuttleberg, Zauchensee, Radstadt-Altenmarkt, Filzmoos, Schladming-Dachstein, Hochkönig, Großarl-Dorfgastein
- * and Gastein's three. Planai, Flachau and other areas inside one of these aren't listed again.
+ * and Gastein's three. Dolomiti Superski: Cortina, Kronplatz, Alta Badia, Val Gardena, Seiser Alm, Val di Fassa, Carezza, Arabba,
+ * Marmolada, Drei Zinnen, Latemar, Cermis, San Martino, Gitschberg, Plose, San Pellegrino, Lusia, Civetta.
+ * Planai, Flachau, Lagazuoi and other areas inside one of these aren't listed again.
  */
 const GROUPS = {
   'ska-53a8bb068a': { tz: 'Europe/Vienna', parts: ['ska-ebc3833ff7', 'ska-95848269aa', 'ska-c1bb413462', 'ska-6d993fe595', 'ska-f9f0996b40', 'ska-1fd29b0215', 'ska-31ba9e7c28',
     'ska-fc89413ef2', 'ska-8ebbe708c3', 'ska-b6b13fdcf2', 'ska-44685c4951'] },
+  'ska-e7e3d13c43': { tz: 'Europe/Rome', parts: ['ska-56ced770e4', 'ska-0295b1657f', 'ska-04d84a3789', 'ska-fca6e2a279', 'ska-dcb15d6d85', 'ska-9b2093b6f5', 'ska-4962137f68',
+    'ska-ab79617040', 'ska-a848fe66f4', 'ska-3768b8c925', 'ska-748fee00e4', 'ska-6cec3bb376', 'ska-11b4273361', 'ska-6ff57b9fc9', 'ska-525c3d6dae', 'ska-26affab63c', 'ska-4984dcad2a', 'ska-00e3880c19'] },
 };
 const groupOf = (id) => (Object.hasOwn(GROUPS, id) ? GROUPS[id] : null);
 /** The areas with a status of their own that [id] stands for. */
-const partsOf = (id) => groupOf(id)?.parts ?? [liveArea(id)];
+export const partsOf = (id) => groupOf(id)?.parts ?? [liveArea(id)];
 /** A ski day whose start we hear of up to this much later is most likely still going on: phones send their logs once they have signal. */
 const DAY_LATE_S = 4 * 3600;
 /** As old as an answer may be for the apps to go by it (LiveBoard.GOOD_FOR in shared/). */
@@ -213,7 +217,10 @@ export function settledAt(spec) {
 export function together(parts, t) {
   const fresh = parts.filter(({ status: s }) => !s.stale && t - s.checkedAt <= GOOD_FOR_S && contextAt(s.checkedAt, s.tz).localDate === contextAt(t, s.tz).localDate);
   const told = fresh.length ? fresh : parts, main = told.toSorted((a, b) => b.status.items.length - a.status.items.length)[0].status;
-  const items = parts.flatMap((p) => p.status.items.map((i) => ({ ...i, id: `${p.area}:${i.id}`, ...(fresh.includes(p) || i.closedUntil || i.opens ? {} : { status: 'unknown' }) })));
+  const all = parts.toSorted((a, b) => fresh.includes(b) - fresh.includes(a)).flatMap((p) => p.status.items.map((i) => ({ ...i, id: `${p.area}:${i.id}`, ...(fresh.includes(p) || i.closedUntil || i.opens ? {} : { status: 'unknown' }) })));
+  // Maps overlap, so two parts can have the same lift: told once, by the part that knows best.
+  const twin = (a, b) => a.kind === b.kind && a.name === b.name && a.ways.some((w) => b.ways.includes(w));
+  const items = all.filter((i, n) => !all.slice(0, n).some((o) => twin(o, i)));
   const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => i.ways.length).length }; };
   const timed = parts.filter((p) => p.status.hours), days = timed.map((p) => span(p.status.hours.area)), others = new Set(told.map((p) => p.status.thirdParty).filter(Boolean));
   const hours = timed.length ? {

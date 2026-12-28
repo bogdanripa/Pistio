@@ -9,6 +9,7 @@ import app.pistio.core.presence.PresencePolicy
 import app.pistio.core.presence.PresenceSample
 import app.pistio.core.presence.PresenceZone
 import app.pistio.core.presence.friendsSkiingNudge
+import app.pistio.core.social.LiveSharing
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +36,13 @@ class SkiAreaCatalogTest {
         val here = catalog.near(sinaiaSlope, 2_000.0)
         assertEquals("Sinaia", here.first().name)
         assertTrue(catalog.near(bucharest, 40_000.0).isEmpty())
+    }
+
+    /** Ski amadé and Dolomiti Superski are many ski areas, too big for a map of ours: the one inside them opens. */
+    @Test fun theAreaInsideABigOneOpens() {
+        fun at(lat: Double, lon: Double) = LiveSharing.areaAt(Coordinate(lat, lon), null, emptyList(), catalog)?.name
+        assertEquals("Ski Gastein - Schlossalm/Angertal/Stubnerkogel", at(47.1350, 13.0900))
+        assertEquals("Val Gardena", at(46.5800, 11.7300))
     }
 
     /** Day 1 at 09:30: drove up from Bucharest, the app not opened in months, Sinaia never downloaded. */
