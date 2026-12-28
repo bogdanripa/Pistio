@@ -1649,5 +1649,10 @@
   "placeNoStairs": "Fără scări",
   "placeShared": "Pe harta ta apare imediat. Ceilalți îl văd după ce îl adaugă încă un schior sau îl verificăm noi.",
   "placeAdded": "Pe harta ta: {name}",
-  "placeByYou": "Adăugat de tine. Ceilalți îl văd după ce îl adaugă încă un schior sau îl verificăm noi."
+  "placeByYou": "Adăugat de tine. Ceilalți îl văd după ce îl adaugă încă un schior sau îl verificăm noi.",
+  "invitePasteTitle": "Te-a invitat un prieten?",
+  "invitePasteText": "Lipește linkul primit. Sunteți prieteni imediat ce intri în cont.",
+  "inviteWaiting": "{name} te-a invitat. Intră în cont și sunteți prieteni.",
+  "inviteWaitingGroup": "Intră în cont și ești în „{g}”.",
+  "invitePasteWrong": "Nu e o invitație Pistio. Deschide din nou linkul primit."
 }

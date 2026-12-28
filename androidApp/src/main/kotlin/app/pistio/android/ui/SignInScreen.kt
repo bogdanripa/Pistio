@@ -149,6 +149,12 @@ fun SignInScreen(vm: AppViewModel) {
             Text(texts.recordYourDayGetVoice,
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
+            // Who invited you: signing in makes you friends.
+            val invite by vm.pendingInvite.collectAsStateWithLifecycle()
+            invite?.let { app.pistio.core.social.Invites.waiting(it, vm.container.speech().lang) }?.let {
+                Text(it, color = Brand.Teal, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
+            }
             if (busy) {
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = Color.White)
             } else {

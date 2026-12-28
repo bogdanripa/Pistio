@@ -61,8 +61,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     val social = container.social
 
-    /** An invite link opened before signing in; handled once the Google account is known. */
-    private val pendingInvite = MutableStateFlow<String?>(null)
+    /** An invite link opened before signing in, or passed on by Google Play; handled once the Google account is known. */
+    private val waitingInvite = app.pistio.android.data.WaitingInvite(app, viewModelScope)
+    val pendingInvite: StateFlow<String?> = waitingInvite.link
 
     val tab = MutableStateFlow(Tab.SKI)
     /** "Show on map" from a friend's sheet: the Ski map frames this friend, then clears it. */
@@ -153,7 +154,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.flow.combine(account.account, pendingInvite) { a, link -> a to link }.collect { (a, link) ->
                 if (a != null) container.connectServer(null)  // a sign-in that just happened carries an ID token
                 if (a != null && link != null) {
-                    pendingInvite.value = null
+                    waitingInvite.set(null)
                     if (social.open(link, userId, container.speech().lang)) tab.value = Tab.FRIENDS
                 }
             }
@@ -163,7 +164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A pistioapp.com/i/… (or old pistio-coolify.bogdanripa.com/i/…) or pistio://invite/… link was opened. Returns false if it isn't an invite. */
     fun openInvite(link: String): Boolean {
         if (app.pistio.core.social.Invites.parse(link) == null) return false
-        pendingInvite.value = link
+        waitingInvite.set(link)
         return true
     }
 

@@ -22,6 +22,8 @@
 .invite .stack .btn{min-width:260px;justify-content:center}
 .invite small{display:block;margin-top:26px;color:#8b98bb;font-size:14px}
 .invite small a{color:#9fe9e3}
+.invite .or{margin:26px auto 14px;font-size:15px;color:#8b98bb}
+.invite .again{color:#9fe9e3;font-size:15px;padding:12px}
 .hidden{display:none!important}
 .invite #google{min-height:44px;display:flex;justify-content:center}
 .invite #error{color:#ffb4a8;min-height:1.4em;margin:12px auto 0;font-size:15px}
@@ -37,13 +39,18 @@
     <div class="kicker" id="kicker">Invite</div>
     <h1 class="display" id="title">Ski <span class="glow-text">together.</span></h1>
     <p id="lead">Create your Pistio account and you're friends straight away: see each other on the map and regroup easily.</p>
-    <div id="join">
-      <div id="google"></div>
-      <p id="error" role="alert"></p>
-    </div>
     <div class="stack hidden" id="get">
       <a class="btn btn-glow" id="ios" href="https://apps.apple.com/app/id6848737771">Get Pistio for iPhone</a>
       <a class="btn btn-glow" id="android" href="https://play.google.com/store/apps/details?id=app.pistio.android">Get Pistio for Android</a>
+    </div>
+    <div class="stack hidden" id="back">
+      <a class="btn btn-glow" id="connect" href="pistio://invite/">Open the invite</a>
+      <a class="again" id="again" href="#">Get the app again</a>
+    </div>
+    <div id="join">
+      <p class="or hidden" id="or">or sign up here first</p>
+      <div id="google"></div>
+      <p id="error" role="alert"></p>
     </div>
     <small id="hint">Already have Pistio? <a id="open" href="pistio://invite/">Open the invite in the app</a>.</small>
     <small><a id="what" href="/">What is Pistio?</a></small>
@@ -99,11 +106,41 @@
   }
   $('lead').textContent = 'Create your Pistio account with Google and you and ' + inv.fromName + ' are friends straight away. Then get the app.';
 
+  // On a phone: the app first. The stores drop the invite, so it travels another way: on Android in the store link's referrer,
+  // which the app reads when it first opens; on an iPhone copied, for the app's Paste button. Whatever happens on the way,
+  // this page waits behind the store with "Open the invite".
+  var phone = isIOS || isAndroid;
+  function copy(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+    try { document.execCommand('copy'); } catch (e) { /* "Open the invite" still works */ }
+    t.remove();
+  }
+  var signedUp = false;
+  $('android').href += '&referrer=' + encodeURIComponent('invite=' + payload);
+  $('connect').href = 'pistio://invite/' + payload;
+  if (phone) {
+    $('get').classList.remove('hidden'); $('or').classList.remove('hidden');
+    $('lead').textContent = 'Get the app, sign in, and you and ' + inv.fromName + (inv.link ? "'s crew see each other on the map." : ' are friends.');
+    $('get').addEventListener('click', function () {
+      if (signedUp) return;
+      if (isIOS) copy('https://pistioapp.com/i/' + payload);
+      setTimeout(function () {
+        $('title').innerHTML = 'Got <span class="glow-text">the app?</span>';
+        $('lead').textContent = 'Once Pistio is installed, come back here and open the invite. Sign in, and ' + (inv.link ? "you're in." : 'you and ' + inv.fromName + ' are friends.');
+        $('get').classList.add('hidden'); $('join').classList.add('hidden'); $('hint').classList.add('hidden'); $('back').classList.remove('hidden');
+      }, 600);
+    });
+    $('again').addEventListener('click', function (e) { e.preventDefault(); $('back').classList.add('hidden'); $('get').classList.remove('hidden'); });
+  }
+
   // Sign in with Google here: the account is made and the invite accepted now, so it isn't lost on the way through the
   // store. The app, signed in with the same Google account, finds the friend already there (server: POST /api/invites/:id/web).
   var CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
   function fail(text) { $('error').textContent = text; }
   function done(r) {
+    signedUp = true;
     var who = r.group ? esc(r.group) : esc(r.friend || inv.fromName);
     $('kicker').textContent = r.name ? 'Welcome, ' + r.name : 'Welcome to Pistio';
     $('title').innerHTML = r.group ? "You're in <span class=\"glow-text\">" + who + '</span>' : 'You and <span class="glow-text">' + who + '</span> are friends';

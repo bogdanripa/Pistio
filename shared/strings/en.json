@@ -1632,5 +1632,10 @@
   "placeNoStairs": "No stairs",
   "placeShared": "On your map right away. Everyone gets it once another skier adds it too, or we've checked it.",
   "placeAdded": "On your map: {name}",
-  "placeByYou": "Added by you. Everyone gets it once another skier adds it too, or we've checked it."
+  "placeByYou": "Added by you. Everyone gets it once another skier adds it too, or we've checked it.",
+  "invitePasteTitle": "Invited by a friend?",
+  "invitePasteText": "Paste their link. You're friends once you sign in.",
+  "inviteWaiting": "{name} invited you. Sign in and you're friends.",
+  "inviteWaitingGroup": "Sign in and you're in \"{g}\".",
+  "invitePasteWrong": "That's not a Pistio invite. Open your friend's link again."
 }

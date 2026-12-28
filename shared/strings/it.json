@@ -1632,5 +1632,10 @@
   "placeNoStairs": "Niente scale",
   "placeShared": "Subito sulla tua mappa. Gli altri lo vedono quando lo aggiunge un altro sciatore o dopo il nostro controllo.",
   "placeAdded": "Sulla tua mappa: {name}",
-  "placeByYou": "Aggiunto da te. Gli altri lo vedono quando lo aggiunge un altro sciatore o dopo il nostro controllo."
+  "placeByYou": "Aggiunto da te. Gli altri lo vedono quando lo aggiunge un altro sciatore o dopo il nostro controllo.",
+  "invitePasteTitle": "Ti ha invitato un amico?",
+  "invitePasteText": "Incolla il suo link. Siete amici appena accedi.",
+  "inviteWaiting": "{name} ti ha invitato. Accedi e siete amici.",
+  "inviteWaitingGroup": "Accedi e sei in \"{g}\".",
+  "invitePasteWrong": "Non è un invito Pistio. Apri di nuovo il link del tuo amico."
 }

@@ -121,6 +121,7 @@ struct SignInView: View {
                 .font(.body(16)).foregroundStyle(.white.opacity(0.8)).padding(.top, 14)
             Spacer(minLength: 24)
             VStack(spacing: 12) {
+                InviteAtSignIn()
                 SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
                     account.signInWithApple(r)
                     Task { await model.connectServer() }
@@ -164,6 +165,51 @@ struct SignInView: View {
             PoweredByLaMonitori().frame(maxWidth: .infinity).padding(.top, 18)
         }
         .padding(.horizontal, 28).padding(.vertical, 16)
+    }
+}
+
+/// Above the sign-in buttons: who invited you, or, when a link was copied (the invite page does it on the way to the App
+/// Store), a way to paste it. Looking for a link doesn't read it, and Apple's own Paste button is the permission to.
+private struct InviteAtSignIn: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var linkCopied = false
+    @State private var wrong = false
+
+    var body: some View {
+        Group {
+            if let link = model.pendingInvite, let text = Invites.shared.waiting(link: link, lang: model.speech.lang) {
+                Label(text, systemImage: "person.2.fill")
+                    .font(.body(16, .bold)).foregroundStyle(Color.brandTeal)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if linkCopied {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(texts.invitePasteTitle).font(.body(16, .bold)).foregroundStyle(.white)
+                        Text(wrong ? texts.invitePasteWrong : texts.invitePasteText)
+                            .font(.body(13)).foregroundStyle(.white.opacity(0.8))
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    // usage: AppModel.pasteInvite logs it
+                    PasteButton(payloadType: String.self) { pasted in
+                        Task { @MainActor in wrong = !model.pasteInvite(pasted.first ?? "") }
+                    }
+                    .buttonBorderShape(.capsule).controlSize(.large).tint(Color.brandBlue)
+                }
+                .padding(14)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
+        .onAppear(perform: look)
+        .onChange(of: phase) { _, now in if now == .active { look() } }
+    }
+
+    private func look() {
+        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { found in
+            let link = (try? found.get())?.contains(.probableWebURL) ?? false
+            Task { @MainActor in linkCopied = link }
+        }
     }
 }
 
