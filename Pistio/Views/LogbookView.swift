@@ -335,6 +335,7 @@ private struct DayMapView: View {
     @State private var viewBox: ViewBox?
 
     var body: some View {
+        AwayMap {
         GeometryReader { geo in
         Map(position: $position, interactionModes: interactive ? .all : []) {
             if let resort, let layers = MapLayerCache.shared.layers(for: resort) {
@@ -352,6 +353,7 @@ private struct DayMapView: View {
             let s = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
             if s != stretch { stretch = s }
             if !(viewBox?.covers(ctx.region) ?? false) { viewBox = ViewBox(ctx.region, grow: 0.5) }
+        }
         }
         }
         .onAppear { fit(animated: false) }

@@ -122,6 +122,7 @@ struct MeetUpView: View {
                 Text(texts.everyoneThereBy + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
                     .foregroundStyle(.secondary)
             }
+            AwayMap {
             GeometryReader { geo in
             Map(initialPosition: .automatic) {
                 if let map = model.map {
@@ -136,6 +137,7 @@ struct MeetUpView: View {
             .environment(\.colorScheme, .light) // the map is light in dark mode too
             .onMapCameraChange(frequency: .onEnd) { ctx in
                 stretch = LineNet.stretch(zoom: MapZoom.of(ctx.region, width: geo.size.width))
+            }
             }
             }
             .frame(height: 260)

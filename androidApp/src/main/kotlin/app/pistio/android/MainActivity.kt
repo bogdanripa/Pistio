@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
         Diag.log("app", "background")
         Usage.sessionEnded()
         Diag.flushOnLeaving()
+        vm.tracker.leftScreen()
         vm.friends.foreground = false
         vm.container.friendNudge.refresh()
         // The recording service keeps its own updates; this one only feeds the visible map.

@@ -133,6 +133,11 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             _state.value = RecordingState(isRecording = true, pointCount = it.size, lastPoint = it.last(), startedAt = it.first().time)
             restored = true
         }
+        // Updated or killed right after START, before the first fix was saved: still the same day.
+        if (!restored) checkpoint.begunLately(System.currentTimeMillis())?.let {
+            _state.value = RecordingState(isRecording = true, startedAt = it / 1000.0)
+            restored = true
+        }
         startReplayIfAsked()
     }
 
@@ -181,11 +186,17 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
     private val baroListener = object : android.hardware.SensorEventListener {
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
-            fusion.barometer(app.pistio.core.activity.AltitudeFusion.pressureAltitude(e.values[0].toDouble()))
+            val h = app.pistio.core.activity.AltitudeFusion.pressureAltitude(e.values[0].toDouble())
+            fusion.barometer(h)
+            baroCount++; baroLow = minOf(baroLow, h); baroHigh = maxOf(baroHigh, h)
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
     }
     private var baroOn = false
+    /** For the logs: does the pressure sensor go on with the screen off, where Battery Saver stops the GPS? It could count the runs then. */
+    private var baroCount = 0
+    private var baroLow = Double.MAX_VALUE
+    private var baroHigh = -Double.MAX_VALUE
     private fun barometer(on: Boolean) {
         if (on == baroOn) return
         val sensor = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_PRESSURE) ?: return
@@ -194,7 +205,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     }
 
     private val quality = app.pistio.core.activity.TrackQuality()
-    private val saver = GpsSaver(context)
+    val saver = GpsSaver(context)
     /** The phone's own GPS beside Google's location service, while Battery Saver is on (see [RecordingService]). */
     val backup = app.pistio.core.activity.BackupGps()
     /** A day records at full power with Battery Saver on: it takes more to keep the fixes coming with the screen off. */
@@ -205,7 +216,9 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         if (_state.value.demo) return
         val r = quality.report(System.currentTimeMillis() / 1000.0, force) ?: return
         app.pistio.android.Diag.log("recording", "gps_quality", r + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
-            "backup_fixes" to backup.takeCount()))
+            "backup_fixes" to backup.takeCount(), "pressure_readings" to baroCount,
+            "pressure_span_m" to if (baroCount > 0) (baroHigh - baroLow).toInt() else -1))
+        baroCount = 0; baroLow = Double.MAX_VALUE; baroHigh = -Double.MAX_VALUE
     }
 
     private val autoPause = app.pistio.core.activity.AutoPause()
@@ -245,17 +258,31 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun startRecording() {
         app.pistio.android.Diag.log("recording", "start")
         points.clear()
-        checkpoint.start()
+        checkpoint.begin(System.currentTimeMillis())
         barometer(true)
         restored = false
         autoPause.reset()
         stateHold.reset()
         _state.value = RecordingState(isRecording = true, lastPoint = _state.value.lastPoint, startedAt = System.currentTimeMillis() / 1000.0)
         updateService()
-        saver.reset()
         startClock()
         // A replay's morning so far, as if the day had been recorded since its first fix.
         replay?.let { loadDemo(it.soFar(System.currentTimeMillis() / 1000.0), isDemo = false) }
+    }
+
+    /** A setting may have changed that stops the recording: see [GpsSaver]. */
+    fun checkProblems(leaving: Boolean = false) {
+        if (_state.value.isRecording && !_state.value.isPaused && !_state.value.demo) saver.check(leaving)
+    }
+
+    /** Pistio leaves the screen, perhaps to be updated: the day so far is written now, not at the next minute. */
+    fun leftScreen() {
+        if (!_state.value.isRecording || _state.value.demo) return
+        checkProblems(leaving = true)
+        lastCheckpoint = System.currentTimeMillis()
+        val snapshot = points.toList()
+        val recording = checkpoint.recording
+        scope.launch(Dispatchers.IO) { checkpoint.save(snapshot, recording) }
     }
 
     private fun startClock() {
@@ -312,7 +339,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
      * recent track: a checkpoint minutes old says nothing about now ("Starting…").
      */
     private fun analyse(force: Boolean = false) {
-        if (!_state.value.isRecording || analysing || (!force && points.size <= 10)) return
+        if (!_state.value.isRecording || analysing || points.isEmpty() || (!force && points.size <= 10)) return
         analysing = true
         lastStats = System.currentTimeMillis()
         val snapshot = points.toList()
@@ -396,7 +423,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     /** "Undo" on an automatic start: the recording is dropped, never saved. */
     fun discardRecording() {
         app.pistio.android.Diag.log("recording", "discard", mapOf("points" to points.size))
-        saver.reset()
+        saver.clear()
         barometer(false)
         autoPause.reset()
         clock?.cancel()
@@ -411,7 +438,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun stopRecording() {
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
         if (!_state.value.isPaused) logQuality(force = true)
-        saver.reset()
+        saver.clear()
         barometer(false)
         autoPause.reset()
         clock?.cancel()
@@ -525,7 +552,10 @@ class RecordingService : LifecycleService() {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pistio:recording").apply { setReferenceCounted(false) }
     }
     private val saverChanged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = backup(tracker.needsBackup)
+        override fun onReceive(context: Context, intent: Intent) {
+            backup(tracker.needsBackup)
+            tracker.checkProblems()
+        }
     }
 
     @SuppressLint("MissingPermission")

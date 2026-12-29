@@ -100,9 +100,8 @@ struct SkiView: View {
     /// Around the visible map: labels outside it aren't drawn.
     @State private var viewBox: ViewBox?
     @State private var track = LiveTrackLayer()
-    @State private var mapDropped = false
-    private let bgMap = UserDefaults.standard.string(forKey: "bgMap") ?? ""
-    @State private var offScreen = false
+    /// The view people had when they left the app: a map that was put away meanwhile comes back there.
+    @State private var leftAt: MapCamera?
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
     @State private var drawer: RecordingPanel.Stop = .peek
     @MainActor private static var openedFriend = false
@@ -138,7 +137,7 @@ struct SkiView: View {
         let opening = self.opening
         let awayPrompt = (model.map == nil || model.autoResort.away) && !awayDismissed && !model.autoResort.browsing && !here && opening == nil
         ZStack(alignment: .bottom) {
-            Group { if mapDropped { Color.gray } else { map } }.ignoresSafeArea(edges: .top).modifier(MapVeil(area: opening?.id, open: model.map?.id, saved: model.resorts.isSaved))
+            mapOrSnow.ignoresSafeArea(edges: .top).modifier(MapVeil(area: opening?.id, open: model.map?.id, saved: model.resorts.isSaved))
             // Dark mode: night under the tab bar. Its glass over the light map was grey, too pale for the white names.
             if scheme == .dark {
                 Color.clear.frame(height: 0).background(Color.brandNight, ignoresSafeAreaEdges: .bottom)
@@ -340,16 +339,19 @@ struct SkiView: View {
                 withAnimation { camera = .region(box.region) }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in offScreen = true; if bgMap == "drop" { mapDropped = true } }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in offScreen = false; mapDropped = false }
+        .onChange(of: AwayMaps.shared.away) { _, away in
+            // Moved by hand, only the map itself knew where it was.
+            if away { if camera.positionedByUser, let leftAt { camera = .camera(leftAt) } }
+            else { track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState) }
+        }
         // Your track: rebuilt from new fixes at most every couple of seconds (see LiveTrackLayer).
         // The live state too: on a lift, the newest stretch is drawn as the lift, not as a run (see LiveTrack).
         .onChange(of: model.recorder.points.count, initial: true) { _, _ in
-            if offScreen, bgMap != "" { return }
+            if AwayMaps.shared.away { return }
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
         .onChange(of: model.recorder.liveState) { _, _ in
-            if offScreen, bgMap != "" { return }
+            if AwayMaps.shared.away { return }
             track.update(points: model.recorder.points, segments: model.recorder.liveSegments, state: model.recorder.liveState)
         }
         #if DEBUG
@@ -526,6 +528,20 @@ struct SkiView: View {
         .padding(.trailing, 4)
     }
 
+    private var mapOrSnow: some View {
+        AwayMap { map }
+        .sheet(item: $selectedPoi) { poi in
+            PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
+                .presentationDetents([.medium])
+                .presentationBackground(Color.brandPaper)
+        }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: TourSwitches.ownPlace)) { _ in
+            selectedPoi = model.map?.pointsOfInterest.first { MapPlaces.shared.added(poi: $0, all: model.contributions.all) != nil }
+        }
+        #endif
+    }
+
     private var map: some View {
         GeometryReader { geo in
           MapReader { proxy in
@@ -586,6 +602,7 @@ struct SkiView: View {
                 // Once the map has been still for a second: name the ski areas in sight, or open the one zoomed into.
                 let r = ctx.region
                 viewRegion = r
+                leftAt = ctx.camera
                 let view = BoundingBox(minLatitude: r.center.latitude - r.span.latitudeDelta / 2, minLongitude: r.center.longitude - r.span.longitudeDelta / 2,
                                        maxLatitude: r.center.latitude + r.span.latitudeDelta / 2, maxLongitude: r.center.longitude + r.span.longitudeDelta / 2)
                 let byHand = camera.positionedByUser
@@ -622,16 +639,6 @@ struct SkiView: View {
             }
             .perfScript(camera: $camera)
             .onAppear { Perf.startFrameWatch() }
-            .sheet(item: $selectedPoi) { poi in
-                PoiSheet(poi: model.map?.pointsOfInterest.first { $0.id == poi.id } ?? poi)
-                    .presentationDetents([.medium])
-                    .presentationBackground(Color.brandPaper)
-            }
-            #if DEBUG
-            .onReceive(NotificationCenter.default.publisher(for: TourSwitches.ownPlace)) { _ in
-                selectedPoi = model.map?.pointsOfInterest.first { MapPlaces.shared.added(poi: $0, all: model.contributions.all) != nil }
-            }
-            #endif
           }
         }
     }

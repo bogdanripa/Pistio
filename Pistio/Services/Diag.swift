@@ -83,7 +83,7 @@ enum Diag {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            log("app", "foreground")
+            log("app", "foreground", Memory.log)
         }
     }
 

@@ -25,6 +25,8 @@ object Channels {
     const val RIDE_SHARES = "ride-shares$OFF_ICON"
     const val SKI_DAY = "reminders$OFF_ICON"
     const val RECORDING = "recording$OFF_ICON"
+    /** New in build 61: nothing to move. */
+    const val RECORDING_PROBLEM = "recording-problem$OFF_ICON"
     const val BURST = "burst$OFF_ICON"
 
     private val all = listOf(FRIEND_DAYS, UPDATES, GROUPS, BRIEFING, EVENTS, NEW_FRIENDS, NEARBY, NUDGE, SNOW, RIDE_SHARES,

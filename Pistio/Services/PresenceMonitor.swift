@@ -772,6 +772,11 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 if let url = URL(string: link) { UIApplication.shared.open(url) }
                 return
             }
+            // Location switched off or limited during a day: Pistio's settings, where it's turned on.
+            if kind == "recording_problem" {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                return
+            }
             self.respond(to: action, category: category, friendId: info["friendId"] as? String)
         }
     }
