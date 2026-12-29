@@ -1,5 +1,6 @@
 import Foundation
 import os
+import Shared
 
 /// What the app takes of the phone's memory, for the logs: iOS ends an app that takes too much, and a ski day stops recording
 /// (29 Dec 2026: three times in a day on one iPhone, each time just after Pistio left the screen).
