@@ -33,7 +33,7 @@ class DayPictureTest {
                 assertTrue(t.x >= 60 && t.x + width(t.text, t.font, t.size) + t.spacing * t.text.length <= DayPicture.WIDTH - 60, "$lang $place: “${t.text}” is cut")
                 assertTrue(t.y - t.size > 0 && t.y < DayPicture.HEIGHT, "$lang $place: “${t.text}” at ${t.y}")
             }
-            for (s in a.lines()) for (p in s.steps) assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "$lang $place: the track leaves its place: ${p.x}, ${p.y}")
+            for (s in a.lines()) for (p in s.steps.filter { it.kind != ArtStep.CLOSE }) assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "$lang $place: the drawing leaves its place: ${p.x}, ${p.y}")
         }
     }
 
@@ -48,27 +48,40 @@ class DayPictureTest {
 
     @Test
     fun theWayFromTheHotelStaysOut() {
-        // Recording since the hotel, 12 km south: a drive to the lift.
+        // Recording since the hotel, 12 km south and 900 m further down: a drive to the lift.
         val a = points.first()
         val drive = (0 until 600).map { k ->
-            a.copy(time = a.time - (600 - k), coordinate = Coordinate(a.coordinate.latitude - (600 - k) * 20 / 110_540.0, a.coordinate.longitude), speed = 20.0)
+            a.copy(time = a.time - (600 - k), coordinate = Coordinate(a.coordinate.latitude - (600 - k) * 20 / 110_540.0, a.coordinate.longitude),
+                altitude = (a.altitude ?: 1500.0) - (600 - k) * 1.5, speed = 20.0)
         }
         val far = DayInsights.of(PistioCore.recordedDay(drive + points), map)
-        val drawn = far.pieces.filter { it.entry >= 0 }.flatMap { it.startIndex..it.endIndex }.map { far.points[it].coordinate }
-        println("furthest drawn: ${drawn.maxOf { it.distanceTo(a.coordinate) }}")
         val hotel = drive.first().coordinate
-        assertTrue(drawn.none { it.distanceTo(hotel) < 5_000 }, "the hotel is on the picture")
+        assertTrue(far.points.any { it.coordinate.distanceTo(hotel) < 100 }, "the drive isn't in the recording")
+        val ridden = far.entries.filter { it.isLift || it.isRun && it.number > 0 }.flatMap { it.startIndex..it.endIndex }
+        assertTrue(ridden.none { far.points[it].coordinate.distanceTo(hotel) < 5_000 }, "the hotel is on the picture")
     }
 
     @Test
-    fun aHoleInTheRecordingIsNotAStraightRun() {
-        val run = day.runs.maxBy { it.distance }
-        val from = run.startIndex + (run.endIndex - run.startIndex) / 4
-        val gap = points.filterIndexed { i, _ -> i !in from..(run.endIndex - (run.endIndex - run.startIndex) / 4) }
-        val d = DayInsights.of(PistioCore.recordedDay(gap), map)
-        val whole = art().lines().filter { it.width in 11.0..18.0 }.sumOf { s -> s.steps.count { it.kind == ArtStep.MOVE } }
-        val holed = art(d).lines().filter { it.width in 11.0..18.0 }.sumOf { s -> s.steps.count { it.kind == ArtStep.MOVE } }
-        assertTrue(holed != whole || d.pieces.size != day.pieces.size, "$whole, $holed")
+    fun aLongDayStillLooksLikeMountains() {
+        val runs = art().lines().count { it.width == 20.0 && it.steps.size > 2 }
+        assertEquals(minOf(3, day.stats.runs), runs)
+        assertTrue(art().texts.any { it.text.endsWith(" m") }, "no highest point")
+    }
+
+    @Test
+    fun theLongestRunIsOnIt() {
+        val sp = Speech(Lang.EN, null)
+        val words = art().texts.map { it.text }
+        assertTrue(sp.texts.longestRun.uppercase() in words, "$words")
+        assertTrue(DayInsights.distance(day.longestRun!!.distance, sp) in words, "$words")
+    }
+
+    @Test
+    fun aHoleInTheRecordingStillMakesAPicture() {
+        val holed = points.filterIndexed { i, _ -> i % 900 < 620 }
+        val d = DayInsights.of(PistioCore.recordedDay(holed), map)
+        assertTrue(DayPicture.has(d))
+        for (s in art(d).lines()) for (p in s.steps.filter { it.kind != ArtStep.CLOSE }) assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "${p.x}, ${p.y}")
     }
 
     @Test
