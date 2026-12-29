@@ -1,0 +1,1 @@
+Your ski day starts by itself more reliably when you reach the lifts. If Pistio is closed while a ski day records, the lock screen now says so and a tap brings it back, and the day keeps its track. Plus more room for the map, a new shake animation and invites that survive the store.
