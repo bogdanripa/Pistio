@@ -258,6 +258,7 @@ final class AppModel {
         recorder.onStop = { [weak self] in
             self?.liveActivity.end()
             self?.friendNudge.refresh()
+            self?.presence.dayEnded()
         }
         recorder.onLocation = { [weak self] point in self?.handle(point) }
         recorder.onStateChange = { [weak self] in

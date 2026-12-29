@@ -101,7 +101,7 @@ fun rememberBackgroundGranted(vm: AppViewModel): Boolean {
  * Android 11+ is the "Allow all the time" choice in Settings). Declining keeps everything else working.
  */
 @Composable
-fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () -> Unit = {}, onDone: (granted: Boolean) -> Unit) {
+fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () -> Unit = {}, onNo: () -> Unit = {}, onDone: (granted: Boolean) -> Unit) {
     TrackScreen("background_disclosure", from)
     val sp = vm.container.speech()
     val context = LocalContext.current
@@ -118,8 +118,16 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () ->
     }
     // "Welcome to Sinaia" and "Started your ski day" are notifications: asked for here, with what they're for.
     val askNotifications = rememberNotificationsAsk("background_disclosure") { finish() }
+    // "Open settings" asks Android again: its page has the choice itself. The app's own settings are three taps away from
+    // it, so they're only for when Android no longer asks (it answers at once, with nothing shown).
+    var askedAgainAt by remember { mutableStateOf(0L) }
     val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (presence.hasBackgroundPermission) askNotifications() else finish()
+        val unasked = askedAgainAt > 0 && android.os.SystemClock.elapsedRealtime() - askedAgainAt < 700
+        askedAgainAt = 0
+        if (unasked && !presence.hasBackgroundPermission) {
+            Diag.log("permission", "background_settings_opened", mapOf("from" to from))
+            openAppSettings(context)
+        } else if (presence.hasBackgroundPermission) askNotifications() else finish()
     }
     val askForeground = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         val fine = r[Manifest.permission.ACCESS_FINE_LOCATION] == true || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true
@@ -158,12 +166,21 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () ->
                         color = Brand.Signal, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Button(onClick = {
                         Usage.tap("background_location_settings", mapOf("from" to from))
-                        Diag.log("permission", "background_settings_opened", mapOf("from" to from))
-                        openAppSettings(context)
+                        // Without foreground location Android wouldn't ask for this one.
+                        if (Build.VERSION.SDK_INT >= 29 && vm.tracker.hasPermission) {
+                            askedAgainAt = android.os.SystemClock.elapsedRealtime()
+                            askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        } else {
+                            Diag.log("permission", "background_settings_opened", mapOf("from" to from))
+                            openAppSettings(context)
+                        }
                     }, Modifier.fillMaxWidth(), colors = Look.blueButton()) {
                         Icon(Icons.Filled.Settings, null); Spacer(Modifier.width(8.dp)); Text(sp.texts.openSettings, fontWeight = FontWeight.Bold)
                     }
                 } else {
+                    // Android 11+ opens a page of its own, where nothing says which choice this needs.
+                    if (Build.VERSION.SDK_INT >= 30) Text(sp.texts.nextChooseAllowAllTheTime, style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold, color = Look.ink, textAlign = TextAlign.Center)
                     Button(onClick = {
                         Usage.tap("background_location_continue", mapOf("from" to from))
                         Diag.log("permission", "background_disclosure", mapOf("event" to "accepted", "from" to from))
@@ -181,6 +198,7 @@ fun BackgroundLocationDisclosure(vm: AppViewModel, from: String, onAccept: () ->
                 TextButton(onClick = {
                     Usage.tap("background_location_no_thanks", mapOf("from" to from))
                     Diag.log("permission", "background_disclosure", mapOf("event" to "declined", "from" to from))
+                    onNo()
                     onDone(false)
                 }) { Text(sp.texts.noThanks) }
             }
@@ -207,8 +225,9 @@ fun openAppSettings(context: Context) {
 /**
  * Once, at a calm moment (signed in, location already allowed, not skiing, the Ski tab in front): the disclosure, so
  * automatic start can work. Someone who presses START right after allowing location gets it when that day is over.
- * Never again after an answer; More > Notifications offers it any time after that. Only an answer counts: shown to a
- * phone already back in the pocket, it would otherwise never be seen.
+ * Never again after "No thanks"; More > Notifications offers it any time after that. "Continue" that didn't end in
+ * "Allow all the time" is asked once more, another day: they wanted it, and Android's page is easy to get wrong. Only an
+ * answer counts: shown to a phone already back in the pocket, it would otherwise never be seen.
  */
 @Composable
 fun BackgroundLocationOnce(vm: AppViewModel) {
@@ -220,6 +239,7 @@ fun BackgroundLocationOnce(vm: AppViewModel) {
     val granted = rememberBackgroundGranted(vm)
     var asked by remember { mutableStateOf(prefs.getBoolean("disclosureAsked", false)) }
     var show by remember { mutableStateOf(false) }
+    var accepted by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     val tab by vm.tab.collectAsStateWithLifecycle()
     val explore by vm.showExplore.collectAsStateWithLifecycle()
@@ -227,17 +247,31 @@ fun BackgroundLocationOnce(vm: AppViewModel) {
     val afterDay by vm.container.friendNudge.afterDay.collectAsStateWithLifecycle()
     // Not over the day just finished (the Logbook opens it), a resort's page or another question.
     val calm = tab == Tab.SKI && !explore && page == null && !afterDay
+    // Said yes the first time, and it still isn't on: when (epoch ms), else 0. Gone with the second question.
+    var yesAt by remember { mutableStateOf(prefs.getLong("disclosureYesAt", 0L)) }
     val answered = { asked = true; prefs.edit().putBoolean("disclosureAsked", true).apply() }
+    val saidYes = {
+        yesAt = if (asked) 0L else System.currentTimeMillis()
+        prefs.edit().putLong("disclosureYesAt", yesAt).apply()
+        answered()
+    }
+    val saidNo = { yesAt = 0L; prefs.edit().remove("disclosureYesAt").apply(); answered() }
+    fun waiting() = !asked || yesAt > 0 && System.currentTimeMillis() - yesAt > 12 * 3600_000L
     LaunchedEffect(asked, granted, rec.isRecording, rec.lastPoint != null, settings.autoStartDay, calm) {
         // A few seconds after a fix: the map is up and the foreground prompt is long gone.
-        if (asked || granted || rec.isRecording || !settings.autoStartDay || !calm || !vm.tracker.hasPermission || rec.lastPoint == null) return@LaunchedEffect
+        if (!waiting() || granted || rec.isRecording || !settings.autoStartDay || !calm || !vm.tracker.hasPermission || rec.lastPoint == null) return@LaunchedEffect
         // Four seconds on screen: leaving the app starts them again.
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             kotlinx.coroutines.delay(4_000)
-            if (!vm.tracker.state.value.isRecording) show = true
+            if (!vm.tracker.state.value.isRecording && waiting()) show = true
         }
     }
-    if (show) BackgroundLocationDisclosure(vm, "first_run", onAccept = answered) { answered(); show = false }
+    if (show) BackgroundLocationDisclosure(vm, "first_run", onAccept = { accepted = true; saidYes() }, onNo = { accepted = false }) { ok ->
+        // Never said yes, or "No thanks" after it: that's a no.
+        if (ok || !accepted) saidNo()
+        accepted = false
+        show = false
+    }
 }
 
 /** Google Location Accuracy is off: why that matters, and Android's own question to turn it on. Gone once it's on. */

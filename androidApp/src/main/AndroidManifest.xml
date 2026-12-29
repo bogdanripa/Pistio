@@ -73,6 +73,17 @@
             </intent-filter>
         </activity>
 
+        <!-- The picture of a ski day, for the app it's shared with (DayPictureView): only that folder, only while it's shared -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- GPS with the screen off, while recording or following a route (also started by the automatic ski day). -->
         <!-- Friend requests while Pistio is closed (Firebase Cloud Messaging; off until a Firebase project is set up) -->
         <service

@@ -241,6 +241,7 @@
   "couldntReachPistioNothingOn": "Brak połączenia z Pistio. Nic z tego telefonu nie zniknęło. Spróbuj, gdy będzie zasięg.",
   "couldntReachPistioOpenThe": "Brak połączenia z Pistio. Otwórz link ponownie, gdy będzie zasięg.",
   "couldntReachPistioSoNo": "Brak połączenia z Pistio, więc żaden telefon nie został wylogowany. Spróbuj, gdy będzie zasięg.",
+  "couldntMakeThePicture": "Nie udało się zrobić obrazka. Spróbuj ponownie.",
   "couldntReachPistioTryAgain": "Brak połączenia z Pistio. Spróbuj, gdy będzie zasięg.",
   "couldntReadTheGoogleAccount": "Nie udało się odczytać konta Google",
   "couldntSendItCheckThe": "Nie wysłano. Sprawdź link i spróbuj ponownie.",
@@ -303,6 +304,11 @@
   "eGFortini": "np. Fortini",
   "eGTheBlueBubble": "np. niebieska osłona",
   "eGTheRedHut": "np. czerwona chatka na starcie",
+  "eiffelTowersDown": {
+    "one": "To 1× wieża Eiffla, cały czas w dół",
+    "few": "To {n}× wieża Eiffla, cały czas w dół",
+    "other": "To {n}× wieża Eiffla, cały czas w dół"
+  },
   "emailSupportPistioappCom": "Napisz: support@pistioapp.com",
   "en": "pl",
   "endMeetUp": "Zakończ spotkanie",
@@ -358,6 +364,11 @@
   "eventWebsiteOutside": "Otwiera stronę organizatora, poza Pistio",
   "eventWhen": "Kiedy",
   "eventWhere": "Gdzie",
+  "everestsDown": {
+    "one": "To 1× Everest, cały czas w dół",
+    "few": "To {n}× Everest, cały czas w dół",
+    "other": "To {n}× Everest, cały czas w dół"
+  },
   "everyoneHereWithYou": "Wszyscy już są",
   "everyonesHere": "Wszyscy już są.",
   "everyonesHereTitle": "Wszyscy już są",
@@ -397,6 +408,11 @@
   "followTitle": "Jedź za",
   "food": "Jedzenie",
   "foodLower": "jedzenie",
+  "footballPitchesLong": {
+    "one": "Długość: 1 boisko piłkarskie",
+    "few": "Długość: {n} boiska piłkarskie z rzędu",
+    "other": "Długość: {n} boisk piłkarskich z rzędu"
+  },
   "forDistance": "{what}, przez {distance}",
   "forEmergenciesCall112Or": "W razie wypadku najpierw dzwoń na 112 lub po ratowników.",
   "found": "Znaleziono: {p}",
@@ -435,6 +451,11 @@
   "go": "Jedź",
   "goAheadDontWait": "Jedź, nie czekaj",
   "goAheadDontWaitTitle": "Jedźcie, nie czekajcie",
+  "goldenGatesLong": {
+    "one": "Długość: 1× most Golden Gate",
+    "few": "Długość: {n}× most Golden Gate",
+    "other": "Długość: {n}× most Golden Gate"
+  },
   "gondola": "Gondola",
   "gone": "Już nie",
   "googleDidntReturnAnAccount": "Google nie zwróciło konta.",
@@ -628,6 +649,7 @@
   "liftHoursUnknown": "Godziny jeszcze nieznane",
   "liftClosedByTimetable": "Dziś nieczynne według rozkładu",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Więcej niż cały Everest, cały czas w dół",
   "openVoiceSettings": "Otwórz ustawienia głosu",
   "ownVoice": "Własny głos Pistio",
   "ownVoiceAbout": "Ten głos tworzy komputer, prosto w telefonie, więc działa bez zasięgu. To nie jest prawdziwa osoba.",
@@ -702,6 +724,7 @@
     "few": "{n} metry",
     "other": "{n} metrów"
   },
+  "metresDown": "Przewyższenie",
   "minAgo": "{m} min temu",
   "minToTheTop": "{left} min na górę",
   "minutes": {
@@ -1117,6 +1140,7 @@
   "shareMyLocation": "Udostępnij moją lokalizację",
   "shareRide": "Udostępnij trasę",
   "shareTheGroupLink": "Udostępnij link do grupy",
+  "shareYourDay": "Udostępnij swój dzień",
   "shareYourLocationSoCan": "Udostępnić lokalizację, żeby {who} cię tu znalazł(a)?",
   "showGroupOnMap": "Pokaż grupę na mapie",
   "showMoreOrLess": "Pokaż więcej lub mniej",
@@ -1354,6 +1378,7 @@
   "topStation": "Górna stacja",
   "toSync": " · do wysłania: {pending}",
   "toTurnItOnChoose": "Aby to włączyć, wybierz „Zezwalaj zawsze” dla lokalizacji w ustawieniach Pistio.",
+  "nextChooseAllowAllTheTime": "Teraz wybierz „Zezwalaj zawsze”.",
   "towards": "{bare}, kierunek {officialName}",
   "towardsLower": "kierunek",
   "tRkiye": "Turcja",
@@ -1634,6 +1659,8 @@
   "missingWaiting": "Dodane przez ciebie. Przejedź trasę, a trafi na twoją mapę.",
   "missingWaitingLift": "Dodane przez ciebie. Wjedź nim, a trafi na twoją mapę.",
   "missingSent": "Dodane przez ciebie. Sprawdzamy.",
+  "moreThanAMarathon": "Więcej niż maraton, na nartach",
+  "moreThanAMontBlanc": "Więcej niż cały Mont Blanc, cały czas w dół",
   "addToMap": "Dodaj",
   "newSlopesSwitch": "Szukaj nowych tras w moich dniach",
   "newSlopesTitle": "Jazda poza naszą mapą",
@@ -1643,6 +1670,17 @@
   "recordingEndedText": "Pistio zostało zamknięte. Dotknij, by nagrywać dalej, i zostaw je otwarte w tle.",
   "batterySaverTitle": "Oszczędzanie baterii przerywa nagrywanie",
   "batterySaverText": "Przy wygaszonym ekranie telefon ogranicza GPS i zjazdy przepadają. Wyłącz oszczędzanie baterii na czas jazdy.",
+  "bigBensDown": {
+    "one": "To 1× Big Ben, cały czas w dół",
+    "few": "To {n}× Big Ben, cały czas w dół",
+    "other": "To {n}× Big Ben, cały czas w dół"
+  },
+  "biggestDrop": "Największy spadek",
+  "burjKhalifasDown": {
+    "one": "To 1× Burj Chalifa, cały czas w dół",
+    "few": "To {n}× Burj Chalifa, cały czas w dół",
+    "other": "To {n}× Burj Chalifa, cały czas w dół"
+  },
   "notRecordingTap": "Nie nagrywa. Dotknij, by wznowić.",
   "recordingLocationOffText": "Lokalizacja w telefonie jest wyłączona. Dotknij, by ją włączyć i nagrywać dalej.",
   "recordingLocationRefusedText": "Pistio nie może już używać lokalizacji. Dotknij, by na to pozwolić i nagrywać dalej.",
@@ -1654,6 +1692,7 @@
   "addPlaceHere": "Dodaj tu restaurację lub toalety",
   "addRestaurantHere": "Nie ma tu tego miejsca? Dodaj je",
   "addToiletsHere": "Nie ma tu tych toalet? Dodaj je",
+  "anotherPicture": "Inny obrazek",
   "whatsHere": "Co tu jest?",
   "placeHere": "Trafi na mapę dokładnie tam, gdzie stoisz.",
   "placeLooking": "Szukam dokładnego miejsca…",

@@ -249,7 +249,7 @@ struct InviteButton: View {
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
-    /// What is shared, for the log: "invite", "group", "event" or "badge".
+    /// What is shared, for the log: "invite", "group", "event", "badge" or "day".
     let what: String
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let c = UIActivityViewController(activityItems: items, applicationActivities: nil)

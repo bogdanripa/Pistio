@@ -139,6 +139,9 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: >-
           Pistio keeps recording your ski day while your phone is in your pocket, and (if you turn on
           ski-day reminders) notices when you reach a ski area so it can remind you to start recording.
+        # "Save Image" in the share sheet of a ski day's picture (DayPictureView.swift).
+        NSPhotoLibraryAddUsageDescription: >-
+          Pistio saves the picture of your ski day to your photos when you ask it to.
         NSMotionUsageDescription: >-
           Pistio uses the barometer for an accurate altitude while you ski.
         # Bump to add a friend (BumpToFriend.swift): asked the first time Add Friend opens, never at launch.

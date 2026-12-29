@@ -238,6 +238,7 @@
   "couldntReachPistioNothingOn": "Pistio nicht erreicht. Auf diesem Handy wurde nichts gelöscht. Versuch es mit Empfang nochmal.",
   "couldntReachPistioOpenThe": "Pistio nicht erreicht. Öffne den Link nochmal, wenn du Empfang hast.",
   "couldntReachPistioSoNo": "Pistio nicht erreicht, also wurde kein Handy abgemeldet. Versuch es mit Empfang nochmal.",
+  "couldntMakeThePicture": "Das Bild hat nicht geklappt. Versuch's nochmal.",
   "couldntReachPistioTryAgain": "Pistio nicht erreicht. Versuch es mit Empfang nochmal.",
   "couldntReadTheGoogleAccount": "Google-Konto nicht lesbar",
   "couldntSendItCheckThe": "Nicht gesendet. Prüf den Link und versuch es nochmal.",
@@ -298,6 +299,10 @@
   "eGFortini": "z. B. Fortini",
   "eGTheBlueBubble": "z. B. die blaue Haube",
   "eGTheRedHut": "z. B. die rote Hütte am Start",
+  "eiffelTowersDown": {
+    "one": "Das ist 1 Eiffelturm, nur bergab",
+    "other": "Das sind {n} Eiffeltürme, nur bergab"
+  },
   "emailSupportPistioappCom": "Mail an support@pistioapp.com",
   "en": "de",
   "endMeetUp": "Treffen beenden",
@@ -352,6 +357,10 @@
   "eventWebsiteOutside": "Öffnet die Seite des Veranstalters, außerhalb von Pistio",
   "eventWhen": "Wann",
   "eventWhere": "Wo",
+  "everestsDown": {
+    "one": "Das ist 1 Everest, nur bergab",
+    "other": "Das sind {n} Everests, nur bergab"
+  },
   "everyoneHereWithYou": "Alle sind da",
   "everyonesHere": "Alle sind da.",
   "everyonesHereTitle": "Alle sind da",
@@ -391,6 +400,10 @@
   "followTitle": "Folgen",
   "food": "Essen",
   "foodLower": "Essen",
+  "footballPitchesLong": {
+    "one": "So lang wie 1 Fußballfeld",
+    "other": "So lang wie {n} Fußballfelder in einer Reihe"
+  },
   "forDistance": "{what}, {distance} weit",
   "forEmergenciesCall112Or": "Im Notfall zuerst 112 oder die Pistenrettung rufen.",
   "found": "Gefunden: {p}",
@@ -428,6 +441,10 @@
   "go": "Los",
   "goAheadDontWait": "Fahr ruhig vor",
   "goAheadDontWaitTitle": "Fahrt ruhig vor",
+  "goldenGatesLong": {
+    "one": "So lang wie 1 Golden Gate Bridge",
+    "other": "So lang wie {n} Golden Gate Bridges"
+  },
   "gondola": "Gondel",
   "gone": "Weg",
   "googleDidntReturnAnAccount": "Google hat kein Konto geliefert.",
@@ -621,6 +638,7 @@
   "liftHoursUnknown": "Zeiten noch unbekannt",
   "liftClosedByTimetable": "Heute zu, laut Fahrplan",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Mehr als ein ganzer Everest, nur bergab",
   "openVoiceSettings": "Stimmeinstellungen öffnen",
   "ownVoice": "Pistios eigene Stimme",
   "ownVoiceAbout": "Diese Stimme macht ein Computer, direkt auf deinem Handy, also auch ohne Empfang. Sie ist kein echter Mensch.",
@@ -693,6 +711,7 @@
     "one": "1 Meter",
     "other": "{n} Meter"
   },
+  "metresDown": "Höhenmeter",
   "minAgo": "vor {m} min",
   "minToTheTop": "{left} min bis oben",
   "minutes": {
@@ -1102,6 +1121,7 @@
   "shareMyLocation": "Meinen Standort teilen",
   "shareRide": "Fahrt teilen",
   "shareTheGroupLink": "Gruppenlink teilen",
+  "shareYourDay": "Skitag teilen",
   "shareYourLocationSoCan": "Standort teilen, damit {who} dich am Berg findet?",
   "showGroupOnMap": "Gruppe auf der Karte zeigen",
   "showMoreOrLess": "Mehr oder weniger zeigen",
@@ -1338,6 +1358,7 @@
   "topStation": "Oben",
   "toSync": " · {pending} offen",
   "toTurnItOnChoose": "Zum Einschalten wähle beim Standort „Immer zulassen“ in den Einstellungen von Pistio.",
+  "nextChooseAllowAllTheTime": "Wähle gleich „Immer zulassen“.",
   "towards": "{bare}, Richtung {officialName}",
   "towardsLower": "Richtung",
   "tRkiye": "Türkei",
@@ -1616,6 +1637,8 @@
   "missingWaiting": "Von dir. Fahr sie, dann ist sie auf deiner Karte.",
   "missingWaitingLift": "Von dir. Fahr ihn, dann ist er auf deiner Karte.",
   "missingSent": "Von dir. Wir prüfen es.",
+  "moreThanAMarathon": "Mehr als ein Marathon, auf Ski",
+  "moreThanAMontBlanc": "Mehr als ein ganzer Mont Blanc, nur bergab",
   "addToMap": "Hinzufügen",
   "newSlopesSwitch": "Neue Pisten aus meinen Skitagen finden",
   "newSlopesTitle": "Du warst abseits unserer Karte",
@@ -1625,6 +1648,15 @@
   "recordingEndedText": "Pistio wurde geschlossen. Tippe zum Weiteraufzeichnen und lass es im Hintergrund offen.",
   "batterySaverTitle": "Der Energiesparmodus stoppt die Aufzeichnung",
   "batterySaverText": "Bei ausgeschaltetem Display drosselt dein Handy das GPS und Abfahrten fehlen. Schalte den Energiesparmodus beim Skifahren aus.",
+  "bigBensDown": {
+    "one": "Das ist 1 Big Ben, nur bergab",
+    "other": "Das sind {n} Big Bens, nur bergab"
+  },
+  "biggestDrop": "Größter Abstieg",
+  "burjKhalifasDown": {
+    "one": "Das ist 1 Burj Khalifa, nur bergab",
+    "other": "Das sind {n} Burj Khalifas, nur bergab"
+  },
   "notRecordingTap": "Zeichnet nicht auf. Tippe zum Fortsetzen.",
   "recordingLocationOffText": "Der Standort deines Handys ist aus. Tippe, um ihn einzuschalten und weiter aufzuzeichnen.",
   "recordingLocationRefusedText": "Pistio darf deinen Standort nicht mehr nutzen. Tippe, um es zu erlauben und weiter aufzuzeichnen.",
@@ -1636,6 +1668,7 @@
   "addPlaceHere": "Restaurant oder WC hier ergänzen",
   "addRestaurantHere": "Dein Lokal fehlt? Ergänz es",
   "addToiletsHere": "WC fehlt hier? Ergänz es",
+  "anotherPicture": "Anderes Bild",
   "whatsHere": "Was ist hier?",
   "placeHere": "Es kommt genau da auf die Karte, wo du stehst.",
   "placeLooking": "Suche deinen genauen Standort…",

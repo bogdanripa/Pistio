@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -27,6 +28,7 @@ import app.pistio.core.conditions.Webcam
 import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.i18n.Texts
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ErrorCollector
@@ -308,6 +310,18 @@ class ScreenTourTest {
         step("finished day") {
             rule.waitFor(hasTestTag("best_run"), 60_000)
             shot("04-logbook-day")
+            rule.onNode(hasTestTag("share_day")).performScrollTo()
+            tapTag("share_day")
+            // Every style has its turn before one comes back.
+            for (i in 1..5) {
+                rule.waitFor(hasTestTag("share_day_send") and isEnabled(), 30_000)
+                shot("04-share-day-picture-$i")
+                val share = rule.onNode(hasTestTag("share_day_send")).fetchSemanticsNode()
+                assertTrue("Share runs off the screen", share.positionOnScreen.y + share.size.height <= T.device.displayHeight)
+                if (i < 5) tapTag("share_day_another")
+            }
+            tapTag("share_day_send"); shareSheetStays("04-share-day")
+            tapTag("share_day_close")
             repeat(3) { down(); shot("04-logbook-day-${it + 1}") }
             T.device.pressBack()
             Thread.sleep(1_500)
