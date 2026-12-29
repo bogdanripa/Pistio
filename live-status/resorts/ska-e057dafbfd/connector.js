@@ -1,8 +1,6 @@
 const PAGE = 'https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instalatiilor';
 /** The town hall's words. With restrictions is still open: people ski it, and the page's warnings say what to mind. */
 const WORDS = { deschisa: 'open', 'deschisa cu restrictii': 'open', inchisa: 'closed', functioneaza: 'open', 'nu functioneaza': 'closed' };
-/** The dates carry no time. From 10:00 the list of the day before is believed, as the server does for boards without a time. */
-const SETTLED = '10:00';
 /** The lifts' list keeps its date while nothing changes. It's believed this many days, on a day the slopes' list is current. */
 const LIFT_DAYS = 7;
 
@@ -14,6 +12,7 @@ const plain = (s) => text(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').re
 
 function read(responses, ctx) {
   const cards = responses[0].body.replace(/<!--[\s\S]*?-->/g, '').split(/<section\b/).slice(1).filter((s) => /ski-zone-card/.test(s.slice(0, 200)));
+  // The town hall writes the day's list once people are skiing already: until then yesterday's is the best there is.
   const yesterday = new Date(Date.parse(`${ctx.localDate}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
   const weekAgo = new Date(Date.parse(`${ctx.localDate}T12:00:00Z`) - LIFT_DAYS * 864e5).toISOString().slice(0, 10);
   const slopes = new Map(), lifts = [], zones = new Set();
@@ -23,7 +22,7 @@ function read(responses, ctx) {
     if (!zone && !head.startsWith('starea instalatiilor')) continue;
     if (!day) throw new Error(`no date for "${head}"`);
     zones.add(zone || 'lifts');
-    const date = `${day[3]}-${day[2]}-${day[1]}`, fresh = date >= ctx.localDate || (date === yesterday && ctx.localTime >= SETTLED);
+    const date = `${day[3]}-${day[2]}-${day[1]}`, fresh = date >= yesterday;
     const recent = date >= weekAgo;
     for (const row of card.split(/class="[^"]*\bski-(?:partie|instalatie)"/).slice(1)) {
       const name = text((/<h[34]\b[^>]*>([\s\S]*?)<\/h[34]>/.exec(row) || [])[1] || '').trim();
