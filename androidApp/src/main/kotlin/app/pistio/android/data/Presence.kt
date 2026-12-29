@@ -374,7 +374,7 @@ class PresenceManager(private val context: Context) {
             OneTimeWorkRequestBuilder<PresenceWorker>().addTag("morning").setInitialDelay(delay, TimeUnit.MILLISECONDS).build())
     }
 
-    /** At the ski area in skiing hours: geofences around its lift bases, once its map is there. */
+    /** At the ski area: geofences around its lift bases, once its map is there. */
     private fun armLiftFences(r: ResortInfo, near: Coordinate, reason: String) {
         container.scope.launch {
             try {
@@ -395,7 +395,7 @@ class PresenceManager(private val context: Context) {
     private suspend fun addLiftFences(r: ResortInfo, arming: AutoStart.Arming, reason: String) {
         // They end by themselves when skiing hours do, even if nothing takes them down.
         val now = java.time.LocalDateTime.now()
-        val until = java.time.Duration.between(now, now.toLocalDate().atTime(AutoStart.LAST_HOUR, 0)).toMillis().coerceAtLeast(30 * 60_000L)
+        val until = java.time.Duration.between(now, LocalDate.parse(auto.fencesDay(moment())).atTime(AutoStart.LAST_HOUR, 0)).toMillis().coerceAtLeast(30 * 60_000L)
         val fences = arming.fences.map { b ->
             Geofence.Builder().setRequestId(b.id)
                 .setCircularRegion(b.center.latitude, b.center.longitude, LiftBases.RADIUS_METRES.toFloat())
@@ -448,7 +448,7 @@ class PresenceManager(private val context: Context) {
         val lift = fence.removePrefix(LiftBases.PREFIX)
         auto.fence(fence, transition == "enter", now)?.let { why ->
             Diag.log("presence", "burst_skip", mapOf("reason" to transition, "fence" to lift, "why" to why))
-            if (auto.blocked(now) != null) disarmLiftFences(why)
+            if (auto.stale(now) != null) disarmLiftFences(why)
             return
         }
         setMode("burst", transition)
@@ -664,7 +664,12 @@ class PresenceManager(private val context: Context) {
             endBurst("none")
             disarmLiftFences("recording")
             setMode("recording", "started")
-        } else setMode("away", "stopped")
+        } else {
+            val ended = prefs.getString("mode", "away") == "recording" // not the first look at launch
+            setMode("away", "stopped")
+            // Skiers put the phone away right after Finish: this check puts up the next morning's fences.
+            if (ended && (context.applicationContext as PistioApplication).isVisible) { lastCheckHere = 0L; checkHere() }
+        }
     }
 
     // ---------------------------------------------------------------- debug (debug builds only)

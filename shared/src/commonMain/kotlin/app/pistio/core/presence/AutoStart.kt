@@ -2,6 +2,9 @@ package app.pistio.core.presence
 
 import app.pistio.core.Coordinate
 import app.pistio.core.map.ResortMap
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -9,7 +12,8 @@ import kotlinx.serialization.json.Json
  * Starts the ski day by itself, and ends one it started: every decision, for both phones. No location requests are
  * needed for it until the skier gets to a lift:
  *
- * 1. [atCheck]: at a ski area in skiing hours, small geofences around the lift bases ([LiftBases]) are wanted.
+ * 1. [atCheck]: at a ski area, small geofences around the lift bases ([LiftBases]) are wanted. In the evening already,
+ *    for the next morning: a phone may not run the app overnight (iPhones often don't), and geofences need no running app.
  * 2. [arm]: the map is there: these fences. The phone puts them up.
  * 3. [fence]: got to a lift base or left it: a short precise look (a "burst"), unless it's not the time.
  * 4. [burstFix]: a lift ride or a run ([SkiStartDetector]) starts the day: [started].
@@ -41,7 +45,7 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         val startedDay: String? = null,
         /** When it did (epoch s), for Undo in the app. Null once undone. */
         val startedAt: Double? = null,
-        /** The ski area whose lifts are watched, and since which day. */
+        /** The ski area whose lifts are watched, and for which day. */
         val area: String? = null,
         val areaDay: String? = null,
         val fences: List<Fence> = emptyList(),
@@ -117,24 +121,39 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         else -> null
     }
 
+    /** The day the fences put up now are for: today, or tomorrow once today is over or has started by itself. */
+    fun fencesDay(now: Moment): String =
+        if (now.hour < LAST_HOUR && state.startedDay != now.day) now.day
+        else runCatching { LocalDate.parse(now.day).plus(1, DateTimeUnit.DAY).toString() }.getOrDefault(now.day)
+
+    /** Why the lifts can't be watched for [fencesDay], or null when they can. No fence starts a burst before its hours. */
+    private fun unwatched(now: Moment): String? = when {
+        now.recording -> "recording"
+        !now.enabled -> "off"
+        fencesDay(now) == now.day && now.quietDay == now.day -> "not_today"
+        else -> null
+    }
+
     /** After each check of where the skier is. */
     fun atCheck(d: PresenceDecision, now: Moment): Step {
         if (now.recording && state.startedDay == now.day && d.zone == PresenceZone.FAR) return Step(Action.STOP_DAY, "left_area")
         val resort = d.resort?.takeIf { d.zone == PresenceZone.AT_RESORT }
-        val why = notToday(now) ?: if (resort == null) "left_area" else blocked(now)
+        val why = unwatched(now) ?: if (resort == null) "left_area" else null
+        val again = resort != null && lookAgainAtStart(now)
         if (why != null || resort == null) {
             val on = state.area != null || arming != null || burst != null
-            return Step(if (on) Action.DISARM else Action.NOTHING, why ?: "", checkAtStart = resort != null && lookAgainAtStart(now))
+            return Step(if (on) Action.DISARM else Action.NOTHING, why ?: "", checkAtStart = again)
         }
-        val armed = state.area == resort.id && state.areaDay == now.day
-        if (armed || arming == resort.id) return Step(Action.NOTHING, "")
+        val armed = state.area == resort.id && state.areaDay == fencesDay(now)
+        if (armed || arming == resort.id) return Step(Action.NOTHING, "", checkAtStart = again)
         arming = resort.id
-        return Step(Action.ARM, "")
+        return Step(Action.ARM, "", checkAtStart = again)
     }
 
     /**
      * At a ski area outside skiing hours: whether the next morning needs a check of its own. In the evening it does whatever
-     * today was (skied, "Not today"): tomorrow is another day, and nothing else is sure to look before the first lift.
+     * today was (skied, "Not today"): tomorrow is another day. The fences are up by then if the map was there; this is
+     * the second chance, when the phone allows it.
      */
     private fun lookAgainAtStart(now: Moment): Boolean =
         if (now.hour < FIRST_HOUR) notToday(now) == null else now.hour >= LAST_HOUR && now.enabled && !now.recording
@@ -146,11 +165,11 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     fun arm(area: String, map: ResortMap?, near: Coordinate, max: Int, now: Moment): Arming? {
         if (arming != area) return null
         arming = null
-        val why = blocked(now) ?: if (map == null) "no_map" else null
+        val why = unwatched(now) ?: if (map == null) "no_map" else null
         if (why != null || map == null) return Arming(emptyList(), 0, why)
         val bases = LiftBases.of(map, near, max)
         val fences = bases.map { Fence(it.id, it.center) }
-        state = state.copy(area = area, areaDay = now.day, fences = fences, bursts = emptyMap())
+        state = state.copy(area = area, areaDay = fencesDay(now), fences = fences, bursts = emptyMap())
         return Arming(fences, bases.count { it.main }, if (fences.isEmpty()) "no_lifts" else null)
     }
 
@@ -162,16 +181,16 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
         return was
     }
 
-    /** At launch: why the fences an earlier run left should go, or null to keep them. */
+    /** At launch, or when one of them fired for nothing: why the fences should go, or null to keep them. */
     fun stale(now: Moment): String? = when {
         state.area == null -> null
-        state.areaDay != now.day -> "stale_day"
-        else -> notToday(now)
+        state.areaDay != fencesDay(now) -> "stale_day"
+        else -> unwatched(now)
     }
 
     /**
      * Got to ([entered]) or left a lift base. Null: a burst starts now. Otherwise why not, for the log; the fences are
-     * no use any more when [blocked] says so too.
+     * no use any more when [stale] says so.
      *
      * The same fence and direction again within [COOLDOWN_S] is its edge flapping. Arriving at a lift and riding away
      * from it are different: after a long queue, riding up still counts.
