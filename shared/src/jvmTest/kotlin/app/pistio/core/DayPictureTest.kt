@@ -11,12 +11,17 @@ import app.pistio.core.activity.DayPictureNumbers
 import app.pistio.core.activity.DayPictureStyle
 import app.pistio.core.activity.DemoDay
 import app.pistio.core.activity.PictureFont
+import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.SkiDayStats
+import app.pistio.core.activity.TrackSource
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.SkiAreaCatalog
 import app.pistio.core.social.ArtStep
+import java.io.File
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.test.Test
@@ -70,6 +75,24 @@ class DayPictureTest {
         assertFalse(Regex("\\d\\d?:\\d\\d").containsMatchIn(words), words)
         assertTrue("${day.stats.runs}" in words)
         assertTrue("pistioapp.com" in words)
+    }
+
+    @Test
+    fun itSaysWhereAndNotWhatTheFileWasCalled() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "shared/catalog/skiareas.tsv").isFile }
+        val catalog = SkiAreaCatalog.parse(File(root, "shared/catalog/skiareas.tsv").readText())
+        val imported = DayInsights.of(SkiDay.create("Day 13 - 2026/2027", TrackSource.SKIZ, "Day_13.skiz", points), null)
+        assertEquals("Madonna di Campiglio", DayPicture.place(imported, ResortInfo.presets, catalog))
+        // Never opened in Pistio: the list of ski areas knows it.
+        assertEquals("Campiglio Dolomiti di Brenta", DayPicture.place(imported, emptyList(), catalog))
+        // "Ski area near you" is no name, and in none the date stands alone.
+        val near = listOf(ResortInfo.around(points.first().coordinate))
+        assertEquals(null, DayPicture.place(imported, near, SkiAreaCatalog.EMPTY))
+        assertEquals("29 DEC 2026", art(imported, place = null).texts.first().text)
+        // A bigger area that only holds a part of the runs loses to the one with all of them.
+        val box = ResortInfo.presets.first().box
+        val part = ResortInfo("osm-part", "Part", BoundingBox(box.minLatitude, box.minLongitude, points.map { it.coordinate.latitude }.average(), box.maxLongitude + 1))
+        assertEquals("Madonna di Campiglio", DayPicture.place(imported, listOf(part) + ResortInfo.presets, catalog))
     }
 
     @Test

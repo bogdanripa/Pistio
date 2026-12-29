@@ -8,7 +8,6 @@ struct ShareDayButton: View {
     let resort: ResortMap?
     /// The skier's other days: what stands out against them comes up more often.
     let others: [SkiDayStats]
-    let place: String?
     let date: String
     @State private var open = false
 
@@ -26,7 +25,7 @@ struct ShareDayButton: View {
         }
         .buttonStyle(TilePress())
         .accessibilityIdentifier("shareDay")
-        .sheet(isPresented: $open) { ShareDaySheet(insights: insights, resort: resort, others: others, place: place, date: date) }
+        .sheet(isPresented: $open) { ShareDaySheet(insights: insights, resort: resort, others: others, date: date) }
     }
 }
 
@@ -37,7 +36,6 @@ private struct ShareDaySheet: View {
     let insights: DayInsights
     let resort: ResortMap?
     let others: [SkiDayStats]
-    let place: String?
     let date: String
     @State private var seen: [DayPictureLook] = []
     @State private var picture: DayPictureFile.Made?
@@ -115,9 +113,10 @@ private struct ShareDaySheet: View {
         guard !making else { return }
         making = true
         failed = false
-        let (day, resort, others, place, date, seen, sp) = (insights, resort, others, place, date, seen, model.speech)
+        let (day, resort, others, known, date, seen, sp) = (insights, resort, others, model.autoResort.known, date, seen, model.speech)
         Task {
             let made = await Task.detached(priority: .userInitiated) {
+                let place = DayPicture.shared.place(day: day, known: known, catalog: SkiAreas.catalog)
                 let look = DayPicture.shared.next(day: day, map: resort, others: others, seen: seen)
                 return (look, DayPictureFile.make(day, map: resort, look: look, place: place, date: date, sp: sp))
             }.value

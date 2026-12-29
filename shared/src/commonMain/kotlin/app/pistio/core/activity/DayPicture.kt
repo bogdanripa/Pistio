@@ -1,7 +1,9 @@
 package app.pistio.core.activity
 
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
+import app.pistio.core.map.SkiAreaCatalog
 import app.pistio.core.social.ArtShape
 import app.pistio.core.social.ArtStep
 import kotlin.math.abs
@@ -104,6 +106,21 @@ object DayPicture {
     internal fun <T> weighted(from: List<T>, random: Random, weight: (T) -> Double): T {
         var at = random.nextDouble() * from.sumOf(weight)
         return from.firstOrNull { at -= weight(it); at < 0 } ?: from.last()
+    }
+
+    /**
+     * Where the day was skied: the ski area with most of its runs in it, from the track alone, so no signal is needed. Never
+     * the day's own name: one from another app is called "Day 13 - 2026/2027". [known]: the presets and downloaded areas; they win
+     * over the [catalog]'s when both hold the runs, then the smaller area does. Null when it's in none: the date stands alone.
+     */
+    fun place(day: DayInsights, known: List<ResortInfo>, catalog: SkiAreaCatalog): String? {
+        val skied = day.runs.flatMap { r -> (r.startIndex..r.endIndex step 10).map { day.points[it].coordinate } }
+        if (skied.isEmpty()) return null
+        val named = known.filter { !it.id.startsWith("area-") } // those are only "Ski area near you"
+        val held = (named + catalog.near(skied[skied.size / 2], 30_000.0)).map { a -> a to skied.count { a.box.contains(it) } }
+        val most = held.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: return null
+        val best = held.filter { it.second >= most * .95 }.map { it.first }
+        return (best.filter { it in named }.ifEmpty { best }).minBy { a -> a.box.let { (it.maxLatitude - it.minLatitude) * (it.maxLongitude - it.minLongitude) } }.name
     }
 
     /** "Pistio Madonna di Campiglio.png": what the file is called where someone saves it. */
