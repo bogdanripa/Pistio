@@ -711,6 +711,7 @@
     "one": "1 Meter",
     "other": "{n} Meter"
   },
+  "metresDown": "Höhenmeter",
   "minAgo": "vor {m} min",
   "minToTheTop": "{left} min bis oben",
   "minutes": {

@@ -232,14 +232,22 @@ internal object DayPictureRelief {
         val cell = 2 * halfX / COLS
         val deep = (y1 - y0) / ROWS
         val steep = climb / wide * 2.2
+        // Light from the left: snow in the sun is white, in the shade blue. Blended with the cells around, or each would show as a square.
+        var tone = Array(ROWS) { r ->
+            DoubleArray(COLS) { c ->
+                val across = (height[r][c + 1] + height[r + 1][c + 1] - height[r][c] - height[r + 1][c]) / 2 / cell / steep
+                val away = (height[r + 1][c] + height[r + 1][c + 1] - height[r][c] - height[r][c + 1]) / 2 / deep / steep
+                (.62 + across * .5 + away * .12).coerceIn(0.0, 1.0)
+            }
+        }
+        repeat(3) {
+            val from = tone
+            tone = Array(ROWS) { r -> DoubleArray(COLS) { c -> (max(0, c - 3)..min(COLS - 1, c + 3)).let { near -> near.sumOf { from[r][it] } / near.count() } } }
+            val rows = tone
+            tone = Array(ROWS) { r -> DoubleArray(COLS) { c -> (max(0, r - 3)..min(ROWS - 1, r + 3)).let { near -> near.sumOf { rows[it][c] } / near.count() } } }
+        }
         for (r in ROWS - 1 downTo 0) for (c in 0 until COLS) {
-            // Light from the left: snow in the sun is white, in the shade blue.
-            // Over a few cells around, or each would show as a square of its own.
-            val (c0, c1) = max(0, c - 2) to min(COLS, c + 3)
-            val (r0, r1) = max(0, r - 2) to min(ROWS, r + 3)
-            val across = (r0..r1).sumOf { height[it][c1] - height[it][c0] } / (r1 - r0 + 1) / (c1 - c0) / cell / steep
-            val away = (c0..c1).sumOf { height[r1][it] - height[r0][it] } / (c1 - c0 + 1) / (r1 - r0) / deep / steep
-            val color = mix(0xFF4C86E8L, WHITE, (.62 + across * .5 + away * .12).coerceIn(0.0, 1.0))
+            val color = mix(0xFF4C86E8L, WHITE, tone[r][c])
             shapes += ArtShape(outline(listOf(grid[r + 1][c], grid[r + 1][c + 1], grid[r][c + 1], grid[r][c]).map { it.x to it.y }), fill = color, line = color, width = 1.0)
             // A tree here and there, low down and off the runs.
             val dice = abs(c * 7919 + r * 104_729 + c * r * 31) % 100
@@ -282,7 +290,8 @@ internal object DayPictureRelief {
         for ((p, _) in runs) shapes += ArtShape(line(p), line = WHITE, width = 19.0)
         for ((p, colors) in runs) shapes += DayPicture.run(p, colors, 0.0, 11.0).drop(1)
         for (l in lifts) shapes += listOf(l.startIndex, l.endIndex).map { i -> rotated(i).let { f -> spot(f.x, f.y, snow(f.x, f.y)) } }.let { DayPicture.cable(it[0], it[1]) }
-        val peak = track.maxBy { it.h }.let { spot(it.x, it.y, snow(it.x, it.y)) }
+        // Where two heights were measured at one spot the snow lies between them: the sign goes on the summit one sees.
+        val peak = track.filter { it.h >= high - climb * .1 }.maxBy { snow(it.x, it.y) }.let { spot(it.x, it.y, snow(it.x, it.y)) }
         shapes += DayPicture.skier(runs.map { it.first }, peak)
         shapes += DayPicture.underNumbers()
         DayPicture.sign("${high.roundToInt()} m", peak, measure).let { (post, words) -> shapes += post; texts += words }

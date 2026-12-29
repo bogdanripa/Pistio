@@ -724,6 +724,7 @@
     "few": "{n} metri",
     "other": "{n} de metri"
   },
+  "metresDown": "Diferență",
   "minAgo": "acum {m} min",
   "minToTheTop": "{left} min până sus",
   "minutes": {

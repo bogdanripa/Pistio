@@ -711,6 +711,7 @@
     "one": "{n} mètre",
     "other": "{n} mètres"
   },
+  "metresDown": "Dénivelé",
   "minAgo": "il y a {m} min",
   "minToTheTop": "{left} min jusqu'en haut",
   "minutes": {

@@ -711,6 +711,7 @@
     "one": "1 metro",
     "other": "{n} metri"
   },
+  "metresDown": "Dislivello",
   "minAgo": "{m} min fa",
   "minToTheTop": "{left} min alla cima",
   "minutes": {

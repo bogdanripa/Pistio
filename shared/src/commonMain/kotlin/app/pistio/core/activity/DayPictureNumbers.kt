@@ -83,7 +83,7 @@ internal object DayPictureNumbers {
         val v = value(n, day) ?: 0.0
         return when (n) {
             DayNumber.SKIED -> DayInsights.distance(v, sp) to LogbookWords.stat(DayStat.DOWNHILL, sp)
-            DayNumber.VERTICAL -> DayInsights.distance(v, sp) to LogbookWords.stat(DayStat.VERTICAL, sp)
+            DayNumber.VERTICAL -> DayInsights.distance(v, sp) to sp.texts.metresDown
             DayNumber.RUNS -> "${v.roundToInt()}" to LogbookWords.stat(DayStat.RUNS, sp)
             DayNumber.LONGEST_RUN -> DayInsights.distance(v, sp) to sp.texts.longestRun
             DayNumber.BIGGEST_DROP -> DayInsights.distance(v, sp) to sp.texts.biggestDrop

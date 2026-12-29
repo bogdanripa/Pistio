@@ -285,7 +285,8 @@ object DayPicture {
     /** [words] on a sign over [at]. */
     internal fun sign(words: String, at: Spot, measure: (String, PictureFont, Double) -> Double): Pair<List<ArtShape>, PictureText> {
         val wide = measure(words, PictureFont.DISPLAY, 34.0)
-        val x = at.x.coerceIn(SIDE + wide / 2 + 16, WIDTH - SIDE - wide / 2 - 16)
+        // Over its post also at the edge of the picture.
+        val x = at.x.coerceIn(wide / 2 + 45, WIDTH - wide / 2 - 45)
         return listOf(
             ArtShape(line(listOf(at, Spot(at.x, at.y - 26))), line = WHITE, width = 4.0),
             ArtShape(line(listOf(Spot(x - wide / 2, at.y - 50), Spot(x + wide / 2, at.y - 50))), line = NIGHT, width = 50.0),

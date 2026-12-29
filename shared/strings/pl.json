@@ -724,6 +724,7 @@
     "few": "{n} metry",
     "other": "{n} metrów"
   },
+  "metresDown": "Przewyższenie",
   "minAgo": "{m} min temu",
   "minToTheTop": "{left} min na górę",
   "minutes": {

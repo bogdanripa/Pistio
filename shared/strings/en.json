@@ -711,6 +711,7 @@
     "one": "1 metre",
     "other": "{n} metres"
   },
+  "metresDown": "Vertical",
   "minAgo": "{m} min ago",
   "minToTheTop": "{left} min to the top",
   "minutes": {
