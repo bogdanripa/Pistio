@@ -238,6 +238,7 @@
   "couldntReachPistioNothingOn": "Pistio non risponde. Su questo telefono non è stato cancellato nulla. Riprova quando hai campo.",
   "couldntReachPistioOpenThe": "Pistio non risponde. Riapri il link quando hai campo.",
   "couldntReachPistioSoNo": "Pistio non risponde, quindi nessun telefono è stato disconnesso. Riprova quando hai campo.",
+  "couldntMakeThePicture": "Immagine non riuscita. Riprova.",
   "couldntReachPistioTryAgain": "Pistio non risponde. Riprova quando hai campo.",
   "couldntReadTheGoogleAccount": "Impossibile leggere l'account Google",
   "couldntSendItCheckThe": "Non inviato. Controlla il link e riprova.",
@@ -298,6 +299,10 @@
   "eGFortini": "es. Fortini",
   "eGTheBlueBubble": "es. la cupola blu",
   "eGTheRedHut": "es. la baita rossa alla partenza",
+  "eiffelTowersDown": {
+    "one": "Come 1 Torre Eiffel, tutta in discesa",
+    "other": "Come {n} Torri Eiffel, tutte in discesa"
+  },
   "emailSupportPistioappCom": "Scrivi a support@pistioapp.com",
   "en": "it",
   "endMeetUp": "Chiudi incontro",
@@ -352,6 +357,10 @@
   "eventWebsiteOutside": "Apre la pagina dell'organizzatore, fuori da Pistio",
   "eventWhen": "Quando",
   "eventWhere": "Dove",
+  "everestsDown": {
+    "one": "Come 1 Everest, tutto in discesa",
+    "other": "Come {n} Everest, tutti in discesa"
+  },
   "everyoneHereWithYou": "Ci siete tutti",
   "everyonesHere": "Ci siete tutti.",
   "everyonesHereTitle": "Ci siete tutti",
@@ -391,6 +400,10 @@
   "followTitle": "Segui",
   "food": "Cibo",
   "foodLower": "cibo",
+  "footballPitchesLong": {
+    "one": "Lungo come 1 campo da calcio",
+    "other": "Lungo come {n} campi da calcio in fila"
+  },
   "forDistance": "{what} per {distance}",
   "forEmergenciesCall112Or": "In emergenza chiama prima il 112 o il soccorso piste.",
   "found": "Trovato: {p}",
@@ -428,6 +441,10 @@
   "go": "Vai",
   "goAheadDontWait": "Vai pure, non aspettarmi",
   "goAheadDontWaitTitle": "Andate pure, non aspettatemi",
+  "goldenGatesLong": {
+    "one": "Lungo come 1 Golden Gate",
+    "other": "Lungo come {n} Golden Gate"
+  },
   "gondola": "Cabinovia",
   "gone": "Non c'è più",
   "googleDidntReturnAnAccount": "Google non ha restituito un account.",
@@ -621,6 +638,7 @@
   "liftHoursUnknown": "Orari non ancora noti",
   "liftClosedByTimetable": "Oggi chiuso, secondo l'orario",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Più di un Everest intero, tutto in discesa",
   "openVoiceSettings": "Apri impostazioni voce",
   "ownVoice": "La voce di Pistio",
   "ownVoiceAbout": "Questa voce la crea un computer, direttamente sul telefono, quindi funziona senza campo. Non è una persona vera.",
@@ -693,6 +711,7 @@
     "one": "1 metro",
     "other": "{n} metri"
   },
+  "metresDown": "Dislivello",
   "minAgo": "{m} min fa",
   "minToTheTop": "{left} min alla cima",
   "minutes": {
@@ -1102,6 +1121,7 @@
   "shareMyLocation": "Condividi la mia posizione",
   "shareRide": "Condividi il percorso",
   "shareTheGroupLink": "Condividi il link del gruppo",
+  "shareYourDay": "Condividi la giornata",
   "shareYourLocationSoCan": "Condividi la posizione, così {who} ti trova in montagna?",
   "showGroupOnMap": "Mostra il gruppo sulla mappa",
   "showMoreOrLess": "Mostra di più o di meno",
@@ -1617,6 +1637,8 @@
   "missingWaiting": "Aggiunta da te. Percorrila e sarà sulla tua mappa.",
   "missingWaitingLift": "Aggiunto da te. Prendilo e sarà sulla tua mappa.",
   "missingSent": "Aggiunta tua. La stiamo controllando.",
+  "moreThanAMarathon": "Più di una maratona, sugli sci",
+  "moreThanAMontBlanc": "Più di un Monte Bianco intero, tutto in discesa",
   "addToMap": "Aggiungi",
   "newSlopesSwitch": "Trova nuove piste dalle mie giornate",
   "newSlopesTitle": "Hai sciato fuori dalla nostra mappa",
@@ -1626,12 +1648,22 @@
   "recordingEndedText": "Pistio è stato chiuso. Tocca per continuare e lascialo aperto in background.",
   "batterySaverTitle": "Il risparmio energetico ferma la registrazione",
   "batterySaverText": "A schermo spento il telefono riduce il GPS e perdi le discese. Disattiva il risparmio energetico mentre scii.",
+  "bigBensDown": {
+    "one": "Come 1 Big Ben, tutto in discesa",
+    "other": "Come {n} Big Ben, tutti in discesa"
+  },
+  "biggestDrop": "Salto più grande",
+  "burjKhalifasDown": {
+    "one": "Come 1 Burj Khalifa, tutto in discesa",
+    "other": "Come {n} Burj Khalifa, tutti in discesa"
+  },
   "notRecordingTap": "Non registra. Tocca per continuare.",
   "staffAccessTitle": "Cosa vede il nostro team",
   "staffAccessText": "Siamo un piccolo team e miglioriamo Pistio. Per farlo possiamo vedere i tuoi dati, anche la posizione e le giornate di sci, e sappiamo chi inizia una giornata di sci e dove. Gli altri sciatori non vedono niente di più.",
   "addPlaceHere": "Aggiungi qui un ristorante o dei bagni",
   "addRestaurantHere": "Sei in un posto che non c'è? Aggiungilo",
   "addToiletsHere": "Sei ai bagni e qui non ci sono? Aggiungili",
+  "anotherPicture": "Un'altra",
   "whatsHere": "Cosa c'è qui?",
   "placeHere": "Va sulla mappa esattamente dove sei.",
   "placeLooking": "Cerco il punto esatto…",

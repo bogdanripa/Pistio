@@ -93,7 +93,7 @@ class DayInsights private constructor(
     val stats: SkiDayStats,
     val entries: List<DayEntry>,
     val pieces: List<TrackPiece>,
-    private val altitudes: DoubleArray,
+    internal val altitudes: DoubleArray,
     val hasAltitude: Boolean,
     /** Descents coloured by speed (drawn over the white edge of the run [pieces]); lifts stay in [pieces]. */
     val speedLines: List<SpeedLine> = emptyList(),

@@ -3,6 +3,7 @@
 "NSSpeechRecognitionUsageDescription" = "Așa înțelege Pistio unde vrei să mergi. Când se poate, totul rămâne pe iPhone.";
 "NSLocationWhenInUseUsageDescription" = "Pistio îți arată unde ești pe munte și îți înregistrează ziua de schi.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Pistio îți înregistrează ziua de schi și cu telefonul în buzunar și (dacă vrei) vede când ajungi la schi, ca să-ți aducă aminte să pornești ziua.";
+"NSPhotoLibraryAddUsageDescription" = "Pistio îți salvează în poze imaginea cu ziua ta de schi, când îi ceri tu.";
 "NSMotionUsageDescription" = "Pistio folosește barometrul pentru o altitudine exactă cât schiezi.";
 "NSNearbyInteractionUsageDescription" = "Apropiați iPhone-urile cap la cap și sunteți prieteni în Pistio.";
 "NSLocalNetworkUsageDescription" = "Pistio găsește iPhone-ul prietenului de lângă tine, ca să vă adăugați când apropiați telefoanele.";

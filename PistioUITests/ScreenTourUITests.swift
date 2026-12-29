@@ -291,6 +291,19 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("finishAndSave") else { return }
         _ = here(el("bestRun"), 30)
         shot("logbook-day")
+        if tap(id: "shareDay") {
+            // Every style has its turn before one comes back.
+            for i in 1...5 {
+                let send = app.buttons["shareDaySend"]
+                _ = send.waitForExistence(timeout: 10)
+                expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: send)
+                waitForExpectations(timeout: 30)
+                shot("share-day-picture-\(i)", bothLanguages: false)
+                if i < 5 { _ = tap(id: "shareDayAnother") }
+            }
+            if tap(id: "shareDaySend") { shareSheetStays("share-day", over: "shareEvent") }
+            _ = tap(id: "shareDayClose")
+        }
         for i in 1...3 {
             pageDown()
             shot("logbook-day-\(i)")
