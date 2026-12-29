@@ -33,7 +33,7 @@ class LoadMeter(private val iphone: Boolean) {
 
     /** iOS counts the app's own memory, Android also what it shares with others: its numbers are higher for the same app. */
     private fun memoryLimit(onScreen: Boolean) = when {
-        iphone -> if (onScreen) 600 else 250
+        iphone -> if (onScreen) 600 else 500
         else -> if (onScreen) 900 else 600
     }
 
