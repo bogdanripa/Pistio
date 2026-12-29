@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 import Shared
+import UIKit
 
 /// Starts, updates and ends the ski day's Live Activity (Lock Screen + Dynamic Island).
 /// Updates only when what it shows changes: stats (every ~10 s), altitude in 10 m steps, the
@@ -10,6 +11,11 @@ final class LiveActivityController {
     private unowned let model: AppModel
     private var activity: Activity<SkiDayAttributes>?
     private var lastState: SkiDayAttributes.ContentState?
+    private var lastSent = Date.distantPast
+    /// Not heard from the app for this long: the Lock Screen says it isn't recording (iOS ended the app without a word).
+    private static let staleAfter: TimeInterval = 15 * 60
+    /// While nothing changes, tell it this often that the day still records.
+    private static let renewEvery: TimeInterval = 4 * 60
 
     init(model: AppModel) {
         self.model = model
@@ -17,12 +23,18 @@ final class LiveActivityController {
             guard let recorder = model?.recorder, recorder.isRecording else { return }
             recorder.stopRecording()
         }
-        // A recording resumed after the app was killed may still have its activity.
-        activity = Activity<SkiDayAttributes>.activities.first
+        // A recording resumed after the app was killed may still have its activity. Without a recording, one is a leftover.
+        let left = Activity<SkiDayAttributes>.activities
+        if model.recorder.isRecording {
+            activity = left.first { $0.activityState == .active || $0.activityState == .stale }
+        } else if !left.isEmpty {
+            Task { for a in Activity<SkiDayAttributes>.activities where a.id != self.activity?.id { await a.end(nil, dismissalPolicy: .immediate) } }
+        }
     }
 
     func start() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, activity == nil else { return }
+        if activity != nil { refresh(); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let sp = model.speech
         let now = Date()
         let attributes = SkiDayAttributes(
@@ -31,19 +43,50 @@ final class LiveActivityController {
             startedAt: model.recorder.points.first.map { Date(timeIntervalSince1970: $0.time) } ?? now,
             labels: .init(altitude: sp.texts.altitudeTitle, duration: sp.texts.duration,
                           distance: sp.texts.distance, runs: sp.texts.runs,
-                          top: sp.texts.highestPoint, finish: "STOP"))
+                          top: sp.texts.highestPoint, finish: "STOP", notRecording: sp.texts.notRecordingTap))
         let state = currentState()
-        activity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
+        activity = try? Activity.request(attributes: attributes, content: Self.content(state))
         lastState = state
+        lastSent = now
     }
 
     /// Call on every fix; cheap when nothing visible changed.
     func refresh() {
-        guard let activity else { return }
+        guard let activity else {
+            // iOS starts one only for an app on screen: a day that went on in the background gets its own once opened.
+            if model.recorder.isRecording, UIApplication.shared.applicationState == .active { start() }
+            return
+        }
         let state = currentState()
-        guard state != lastState else { return }
+        guard state != lastState || Date().timeIntervalSince(lastSent) > Self.renewEvery else { return }
         lastState = state
-        Task { await activity.update(.init(state: state, staleDate: nil)) }
+        lastSent = Date()
+        Task { await activity.update(Self.content(state)) }
+    }
+
+    /// iOS ends the app while a day records: the Lock Screen says so instead of counting on. It stays there, so one tap
+    /// opens Pistio and the day goes on. The process is gone once this returns, so it waits for the update.
+    func appWillTerminate() {
+        guard model.recorder.isRecording, activity != nil else { return }
+        var state = currentState()
+        state.activity = SkiDayAttributes.ContentState.ended
+        state.activityLabel = model.speech.texts.notRecordingTap
+        state.liftKind = nil
+        state.guidance = nil
+        let final = state, demo = model.recorder.isDemo
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            for a in Activity<SkiDayAttributes>.activities {
+                // A demo morning isn't kept: nothing to go on with.
+                if demo { await a.end(nil, dismissalPolicy: .immediate) } else { await a.update(.init(state: final, staleDate: nil)) }
+            }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 1.5)
+    }
+
+    private static func content(_ state: SkiDayAttributes.ContentState) -> ActivityContent<SkiDayAttributes.ContentState> {
+        .init(state: state, staleDate: Date().addingTimeInterval(staleAfter))
     }
 
     func end() {

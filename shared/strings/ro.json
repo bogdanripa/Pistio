@@ -1641,6 +1641,7 @@
   "recordingEndedText": "Pistio a fost închis. Atinge ca să continui și lasă-l deschis în fundal.",
   "batterySaverTitle": "Economisirea bateriei îți oprește înregistrarea",
   "batterySaverText": "Cu ecranul stins, telefonul reduce GPS-ul și îți pierzi coborârile. Oprește economisirea bateriei cât schiezi.",
+  "notRecordingTap": "Nu înregistrează. Atinge ca să continui.",
   "staffAccessTitle": "Ce vede echipa Pistio",
   "staffAccessText": "Suntem o echipă mică și vrem să facem Pistio mai bun. De asta putem vedea datele tale, inclusiv locația și zilele de schi, și aflăm cine începe o zi de schi și unde. Ceilalți schiori nu văd nimic în plus.",
   "addToMap": "Adaugă",

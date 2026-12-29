@@ -54,6 +54,8 @@ final class LocationRecorder: NSObject {
     var onStop: (() -> Void)?
     /// The live state or the pause changed (also between fixes, on the clock): the Lock Screen and the watch follow.
     var onStateChange: (() -> Void)?
+    /// Every 15 s while a day records, paused or not: the Lock Screen is told that it still does.
+    var onTick: (() -> Void)?
 
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var lastStatsUpdate = Date.distantPast
@@ -97,9 +99,6 @@ final class LocationRecorder: NSObject {
 
     override init() {
         super.init()
-        // Older builds may have left always-on location services running for this app (iOS keeps them across
-        // launches and updates until the app stops them): stop them every launch. Neither is ever started now.
-        manager.stopMonitoringSignificantLocationChanges()
         manager.stopMonitoringVisits()
         manager.delegate = self
         manager.activityType = .otherNavigation
@@ -115,6 +114,9 @@ final class LocationRecorder: NSObject {
             isRecording = true
             restoredFromCheckpoint = true
         }
+        // iOS keeps this one across launches and updates until the app stops it (older builds left it on, with its
+        // location arrow): only a day that's recording may have it, see [beginBackgroundUpdates].
+        if !isRecording { manager.stopMonitoringSignificantLocationChanges() }
         #if DEBUG || PISTIO_REPLAY
         startReplayIfAsked()
         #endif
@@ -369,6 +371,7 @@ final class LocationRecorder: NSObject {
         Diag.log("ui", "day_stop", ["points": points.count])
         if !isPaused { logQuality(force: true) }
         isRecording = false
+        manager.stopMonitoringSignificantLocationChanges()
         stopClock()
         autoPause.reset()
         pauseReason = nil
@@ -460,6 +463,13 @@ final class LocationRecorder: NSObject {
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         if backgroundSession == nil { backgroundSession = CLBackgroundActivitySession() }
+        // Pistio ended while the day records (iOS, or swiped away): moving a few hundred metres lets iOS start it again,
+        // and `resume()` goes on with the day. Whether it does so after a swipe is up to iOS. Only while a day records:
+        // `stopRecording` turns it off. With the indicator off, iOS 16.4+ may suspend an app that uses this together with
+        // a distance filter, so `showsBackgroundLocationIndicator` above must stay on.
+        if isRecording, authorization == .authorizedAlways, CLLocationManager.significantLocationChangeMonitoringAvailable() {
+            manager.startMonitoringSignificantLocationChanges()
+        }
     }
 
     /// Logs a change of the live state (never every fix, never a position).
@@ -477,8 +487,8 @@ final class LocationRecorder: NSObject {
         Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a })
     }
 
-    /// iOS ends the app while a day records, most often because it was swiped away in the app switcher. Nothing brings it
-    /// back until it's opened again, and the day goes on from there: say so. Called on the way out, so it waits for the notification.
+    /// iOS ends the app while a day records, most often because it was swiped away in the app switcher. The day goes on
+    /// when it's opened again, or sooner if iOS starts it (see [beginBackgroundUpdates]), but nobody can count on that: say so. Called on the way out, so it waits for the notification.
     func appWillTerminate(speech: Speech) {
         guard isRecording, !isDemo else { return }
         recording.save(points, wait: true)
@@ -511,6 +521,7 @@ final class LocationRecorder: NSObject {
     /// No fixes for a while (standing still, indoors): auto-pause may still pause, and the live state moves on
     /// ("On a lift" becomes "Stopped" a minute after getting off) instead of sticking at the last thing it saw.
     private func tick() {
+        if isRecording { onTick?() }
         guard isRecording, !isDemo, !isPaused else { return }
         logQuality()
         let now = Date().epoch

@@ -233,7 +233,7 @@ More, with an explanation, never on first launch. The decisions are the shared `
 | Far from any ski area (home) | every 6 h, coarse | Android: WorkManager + geofences; iOS: significant-location changes + region monitoring |
 | Within 40 km of a ski area | every 15 min, coarse | Android: WorkManager (15 min is its floor); iOS: significant changes + the "near" region |
 | At a ski area, 7:00–18:00 | every 15 min, coarse; plus the "at" geofence | same |
-| Recording | continuous, precise | the existing recording service |
+| Recording | continuous, precise | the existing recording service; iOS also has significant-location changes on, only while the day records, so it can start Pistio again if it was ended |
 
 - **Start reminder, at most once a day.** It needs all of: at a ski area, between 7:00 and 15:00, not
   recording, and not told "Not today". It also needs a sign the day has begun: the phone left where it spent

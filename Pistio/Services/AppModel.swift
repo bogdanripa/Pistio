@@ -264,6 +264,7 @@ final class AppModel {
             self?.watch.push()
             self?.liveActivity.refresh()
         }
+        recorder.onTick = { [weak self] in self?.liveActivity.refresh() }
         recorder.onFinishDay = { [weak self] day, track in
             self?.presence.clearNotifications()
             let byHand = self?.finishedByHand ?? false
@@ -302,7 +303,9 @@ final class AppModel {
             if resumed {
                 // Relaunched mid-recording (a crash, or iOS ending and relaunching the app): the same day goes on.
                 let gap = self.recorder.points.last.map { Date().epoch - $0.time }
-                Diag.log("recording", "resume", ["points": self.recorder.points.count, "gap": gap.map { Int($0) }])
+                Diag.log("recording", "resume", ["points": self.recorder.points.count, "gap": gap.map { Int($0) },
+                                                  // Started again by iOS, not by hand.
+                                                  "background": UIApplication.shared.applicationState == .background])
             } else {
                 Diag.log("recording", "start")
                 self.lastQueue = nil

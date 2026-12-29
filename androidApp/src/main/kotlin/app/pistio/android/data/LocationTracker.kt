@@ -5,13 +5,18 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -190,12 +195,17 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     private val quality = app.pistio.core.activity.TrackQuality()
     private val saver = GpsSaver(context)
+    /** The phone's own GPS beside Google's location service, while Battery Saver is on (see [RecordingService]). */
+    val backup = app.pistio.core.activity.BackupGps()
+    /** A day records at full power with Battery Saver on: it takes more to keep the fixes coming with the screen off. */
+    val needsBackup: Boolean get() = _state.value.isRecording && !_state.value.demo && !lowPower && saver.on
 
     /** How the GPS did since the last time, never where: now and then while recording, and at every pause and the end ([force]). */
     private fun logQuality(force: Boolean = false) {
         if (_state.value.demo) return
         val r = quality.report(System.currentTimeMillis() / 1000.0, force) ?: return
-        app.pistio.android.Diag.log("recording", "gps_quality", r + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode))
+        app.pistio.android.Diag.log("recording", "gps_quality", r + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
+            "backup_fixes" to backup.takeCount()))
     }
 
     private val autoPause = app.pistio.core.activity.AutoPause()
@@ -488,11 +498,55 @@ class RecordingService : LifecycleService() {
     private val container by lazy { (application as PistioApplication).container }
     private val tracker by lazy { container.tracker }
     private val callback = object : LocationCallback() {
-        override fun onLocationResult(result: LocationResult) = tracker.ingest(result.locations)
+        override fun onLocationResult(result: LocationResult) {
+            tracker.backup.main(android.os.SystemClock.elapsedRealtime() / 1000.0)
+            tracker.ingest(result.locations)
+        }
+    }
+
+    /**
+     * Battery Saver on: Google's location service may slow down with the screen off, and the processor may sleep between
+     * fixes. The phone's own GPS listens too, and a wake lock keeps the processor on. Only then, and only while a day
+     * records unpaused (battery). Where Battery Saver turns the GPS itself off, nothing helps: [GpsSaver] tells the skier.
+     */
+    private var backupOn = false
+    private val gps by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    private val gpsListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (tracker.backup.use(android.os.SystemClock.elapsedRealtime() / 1000.0)) tracker.ingest(listOf(location))
+        }
+        // Without these, Android 10 and older crash when the GPS is switched off or on.
+        override fun onProviderDisabled(provider: String) = Unit
+        override fun onProviderEnabled(provider: String) = Unit
+        @Deprecated("Called by Android 9 and older")
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+    }
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pistio:recording").apply { setReferenceCounted(false) }
+    }
+    private val saverChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = backup(tracker.needsBackup)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun backup(on: Boolean) {
+        if (on == backupOn) return
+        backupOn = on
+        if (on) {
+            wakeLock.acquire(LONGEST_DAY_MS)
+            // A phone without a GPS throws here.
+            runCatching { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 3f, gpsListener, Looper.getMainLooper()) }
+                .onFailure { app.pistio.android.Diag.error("recording", "backup_gps_failed", it) }
+        } else {
+            gps.removeUpdates(gpsListener)
+            if (wakeLock.isHeld) wakeLock.release()
+        }
+        app.pistio.android.Diag.log("recording", "backup_gps", mapOf("on" to on))
     }
 
     override fun onCreate() {
         super.onCreate()
+        ContextCompat.registerReceiver(this, saverChanged, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         // A live notification like a lock-screen widget: altitude, elapsed time, distance, where you are.
         // Re-posted only when what it shows changes (stats every ~10 s, altitude in 10 m steps).
         lifecycleScope.launch {
@@ -563,11 +617,14 @@ class RecordingService : LifecycleService() {
                 .build()
         }
         client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        backup(tracker.needsBackup)
         LocationUse.updating("recording", true)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        unregisterReceiver(saverChanged)
+        backup(false)
         client.removeLocationUpdates(callback)
         LocationUse.updating("recording", false)
         LocationUse.foreground("recording", false)
@@ -623,6 +680,8 @@ class RecordingService : LifecycleService() {
 
     companion object {
         private const val CHANNEL = Channels.RECORDING
+        /** The wake lock lets go by itself after this, whatever happens. */
+        private const val LONGEST_DAY_MS = 12 * 3_600_000L
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "stop"
         private const val ACTION_FINISH = "finish"
