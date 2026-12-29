@@ -241,6 +241,7 @@
   "couldntReachPistioNothingOn": "Brak połączenia z Pistio. Nic z tego telefonu nie zniknęło. Spróbuj, gdy będzie zasięg.",
   "couldntReachPistioOpenThe": "Brak połączenia z Pistio. Otwórz link ponownie, gdy będzie zasięg.",
   "couldntReachPistioSoNo": "Brak połączenia z Pistio, więc żaden telefon nie został wylogowany. Spróbuj, gdy będzie zasięg.",
+  "couldntMakeThePicture": "Nie udało się zrobić obrazka. Spróbuj ponownie.",
   "couldntReachPistioTryAgain": "Brak połączenia z Pistio. Spróbuj, gdy będzie zasięg.",
   "couldntReadTheGoogleAccount": "Nie udało się odczytać konta Google",
   "couldntSendItCheckThe": "Nie wysłano. Sprawdź link i spróbuj ponownie.",
@@ -303,6 +304,9 @@
   "eGFortini": "np. Fortini",
   "eGTheBlueBubble": "np. niebieska osłona",
   "eGTheRedHut": "np. czerwona chatka na starcie",
+  "eiffelTowersDown": {
+    "other": "To {n}× wieża Eiffla, cały czas w dół"
+  },
   "emailSupportPistioappCom": "Napisz: support@pistioapp.com",
   "en": "pl",
   "endMeetUp": "Zakończ spotkanie",
@@ -628,6 +632,7 @@
   "liftHoursUnknown": "Godziny jeszcze nieznane",
   "liftClosedByTimetable": "Dziś nieczynne według rozkładu",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Więcej niż cały Everest, cały czas w dół",
   "openVoiceSettings": "Otwórz ustawienia głosu",
   "ownVoice": "Własny głos Pistio",
   "ownVoiceAbout": "Ten głos tworzy komputer, prosto w telefonie, więc działa bez zasięgu. To nie jest prawdziwa osoba.",
@@ -1117,6 +1122,7 @@
   "shareMyLocation": "Udostępnij moją lokalizację",
   "shareRide": "Udostępnij trasę",
   "shareTheGroupLink": "Udostępnij link do grupy",
+  "shareYourDay": "Udostępnij swój dzień",
   "shareYourLocationSoCan": "Udostępnić lokalizację, żeby {who} cię tu znalazł(a)?",
   "showGroupOnMap": "Pokaż grupę na mapie",
   "showMoreOrLess": "Pokaż więcej lub mniej",

@@ -308,6 +308,8 @@ class ScreenTourTest {
         step("finished day") {
             rule.waitFor(hasTestTag("best_run"), 60_000)
             shot("04-logbook-day")
+            rule.onNode(hasTestTag("share_day")).performScrollTo()
+            tapTag("share_day"); shareSheetStays("04-share-day")
             repeat(3) { down(); shot("04-logbook-day-${it + 1}") }
             T.device.pressBack()
             Thread.sleep(1_500)

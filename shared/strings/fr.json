@@ -238,6 +238,7 @@
   "couldntReachPistioNothingOn": "Pistio injoignable. Rien n'a été effacé de ce téléphone. Réessaie quand tu as du réseau.",
   "couldntReachPistioOpenThe": "Pistio injoignable. Rouvre le lien quand tu as du réseau.",
   "couldntReachPistioSoNo": "Pistio injoignable, donc aucun téléphone n'a été déconnecté. Réessaie quand tu as du réseau.",
+  "couldntMakeThePicture": "L'image n'a pas marché. Réessaie.",
   "couldntReachPistioTryAgain": "Pistio injoignable. Réessaie quand tu as du réseau.",
   "couldntReadTheGoogleAccount": "Compte Google illisible",
   "couldntSendItCheckThe": "Pas envoyé. Vérifie le lien et réessaie.",
@@ -298,6 +299,9 @@
   "eGFortini": "ex. Fortini",
   "eGTheBlueBubble": "ex. la bulle bleue",
   "eGTheRedHut": "ex. la cabane rouge au départ",
+  "eiffelTowersDown": {
+    "other": "Soit {n} tours Eiffel, tout en descente"
+  },
   "emailSupportPistioappCom": "Écrire à support@pistioapp.com",
   "en": "fr",
   "endMeetUp": "Finir le rendez-vous",
@@ -621,6 +625,7 @@
   "liftHoursUnknown": "Horaires pas encore connus",
   "liftClosedByTimetable": "Fermé aujourd'hui selon les horaires",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Plus qu'un Everest entier, tout en descente",
   "openVoiceSettings": "Ouvrir les réglages de voix",
   "ownVoice": "La voix de Pistio",
   "ownVoiceAbout": "Un ordinateur crée cette voix, directement sur ton téléphone, donc elle marche sans réseau. Ce n'est pas une vraie personne.",
@@ -1102,6 +1107,7 @@
   "shareMyLocation": "Partager ma position",
   "shareRide": "Partager le trajet",
   "shareTheGroupLink": "Partager le lien du groupe",
+  "shareYourDay": "Partager ma journée",
   "shareYourLocationSoCan": "Partager ta position pour que {who} te trouve ?",
   "showGroupOnMap": "Voir le groupe sur la carte",
   "showMoreOrLess": "Voir plus ou moins",

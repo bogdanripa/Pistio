@@ -241,7 +241,7 @@ object Usage {
     /** The same in a route preview: under its own name, which never carries the ski area. */
     fun previewTap(control: String) = Diag.log(RoutePreview.LOG, "tap", synchronized(trail) { trail.tap(control) })
 
-    /** Android's share sheet opened with an "invite", "group", "event" or "badge" (it doesn't say if it was sent; the iPhone's does). */
+    /** Android's share sheet opened with an "invite", "group", "event", "badge" or "day" (it doesn't say if it was sent; the iPhone's does). */
     fun shareOpened(what: String) = Diag.log("share_sheet", "opened", mapOf("what" to what))
 
     /** A setting changed: what it is now, never a name or another text of theirs. */

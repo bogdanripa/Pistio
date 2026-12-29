@@ -238,6 +238,7 @@
   "couldntReachPistioNothingOn": "Pistio non risponde. Su questo telefono non è stato cancellato nulla. Riprova quando hai campo.",
   "couldntReachPistioOpenThe": "Pistio non risponde. Riapri il link quando hai campo.",
   "couldntReachPistioSoNo": "Pistio non risponde, quindi nessun telefono è stato disconnesso. Riprova quando hai campo.",
+  "couldntMakeThePicture": "Immagine non riuscita. Riprova.",
   "couldntReachPistioTryAgain": "Pistio non risponde. Riprova quando hai campo.",
   "couldntReadTheGoogleAccount": "Impossibile leggere l'account Google",
   "couldntSendItCheckThe": "Non inviato. Controlla il link e riprova.",
@@ -298,6 +299,9 @@
   "eGFortini": "es. Fortini",
   "eGTheBlueBubble": "es. la cupola blu",
   "eGTheRedHut": "es. la baita rossa alla partenza",
+  "eiffelTowersDown": {
+    "other": "Come {n} Torri Eiffel, tutte in discesa"
+  },
   "emailSupportPistioappCom": "Scrivi a support@pistioapp.com",
   "en": "it",
   "endMeetUp": "Chiudi incontro",
@@ -621,6 +625,7 @@
   "liftHoursUnknown": "Orari non ancora noti",
   "liftClosedByTimetable": "Oggi chiuso, secondo l'orario",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "Più di un Everest intero, tutto in discesa",
   "openVoiceSettings": "Apri impostazioni voce",
   "ownVoice": "La voce di Pistio",
   "ownVoiceAbout": "Questa voce la crea un computer, direttamente sul telefono, quindi funziona senza campo. Non è una persona vera.",
@@ -1102,6 +1107,7 @@
   "shareMyLocation": "Condividi la mia posizione",
   "shareRide": "Condividi il percorso",
   "shareTheGroupLink": "Condividi il link del gruppo",
+  "shareYourDay": "Condividi la giornata",
   "shareYourLocationSoCan": "Condividi la posizione, così {who} ti trova in montagna?",
   "showGroupOnMap": "Mostra il gruppo sulla mappa",
   "showMoreOrLess": "Mostra di più o di meno",

@@ -291,6 +291,7 @@ final class ScreenTourUITests: XCTestCase {
         guard tap("finishAndSave") else { return }
         _ = here(el("bestRun"), 30)
         shot("logbook-day")
+        if tap(id: "shareDay") { shareSheetStays("share-day", over: "shareYourDay") }
         for i in 1...3 {
             pageDown()
             shot("logbook-day-\(i)")

@@ -238,6 +238,7 @@
   "couldntReachPistioNothingOn": "Couldn't reach Pistio. Nothing on this phone was erased. Try again when you have signal.",
   "couldntReachPistioOpenThe": "Couldn't reach Pistio. Open the link again when you have signal.",
   "couldntReachPistioSoNo": "Couldn't reach Pistio, so no phone was signed out. Try again when you have signal.",
+  "couldntMakeThePicture": "Couldn't make the picture. Try again.",
   "couldntReachPistioTryAgain": "Couldn't reach Pistio. Try again when you have signal.",
   "couldntReadTheGoogleAccount": "Couldn't read the Google account",
   "couldntSendItCheckThe": "Couldn't send it. Check the link and try again.",
@@ -298,6 +299,9 @@
   "eGFortini": "e.g. Fortini",
   "eGTheBlueBubble": "e.g. the blue bubble",
   "eGTheRedHut": "e.g. the red hut at the start",
+  "eiffelTowersDown": {
+    "other": "That's {n} Eiffel Towers, straight down"
+  },
   "emailSupportPistioappCom": "Email support@pistioapp.com",
   "en": "en",
   "endMeetUp": "End meet-up",
@@ -621,6 +625,7 @@
   "liftHoursUnknown": "Opening hours not known yet",
   "liftClosedByTimetable": "Closed today, by the timetable",
   "maxKmh": "Max km/h",
+  "moreThanAnEverest": "More than a whole Everest, top to bottom",
   "openVoiceSettings": "Open voice settings",
   "ownVoice": "Pistio's own voice",
   "ownVoiceAbout": "A computer makes this voice, right on your phone, so it works without signal. It isn't a real person.",
@@ -1102,6 +1107,7 @@
   "shareMyLocation": "Share my location",
   "shareRide": "Share ride",
   "shareTheGroupLink": "Share the group link",
+  "shareYourDay": "Share your day",
   "shareYourLocationSoCan": "Share your location so {who} can find you on the mountain?",
   "showGroupOnMap": "Show group on map",
   "showMoreOrLess": "Show more or less",

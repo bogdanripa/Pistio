@@ -241,6 +241,12 @@ struct DayDetailView: View {
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())
                 }
+                if DayPicture.shared.has(day: ins) {
+                    Section {
+                        ShareDayButton(insights: ins, place: summary.name ?? resort?.name, date: Format.day(summary.start))
+                            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    }
+                }
                 // The day's longest run, above the numbers: tapped, it lights up on the map.
                 if let best = ins.longestRun, let i = ins.entries.firstIndex(of: best) {
                     Section {
