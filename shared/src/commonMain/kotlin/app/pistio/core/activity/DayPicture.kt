@@ -84,13 +84,13 @@ object DayPicture {
         val big = rest.indices.minOf { i -> fit(rest[i].first, 76.0, 40.0, room(i)) { s, z -> measure(s, PictureFont.DISPLAY, z) } }
         val small = rest.indices.minOf { i -> fit(rest[i].second, 26.0, 15.0, room(i)) { s, z -> width(s, PictureFont.BOLD, z, 1.5) } }
         rest.forEachIndexed { i, (number, label) ->
-            texts += PictureText(number, PictureFont.DISPLAY, big, SIDE + columns[i], NUMBERS + 104, TEAL)
-            texts += PictureText(label, PictureFont.BOLD, small, SIDE + columns[i], NUMBERS + 142, WHITE, 1.5)
+            texts += PictureText(number, PictureFont.DISPLAY, big, SIDE + columns[i], NUMBERS + 112, TEAL)
+            texts += PictureText(label, PictureFont.BOLD, small, SIDE + columns[i], NUMBERS + 150, WHITE, 1.5)
         }
         // Something to smile about.
         brag(day, sp)?.let { brag ->
             val z = fit(brag, 36.0, 20.0, wide) { s, z -> measure(s, PictureFont.BOLD, z) }
-            texts += PictureText(brag, PictureFont.BOLD, z, SIDE, NUMBERS + 208, WHITE)
+            texts += PictureText(brag, PictureFont.BOLD, z, SIDE, NUMBERS + 213, WHITE)
         }
 
         // Who made it.
@@ -252,6 +252,8 @@ object DayPicture {
         val a = Spot(from.x, from.y - 14)
         val b = Spot(to.x, to.y - 14)
         val out = mutableListOf(ArtShape(line(listOf(a, b)), line = NIGHT, width = 3.5))
+        // It hangs between two posts, so it doesn't end in the air.
+        for ((end, foot) in listOf(a to from, b to to)) out += ArtShape(line(listOf(Spot(end.x, end.y - 2), Spot(foot.x, foot.y + 12))), line = NIGHT, width = 8.0)
         if (hypot(b.x - a.x, b.y - a.y) < 110) return out
         val size = 1.1
         val x = a.x + (b.x - a.x) * .52
