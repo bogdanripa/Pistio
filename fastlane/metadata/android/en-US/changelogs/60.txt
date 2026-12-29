@@ -1,1 +1,1 @@
-Your ski day starts by itself more reliably when you reach the lifts. If Pistio is closed while a ski day records, the lock screen now says so and a tap brings it back, and the day keeps its track. Plus more room for the map, a new shake animation and invites that survive the store.
+Share your ski day as a picture: open a day in the Logbook and tap "Share your day", with a new style each time. Your day also starts by itself more reliably when you reach the lifts, and if Pistio is closed while recording, the lock screen says so and a tap brings it back.
