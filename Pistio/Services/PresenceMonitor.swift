@@ -212,6 +212,14 @@ final class PresenceMonitor: NSObject {
     }
     private var lastAsked: Date?
 
+    /// The day just ended on screen: where am I? Skiers put the phone away right after Finish, and iOS may not run Pistio
+    /// again before the next morning's first lift, whose fences this check puts up.
+    func dayEnded() {
+        guard UIApplication.shared.applicationState == .active else { return }
+        lastAsked = nil
+        checkHere()
+    }
+
     // MARK: Background refresh (about every 6 h)
 
     static let refreshTask = "app.pistio.presence.refresh"
@@ -366,7 +374,7 @@ final class PresenceMonitor: NSObject {
         let lift = String(id.dropFirst(LiftBases.shared.PREFIX.count))
         if let why = auto.fence(id: id, entered: entered, now: now) {
             Diag.log("presence", "burst_skip", ["reason": reason, "fence": lift, "why": why])
-            if auto.blocked(now: now) != nil { disarmLiftFences(reason: why) }
+            if auto.stale(now: now) != nil { disarmLiftFences(reason: why) }
             return
         }
         Diag.log("presence", "burst_start", ["reason": reason, "fence": lift])
