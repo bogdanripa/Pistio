@@ -1,0 +1,40 @@
+name: memtest
+on:
+  push:
+    branches: [claude/project-thread-ccb0wv]
+    paths: ['tools/memtest/**', '.github/workflows/memtest.yml']
+concurrency:
+  group: memtest
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  memory:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - run: command -v xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project Pistio.xcodeproj -scheme Pistio -configuration Debug -derivedDataPath build/dd \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E "error:|e: " build.log | sort -u | head -40; tail -30 build.log; exit 1; }
+      - run: tools/memtest/run.sh "$(find build/dd/Build/Products -name Pistio.app -maxdepth 3 | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memory
+          path: |
+            /tmp/*-*.txt
+            /tmp/*-*.png
