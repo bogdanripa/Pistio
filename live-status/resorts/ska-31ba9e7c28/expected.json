@@ -1,0 +1,527 @@
+{
+ "updatedAt": 1798528747,
+ "items": [
+  {
+   "id": "lift|Maria Alm|Natrunbahn",
+   "name": "Natrunbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Natrunlift",
+   "name": "Natrunlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Tellerlift Natrun",
+   "name": "Tellerlift Natrun",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Simmerllift",
+   "name": "Simmerllift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Babylift Natrun",
+   "name": "Babylift Natrun",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Sonnbergbahn",
+   "name": "Sonnbergbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Abergbahn",
+   "name": "Abergbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Schönangerbahn",
+   "name": "Schönangerbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Karlift",
+   "name": "Karlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Abergalmbahn",
+   "name": "Abergalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Schwarzeckalmbahn",
+   "name": "Schwarzeckalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Sinalcobahn",
+   "name": "Sinalcobahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Übungslift Hintermoos",
+   "name": "Übungslift Hintermoos",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Hochmaisbahn",
+   "name": "Hochmaisbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Faschinglift I",
+   "name": "Faschinglift I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm|Faschinglift II",
+   "name": "Faschinglift II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm - Hinterreit|Hinterreit I",
+   "name": "Hinterreit I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm - Hinterreit|Hinterreit II",
+   "name": "Hinterreit II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Maria Alm - Hinterreit|Übungslift Hinterreit",
+   "name": "Übungslift Hinterreit",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Liebenaulift",
+   "name": "Liebenaulift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Dacheggbahn",
+   "name": "Dacheggbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Zachhofalmbahn",
+   "name": "Zachhofalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Wastlhöhelift",
+   "name": "Wastlhöhelift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Babylift Zachhof",
+   "name": "Babylift Zachhof",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Gabühelbahn",
+   "name": "Gabühelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Bürglalmbahn",
+   "name": "Bürglalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Dienten|Zauberteppich Zachhof Babylift",
+   "name": "Zauberteppich Zachhof Babylift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach|Karbachalmbahn",
+   "name": "Karbachalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach|Fellersbachbahn",
+   "name": "Fellersbachbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach|Kings Cab",
+   "name": "Kings Cab",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach - Hochkeil|Roßwieslift - Hochkeil",
+   "name": "Roßwieslift - Hochkeil",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach - Hochkeil|Arthurhauslift - Hochkeil",
+   "name": "Arthurhauslift - Hochkeil",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach - Hochkeil|Mahdlift - Hochkeil",
+   "name": "Mahdlift - Hochkeil",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach - Hochkeil|Saukarlift - Hochkeil",
+   "name": "Saukarlift - Hochkeil",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift|Mühlbach - Hochkeil|Grießfeldlift - Hochkeil",
+   "name": "Grießfeldlift - Hochkeil",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|10 Familienabfahrt Aberg|easy-piste",
+   "name": "10 Familienabfahrt Aberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|10a Ahornabfahrt|medium-piste",
+   "name": "10a Ahornabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|22 Schönanger|easy-piste",
+   "name": "22 Schönanger",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|23 Karliftabfahrt oberer Teil|medium-piste",
+   "name": "23 Karliftabfahrt oberer Teil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|24 Karliftabfahrt a|medium-piste",
+   "name": "24 Karliftabfahrt a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|23 Karliftabfahrt b|medium-piste",
+   "name": "23 Karliftabfahrt b",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|15 Steile Viererabfahrt|difficult-piste2",
+   "name": "15 Steile Viererabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|16 Schreinerlochabfahrt|difficult-piste2",
+   "name": "16 Schreinerlochabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|18 Schreinerabfahrt|medium-piste",
+   "name": "18 Schreinerabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|19 Schwarzeckalmabfahrt|medium-piste",
+   "name": "19 Schwarzeckalmabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|29 Familienabfahrt Hinterthal|medium-piste",
+   "name": "29 Familienabfahrt Hinterthal",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|30 Hintermoosabfahrt|medium-piste",
+   "name": "30 Hintermoosabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|31 Hochmaisabfahrt|difficult-piste2",
+   "name": "31 Hochmaisabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|35 Faschingabfahrt|easy-piste",
+   "name": "35 Faschingabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|25 Familienabfahrt Simmerllift|easy-piste",
+   "name": "25 Familienabfahrt Simmerllift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|26 Nordabfahrt|difficult-piste2",
+   "name": "26 Nordabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Maria Alm|26a Skiweg Natrun|easy-piste",
+   "name": "26a Skiweg Natrun",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|5 Steilhangabfahrt|medium-piste",
+   "name": "5 Steilhangabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|6 Natrunschleppliftabfahrt|medium-piste",
+   "name": "6 Natrunschleppliftabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|9 Sonnbergabfahrt|easy-piste",
+   "name": "9 Sonnbergabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm|Übungslift Hintermoos|easy-piste",
+   "name": "Übungslift Hintermoos",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm - Hinterreit|Hinterreit I Linke Abfahrt|easy-piste",
+   "name": "Hinterreit I Linke Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm - Hinterreit|Hinterreit I Rechte Abfahrt|easy-piste",
+   "name": "Hinterreit I Rechte Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm - Hinterreit|Hinterreit II Linke Abfahrt|medium-piste",
+   "name": "Hinterreit II Linke Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Maria Alm - Hinterreit|Hinterreit II Rechte Abfahrt|medium-piste",
+   "name": "Hinterreit II Rechte Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|11 Dacheggabfahrten|medium-piste",
+   "name": "11 Dacheggabfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|13 Familienabfahrt Zachhofalm|medium-piste",
+   "name": "13 Familienabfahrt Zachhofalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|13a Trassenabfahrt Zachhofalm|difficult-piste2",
+   "name": "13a Trassenabfahrt Zachhofalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|14 Bürglalmabfahrt|medium-piste",
+   "name": "14 Bürglalmabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|14 Abfahrt Wastlhöhe|easy-piste",
+   "name": "14 Abfahrt Wastlhöhe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|14a Skiweg Bürglalm|easy-piste",
+   "name": "14a Skiweg Bürglalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|14b Skiweg Bürglalm-Zachhofalm|easy-piste",
+   "name": "14b Skiweg Bürglalm-Zachhofalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Umfahrung Zachhofalm Steilhang|medium-piste",
+   "name": "Umfahrung Zachhofalm Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Liebenauabfahrten|easy-piste",
+   "name": "Liebenauabfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Skiweg Wastlhöhe|easy-piste",
+   "name": "Skiweg Wastlhöhe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Skiweg Zachhof-Babylift-Dorf|easy-piste",
+   "name": "Skiweg Zachhof-Babylift-Dorf",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Skiweg Zachhof-Babylift-Zufahrt|easy-piste",
+   "name": "Skiweg Zachhof-Babylift-Zufahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|Abfahrt Zachhof-Babylift|easy-piste",
+   "name": "Abfahrt Zachhof-Babylift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Dienten|21 Gabühelabfahrt|medium-piste",
+   "name": "21 Gabühelabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|1 Ostabfahrt|difficult-piste2",
+   "name": "1 Ostabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope|Mühlbach|1 Schneebergabfahrt|easy-piste",
+   "name": "1 Schneebergabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|1 Karbachalmabfahrt|easy-piste",
+   "name": "1 Karbachalmabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|1a Easy Route|easy-piste",
+   "name": "1a Easy Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|2 Schneebergabfahrt|medium-piste",
+   "name": "2 Schneebergabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|3 Fellersbachabfahrt|medium-piste",
+   "name": "3 Fellersbachabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|4 Kings Corner|easy-piste",
+   "name": "4 Kings Corner",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach|Skiweg Mühlbach|skiroute",
+   "name": "Skiweg Mühlbach",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach - Hochkeil|Übungswiese Arturhaus - Hochkeil|easy-piste",
+   "name": "Übungswiese Arturhaus - Hochkeil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach - Hochkeil|1 Hochkeilpiste - Hochkeil|medium-piste",
+   "name": "1 Hochkeilpiste - Hochkeil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach - Hochkeil|2 Rosswiesabfahrt - Hochkeil|medium-piste",
+   "name": "2 Rosswiesabfahrt - Hochkeil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach - Hochkeil|3 Saukarabfahrt - Hochkeil|medium-piste",
+   "name": "3 Saukarabfahrt - Hochkeil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope|Mühlbach - Hochkeil|Grießfeld - Hochkeil|easy-piste",
+   "name": "Grießfeld - Hochkeil",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}

@@ -242,6 +242,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
   of totals, let `read()` compare the page's totals with it every time and throw when they differ.
 - `match.mjs` can be SURE of a short leftover piece when the board has no numbers: compare lengths when two of ours share a name.
+  It can also be SURE of a long one whose name on our map is another slope's: when the board gives lengths, add up ours and compare all of them.
   It can also join a chairlift, a drag lift and a carpet that share a name: keep only the type the board says.
 - When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
   gives the update's time: it can have the same list, slope by slope, in plain HTML.
