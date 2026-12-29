@@ -1646,6 +1646,10 @@
   "recordingEndedText": "Pistio was closed. Tap to keep recording, and leave it open in the background.",
   "batterySaverTitle": "Battery Saver stops your recording",
   "batterySaverText": "With the screen off, your phone turns down the GPS and your runs go missing. Turn Battery Saver off while you ski.",
+  "bigBensDown": {
+    "one": "That's 1 Big Ben, straight down",
+    "other": "That's {n} Big Bens, straight down"
+  },
   "biggestDrop": "Biggest drop",
   "burjKhalifasDown": {
     "one": "That's 1 Burj Khalifa, straight down",

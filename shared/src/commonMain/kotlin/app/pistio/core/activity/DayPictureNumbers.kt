@@ -105,6 +105,8 @@ enum class DayBrag(internal val size: Double, internal val from: Int, internal v
     MONT_BLANC(4_806.0, 1, true, 1.5),
     /** Ground to tip. */
     EIFFEL_TOWERS(330.0, 2, true, 3.0),
+    /** The clock tower, ground to tip. For small days: a big one has bigger things to compare to. */
+    BIG_BENS(96.0, 2, true, 1.5),
     BURJ_KHALIFAS(828.0, 2, true, 1.5),
     MARATHON(42_195.0, 1, false, 2.5),
     /** The whole bridge. */
@@ -120,6 +122,7 @@ internal object DayPictureBrags {
         times(b, day) >= b.from && when (b) {
             // Two Mont Blancs are an Everest; "more than one" would undersell it.
             DayBrag.MONT_BLANC, DayBrag.MARATHON -> times(b, day) == 1
+            DayBrag.BIG_BENS -> times(b, day) <= 12
             else -> true
         }
     }
@@ -130,6 +133,7 @@ internal object DayPictureBrags {
             DayBrag.EVERESTS -> if (n == 1) sp.texts.moreThanAnEverest else sp.texts.everestsDown(n)
             DayBrag.MONT_BLANC -> sp.texts.moreThanAMontBlanc
             DayBrag.EIFFEL_TOWERS -> sp.texts.eiffelTowersDown(n)
+            DayBrag.BIG_BENS -> sp.texts.bigBensDown(n)
             DayBrag.BURJ_KHALIFAS -> sp.texts.burjKhalifasDown(n)
             DayBrag.MARATHON -> sp.texts.moreThanAMarathon
             DayBrag.GOLDEN_GATES -> sp.texts.goldenGatesLong(n)

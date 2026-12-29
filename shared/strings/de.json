@@ -1646,6 +1646,10 @@
   "recordingEndedText": "Pistio wurde geschlossen. Tippe zum Weiteraufzeichnen und lass es im Hintergrund offen.",
   "batterySaverTitle": "Der Energiesparmodus stoppt die Aufzeichnung",
   "batterySaverText": "Bei ausgeschaltetem Display drosselt dein Handy das GPS und Abfahrten fehlen. Schalte den Energiesparmodus beim Skifahren aus.",
+  "bigBensDown": {
+    "one": "Das ist 1 Big Ben, nur bergab",
+    "other": "Das sind {n} Big Bens, nur bergab"
+  },
   "biggestDrop": "Größter Abstieg",
   "burjKhalifasDown": {
     "one": "Das ist 1 Burj Khalifa, nur bergab",

@@ -83,6 +83,12 @@ object DayPicture {
     fun next(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, seen: List<DayPictureLook>): DayPictureLook = next(day, map, others, seen, Random.Default)
 
     internal fun next(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, seen: List<DayPictureLook>, random: Random): DayPictureLook {
+        // The very same picture again only when a small day has no other left.
+        val tries = generateSequence { draw(day, map, others, seen, random) }.take(12).toList()
+        return tries.firstOrNull { it !in seen } ?: tries.first()
+    }
+
+    private fun draw(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, seen: List<DayPictureLook>, random: Random): DayPictureLook {
         val all = styles(day, map)
         val last = seen.lastOrNull()
         val shown = seen.map { it.style }.filter { it in all }.let { it.takeLast(it.size % all.size) }
@@ -206,9 +212,11 @@ object DayPicture {
             e.isLift -> lift = leg(day, e)
             e.isRun && e.number > 0 -> { rides += listOfNotNull(lift, leg(day, e)); lift = null }
         }
+        // The last one up, when they didn't ski down from it: it may be the day's highest point.
+        lift?.let { rides += listOf(it) }
         fun peak(ride: List<Leg>) = ride.maxOf { it.heights.max() }
         val highest = rides.maxBy { peak(it) }
-        val best = (listOf(highest) + rides.filter { it !== highest }.sortedByDescending { it.last().width }).take(MOUNTAINS)
+        val best = (listOf(highest) + rides.filter { it !== highest && !it.last().lift }.sortedByDescending { it.last().width }).take(MOUNTAINS)
         val legs = rides.filter { r -> best.any { it === r } }.flatten()
         val low = legs.minOf { it.heights.min() }
         val high = legs.maxOf { it.heights.max() }

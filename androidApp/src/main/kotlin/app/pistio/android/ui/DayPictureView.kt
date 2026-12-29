@@ -62,8 +62,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import app.pistio.android.Diag
@@ -127,7 +125,7 @@ private fun ShareDayDialog(day: DayInsights, map: ResortMap?, others: List<SkiDa
         }
         making = false
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreenDialog(onDismissRequest = onClose) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClick = { Usage.tap("share_day_close"); onClose() }, Modifier.align(Alignment.End).testTag("share_day_close")) { Icon(Icons.Filled.Close, sp.texts.close) }

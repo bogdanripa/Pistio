@@ -1646,7 +1646,11 @@
   "recordingEndedText": "Pistio è stato chiuso. Tocca per continuare e lascialo aperto in background.",
   "batterySaverTitle": "Il risparmio energetico ferma la registrazione",
   "batterySaverText": "A schermo spento il telefono riduce il GPS e perdi le discese. Disattiva il risparmio energetico mentre scii.",
-  "biggestDrop": "Dislivello max",
+  "bigBensDown": {
+    "one": "Come 1 Big Ben, tutto in discesa",
+    "other": "Come {n} Big Ben, tutti in discesa"
+  },
+  "biggestDrop": "Salto più grande",
   "burjKhalifasDown": {
     "one": "Come 1 Burj Khalifa, tutto in discesa",
     "other": "Come {n} Burj Khalifa, tutti in discesa"

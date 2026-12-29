@@ -1666,6 +1666,11 @@
   "recordingEndedText": "Pistio a fost închis. Atinge ca să continui și lasă-l deschis în fundal.",
   "batterySaverTitle": "Economisirea bateriei îți oprește înregistrarea",
   "batterySaverText": "Cu ecranul stins, telefonul reduce GPS-ul și îți pierzi coborârile. Oprește economisirea bateriei cât schiezi.",
+  "bigBensDown": {
+    "one": "Adică 1 Big Ben, numai la vale",
+    "few": "Adică {n} Big Ben, numai la vale",
+    "other": "Adică {n} de Big Ben, numai la vale"
+  },
   "biggestDrop": "Cea mai înaltă",
   "burjKhalifasDown": {
     "one": "Adică 1 Burj Khalifa, numai la vale",

@@ -1668,6 +1668,11 @@
   "recordingEndedText": "Pistio zostało zamknięte. Dotknij, by nagrywać dalej, i zostaw je otwarte w tle.",
   "batterySaverTitle": "Oszczędzanie baterii przerywa nagrywanie",
   "batterySaverText": "Przy wygaszonym ekranie telefon ogranicza GPS i zjazdy przepadają. Wyłącz oszczędzanie baterii na czas jazdy.",
+  "bigBensDown": {
+    "one": "To 1× Big Ben, cały czas w dół",
+    "few": "To {n}× Big Ben, cały czas w dół",
+    "other": "To {n}× Big Ben, cały czas w dół"
+  },
   "biggestDrop": "Największy spadek",
   "burjKhalifasDown": {
     "one": "To 1× Burj Chalifa, cały czas w dół",

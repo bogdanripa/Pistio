@@ -115,7 +115,9 @@ internal object DayPictureMap {
             if (texts.any { it.text == name }) continue
             val wide = measure(name, PictureFont.BOLD, 24.0) + 28
             val (x, y) = listOf(p[1].x to p[1].y - 34, p[1].x to p[1].y + 34, p[0].x to p[0].y + 34, p[0].x to p[0].y - 34)
-                .map { (x, y) -> x.coerceIn(wide / 2 + 20, WIDTH - wide / 2 - 20) to y }.firstOrNull { (x, y) -> free(x, y, wide, 40.0) } ?: continue
+                .map { (x, y) -> x.coerceIn(wide / 2 + 20, WIDTH - wide / 2 - 20) to y }
+                // Never on a run: it would read as the run's name.
+                .firstOrNull { (x, y) -> free(x, y, wide, 40.0) && runs.none { (r, _) -> r.any { abs(it.x - x) < wide / 2 + 14 && abs(it.y - y) < 34 } } } ?: continue
             taken += Taken(x, y, wide, 40.0)
             shapes += ArtShape(line(listOf(Spot(x - wide / 2 + 20, y), Spot(x + wide / 2 - 20, y))), line = NIGHT, width = 40.0)
             texts += PictureText(name, PictureFont.BOLD, 24.0, x - wide / 2 + 14, y + 8.5, WHITE)
@@ -136,8 +138,8 @@ internal object DayPictureMap {
  * lower down. Its best runs lie on it; what's behind a ridge is hidden, as it would be.
  */
 internal object DayPictureRelief {
-    private const val COLS = 84
-    private const val ROWS = 48
+    private const val COLS = 108
+    private const val ROWS = 60
     /** As many as can be told apart on the snow. */
     private const val RUNS = 5
 
@@ -148,7 +150,11 @@ internal object DayPictureRelief {
         val rides = all.filter { it.isRun }.sortedByDescending { it.distance }.take(RUNS)
         // The lifts that took them up to these runs.
         val up = rides.mapNotNull { r -> all.getOrNull(all.indexOf(r) - 1)?.takeIf { it.isLift } }
-        val lifts = liftsOnce(day).filter { l -> up.any { it === l || l.way != null && it.way?.id == l.way.id } }.sortedByDescending { it.distance }.take(3)
+        val once = liftsOnce(day)
+        // The one to the day's highest point first, also when they didn't ski down from it.
+        val highest = all.filter { it.isLift }.maxByOrNull { max(day.altitudes[it.startIndex], day.altitudes[it.endIndex]) }
+        val lifts = (listOfNotNull(highest) + once.filter { l -> up.any { it === l || l.way != null && it.way?.id == l.way.id } }.sortedByDescending { it.distance })
+            .distinctBy { it.way?.id ?: "${it.startIndex}" }.take(3)
         val shown = rides + lifts
         val at = shown.associateWith { e -> some(e, if (e.isLift) 24 else 110) }
         val box = BoundingBox.enclosing(at.values.flatten().map { day.points[it].coordinate })!!
@@ -228,15 +234,18 @@ internal object DayPictureRelief {
         val steep = climb / wide * 2.2
         for (r in ROWS - 1 downTo 0) for (c in 0 until COLS) {
             // Light from the left: snow in the sun is white, in the shade blue.
-            val across = (height[r][c + 1] + height[r + 1][c + 1] - height[r][c] - height[r + 1][c]) / 2 / cell / steep
-            val away = (height[r + 1][c] + height[r + 1][c + 1] - height[r][c] - height[r][c + 1]) / 2 / deep / steep
+            // Over a few cells around, or each would show as a square of its own.
+            val (c0, c1) = max(0, c - 2) to min(COLS, c + 3)
+            val (r0, r1) = max(0, r - 2) to min(ROWS, r + 3)
+            val across = (r0..r1).sumOf { height[it][c1] - height[it][c0] } / (r1 - r0 + 1) / (c1 - c0) / cell / steep
+            val away = (c0..c1).sumOf { height[r1][it] - height[r0][it] } / (c1 - c0 + 1) / (r1 - r0) / deep / steep
             val color = mix(0xFF4C86E8L, WHITE, (.62 + across * .5 + away * .12).coerceIn(0.0, 1.0))
             shapes += ArtShape(outline(listOf(grid[r + 1][c], grid[r + 1][c + 1], grid[r][c + 1], grid[r][c]).map { it.x to it.y }), fill = color, line = color, width = 1.0)
             // A tree here and there, low down and off the runs.
             val dice = abs(c * 7919 + r * 104_729 + c * r * 31) % 100
             val x = midX - halfX + cell * (c + .5)
             val y = y0 + deep * (r + .5)
-            if (dice < 7 && height[r][c] < low + climb * .4 && track.none { hypot(it.x - x, it.y - y) < wide * .035 }) shapes += tree(spot(x, y, height[r][c]), 17.0 + dice)
+            if (dice < 5 && height[r][c] < low + climb * .4 && track.none { hypot(it.x - x, it.y - y) < wide * .035 }) shapes += tree(spot(x, y, height[r][c]), 17.0 + dice)
         }
         // The slope goes on down to us.
         shapes += ArtShape(outline(grid[0].map { it.x to it.y } + listOf(WIDTH + 40.0 to GROUND, -40.0 to GROUND)), fill = 0xFFDCE8FDL, fillEnd = 0xFF6BA3FFL, top = foot - 120, bottom = GROUND)
@@ -270,9 +279,9 @@ internal object DayPictureRelief {
             }
             out
         }
-        for (l in lifts) shapes += listOf(l.startIndex, l.endIndex).map { i -> rotated(i).let { f -> spot(f.x, f.y, snow(f.x, f.y)) } }.let { DayPicture.cable(it[0], it[1]) }
         for ((p, _) in runs) shapes += ArtShape(line(p), line = WHITE, width = 19.0)
         for ((p, colors) in runs) shapes += DayPicture.run(p, colors, 0.0, 11.0).drop(1)
+        for (l in lifts) shapes += listOf(l.startIndex, l.endIndex).map { i -> rotated(i).let { f -> spot(f.x, f.y, snow(f.x, f.y)) } }.let { DayPicture.cable(it[0], it[1]) }
         val peak = track.maxBy { it.h }.let { spot(it.x, it.y, snow(it.x, it.y)) }
         shapes += DayPicture.skier(runs.map { it.first }, peak)
         shapes += DayPicture.underNumbers()

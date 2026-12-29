@@ -1646,7 +1646,11 @@
   "recordingEndedText": "Pistio a été fermé. Touche pour reprendre et laisse-le ouvert en arrière-plan.",
   "batterySaverTitle": "L'économiseur de batterie coupe l'enregistrement",
   "batterySaverText": "Écran éteint, ton téléphone réduit le GPS et tes descentes se perdent. Désactive l'économiseur pendant que tu skies.",
-  "biggestDrop": "Plus gros dénivelé",
+  "bigBensDown": {
+    "one": "Soit 1 Big Ben, tout en descente",
+    "other": "Soit {n} Big Ben, tout en descente"
+  },
+  "biggestDrop": "Plus haute descente",
   "burjKhalifasDown": {
     "one": "Soit 1 Burj Khalifa, tout en descente",
     "other": "Soit {n} Burj Khalifa, tout en descente"

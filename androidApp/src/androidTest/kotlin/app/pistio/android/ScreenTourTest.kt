@@ -28,6 +28,7 @@ import app.pistio.core.conditions.Webcam
 import app.pistio.core.community.ClosedAnswer
 import app.pistio.core.i18n.Texts
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ErrorCollector
@@ -315,6 +316,8 @@ class ScreenTourTest {
             for (i in 1..5) {
                 rule.waitFor(hasTestTag("share_day_send") and isEnabled(), 30_000)
                 shot("04-share-day-picture-$i")
+                val share = rule.onNode(hasTestTag("share_day_send")).fetchSemanticsNode()
+                assertTrue("Share runs off the screen", share.positionOnScreen.y + share.size.height <= T.device.displayHeight)
                 if (i < 5) tapTag("share_day_another")
             }
             tapTag("share_day_send"); shareSheetStays("04-share-day")

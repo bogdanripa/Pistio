@@ -17,6 +17,7 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.ResortMap
 import app.pistio.core.social.ArtStep
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +120,24 @@ class DayPictureTest {
         // Without the resort's map, or on another one, there's no map to draw.
         val slopeless = DayInsights.of(PistioCore.recordedDay(points), null)
         assertTrue(looks(slopeless, null).none { it.style == DayPictureStyle.MAP || it.style == DayPictureStyle.SIGNS })
+    }
+
+    @Test
+    fun aTapOnAnotherOneIsAnotherOne() {
+        assertEquals(20, looks(count = 20).distinct().size)
+    }
+
+    @Test
+    fun theSignSaysTheHighestPointAlsoWithoutARunFromIt() {
+        // The day ends at the top of the lift that went highest.
+        val top = day.lifts.maxBy { day.altitudes[it.endIndex] }
+        val d = DayInsights.of(PistioCore.recordedDay(points.filter { it.time <= day.points[top.endIndex].time }), map)
+        if (!DayPicture.has(d)) return
+        val high = d.lifts.maxOf { d.altitudes[it.endIndex] }.roundToInt()
+        for (style in listOf(DayPictureStyle.CARTOON, DayPictureStyle.RELIEF)) {
+            val sign = art(d, look = usual.copy(style = style)).texts.first { it.text.endsWith(" m") && it.size == 34.0 }.text.removeSuffix(" m").toInt()
+            assertTrue(sign >= high - 2, "$style: $sign, $high")
+        }
     }
 
     @Test
