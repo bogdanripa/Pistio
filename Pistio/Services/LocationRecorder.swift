@@ -488,7 +488,8 @@ final class LocationRecorder: NSObject {
     /// How the GPS did since the last time, never where: now and then while recording, and at every pause and the end ([force]).
     private func logQuality(force: Bool = false) {
         guard !isDemo, let r = quality.report(now: Date().epoch, force: force) else { return }
-        Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a }.merging(Memory.log) { a, _ in a })
+        Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a }
+            .merging(Load.sample(onScreen: UIApplication.shared.applicationState == .active)) { a, _ in a })
     }
 
     /// iOS ends the app while a day records, most often because it was swiped away in the app switcher. The day goes on

@@ -75,6 +75,9 @@ class AutoPause(private val config: Config = Config()) {
 
     val isPaused: Boolean get() = mode == RecordingMode.PAUSED
 
+    /** Off while Battery Saver keeps the GPS off with the screen: no fixes then says nothing about standing still, and there's no GPS to save. */
+    var byItself = true
+
     /** Lift stations of the ski area (see [stationsOf]); empty without a map. */
     var stations: List<LiftStation> = emptyList()
 
@@ -96,7 +99,7 @@ class AutoPause(private val config: Config = Config()) {
 
     /** Time passing without fixes (indoors, GPS asleep): may still auto-pause. */
     fun tick(now: Double, activity: ActivityKind?): PauseChange? {
-        if (isPaused) return null
+        if (isPaused || !byItself) return null
         val s = still ?: return null
         return if (now - stillSince >= holdFor(s.coordinate, activity)) pauseAt(now, PauseReason.AUTO) else null
     }
@@ -143,7 +146,7 @@ class AutoPause(private val config: Config = Config()) {
             return null
         }
         if (acc <= config.goodAccuracy) addStill(p)
-        return if (p.time - stillSince >= holdFor(s.coordinate, activity)) pauseAt(p.time, PauseReason.AUTO) else null
+        return if (byItself && p.time - stillSince >= holdFor(s.coordinate, activity)) pauseAt(p.time, PauseReason.AUTO) else null
     }
 
     private var stillCount = 0

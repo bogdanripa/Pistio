@@ -78,7 +78,8 @@ object DayTimeline {
             }
         }
 
-        val items = runs.map { TimelineItem(TimelineKind.RUN, it, null) } + foldSlivers(lifts).map { TimelineItem(TimelineKind.LIFT, null, it) }
+        val items = runs.map { TimelineItem(TimelineKind.RUN, it, null) } + foldSlivers(lifts).map { TimelineItem(TimelineKind.LIFT, null, it) } +
+            Unseen.lifts(points, segments, alt).map { TimelineItem(TimelineKind.LIFT, null, LiftRide(it.startIndex, it.endIndex, it.start, it.end, null, it.vertical, null)) }
         return items.sortedBy { it.start }
     }
 
@@ -120,7 +121,7 @@ object DayTimeline {
      */
     fun lastRun(runs: List<RunSummary>, skiing: Boolean, sp: Speech): String? {
         val r = (if (skiing) runs.dropLast(1) else runs).lastOrNull() ?: return null
-        return listOf(sp.texts.run(r.number), DayInsights.distance(r.distance, sp),
+        return listOfNotNull(sp.texts.run(r.number), if (r.distance > 0) DayInsights.distance(r.distance, sp) else null,
             sp.texts.down(DayInsights.distance(r.vertical, sp)),
             DayInsights.duration(r.duration)).joinToString(" · ")
     }

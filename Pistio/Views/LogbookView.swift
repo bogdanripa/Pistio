@@ -618,13 +618,13 @@ private struct EntryDetail: View {
                 }
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
-                        MiniStat(value: Format.distance(e.distance), label: sp.texts.distance)
+                        MiniStat(value: e.distance > 0 ? Format.distance(e.distance) : "–", label: sp.texts.distance)
                         MiniStat(value: Format.distance(e.vertical), label: sp.texts.vertical)
                         MiniStat(value: Format.duration(e.movingTime), label: sp.texts.timeOnSkis)
                     }
                     GridRow {
-                        MiniStat(value: Format.speed(e.topSpeed), label: sp.texts.topSpeedShort, color: .brandLink)
-                        MiniStat(value: Format.speed(e.averageSpeed), label: sp.texts.typical)
+                        MiniStat(value: e.topSpeed > 0 ? Format.speed(e.topSpeed) : "–", label: sp.texts.topSpeedShort, color: .brandLink)
+                        MiniStat(value: e.averageSpeed > 0 ? Format.speed(e.averageSpeed) : "–", label: sp.texts.typical)
                         MiniStat(value: e.pause >= 30 ? Format.duration(e.pause) : "–", label: sp.texts.stopped)
                     }
                 }

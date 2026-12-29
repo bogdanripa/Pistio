@@ -312,12 +312,13 @@ private fun LiveRunRow(run: app.pistio.core.activity.RunSummary) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("${Format.distance(run.distance)} · ${Format.distance(run.vertical)} ↓", color = Color.White,
+            // Counted by the pressure sensor alone: no distance or speed to show.
+            Text((if (run.distance > 0) "${Format.distance(run.distance)} · " else "") + "${Format.distance(run.vertical)} ↓", color = Color.White,
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text("${Format.time(run.start)} · ${Format.duration(run.duration)}", color = Color.White.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.bodySmall)
         }
-        Text(Format.speed(run.topSpeed), color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+        Text(if (run.topSpeed > 0) Format.speed(run.topSpeed) else "–", color = Brand.Teal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
     }
 }
 

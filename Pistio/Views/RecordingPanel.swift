@@ -291,11 +291,12 @@ struct LiveRunRow: View {
             Text("\(run.number)").font(.display(22)).foregroundStyle(Color.track)
                 .frame(width: 36, height: 36).background(Circle().fill(.white))
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(Format.distance(run.distance)) · \(Format.distance(run.vertical)) ↓").font(.body(16, .bold)).foregroundStyle(.white)
+                // Counted by the pressure sensor alone: no distance or speed to show.
+                Text((run.distance > 0 ? "\(Format.distance(run.distance)) · " : "") + "\(Format.distance(run.vertical)) ↓").font(.body(16, .bold)).foregroundStyle(.white)
                 Text("\(Format.time(run.start)) · \(Format.duration(run.duration))").font(.body(13)).foregroundStyle(.white.opacity(0.65))
             }
             Spacer()
-            Text(Format.speed(run.topSpeed)).font(.display(22)).foregroundStyle(Color.brandTeal)
+            Text(run.topSpeed > 0 ? Format.speed(run.topSpeed) : "–").font(.display(22)).foregroundStyle(Color.brandTeal)
         }
         .padding(.vertical, 8)
     }

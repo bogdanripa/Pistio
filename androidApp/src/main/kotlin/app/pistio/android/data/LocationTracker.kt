@@ -188,12 +188,19 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
             val h = app.pistio.core.activity.AltitudeFusion.pressureAltitude(e.values[0].toDouble())
             fusion.barometer(h)
+            // When it was measured, not when it arrived: the sensor hands over a batch after the processor slept.
+            val age = (android.os.SystemClock.elapsedRealtimeNanos() - e.timestamp) / 1e9
+            unseen.reading(System.currentTimeMillis() / 1000.0 - (if (age in 0.0..3600.0) age else 0.0), h)
             baroCount++; baroLow = minOf(baroLow, h); baroHigh = maxOf(baroHigh, h)
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
     }
     private var baroOn = false
-    /** For the logs: does the pressure sensor go on with the screen off, where Battery Saver stops the GPS? It could count the runs then. */
+    /** Runs and lift rides while the GPS is gone, by the pressure sensor (see [app.pistio.core.activity.UnseenRides]). */
+    private val unseen = app.pistio.core.activity.UnseenRides()
+    private var unseenRuns = 0
+    private var unseenLifts = 0
+    /** For the logs: does the pressure sensor go on with the screen off, where Battery Saver stops the GPS? */
     private var baroCount = 0
     private var baroLow = Double.MAX_VALUE
     private var baroHigh = -Double.MAX_VALUE
@@ -215,11 +222,22 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private fun logQuality(force: Boolean = false) {
         if (_state.value.demo) return
         val r = quality.report(System.currentTimeMillis() / 1000.0, force) ?: return
-        app.pistio.android.Diag.log("recording", "gps_quality", r + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
+        app.pistio.android.Diag.log("recording", "gps_quality", r + app.pistio.android.Load.sample() + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
             "backup_fixes" to backup.takeCount(), "pressure_readings" to baroCount,
+            "pressure_runs" to unseenRuns, "pressure_lifts" to unseenLifts,
             "pressure_span_m" to if (baroCount > 0) (baroHigh - baroLow).toInt() else -1))
         baroCount = 0; baroLow = Double.MAX_VALUE; baroHigh = -Double.MAX_VALUE
+        unseenRuns = 0; unseenLifts = 0
     }
+
+    /** For the logs: how many, never where. */
+    private fun countUnseen(p: TrackPoint) {
+        val rides = p.unseen ?: return
+        unseenRuns += rides.count { !it.up }; unseenLifts += rides.count { it.up }
+    }
+
+    /** Battery Saver stops the GPS with the screen, but the pressure sensor may go on: a day without fixes is no standing still then. */
+    private fun trustSilence() { autoPause.byItself = !(baroOn && saver.stopsTheDay) }
 
     private val autoPause = app.pistio.core.activity.AutoPause()
     private var autoPauseMap: String? = null
@@ -259,6 +277,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         app.pistio.android.Diag.log("recording", "start")
         points.clear()
         checkpoint.begin(System.currentTimeMillis())
+        unseen.clear()
         barometer(true)
         restored = false
         autoPause.reset()
@@ -305,6 +324,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         val st = _state.value
         if (!st.isRecording || st.demo || st.isPaused) return
         val now = System.currentTimeMillis() / 1000.0
+        trustSilence()
         autoPause.tick(now, st.state)?.let { apply(it); return }
         val last = points.lastOrNull() ?: return
         if (analysing || now - last.time < 20) return
@@ -437,6 +457,9 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
 
     fun stopRecording() {
         app.pistio.android.Diag.log("recording", "stop", mapOf("points" to points.size))
+        // Finished with the phone still blind: the rides since the last fix count too.
+        if (!_state.value.demo) points.lastOrNull()?.let { unseen.closing(it, System.currentTimeMillis() / 1000.0, currentMap()) }?.let { countUnseen(it); points += it }
+        unseen.clear()
         if (!_state.value.isPaused) logQuality(force = true)
         saver.clear()
         barometer(false)
@@ -482,6 +505,7 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     fun ingest(locations: List<Location>, replayed: Boolean = false) {
         if (replayPending && !replayed) return
         if (_state.value.isRecording) currentMap().let { map ->
+            trustSilence()
             if (map?.id != autoPauseMap) { autoPauseMap = map?.id; autoPause.useMap(map) }
         }
         for (loc in locations) {
@@ -500,7 +524,12 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
             if (loc.accuracy > 50f) continue
             if (_state.value.isRecording && !_state.value.isPaused) {
                 val last = points.lastOrNull()
-                if (last == null || p.time > last.time) points += p
+                if (last == null) points += p
+                else if (p.time > last.time) {
+                    val kept = if (_state.value.demo) p else p.copy(unseen = unseen.between(last, p, currentMap()))
+                    countUnseen(kept)
+                    points += kept
+                }
             }
             p.altitude?.let { fusion.gps(it, if (android.os.Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters.toDouble() else null) }
             _state.update { it.copy(lastPoint = p, pointCount = points.size, altitude = fusion.altitude) }

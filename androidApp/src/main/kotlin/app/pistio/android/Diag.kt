@@ -227,6 +227,9 @@ object Usage {
     private val trail = UsageTrail()
     private var lastMove = 0.0
 
+    /** The screen on top. */
+    val screen: String get() = synchronized(trail) { trail.screen }
+
     fun sessionStarted() = synchronized(trail) { trail.sessionStarted(Time.now()) }
 
     fun sessionEnded() { synchronized(trail) { trail.sessionEnded(Time.now()) }?.let { Diag.log("app", "session", it) } }

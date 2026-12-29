@@ -36,6 +36,9 @@ enum Analytics {
         Diag.log("ui", "map_moved", ["across_km": metresAcross / 1000])
     }
 
+    /// The screen on top.
+    static var screen: String { trail.screen }
+
     static func foreground() { trail.sessionStarted(now: Date().epoch) }
 
     static func background() {
