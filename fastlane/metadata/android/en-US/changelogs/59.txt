@@ -1,0 +1,1 @@
+If Pistio is closed while a ski day records, the lock screen now says so and a tap brings it back, and the day keeps its track. Recording also holds up better with Battery Saver on Android. Plus everything from 1.0.14: more room for the map, a new shake animation and invites that survive the store.
