@@ -74,6 +74,7 @@ import app.pistio.core.activity.LogbookWords
 import app.pistio.core.activity.SkiDay
 import app.pistio.core.activity.TrackSource
 import app.pistio.core.importing.ImportStatus
+import app.pistio.core.map.ResortInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -274,7 +275,8 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
                 }
             }
             if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 8.dp, start = 4.dp))
-            if (DayPicture.has(ins)) ShareDayButton(ins, resort, remember(summary.id) { vm.logbook.days.value.filter { it.id != summary.id }.map { it.stats } }, place, Format.day(summary.start), sp, Modifier.padding(top = 14.dp))
+            if (DayPicture.has(ins)) ShareDayButton(ins, resort, remember(summary.id) { vm.logbook.days.value.filter { it.id != summary.id }.map { it.stats } },
+                remember { (ResortInfo.presets + vm.resorts.downloaded.value).distinctBy { it.id } }, Format.day(summary.start), sp, Modifier.padding(top = 14.dp))
             ins.longestRun?.let { best -> BestRun(best, sp) { selected = ins.entries.indexOf(best) } }
             SectionTitle(sp.texts.stats, Modifier.padding(top = 16.dp))
             StatsGrid(ins.stats, sp)

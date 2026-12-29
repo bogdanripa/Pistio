@@ -67,12 +67,14 @@ import androidx.core.content.res.ResourcesCompat
 import app.pistio.android.Diag
 import app.pistio.android.R
 import app.pistio.android.Usage
+import app.pistio.android.data.SkiAreas
 import app.pistio.core.activity.DayInsights
 import app.pistio.core.activity.DayPicture
 import app.pistio.core.activity.DayPictureLook
 import app.pistio.core.activity.PictureFont
 import app.pistio.core.activity.SkiDayStats
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.ResortInfo
 import app.pistio.core.map.ResortMap
 import app.pistio.core.social.ArtShape
 import app.pistio.core.social.ArtStep
@@ -83,7 +85,7 @@ import kotlinx.coroutines.withContext
 
 /** "Share your day" under the day's map: shows a picture of it (DayPicture, the same as on the iPhone), to share or swap for another. */
 @Composable
-internal fun ShareDayButton(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, place: String?, date: String, sp: Speech, modifier: Modifier = Modifier) {
+internal fun ShareDayButton(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, known: List<ResortInfo>, date: String, sp: Speech, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Button(onClick = { Usage.tap("share_day"); open = true }, modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("share_day"),
         shape = RoundedCornerShape(16.dp), colors = Look.blueButton(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
@@ -91,14 +93,14 @@ internal fun ShareDayButton(day: DayInsights, map: ResortMap?, others: List<SkiD
         Spacer(Modifier.width(10.dp))
         Text(sp.texts.shareYourDay, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     }
-    if (open) ShareDayDialog(day, map, others, place, date, sp) { open = false }
+    if (open) ShareDayDialog(day, map, others, known, date, sp) { open = false }
 }
 
 private class MadePicture(val file: Uri, val image: ImageBitmap, val look: DayPictureLook)
 
 /** The picture before it's sent: Share is the big button; the round arrow on its corner draws another one, with other numbers. */
 @Composable
-private fun ShareDayDialog(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, place: String?, date: String, sp: Speech, onClose: () -> Unit) {
+private fun ShareDayDialog(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, known: List<ResortInfo>, date: String, sp: Speech, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var seen by remember { mutableStateOf(emptyList<DayPictureLook>()) }
@@ -112,6 +114,7 @@ private fun ShareDayDialog(day: DayInsights, map: ResortMap?, others: List<SkiDa
         failed = false
         try {
             val made = withContext(Dispatchers.Default) {
+                val place = DayPicture.place(day, known, SkiAreas.catalog(context))
                 val look = DayPicture.next(day, map, others, seen)
                 dayPicture(context, day, map, look, place, date, sp)
             }

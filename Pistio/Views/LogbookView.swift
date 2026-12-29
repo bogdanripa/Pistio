@@ -244,7 +244,7 @@ struct DayDetailView: View {
                 if DayPicture.shared.has(day: ins) {
                     Section {
                         ShareDayButton(insights: ins, resort: resort, others: model.logbook.days.filter { $0.id != summary.id }.map(\.stats),
-                                       place: summary.name ?? resort?.name, date: Format.day(summary.start))
+                                       date: Format.day(summary.start))
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     }
                 }
