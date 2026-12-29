@@ -724,7 +724,7 @@
     "few": "{n} metri",
     "other": "{n} de metri"
   },
-  "metresDown": "Diferență",
+  "metresDown": "Coborâre totală",
   "minAgo": "acum {m} min",
   "minToTheTop": "{left} min până sus",
   "minutes": {
@@ -1673,7 +1673,7 @@
     "few": "Adică {n} Big Ben, numai la vale",
     "other": "Adică {n} de Big Ben, numai la vale"
   },
-  "biggestDrop": "Cea mai înaltă",
+  "biggestDrop": "Coborâre maximă",
   "burjKhalifasDown": {
     "one": "Adică 1 Burj Khalifa, numai la vale",
     "few": "Adică {n} Burj Khalifa, numai la vale",
