@@ -13,32 +13,48 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,6 +62,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import app.pistio.android.Diag
@@ -53,56 +71,99 @@ import app.pistio.android.R
 import app.pistio.android.Usage
 import app.pistio.core.activity.DayInsights
 import app.pistio.core.activity.DayPicture
+import app.pistio.core.activity.DayPictureLook
 import app.pistio.core.activity.PictureFont
+import app.pistio.core.activity.SkiDayStats
 import app.pistio.core.i18n.Speech
+import app.pistio.core.map.ResortMap
 import app.pistio.core.social.ArtShape
 import app.pistio.core.social.ArtStep
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** "Share your day" under the day's map: makes the picture (DayPicture, the same as on the iPhone) and opens the phone's share sheet. */
+/** "Share your day" under the day's map: shows a picture of it (DayPicture, the same as on the iPhone), to share or swap for another. */
 @Composable
-internal fun ShareDayButton(day: DayInsights, place: String?, date: String, sp: Speech, modifier: Modifier = Modifier) {
+internal fun ShareDayButton(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, place: String?, date: String, sp: Speech, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Button(onClick = { Usage.tap("share_day"); open = true }, modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("share_day"),
+        shape = RoundedCornerShape(16.dp), colors = Look.blueButton(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        Icon(Icons.Filled.Share, null, Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(sp.texts.shareYourDay, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+    }
+    if (open) ShareDayDialog(day, map, others, place, date, sp) { open = false }
+}
+
+private class MadePicture(val file: Uri, val image: ImageBitmap, val look: DayPictureLook)
+
+/** The picture before it's sent: Share is the big button; the round arrow on its corner draws another one, with other numbers. */
+@Composable
+private fun ShareDayDialog(day: DayInsights, map: ResortMap?, others: List<SkiDayStats>, place: String?, date: String, sp: Speech, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var making by remember { mutableStateOf(false) }
+    var seen by remember { mutableStateOf(emptyList<DayPictureLook>()) }
+    /** Which picture is asked for: one more each time. */
+    var turn by remember { mutableIntStateOf(0) }
+    var picture by remember { mutableStateOf<MadePicture?>(null) }
+    var making by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(onClick = {
-            Usage.tap("share_day")
-            if (!making) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                making = true
-                failed = false
-                scope.launch {
-                    try {
-                        val picture = withContext(Dispatchers.Default) { dayPicture(context, day, place, date, sp) }
-                        sharePicture(context, picture, sp.texts.shareYourDay)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        failed = true
-                        Diag.log("share_day", "failed", mapOf("error" to e.toString()), level = "error")
-                    } finally {
-                        making = false
+    LaunchedEffect(turn) {
+        making = true
+        failed = false
+        try {
+            val made = withContext(Dispatchers.Default) {
+                val look = DayPicture.next(day, map, others, seen)
+                dayPicture(context, day, map, look, place, date, sp)
+            }
+            seen = seen + made.look
+            picture = made
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            Diag.log("share_day", "failed", mapOf("error" to e.toString()), level = "error")
+        }
+        making = false
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = { Usage.tap("share_day_close"); onClose() }, Modifier.align(Alignment.End).testTag("share_day_close")) { Icon(Icons.Filled.Close, sp.texts.close) }
+                Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    // As large as fits, whichever side is short.
+                    Box(Modifier.aspectRatio(DayPicture.WIDTH.toFloat() / DayPicture.HEIGHT)) {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Brand.Navy), contentAlignment = Alignment.Center) {
+                            val shown = picture
+                            if (shown != null) Crossfade(shown, label = "picture") { Image(it.image, sp.texts.shareYourDay, Modifier.fillMaxSize()) }
+                            else if (failed) Text(sp.texts.couldntMakeThePicture, Modifier.padding(24.dp), color = Color.White, textAlign = TextAlign.Center)
+                            else CircularProgressIndicator(color = Color.White)
+                        }
+                        // On the corner, off the words. It's the app's, never on the picture that's sent.
+                        Surface(onClick = { Usage.tap("share_day_another"); haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); turn++ },
+                            Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-14).dp).size(48.dp).testTag("share_day_another"),
+                            enabled = !making, shape = CircleShape, color = Color.White, shadowElevation = 6.dp) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (making && picture != null) CircularProgressIndicator(Modifier.size(22.dp), color = Brand.Blue, strokeWidth = 2.5.dp)
+                                else Icon(Icons.Filled.Refresh, sp.texts.anotherPicture, Modifier.size(26.dp), tint = Brand.Blue)
+                            }
+                        }
                     }
                 }
+                Button(onClick = {
+                    picture?.let {
+                        Usage.tap("share_day_send", mapOf("style" to it.look.style.name.lowercase()))
+                        sharePicture(context, it.file, sp.texts.shareYourDay)
+                    }
+                }, Modifier.fillMaxWidth().heightIn(min = 58.dp).testTag("share_day_send"), enabled = picture != null && !making,
+                    shape = RoundedCornerShape(16.dp), colors = Look.blueButton()) {
+                    Icon(Icons.Filled.Share, null, Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(sp.texts.shareEvent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                }
             }
-        }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("share_day"), shape = RoundedCornerShape(16.dp), colors = Look.blueButton(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-            // Same width while it's made, so nothing jumps.
-            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                if (making) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else Icon(Icons.Filled.Share, null, Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(sp.texts.shareYourDay, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         }
-        if (failed) Text(sp.texts.couldntMakeThePicture, Modifier.padding(top = 6.dp), color = Brand.Signal, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -116,11 +177,11 @@ private fun sharePicture(context: Context, picture: Uri, title: String) {
 }
 
 /** Draws DayPicture into a file that other apps may read once it's shared with them. */
-private fun dayPicture(context: Context, day: DayInsights, place: String?, date: String, sp: Speech): Uri {
+private fun dayPicture(context: Context, day: DayInsights, map: ResortMap?, look: DayPictureLook, place: String?, date: String, sp: Speech): MadePicture {
     val faces = mapOf(PictureFont.DISPLAY to R.font.anton, PictureFont.BOLD to R.font.manrope_bold, PictureFont.SEMIBOLD to R.font.manrope_semibold)
         .mapValues { ResourcesCompat.getFont(context, it.value) }
     val letters = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    val art = DayPicture.art(day, place, date, sp) { text, font, size ->
+    val art = DayPicture.art(day, map, look, place, date, sp) { text, font, size ->
         letters.typeface = faces[font]
         letters.textSize = size.toFloat()
         letters.measureText(text).toDouble()
@@ -148,8 +209,7 @@ private fun dayPicture(context: Context, day: DayInsights, place: String?, date:
     folder.mkdirs()
     val file = File(folder, DayPicture.fileName(place))
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    bitmap.recycle()
-    return FileProvider.getUriForFile(context, "${context.packageName}.share", file)
+    return MadePicture(FileProvider.getUriForFile(context, "${context.packageName}.share", file), bitmap.asImageBitmap(), look)
 }
 
 private fun draw(s: ArtShape, canvas: Canvas) {

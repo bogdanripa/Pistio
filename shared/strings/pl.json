@@ -364,6 +364,11 @@
   "eventWebsiteOutside": "Otwiera stronę organizatora, poza Pistio",
   "eventWhen": "Kiedy",
   "eventWhere": "Gdzie",
+  "everestsDown": {
+    "one": "To 1× Everest, cały czas w dół",
+    "few": "To {n}× Everest, cały czas w dół",
+    "other": "To {n}× Everest, cały czas w dół"
+  },
   "everyoneHereWithYou": "Wszyscy już są",
   "everyonesHere": "Wszyscy już są.",
   "everyonesHereTitle": "Wszyscy już są",
@@ -403,6 +408,11 @@
   "followTitle": "Jedź za",
   "food": "Jedzenie",
   "foodLower": "jedzenie",
+  "footballPitchesLong": {
+    "one": "Długość: 1 boisko piłkarskie",
+    "few": "Długość: {n} boiska piłkarskie z rzędu",
+    "other": "Długość: {n} boisk piłkarskich z rzędu"
+  },
   "forDistance": "{what}, przez {distance}",
   "forEmergenciesCall112Or": "W razie wypadku najpierw dzwoń na 112 lub po ratowników.",
   "found": "Znaleziono: {p}",
@@ -441,6 +451,11 @@
   "go": "Jedź",
   "goAheadDontWait": "Jedź, nie czekaj",
   "goAheadDontWaitTitle": "Jedźcie, nie czekajcie",
+  "goldenGatesLong": {
+    "one": "Długość: 1× most Golden Gate",
+    "few": "Długość: {n}× most Golden Gate",
+    "other": "Długość: {n}× most Golden Gate"
+  },
   "gondola": "Gondola",
   "gone": "Już nie",
   "googleDidntReturnAnAccount": "Google nie zwróciło konta.",
@@ -1642,6 +1657,8 @@
   "missingWaiting": "Dodane przez ciebie. Przejedź trasę, a trafi na twoją mapę.",
   "missingWaitingLift": "Dodane przez ciebie. Wjedź nim, a trafi na twoją mapę.",
   "missingSent": "Dodane przez ciebie. Sprawdzamy.",
+  "moreThanAMarathon": "Więcej niż maraton, na nartach",
+  "moreThanAMontBlanc": "Więcej niż cały Mont Blanc, cały czas w dół",
   "addToMap": "Dodaj",
   "newSlopesSwitch": "Szukaj nowych tras w moich dniach",
   "newSlopesTitle": "Jazda poza naszą mapą",
@@ -1651,12 +1668,19 @@
   "recordingEndedText": "Pistio zostało zamknięte. Dotknij, by nagrywać dalej, i zostaw je otwarte w tle.",
   "batterySaverTitle": "Oszczędzanie baterii przerywa nagrywanie",
   "batterySaverText": "Przy wygaszonym ekranie telefon ogranicza GPS i zjazdy przepadają. Wyłącz oszczędzanie baterii na czas jazdy.",
+  "biggestDrop": "Największy spadek",
+  "burjKhalifasDown": {
+    "one": "To 1× Burj Chalifa, cały czas w dół",
+    "few": "To {n}× Burj Chalifa, cały czas w dół",
+    "other": "To {n}× Burj Chalifa, cały czas w dół"
+  },
   "notRecordingTap": "Nie nagrywa. Dotknij, by wznowić.",
   "staffAccessTitle": "Co widzi nasz zespół",
   "staffAccessText": "Jesteśmy małym zespołem i ulepszamy Pistio. Dlatego możemy zobaczyć twoje dane, także lokalizację i dni na nartach, i wiemy, kto i gdzie zaczyna dzień na nartach. Inni narciarze nie widzą nic więcej niż dotąd.",
   "addPlaceHere": "Dodaj tu restaurację lub toalety",
   "addRestaurantHere": "Nie ma tu tego miejsca? Dodaj je",
   "addToiletsHere": "Nie ma tu tych toalet? Dodaj je",
+  "anotherPicture": "Inny obrazek",
   "whatsHere": "Co tu jest?",
   "placeHere": "Trafi na mapę dokładnie tam, gdzie stoisz.",
   "placeLooking": "Szukam dokładnego miejsca…",

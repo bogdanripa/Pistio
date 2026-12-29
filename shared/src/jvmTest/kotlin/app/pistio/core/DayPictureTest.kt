@@ -1,14 +1,23 @@
 package app.pistio.core
 
+import app.pistio.core.activity.DayBrag
 import app.pistio.core.activity.DayInsights
+import app.pistio.core.activity.DayNumber
 import app.pistio.core.activity.DayPicture
 import app.pistio.core.activity.DayPictureArt
+import app.pistio.core.activity.DayPictureBrags
+import app.pistio.core.activity.DayPictureLook
+import app.pistio.core.activity.DayPictureNumbers
+import app.pistio.core.activity.DayPictureStyle
 import app.pistio.core.activity.DemoDay
 import app.pistio.core.activity.PictureFont
+import app.pistio.core.activity.SkiDayStats
 import app.pistio.core.i18n.Lang
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.ResortMap
 import app.pistio.core.social.ArtStep
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,23 +31,39 @@ class DayPictureTest {
 
     /** About as wide as the real fonts, a little wider to be safe. */
     private fun width(s: String, font: PictureFont, size: Double) = s.length * size * if (font == PictureFont.DISPLAY) .5 else .6
-    private fun art(d: DayInsights = day, place: String? = "Madonna di Campiglio", lang: Lang = Lang.EN) = DayPicture.art(d, place, "29 Dec 2026", Speech(lang, null), ::width)
+    private val usual = DayPictureLook(DayPictureStyle.CARTOON, listOf(DayNumber.SKIED, DayNumber.VERTICAL, DayNumber.RUNS, DayNumber.LONGEST_RUN), DayBrag.EIFFEL_TOWERS)
+    private fun art(d: DayInsights = day, place: String? = "Madonna di Campiglio", lang: Lang = Lang.EN, look: DayPictureLook = usual) =
+        DayPicture.art(d, map, look, place, "29 Dec 2026", Speech(lang, null), ::width)
+    /** What [count] taps on "another one" show. */
+    private fun looks(d: DayInsights = day, on: ResortMap? = map, others: List<SkiDayStats> = emptyList(), count: Int = 40): List<DayPictureLook> {
+        val seen = mutableListOf<DayPictureLook>()
+        val random = Random(7)
+        repeat(count) { seen += DayPicture.next(d, on, others, seen, random) }
+        return seen
+    }
     private fun DayPictureArt.lines() = shapes.filter { it.line != 0L }
 
     @Test
     fun everythingFitsInEveryLanguage() {
         for (lang in Lang.entries) for (place in listOf("Ischgl", "Madonna di Campiglio", "Mayrhofen Hippach Zillertal 3000", "Serre Chevalier Vallée Briançon Villeneuve", null)) {
-            val a = art(place = place, lang = lang)
-            for (t in a.texts) {
-                assertTrue(t.x >= 60 && t.x + width(t.text, t.font, t.size) + t.spacing * t.text.length <= DayPicture.WIDTH - 60, "$lang $place: “${t.text}” is cut")
-                assertTrue(t.y - t.size > 0 && t.y < DayPicture.HEIGHT, "$lang $place: “${t.text}” at ${t.y}")
+            for (look in looks(count = 25)) {
+                val a = art(place = place, lang = lang, look = look)
+                for (t in a.texts) {
+                    val end = t.x + width(t.text, t.font, t.size) + t.spacing * t.text.length
+                    assertTrue(t.x >= 0 && end <= DayPicture.WIDTH, "$lang $place $look: “${t.text}” is cut at $end")
+                    assertTrue(t.y - t.size > 0 && t.y < DayPicture.HEIGHT, "$lang $place $look: “${t.text}” at ${t.y}")
+                }
             }
-            for (s in a.lines()) for (p in s.steps.filter { it.kind != ArtStep.CLOSE }) assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "$lang $place: the drawing leaves its place: ${p.x}, ${p.y}")
+            for (s in art(place = place, lang = lang).lines()) for (p in s.steps.filter { it.kind != ArtStep.CLOSE })
+                assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "$lang $place: the drawing leaves its place: ${p.x}, ${p.y}")
         }
     }
 
     @Test
     fun itNeverSaysHowFastOrAtWhatTime() {
+        for (look in looks()) for (t in art(look = look).texts) {
+            assertFalse("km/h" in t.text || Regex("\\d\\d?:\\d\\d").containsMatchIn(t.text), "$look: ${t.text}")
+        }
         val words = art().texts.joinToString(" ") { it.text }
         assertFalse("km/h" in words, words)
         assertFalse(Regex("\\d\\d?:\\d\\d").containsMatchIn(words), words)
@@ -82,6 +107,50 @@ class DayPictureTest {
         val d = DayInsights.of(PistioCore.recordedDay(holed), map)
         assertTrue(DayPicture.has(d))
         for (s in art(d).lines()) for (p in s.steps.filter { it.kind != ArtStep.CLOSE }) assertTrue(p.x in 0.0..DayPicture.WIDTH.toDouble() && p.y in 200.0..900.0, "${p.x}, ${p.y}")
+    }
+
+    @Test
+    fun everyStyleHasItsTurn() {
+        val all = DayPicture.styles(day, map)
+        assertEquals(DayPictureStyle.entries, all)
+        val seen = looks()
+        seen.chunked(all.size).forEach { assertEquals(all.toSet(), it.map { l -> l.style }.toSet()) }
+        assertTrue(seen.zipWithNext().none { (a, b) -> a.style == b.style }, "the same style twice in a row")
+        // Without the resort's map, or on another one, there's no map to draw.
+        val slopeless = DayInsights.of(PistioCore.recordedDay(points), null)
+        assertTrue(looks(slopeless, null).none { it.style == DayPictureStyle.MAP || it.style == DayPictureStyle.SIGNS })
+    }
+
+    @Test
+    fun mapDataCarriesItsCredit() {
+        for (style in DayPictureStyle.entries) {
+            val credited = art(look = usual.copy(style = style)).texts.any { "OpenStreetMap" in it.text }
+            assertEquals(style == DayPictureStyle.MAP || style == DayPictureStyle.SIGNS, credited, "$style")
+        }
+    }
+
+    @Test
+    fun numbersAreRealAndTheBestOnesComeUpMoreOften() {
+        val seen = looks(count = 400)
+        for (l in seen) {
+            assertEquals(l.numbers.size, l.numbers.distinct().size, "$l")
+            for (n in l.numbers.drop(1)) assertTrue(DayPictureNumbers.value(n, day)!! >= n.least, "$l: $n")
+        }
+        // The same day for someone who always skis this far, and for someone who never climbed so much before.
+        val s = day.stats
+        val far = List(5) { s.copy(downhillDistance = s.downhillDistance * 3, verticalDescent = s.verticalDescent / 3) }
+        val high = List(5) { s.copy(downhillDistance = s.downhillDistance / 3, verticalDescent = s.verticalDescent * 3) }
+        fun huge(others: List<SkiDayStats>) = looks(others = others, count = 400).count { it.numbers.first() == DayNumber.VERTICAL }
+        assertTrue(huge(far) > huge(high) * 2, "${huge(far)}, ${huge(high)}")
+    }
+
+    @Test
+    fun comparisonsAreTrue() {
+        val down = day.stats.verticalDescent
+        val far = day.stats.downhillDistance
+        for (b in DayPictureBrags.all(day)) assertTrue(DayPictureBrags.times(b, day) * b.size <= if (b.down) down else far, "$b")
+        assertTrue(looks().all { it.brag != null })
+        for (l in looks()) if (l.style == DayPictureStyle.TOWERS) assertEquals(DayBrag.EIFFEL_TOWERS, l.brag)
     }
 
     @Test

@@ -357,6 +357,10 @@
   "eventWebsiteOutside": "Öffnet die Seite des Veranstalters, außerhalb von Pistio",
   "eventWhen": "Wann",
   "eventWhere": "Wo",
+  "everestsDown": {
+    "one": "Das ist 1 Everest, nur bergab",
+    "other": "Das sind {n} Everests, nur bergab"
+  },
   "everyoneHereWithYou": "Alle sind da",
   "everyonesHere": "Alle sind da.",
   "everyonesHereTitle": "Alle sind da",
@@ -396,6 +400,10 @@
   "followTitle": "Folgen",
   "food": "Essen",
   "foodLower": "Essen",
+  "footballPitchesLong": {
+    "one": "So lang wie 1 Fußballfeld",
+    "other": "So lang wie {n} Fußballfelder in einer Reihe"
+  },
   "forDistance": "{what}, {distance} weit",
   "forEmergenciesCall112Or": "Im Notfall zuerst 112 oder die Pistenrettung rufen.",
   "found": "Gefunden: {p}",
@@ -433,6 +441,10 @@
   "go": "Los",
   "goAheadDontWait": "Fahr ruhig vor",
   "goAheadDontWaitTitle": "Fahrt ruhig vor",
+  "goldenGatesLong": {
+    "one": "So lang wie 1 Golden Gate Bridge",
+    "other": "So lang wie {n} Golden Gate Bridges"
+  },
   "gondola": "Gondel",
   "gone": "Weg",
   "googleDidntReturnAnAccount": "Google hat kein Konto geliefert.",
@@ -1623,6 +1635,8 @@
   "missingWaiting": "Von dir. Fahr sie, dann ist sie auf deiner Karte.",
   "missingWaitingLift": "Von dir. Fahr ihn, dann ist er auf deiner Karte.",
   "missingSent": "Von dir. Wir prüfen es.",
+  "moreThanAMarathon": "Mehr als ein Marathon, auf Ski",
+  "moreThanAMontBlanc": "Mehr als ein ganzer Mont Blanc, nur bergab",
   "addToMap": "Hinzufügen",
   "newSlopesSwitch": "Neue Pisten aus meinen Skitagen finden",
   "newSlopesTitle": "Du warst abseits unserer Karte",
@@ -1632,12 +1646,18 @@
   "recordingEndedText": "Pistio wurde geschlossen. Tippe zum Weiteraufzeichnen und lass es im Hintergrund offen.",
   "batterySaverTitle": "Der Energiesparmodus stoppt die Aufzeichnung",
   "batterySaverText": "Bei ausgeschaltetem Display drosselt dein Handy das GPS und Abfahrten fehlen. Schalte den Energiesparmodus beim Skifahren aus.",
+  "biggestDrop": "Größter Abstieg",
+  "burjKhalifasDown": {
+    "one": "Das ist 1 Burj Khalifa, nur bergab",
+    "other": "Das sind {n} Burj Khalifas, nur bergab"
+  },
   "notRecordingTap": "Zeichnet nicht auf. Tippe zum Fortsetzen.",
   "staffAccessTitle": "Was unser Team sieht",
   "staffAccessText": "Wir sind ein kleines Team und machen Pistio besser. Dafür können wir deine Daten sehen, auch Standort und Skitage, und erfahren, wer wo einen Skitag startet. Andere Skifahrer sehen nicht mehr als bisher.",
   "addPlaceHere": "Restaurant oder WC hier ergänzen",
   "addRestaurantHere": "Dein Lokal fehlt? Ergänz es",
   "addToiletsHere": "WC fehlt hier? Ergänz es",
+  "anotherPicture": "Anderes Bild",
   "whatsHere": "Was ist hier?",
   "placeHere": "Es kommt genau da auf die Karte, wo du stehst.",
   "placeLooking": "Suche deinen genauen Standort…",

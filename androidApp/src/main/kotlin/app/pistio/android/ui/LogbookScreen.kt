@@ -274,7 +274,7 @@ private fun DayDetail(vm: AppViewModel, summary: DaySummary, onBack: () -> Unit)
                 }
             }
             if (ins.speedLines.isNotEmpty()) SpeedLegend(ins.speedScale, sp, Modifier.padding(top = 8.dp, start = 4.dp))
-            if (DayPicture.has(ins)) ShareDayButton(ins, place, Format.day(summary.start), sp, Modifier.padding(top = 14.dp))
+            if (DayPicture.has(ins)) ShareDayButton(ins, resort, remember(summary.id) { vm.logbook.days.value.filter { it.id != summary.id }.map { it.stats } }, place, Format.day(summary.start), sp, Modifier.padding(top = 14.dp))
             ins.longestRun?.let { best -> BestRun(best, sp) { selected = ins.entries.indexOf(best) } }
             SectionTitle(sp.texts.stats, Modifier.padding(top = 16.dp))
             StatsGrid(ins.stats, sp)

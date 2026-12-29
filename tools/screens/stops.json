@@ -112,6 +112,8 @@
     "Conditions.kt": "ConditionsViews.swift ConditionsScreens.kt",
     "DayInsights.kt": "LogbookView.swift LogbookScreen.kt",
     "DayPicture.kt": "DayPictureView.swift DayPictureView.kt",
+    "DayPictureNumbers.kt": "DayPictureView.swift DayPictureView.kt",
+    "DayPictureStyles.kt": "DayPictureView.swift DayPictureView.kt",
     "DayTimeline.kt": "LogbookView.swift LogbookScreen.kt",
     "EventBook.kt": "EventsView.swift EventsView.kt",
     "Explore.kt": "SkiExploreViews.swift SkiExploreViews.kt",

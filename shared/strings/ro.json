@@ -364,6 +364,11 @@
   "eventWebsiteOutside": "Deschide pagina organizatorului, în afara Pistio",
   "eventWhen": "Când",
   "eventWhere": "Unde",
+  "everestsDown": {
+    "one": "Adică 1 Everest, numai la vale",
+    "few": "Adică {n} Everesturi, numai la vale",
+    "other": "Adică {n} de Everesturi, numai la vale"
+  },
   "everyoneHereWithYou": "Sunteți toți aici",
   "everyonesHere": "Sunt toți aici.",
   "everyonesHereTitle": "Sunt toți aici",
@@ -403,6 +408,11 @@
   "followTitle": "Urmărește",
   "food": "Mâncare",
   "foodLower": "mâncare",
+  "footballPitchesLong": {
+    "one": "Cât 1 teren de fotbal",
+    "few": "Cât {n} terenuri de fotbal, cap la cap",
+    "other": "Cât {n} de terenuri de fotbal, cap la cap"
+  },
   "forDistance": "{what}, vreo {distance}",
   "forEmergenciesCall112Or": "Dacă e urgență, sună întâi la 112 sau la Salvamont.",
   "found": "Am găsit: {p}",
@@ -441,6 +451,11 @@
   "go": "Du-mă",
   "goAheadDontWait": "Du-te, nu mă aștepta",
   "goAheadDontWaitTitle": "Duceți-vă, nu mă așteptați",
+  "goldenGatesLong": {
+    "one": "Cât 1 pod Golden Gate, cap la cap",
+    "few": "Cât {n} poduri Golden Gate, cap la cap",
+    "other": "Cât {n} de poduri Golden Gate, cap la cap"
+  },
   "gondola": "Gondolă",
   "gone": "Nu mai e",
   "googleDidntReturnAnAccount": "Google n-a trimis niciun cont.",
@@ -1641,6 +1656,8 @@
   "missingWaiting": "Adăugată de tine. Dă-te pe ea și apare pe hartă.",
   "missingWaitingLift": "Adăugată de tine. Urcă în ea și apare pe hartă.",
   "missingSent": "Adăugată de tine. O verificăm.",
+  "moreThanAMarathon": "Mai mult decât un maraton, pe schiuri",
+  "moreThanAMontBlanc": "Mai mult decât tot Mont Blanc-ul, numai la vale",
   "newSlopesSwitch": "Găsește pârtii noi din zilele mele de schi",
   "newSlopesTitle": "Ai schiat în afara hărții",
   "newSlopesText": "Când schiezi între pârtiile noastre pe unde harta nu arată nimic, Pistio trimite bucata aia de traseu. Dacă trec mai mulți pe acolo, poate e o pârtie care ne lipsește. Ceilalți schiori nu văd niciodată al cui e traseul. Poți opri asta din Setări.",
@@ -1649,6 +1666,12 @@
   "recordingEndedText": "Pistio a fost închis. Atinge ca să continui și lasă-l deschis în fundal.",
   "batterySaverTitle": "Economisirea bateriei îți oprește înregistrarea",
   "batterySaverText": "Cu ecranul stins, telefonul reduce GPS-ul și îți pierzi coborârile. Oprește economisirea bateriei cât schiezi.",
+  "biggestDrop": "Cea mai înaltă",
+  "burjKhalifasDown": {
+    "one": "Adică 1 Burj Khalifa, numai la vale",
+    "few": "Adică {n} Burj Khalifa, numai la vale",
+    "other": "Adică {n} de Burj Khalifa, numai la vale"
+  },
   "notRecordingTap": "Nu înregistrează. Atinge ca să continui.",
   "staffAccessTitle": "Ce vede echipa Pistio",
   "staffAccessText": "Suntem o echipă mică și vrem să facem Pistio mai bun. De asta putem vedea datele tale, inclusiv locația și zilele de schi, și aflăm cine începe o zi de schi și unde. Ceilalți schiori nu văd nimic în plus.",
@@ -1656,6 +1679,7 @@
   "addPlaceHere": "Adaugă un restaurant sau o toaletă aici",
   "addRestaurantHere": "Ești la unul care nu apare? Adaugă-l",
   "addToiletsHere": "Ești la o toaletă care nu apare? Adaug-o",
+  "anotherPicture": "Alta",
   "whatsHere": "Ce e aici?",
   "placeHere": "Apare pe hartă fix unde stai.",
   "placeLooking": "Caut locul exact…",

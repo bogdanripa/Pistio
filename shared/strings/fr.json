@@ -357,6 +357,10 @@
   "eventWebsiteOutside": "Ouvre la page de l'organisateur, hors de Pistio",
   "eventWhen": "Quand",
   "eventWhere": "Où",
+  "everestsDown": {
+    "one": "Soit 1 Everest, tout en descente",
+    "other": "Soit {n} Everest, tout en descente"
+  },
   "everyoneHereWithYou": "Tout le monde est là",
   "everyonesHere": "Tout le monde est là.",
   "everyonesHereTitle": "Tout le monde est là",
@@ -396,6 +400,10 @@
   "followTitle": "Suivre",
   "food": "Repas",
   "foodLower": "repas",
+  "footballPitchesLong": {
+    "one": "Aussi long que 1 terrain de foot",
+    "other": "Aussi long que {n} terrains de foot d'affilée"
+  },
   "forDistance": "{what} pendant {distance}",
   "forEmergenciesCall112Or": "En urgence, appelle d'abord le 112 ou les pisteurs.",
   "found": "Trouvé : {p}",
@@ -433,6 +441,10 @@
   "go": "Go",
   "goAheadDontWait": "Vas-y, m'attends pas",
   "goAheadDontWaitTitle": "Allez-y, m'attendez pas",
+  "goldenGatesLong": {
+    "one": "Aussi long que 1 Golden Gate",
+    "other": "Aussi long que {n} Golden Gate"
+  },
   "gondola": "Télécabine",
   "gone": "Plus là",
   "googleDidntReturnAnAccount": "Google n'a renvoyé aucun compte.",
@@ -1623,6 +1635,8 @@
   "missingWaiting": "Ton ajout. Skie-la et elle sera sur ta carte.",
   "missingWaitingLift": "Ton ajout. Prends-la et elle sera sur ta carte.",
   "missingSent": "Ton ajout. On vérifie.",
+  "moreThanAMarathon": "Plus qu'un marathon, à ski",
+  "moreThanAMontBlanc": "Plus qu'un Mont Blanc entier, de haut en bas",
   "addToMap": "Ajouter",
   "newSlopesSwitch": "Trouver de nouvelles pistes dans mes journées",
   "newSlopesTitle": "Tu as skié hors de notre carte",
@@ -1632,12 +1646,18 @@
   "recordingEndedText": "Pistio a été fermé. Touche pour reprendre et laisse-le ouvert en arrière-plan.",
   "batterySaverTitle": "L'économiseur de batterie coupe l'enregistrement",
   "batterySaverText": "Écran éteint, ton téléphone réduit le GPS et tes descentes se perdent. Désactive l'économiseur pendant que tu skies.",
+  "biggestDrop": "Plus gros dénivelé",
+  "burjKhalifasDown": {
+    "one": "Soit 1 Burj Khalifa, tout en descente",
+    "other": "Soit {n} Burj Khalifa, tout en descente"
+  },
   "notRecordingTap": "N'enregistre plus. Touche pour reprendre.",
   "staffAccessTitle": "Ce que voit notre équipe",
   "staffAccessText": "On est une petite équipe et on améliore Pistio. Pour ça, on peut voir tes données, y compris ta position et tes journées de ski, et on sait qui commence une journée de ski et où. Les autres skieurs ne voient rien de plus qu'avant.",
   "addPlaceHere": "Ajouter ici un resto ou des toilettes",
   "addRestaurantHere": "Tu es dans un endroit absent ? Ajoute-le",
   "addToiletsHere": "Des toilettes absentes d'ici ? Ajoute-les",
+  "anotherPicture": "Une autre",
   "whatsHere": "Il y a quoi ici ?",
   "placeHere": "Ça va sur la carte pile là où tu es.",
   "placeLooking": "Recherche de ta position exacte…",
