@@ -272,6 +272,8 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   When it's a long part of the slope itself, keep the match and let `read()` make its "closed" `unknown` while a slope that needs it is open.
 - Our map of a small area can reach over to the next mountain, which has its own block on the operator's page. Read those few rows too, with the same ids and ways as the neighbour's connector.
   With several mountains, count the requests first (10 at most): take a page that has many mountains at once for the ones on the edge, and the operator's own board for the middle.
+  The tourist office may have one page per mountain with lifts and slopes together, half the requests of the pass company's list.
+- A page's `.md` or text version can be an old copy without the statuses. Look at the time it was made, and compare its totals with the HTML.
 - A small ski area can have stood still for years while guides still describe it. Search the local news for its last season early on, and look at our own names and
   OpenStreetMap's tags ("closed", `disused:`). Say what you found in the notes: a gondola there may only carry walkers.
 - A list can hold one name twice: in two colours it's two slopes (put the colour in the `id`), in one colour with two statuses it's `unknown`. Read the dated notices under

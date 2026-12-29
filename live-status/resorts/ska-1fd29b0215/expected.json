@@ -1,0 +1,1241 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "kaibling|lift|8er-Gondelbahn Hauser Kaibling",
+   "name": "8er-Gondelbahn Hauser Kaibling",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Tauern-Seilbahn",
+   "name": "Tauern-Seilbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Kaiblinggrat",
+   "name": "Kaiblinggrat",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Kaibling 6er",
+   "name": "Kaibling 6er",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Gipfelbahn",
+   "name": "Gipfelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Alm 6er",
+   "name": "Alm 6er",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Senderbahn Hauser Kaibling",
+   "name": "Senderbahn Hauser Kaibling",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Höfi-Express I",
+   "name": "Höfi-Express I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Höfi-Express II",
+   "name": "Höfi-Express II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Wollis Tellerlift",
+   "name": "Wollis Tellerlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Blöckis Zauberteppich",
+   "name": "Blöckis Zauberteppich",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Weidas Zauberteppich",
+   "name": "Weidas Zauberteppich",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Lockis Zauberteppich",
+   "name": "Lockis Zauberteppich",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|lift|Übungslift",
+   "name": "Übungslift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|Skischaukel Hauser Kaibling - Planai|black",
+   "name": "Skischaukel Hauser Kaibling - Planai",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|1 FIS-Abfahrt|red",
+   "name": "1 FIS-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|6B Wollis Waldweg|blue",
+   "name": "6B Wollis Waldweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|1A FIS-Talabfahrt|red",
+   "name": "1A FIS-Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|1B Skiweg Markt Haus|blue",
+   "name": "1B Skiweg Markt Haus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|2 Ennslingalm-Abfahrt|red",
+   "name": "2 Ennslingalm-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|2A Prenner-Talabfahrt|red",
+   "name": "2A Prenner-Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|2B Skiweg Ennsling|red",
+   "name": "2B Skiweg Ennsling",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|2C Wollis Piste|blue",
+   "name": "2C Wollis Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|2D Blöckis Piste|blue",
+   "name": "2D Blöckis Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|3 Höfi-Abfahrt|blue",
+   "name": "3 Höfi-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|3 Höfi-Abfahrt|red",
+   "name": "3 Höfi-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|3A Skiweg Höfi-Express|blue",
+   "name": "3A Skiweg Höfi-Express",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|3B Skiweg Seilbahn|blue",
+   "name": "3B Skiweg Seilbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|4 Weltcup-Abfahrt|red",
+   "name": "4 Weltcup-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|4 Weltcup-Abfahrt|blue",
+   "name": "4 Weltcup-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|6 Die Schönste|black",
+   "name": "6 Die Schönste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|6 Die Schönste|blue",
+   "name": "6 Die Schönste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|6A Skiweg Kaiblingalm|blue",
+   "name": "6A Skiweg Kaiblingalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|7 Panorama-Abfahrt|black",
+   "name": "7 Panorama-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|8 Kaiblingalm-Abfahrt|blue",
+   "name": "8 Kaiblingalm-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|9A Osthang|black",
+   "name": "9A Osthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "kaibling|slope|3D Skiweg Prenner-FIS|red",
+   "name": "3D Skiweg Prenner-FIS",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "kaibling|slope|3C Skiweg Prenner-Talabfahrt|red",
+   "name": "3C Skiweg Prenner-Talabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "planai|lift|Planaibahn I",
+   "name": "Planaibahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Planaibahn II",
+   "name": "Planaibahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Lärchkogelbahn",
+   "name": "Lärchkogelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Planai West",
+   "name": "Planai West",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Fastenberg 6er",
+   "name": "Fastenberg 6er",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Hopsi Express",
+   "name": "Hopsi Express",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Fahr Long",
+   "name": "Fahr Long",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Märchenwiesebahn",
+   "name": "Märchenwiesebahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Weitmooslift",
+   "name": "Weitmooslift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Weitmoos-Tellerlift",
+   "name": "Weitmoos-Tellerlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Burgstallalmbahn",
+   "name": "Burgstallalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Mitterhausalm I",
+   "name": "Mitterhausalm I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Mitterhausalm II",
+   "name": "Mitterhausalm II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|lift|Fritz-Blitz",
+   "name": "Fritz-Blitz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|1 WM Herrenstrecke oben|red",
+   "name": "1 WM Herrenstrecke oben",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|1 WM Herrenstrecke unten|black",
+   "name": "1 WM Herrenstrecke unten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|1a WM Startstrecke|red",
+   "name": "1a WM Startstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|2 WM Damenstrecke oben|red",
+   "name": "2 WM Damenstrecke oben",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|2 WM Damenstrecke mitte|red",
+   "name": "2 WM Damenstrecke mitte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|2 WM Damenstrecke unten|red",
+   "name": "2 WM Damenstrecke unten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|3 Streicherabfahrt|red",
+   "name": "3 Streicherabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|3a Wieslechnerwiese|blue",
+   "name": "3a Wieslechnerwiese",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|4 Kraiterabfahrt|red",
+   "name": "4 Kraiterabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|5 Lärchkogelabfahrt|red",
+   "name": "5 Lärchkogelabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|7 Märchenwieseabfahrt|red",
+   "name": "7 Märchenwieseabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|7a Rittiserhang|red",
+   "name": "7a Rittiserhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|8 Weitmoosabfahrt|blue",
+   "name": "8 Weitmoosabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|8a Weitmoosmittelabfahrt|blue",
+   "name": "8a Weitmoosmittelabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|8b Lärchkogel Südabfahrt|blue",
+   "name": "8b Lärchkogel Südabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|9 Burgstallalmabfahrt|red",
+   "name": "9 Burgstallalmabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|9a Burgstallalm Ostabfahrt|red",
+   "name": "9a Burgstallalm Ostabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|10 Mitterhausabfahrt|red",
+   "name": "10 Mitterhausabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|11 Sonneckabfahrt|red",
+   "name": "11 Sonneckabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|12 Skiroute Burgstallalm|skiroute",
+   "name": "12 Skiroute Burgstallalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|13 Skiroute Mitterhaus|skiroute",
+   "name": "13 Skiroute Mitterhaus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "planai|slope|6 Jagerabfahrt|black",
+   "name": "6 Jagerabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "planai|slope|6a Skiweg zur Jagerabfahrt|black",
+   "name": "6a Skiweg zur Jagerabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "hochwurzen|lift|Gipfelbahn Hochwurzen",
+   "name": "Gipfelbahn Hochwurzen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Rohrmoos I",
+   "name": "Rohrmoos I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Rohrmoos II",
+   "name": "Rohrmoos II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Hochwurzen I",
+   "name": "Hochwurzen I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Hochwurzen II",
+   "name": "Hochwurzen II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Obertalbahn",
+   "name": "Obertalbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Hopsilift",
+   "name": "Hopsilift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|lift|Schütterlift",
+   "name": "Schütterlift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "hochwurzen|slope|31 FIS-Abfahrt|red",
+   "name": "31 FIS-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|32 Sepp Walcher-Abfahrt|red",
+   "name": "32 Sepp Walcher-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|33 Ostabfahrt|red",
+   "name": "33 Ostabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|33 Waldfriedenhang|red",
+   "name": "33 Waldfriedenhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|34 Verbindungsabfahrt|blue",
+   "name": "34 Verbindungsabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|35 Mittelabfahrt|red",
+   "name": "35 Mittelabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|36 Primpsabfahrt|blue",
+   "name": "36 Primpsabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|37 Rohrmooser-Plateau|blue",
+   "name": "37 Rohrmooser-Plateau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|37a Rohrmooser-Plateau|blue",
+   "name": "37a Rohrmooser-Plateau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|37 Abfahrt bis Schladming|red",
+   "name": "37 Abfahrt bis Schladming",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|38 Golden Line|blue",
+   "name": "38 Golden Line",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|40 Abfahrt Pichl|red",
+   "name": "40 Abfahrt Pichl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|41 Obertalabfahrt|red",
+   "name": "41 Obertalabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|42 Rohrmooser Weide|blue",
+   "name": "42 Rohrmooser Weide",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "hochwurzen|slope|43 Skiroute Untertal|skiroute",
+   "name": "43 Skiroute Untertal",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "reiteralm|lift|DSL Reiteralm I",
+   "name": "DSL Reiteralm I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Gasselhöhebahn II, 6er SB mit Bubbles",
+   "name": "Gasselhöhebahn II, 6er SB mit Bubbles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Hasecklift I",
+   "name": "Hasecklift I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Hasecklift II",
+   "name": "Hasecklift II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Muldenlift I",
+   "name": "Muldenlift I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Muldenlift II",
+   "name": "Muldenlift II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Preunegg Jet, 8er Gondelbahn",
+   "name": "Preunegg Jet, 8er Gondelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Schoberbahn",
+   "name": "Schoberbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Sepp'n Jet, 4er SB mit Bubbles",
+   "name": "Sepp'n Jet, 4er SB mit Bubbles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Silver Jet, 8er Seilbahn",
+   "name": "Silver Jet, 8er Seilbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Übungslift Reiteralm",
+   "name": "Übungslift Reiteralm",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Übungswiese",
+   "name": "Übungswiese",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|lift|Verbindungslift",
+   "name": "Verbindungslift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|1 Gasselhöhe Abfahrt, Weltcupstrecke|red",
+   "name": "1 Gasselhöhe Abfahrt, Weltcupstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|12 Almweg|red",
+   "name": "12 Almweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|1a Gleiming-Talabfahrt|red",
+   "name": "1a Gleiming-Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|2 Reiteralm-Abfahrt|red",
+   "name": "2 Reiteralm-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|24a Rauner Skiweg|blue",
+   "name": "24a Rauner Skiweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|25 Preunegg Abfahrt|red",
+   "name": "25 Preunegg Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|25a Skiweg Bänklinger zu Preunegg Jet Talstation|blue",
+   "name": "25a Skiweg Bänklinger zu Preunegg Jet Talstation",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|2a Pichl Talabfahrt|red",
+   "name": "2a Pichl Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|3 Muldenlift-Abfahrt|red",
+   "name": "3 Muldenlift-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|3a Gasselhöhe Steilhang|black",
+   "name": "3a Gasselhöhe Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|4 Finale Grande - Talabfahrt|red",
+   "name": "4 Finale Grande - Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|4 Finale Grande über Schnepfen|red",
+   "name": "4 Finale Grande über Schnepfen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|4 Skiweg Finale Grande|red",
+   "name": "4 Skiweg Finale Grande",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|5 Holzer Abfahrt|red",
+   "name": "5 Holzer Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|6 Schober Abfahrt|blue",
+   "name": "6 Schober Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|7 Haseckpiste|blue",
+   "name": "7 Haseckpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|8 Übungsgelände|blue",
+   "name": "8 Übungsgelände",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|8 Übungsgelände - Bereich Haseck Abfahrt|blue",
+   "name": "8 Übungsgelände - Bereich Haseck Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|9 Kinderland|blue",
+   "name": "9 Kinderland",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|S Skiweg Holzerabfahrt zu Seppn Jet|blue",
+   "name": "S Skiweg Holzerabfahrt zu Seppn Jet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|S Skiweg Reiteralmabfahrt zur Weltcupstrecke Gasselhöhe|blue",
+   "name": "S Skiweg Reiteralmabfahrt zur Weltcupstrecke Gasselhöhe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|2a Pichl Talabfahrt - Mitte|red",
+   "name": "2a Pichl Talabfahrt - Mitte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "reiteralm|slope|2 Hahn'l Steilhang|black",
+   "name": "2 Hahn'l Steilhang",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "reiteralm|slope|4 Finale Grande Steilhang|black",
+   "name": "4 Finale Grande Steilhang",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "reiteralm|slope|S Skiweg zum Preunegg Jet ab Pichl Talabfahrt|blue",
+   "name": "S Skiweg zum Preunegg Jet ab Pichl Talabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "dachstein|lift|Dachstein Gletscherbahn",
+   "name": "Dachstein Gletscherbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|10er Gondelbahn Rittisberg",
+   "name": "10er Gondelbahn Rittisberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Kalilift",
+   "name": "Kalilift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Rittislift",
+   "name": "Rittislift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Drachenlift 1",
+   "name": "Drachenlift 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Drachenlift 2",
+   "name": "Drachenlift 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Bergkristall-Lift",
+   "name": "Bergkristall-Lift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Zauberlift",
+   "name": "Zauberlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|lift|Schneemandl-Lift",
+   "name": "Schneemandl-Lift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "rittisberg|slope|Bergkristall.-Lift|blue",
+   "name": "Bergkristall.-Lift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Drachenlift 1|blue",
+   "name": "Drachenlift 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Drachenlift 2|blue",
+   "name": "Drachenlift 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|2 Kalilift|blue",
+   "name": "2 Kalilift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Rittisbahn (3)|red",
+   "name": "Rittisbahn (3)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Rittisberg Märchenabfahrt|blue",
+   "name": "Rittisberg Märchenabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Rittisberg Nordabfahrt (2)|black",
+   "name": "Rittisberg Nordabfahrt (2)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Rittislift (4)|red",
+   "name": "Rittislift (4)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Skiroute Ramsau|red",
+   "name": "Skiroute Ramsau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Zauberlift|blue",
+   "name": "Zauberlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "rittisberg|slope|Schneemandl-Lift|blue",
+   "name": "Schneemandl-Lift",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "galsterberg|lift|Gondel EUB Galsterbergalm",
+   "name": "Gondel EUB Galsterbergalm",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|lift|Gipfelbahn Vorderkar",
+   "name": "Gipfelbahn Vorderkar",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|lift|Galsterbergalmlift",
+   "name": "Galsterbergalmlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|lift|Tellerlift",
+   "name": "Tellerlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|1 Talabfahrt|red",
+   "name": "1 Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|1 Talabfahrt|blue",
+   "name": "1 Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|1a Leichte Umfahrung Mauthang|blue",
+   "name": "1a Leichte Umfahrung Mauthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|1b Talabfahrt Mauthang|red",
+   "name": "1b Talabfahrt Mauthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|Skiweg Bottinghaus-Talabfahrt|blue",
+   "name": "Skiweg Bottinghaus-Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|2 Vorderkar|red",
+   "name": "2 Vorderkar",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|2a FIS-Vorderkar-Abfahrt|black",
+   "name": "2a FIS-Vorderkar-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|10 Vorderkarabfahrt|red",
+   "name": "10 Vorderkarabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|Skiweg Berg Tellerlift - Vorderkar|blue",
+   "name": "Skiweg Berg Tellerlift - Vorderkar",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|Skiweg Vorderkar - Berg Tellerlift|blue",
+   "name": "Skiweg Vorderkar - Berg Tellerlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|4 Maresihang|red",
+   "name": "4 Maresihang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|4 Tellerlift|red",
+   "name": "4 Tellerlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "galsterberg|slope|3 Häuslrücken|red",
+   "name": "3 Häuslrücken",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "fageralm|lift|Hinterfager",
+   "name": "Hinterfager",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Mitterfager",
+   "name": "Mitterfager",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Übungslift",
+   "name": "Übungslift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Vorderfager I",
+   "name": "Vorderfager I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Vorderfager II",
+   "name": "Vorderfager II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|lift|Fageralmbahn (Fageralm)",
+   "name": "Fageralmbahn (Fageralm)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|2 Jägerlift-Abfahrt|red",
+   "name": "2 Jägerlift-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|2a Jägerlift-Skiweg|blue",
+   "name": "2a Jägerlift-Skiweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|3 Vorderfager I|blue",
+   "name": "3 Vorderfager I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|3a Vorderfager II|blue",
+   "name": "3a Vorderfager II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|4 Mitterfager|blue",
+   "name": "4 Mitterfager",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|5 Hinterfager|red",
+   "name": "5 Hinterfager",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|6 Hüttenabfahrt|blue",
+   "name": "6 Hüttenabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|7 permanente Rennstrecke|red",
+   "name": "7 permanente Rennstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|8 Übungspiste|blue",
+   "name": "8 Übungspiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|9 Mitterfagerroute|blue",
+   "name": "9 Mitterfagerroute",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|Chilly Joe|red",
+   "name": "Chilly Joe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|Funny Fox|red",
+   "name": "Funny Fox",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|Luna Loop|red",
+   "name": "Luna Loop",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "fageralm|slope|1 Forstau, Talabfahrt|red",
+   "name": "1 Forstau, Talabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "fageralm|slope|1a Talabfahrt, Skiweg|blue",
+   "name": "1a Talabfahrt, Skiweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "9205",
+   "name": "4SB Grossberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9207",
+   "name": "6er-KB Papageno",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9211",
+   "name": "Bögrainlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9212",
+   "name": "Rettenegglift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "290508",
+   "name": "2 Familienabfahrt Grossberg a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290509",
+   "name": "2 Grossberg Rote Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "290510",
+   "name": "2 Grossberg Schwarze Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "8691",
+   "name": "Piste Bögrain",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8685",
+   "name": "1a Piste Papageno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8988",
+   "name": "1b Papageno",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8692",
+   "name": "Piste Rettenegg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "945591",
+   "name": "1c Verbindungspiste",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
