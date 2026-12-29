@@ -32,6 +32,8 @@ class UnseenRides {
     private var from = 0.0
     /** The lowest fix of the day. */
     private var lowest: Double? = null
+    /** When they last [moved], or the first time that was asked. */
+    private var movedAt: Double? = null
 
     /** One reading; about one a second is plenty. */
     fun reading(time: Double, height: Double) {
@@ -43,7 +45,7 @@ class UnseenRides {
 
     private fun flush() { if (n > 0) { times += from; heights += sum / n }; sum = 0.0; n = 0 }
 
-    fun clear() { times.clear(); heights.clear(); sum = 0.0; n = 0; lowest = null }
+    fun clear() { times.clear(); heights.clear(); sum = 0.0; n = 0; lowest = null; movedAt = null }
 
     /** The pressure altitude around [time], null when the sensor said nothing then. */
     private fun heightAt(time: Double): Double? {
@@ -57,6 +59,16 @@ class UnseenRides {
         if (a < 0) return false
         val h = heights.subList(a, heights.size)
         return h.max() - h.min() >= metres
+    }
+
+    /**
+     * No fixes and no climb or drop for [LONGEST_REST]: longer than any lunch, so the day is over and was only forgotten. Ask
+     * regularly. Until then, silence from the GPS says nothing.
+     */
+    fun resting(now: Double): Boolean {
+        val since = movedAt
+        if (since == null || moved(now)) { movedAt = now; return false }
+        return now - since >= LONGEST_REST
     }
 
     /**
@@ -119,6 +131,7 @@ class UnseenRides {
         /** The next fix this far (m) from the last: a drive somewhere else, not a day on one mountain. */
         private const val FAR = 15_000.0
         private const val MARGIN = 80.0
+        private const val LONGEST_REST = 90 * 60.0
         /** Slower than this (m/s) is weather, or standing around. */
         private const val RATE = 0.25
         /** Faster than this (m/s) is no skier: the sensor jumped. */

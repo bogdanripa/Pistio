@@ -236,8 +236,9 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
         unseenRuns += rides.count { !it.up }; unseenLifts += rides.count { it.up }
     }
 
-    /** Battery Saver stops the GPS with the screen, but the pressure sensor may go on: a day without fixes is no standing still then. */
-    private fun trustSilence() { autoPause.byItself = !(baroOn && saver.stopsTheDay) }
+    /** Battery Saver stops the GPS with the screen, but the pressure sensor may go on: a day without fixes is no standing still then, unless
+     *  the pressure says so too for longer than a lunch (a forgotten day would keep the processor awake all evening). */
+    private fun trustSilence() { autoPause.byItself = !(baroOn && saver.stopsTheDay) || unseen.resting(System.currentTimeMillis() / 1000.0) }
 
     private val autoPause = app.pistio.core.activity.AutoPause()
     private var autoPauseMap: String? = null

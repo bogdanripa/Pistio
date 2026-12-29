@@ -166,6 +166,21 @@ class UnseenRidesTest {
     }
 
     @Test
+    fun aForgottenDayRestsButALunchDoesNot() {
+        val meter = UnseenRides()
+        var h = 1700.0
+        var rested: Int? = null
+        for (t in 0..5 * 3600) {
+            if (t in 4000..4300) h -= 1.5 // down after an hour's lunch, then home
+            meter.reading(t.toDouble(), h)
+            if (t % 15 == 0 && meter.resting(t.toDouble()) && rested == null) rested = t
+        }
+        assertTrue(rested!! in 4300 + 90 * 60..4700 + 90 * 60, "$rested")
+        meter.clear()
+        assertTrue(!meter.resting(6 * 3600.0), "a new day starts afresh")
+    }
+
+    @Test
     fun theWayHomeIsNoRun() {
         val meter = UnseenRides()
         val a = TrackPoint(0.0, Coordinate(45.59, 25.55), 1030.0, 5.0)
