@@ -64,6 +64,17 @@ class PermissionsTest {
         assertTrue("answered", asked)
     }
 
+    /** "Continue" yesterday, but not "Allow all the time" on Android's page: asked once more, and "No thanks" ends it. */
+    @SdkSuppress(minSdkVersion = 29)
+    @Test fun backgroundDisclosure_onceMoreAfterAYesThatDidNotTurnItOn() {
+        val prefs = T.ctx.getSharedPreferences("presence", 0)
+        prefs.edit().putBoolean("disclosureAsked", true).putLong("disclosureYesAt", System.currentTimeMillis() - 13 * 3600_000L).commit()
+        disclosureShown()
+        rule.tapText("No thanks")
+        rule.waitGone(hasText("Pistio collects location data", substring = true))
+        assertFalse("not a third time", prefs.contains("disclosureYesAt"))
+    }
+
     @SdkSuppress(minSdkVersion = 29)
     @Test fun backgroundDisclosure_accept_allowAllTheTime() {
         disclosureShown()

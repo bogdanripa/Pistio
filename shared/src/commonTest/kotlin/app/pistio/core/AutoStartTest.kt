@@ -63,7 +63,7 @@ class AutoStartTest {
     @Test
     fun noFencesWhenItIsNotTheTime() {
         for ((moment, why) in listOf(
-            now(hour = 6) to "hours", now(hour = 15) to "hours", now(enabled = false) to "off",
+            now(enabled = false) to "off",
             now(recording = true) to "recording", now(quiet = day) to "not_today",
         )) {
             assertEquals(Action.NOTHING, engine().atCheck(at(village), moment).action, why)
@@ -98,8 +98,31 @@ class AutoStartTest {
         val skied = engine().apply { started(day) }
         assertTrue(skied.atCheck(at(village), now(hour = 21)).checkAtStart)
         assertFalse(skied.atCheck(at(village), now(hour = 12)).checkAtStart)
-        // And the check it asks for puts the fences up.
-        assertEquals(Action.ARM, skied.atCheck(at(village), now(hour = 7, day = "2026-12-19")).action)
+        assertNotNull(skied.arm(resort.id, map, village, 20, now(hour = 21)))
+        // The check it asks for has nothing left to do.
+        assertEquals(Action.NOTHING, skied.atCheck(at(village), now(hour = 7, day = "2026-12-19")).action)
+    }
+
+    /** 2026-12-29, two iPhones at Poiana Brașov: iOS never ran the app between the evening and the first lift. */
+    @Test
+    fun theEveningsFencesStartTheNextMorningsDay() {
+        val next = "2026-12-19"
+        val a = engine().apply { started(day) } // today's ski day is over
+        assertEquals(Action.ARM, a.atCheck(at(village), now(hour = 21, quiet = day)).action)
+        assertNull(assertNotNull(a.arm(resort.id, map, village, 20, now(hour = 21))).why)
+        assertEquals(Action.NOTHING, a.atCheck(at(village), now(hour = 23)).action, "up already")
+        // Walking past a lift at night: no GPS, and the fences stay.
+        for (m in listOf(now(hour = 22), now(hour = 6, day = next))) {
+            assertNotNull(a.fence(gondola, true, m))
+            assertNull(a.stale(m))
+            assertFalse(a.bursting)
+        }
+        assertNull(engine().stale(now(hour = 6, day = next)), "nor does a relaunch take them down")
+        assertNull(a.fence(gondola, true, now(hour = 8, day = next)))
+        a.endBurst(now().time)
+        assertEquals("stale_day", a.stale(now(hour = 15, day = next)), "their day is over")
+        assertEquals("not_today", a.stale(now(hour = 8, day = next, quiet = next)))
+        assertEquals("2027-01-01", a.fencesDay(now(hour = 20, day = "2026-12-31")))
     }
 
     @Test
@@ -135,7 +158,8 @@ class AutoStartTest {
         assertNull(a.endBurst(now().time))
         a.started(day)
         assertEquals("auto_started", a.fence(gondola, true, now(s = 5000.0)))
-        assertEquals("auto_started", engine().atCheck(at(village), now()).reason, "also after a relaunch")
+        assertEquals("auto_started", engine().blocked(now()), "also after a relaunch")
+        assertEquals("2026-12-19", engine().fencesDay(now()), "the lifts are watched for tomorrow")
         assertNull(a.blocked(now(day = "2026-12-19")))
     }
 
@@ -207,7 +231,7 @@ class AutoStartTest {
         assertNull(engine().stale(now()))
         armed()
         assertNull(engine().stale(now()))
-        assertNull(engine().stale(now(hour = 16)), "hours are the next check's business")
+        assertEquals("stale_day", engine().stale(now(hour = 16)), "today's are done")
         assertEquals("stale_day", engine().stale(now(day = "2026-12-19")))
         assertEquals("off", engine().stale(now(enabled = false)))
         saved = "not json"
