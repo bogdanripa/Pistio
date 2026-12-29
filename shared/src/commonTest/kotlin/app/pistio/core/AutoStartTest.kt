@@ -131,7 +131,7 @@ class AutoStartTest {
         assertEquals("running", a.fence("pistio.lift.chair", true, now()))
         assertEquals(Sign.NONE, a.burstFix(fix(1.0, 0.0), 10.0, 8.0))
         assertEquals(Sign.LIFT, a.burstFix(fix(60.0, 130.0), 10.0, 8.0))
-        assertEquals(AutoStart.Ended(gondola, "exit", 2, 60), a.endBurst(now(s = 60.0).time))
+        assertEquals(AutoStart.Ended(gondola, "exit", 2, 60, longestGap = 59), a.endBurst(now(s = 60.0).time))
         assertNull(a.endBurst(now().time))
         a.started(day)
         assertEquals("auto_started", a.fence(gondola, true, now(s = 5000.0)))
@@ -150,6 +150,23 @@ class AutoStartTest {
         assertEquals(Sign.NONE, a.burstFix(fix(60.0, 130.0), 10.0, -1.0), "no height")
         assertEquals(Sign.NONE, a.burstFix(fix(-90.0, 0.0), 10.0, 8.0), "from before the burst")
         assertEquals(3, a.endBurst(now().time)?.fixes)
+    }
+
+    /** 2026-12-29, an iPhone at Ski amadé: iOS put the app to sleep in the burst, and its timer with it, for 17 minutes. */
+    @Test
+    fun aBurstTheAppSleptThroughDoesNotBlockTheNextLift() {
+        val a = armed()
+        assertFalse(a.overdue(now().time), "none running")
+        assertNull(a.fence(gondola, true, now()))
+        a.burstFix(fix(10.0, 0.0), 10.0, 8.0)
+        assertFalse(a.overdue(now(s = 299.0).time))
+        assertTrue(a.overdue(now(s = 1058.0).time))
+        // Kept by the phone meanwhile: one from the burst's own time shows the ride, a much later one doesn't count.
+        assertEquals(Sign.NONE, a.burstFix(fix(1058.0, 130.0), 10.0, 8.0))
+        assertEquals(Sign.LIFT, a.burstFix(fix(200.0, 130.0), 10.0, 8.0))
+        assertEquals(AutoStart.Ended(gondola, "enter", 2, 1058, longestGap = 858), a.endBurst(now(s = 1058.0).time))
+        assertFalse(a.overdue(now(s = 1058.0).time))
+        assertNull(a.fence("pistio.lift.chair", true, now(s = 1058.0)))
     }
 
     @Test

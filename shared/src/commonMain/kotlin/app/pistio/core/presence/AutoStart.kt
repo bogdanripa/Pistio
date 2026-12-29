@@ -68,12 +68,18 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     /** The fences to put up, or [why] there are none (for the log). */
     data class Arming(val fences: List<Fence>, val mainLifts: Int, val why: String?)
 
-    /** A burst that ended, for the log. [transition] is "enter" or "exit". */
-    data class Ended(val fence: String, val transition: String, val fixes: Int, val seconds: Int)
+    /**
+     * A burst that ended, for the log. [transition] is "enter" or "exit". [longestGap]: the most seconds without a
+     * usable fix, from its start to its end (nearly all of it: the phone put the app to sleep).
+     */
+    data class Ended(val fence: String, val transition: String, val fixes: Int, val seconds: Int, val longestGap: Int)
 
     private class Burst(val fence: String, val transition: String, val since: Double) {
         val detector = SkiStartDetector()
         var fixes = 0
+        /** The time of the last usable fix, and the longest wait for one so far. */
+        var last = since
+        var gap = 0.0
     }
 
     private var state: State = saved?.let { runCatching { json.decodeFromString(State.serializer(), it) }.getOrNull() } ?: State()
@@ -91,6 +97,12 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     val area: String? get() = state.area
     val fences: List<Fence> get() = state.fences
     val bursting: Boolean get() = burst != null
+
+    /**
+     * A burst that should have ended by [time]: the phone's own timer sleeps when the app does. Whatever wakes the app
+     * ends it, or it would keep every other lift from being looked at.
+     */
+    fun overdue(time: Double): Boolean = burst?.let { time - it.since >= BURST_S } ?: false
 
     fun startedToday(day: String): Boolean = state.startedDay == day
 
@@ -182,8 +194,11 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
      */
     fun burstFix(s: PresenceSample, accuracy: Double, altitudeAccuracy: Double): SkiStartDetector.Sign {
         val b = burst ?: return SkiStartDetector.Sign.NONE
-        if (accuracy < 0 || accuracy > MAX_ACCURACY_M || s.time < b.since - 60) return SkiStartDetector.Sign.NONE
+        // A fix from long after its time (the app slept meanwhile) could make a drive up the road look like a lift.
+        if (accuracy < 0 || accuracy > MAX_ACCURACY_M || s.time < b.since - 60 || s.time > b.since + BURST_S + 60) return SkiStartDetector.Sign.NONE
         b.fixes++
+        b.gap = maxOf(b.gap, s.time - b.last)
+        b.last = maxOf(b.last, s.time)
         val height = altitudeAccuracy >= 0 && altitudeAccuracy < MAX_ALTITUDE_ACCURACY_M
         return b.detector.add(if (height) s else s.copy(altitude = null))
     }
@@ -192,7 +207,7 @@ class AutoStart(saved: String?, private val save: (String) -> Unit) {
     fun endBurst(time: Double): Ended? {
         val b = burst ?: return null
         burst = null
-        return Ended(b.fence, b.transition, b.fixes, (time - b.since).toInt())
+        return Ended(b.fence, b.transition, b.fixes, (time - b.since).toInt(), maxOf(b.gap, time - b.last).toInt())
     }
 
     /** The day started by itself (or the phone wouldn't let it): no second try today. */
