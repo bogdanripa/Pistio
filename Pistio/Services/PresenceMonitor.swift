@@ -361,6 +361,7 @@ final class PresenceMonitor: NSObject {
 
     /// Got to or left a lift's bottom station: a short precise look for a lift ride or a run.
     private func liftFence(_ id: String, entered: Bool) {
+        endOverdueBurst()
         let now = moment, reason = entered ? "enter" : "exit"
         let lift = String(id.dropFirst(LiftBases.shared.PREFIX.count))
         if let why = auto.fence(id: id, entered: entered, now: now) {
@@ -456,13 +457,23 @@ final class PresenceMonitor: NSObject {
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = false
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = 10
+        // No distance filter: without the background indicator, iOS 16.4+ may suspend an app that sets one
+        // (https://developer.apple.com/forums/thread/726945). With 10 m here (builds up to 59) a
+        // real skier's phone went quiet in a burst, and the timer below with it.
+        manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
         manager.startUpdatingLocation()
         burstTimeout = Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.burstSeconds))
+            // Late: the app slept. The fixes iOS kept meanwhile come now, and may show the ride.
+            if !Task.isCancelled, self.auto.overdue(time: Date().timeIntervalSince1970 - 5) { try? await Task.sleep(for: .seconds(2)) }
             if !Task.isCancelled { self.endBurst("timeout") }
         }
+    }
+
+    /// The timer sleeps when iOS suspends the app: whatever wakes it ends a burst that's past its time.
+    private func endOverdueBurst() {
+        if auto.overdue(time: Date().timeIntervalSince1970) { endBurst("timeout") }
     }
 
     /// The burst ends: lift | run (the day starts) | none (started by hand, not today, left) | timeout.
@@ -470,7 +481,7 @@ final class PresenceMonitor: NSObject {
         guard let b = auto.endBurst(time: Date().timeIntervalSince1970) else { return }
         burstTimeout?.cancel()
         Diag.log("presence", "burst_end", ["result": result, "reason": b.transition, "fence": String(b.fence.dropFirst(LiftBases.shared.PREFIX.count)),
-                                           "fixes": Int(b.fixes), "s": Int(b.seconds)])
+                                           "fixes": Int(b.fixes), "s": Int(b.seconds), "longest_gap_s": Int(b.longestGap)])
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -654,6 +665,7 @@ extension PresenceMonitor: CLLocationManagerDelegate {
         Task { @MainActor in
             if self.bursting {
                 for l in locations { self.burstFix(l) }
+                self.endOverdueBurst()
                 // Fixes keep coming during a burst: the usual check every 5 minutes is plenty.
                 if let t = self.lastHandled, Date().timeIntervalSince(t) < 300 { return }
             }

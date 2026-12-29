@@ -443,6 +443,7 @@ class PresenceManager(private val context: Context) {
      * lift ride or a run. Main thread; also what the debug hook calls.
      */
     fun onLiftFence(transition: String, fence: String) {
+        endOverdueBurst()
         val now = moment()
         val lift = fence.removePrefix(LiftBases.PREFIX)
         auto.fence(fence, transition == "enter", now)?.let { why ->
@@ -516,6 +517,12 @@ class PresenceManager(private val context: Context) {
             // Where I was last seen, once per batch (not a write per fix).
             newest?.let { n -> memory = memory.copy(last = n) }
         }
+        endOverdueBurst()
+    }
+
+    /** The timer can run late while the phone sleeps: whatever wakes the app ends a burst that's past its time. */
+    private fun endOverdueBurst() {
+        if (auto.overdue(System.currentTimeMillis() / 1000.0)) endBurst("timeout")
     }
 
     /** The burst ends: lift | run (the day started) | none (started by hand, not today) | timeout. */
@@ -523,7 +530,7 @@ class PresenceManager(private val context: Context) {
         val b = auto.endBurst(System.currentTimeMillis() / 1000.0) ?: return
         burstTimeout?.cancel()
         Diag.log("presence", "burst_end", mapOf("result" to result, "reason" to b.transition, "fence" to b.fence.removePrefix(LiftBases.PREFIX),
-            "fixes" to b.fixes, "s" to b.seconds))
+            "fixes" to b.fixes, "s" to b.seconds, "longest_gap_s" to b.longestGap))
         if (stopService) runCatching { BurstService.stop(context) }
         if (!container.tracker.state.value.isRecording) setMode(if (auto.fences.isNotEmpty()) "fences" else "away", "burst_$result")
     }
