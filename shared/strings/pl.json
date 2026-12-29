@@ -1682,6 +1682,11 @@
     "other": "To {n}× Burj Chalifa, cały czas w dół"
   },
   "notRecordingTap": "Nie nagrywa. Dotknij, by wznowić.",
+  "recordingLocationOffText": "Lokalizacja w telefonie jest wyłączona. Dotknij, by ją włączyć i nagrywać dalej.",
+  "recordingLocationRefusedText": "Pistio nie może już używać lokalizacji. Dotknij, by na to pozwolić i nagrywać dalej.",
+  "recordingLocationRoughText": "Pistio dostaje tylko przybliżoną lokalizację i zjazdy przepadają. Dotknij, by włączyć dokładną.",
+  "batterySaverTurnOff": "Wyłącz oszczędzanie baterii",
+  "startAnyway": "Rozpocznij mimo to",
   "staffAccessTitle": "Co widzi nasz zespół",
   "staffAccessText": "Jesteśmy małym zespołem i ulepszamy Pistio. Dlatego możemy zobaczyć twoje dane, także lokalizację i dni na nartach, i wiemy, kto i gdzie zaczyna dzień na nartach. Inni narciarze nie widzą nic więcej niż dotąd.",
   "addPlaceHere": "Dodaj tu restaurację lub toalety",

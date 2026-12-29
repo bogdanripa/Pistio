@@ -214,7 +214,10 @@ class DayOnMap(private val map: ResortMap, private val config: Config = Config()
         while (j >= 0 && segments[j].kind == ActivityKind.STOPPED) {
             val s = segments[j]
             if (points[s.endIndex].coordinate.distanceTo(bottom) > config.waitRadius) break
-            wait += s.duration
+            // Waiting only since the last ride the pressure sensor saw.
+            val hidden = Unseen.inStop(points, s).lastOrNull()?.second
+            wait += if (hidden != null) max(0.0, s.end - hidden.end) else s.duration
+            if (hidden != null) break
             j--
         }
         return wait

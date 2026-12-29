@@ -489,14 +489,14 @@ private fun EntryDetail(ins: DayInsights, e: DayEntry, sp: Speech) {
                 if (e.slopes.size > 1) Text(DayInsights.route(e, sp), style = MaterialTheme.typography.bodySmall, color = Look.link,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row {
-                    MiniStat(Format.distance(e.distance), sp.texts.distance, Modifier.weight(1f))
+                    MiniStat(if (e.distance > 0) Format.distance(e.distance) else "–", sp.texts.distance, Modifier.weight(1f))
                     MiniStat(Format.distance(e.vertical), sp.texts.vertical, Modifier.weight(1f))
                     MiniStat(Format.duration(e.movingTime), sp.texts.timeOnSkis, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    MiniStat(Format.speed(e.topSpeed), sp.texts.topSpeedShort, Modifier.weight(1f), Look.link)
-                    MiniStat(Format.speed(e.averageSpeed), sp.texts.typical, Modifier.weight(1f))
+                    MiniStat(if (e.topSpeed > 0) Format.speed(e.topSpeed) else "–", sp.texts.topSpeedShort, Modifier.weight(1f), Look.link)
+                    MiniStat(if (e.averageSpeed > 0) Format.speed(e.averageSpeed) else "–", sp.texts.typical, Modifier.weight(1f))
                     MiniStat(if (e.pause >= 30) Format.duration(e.pause) else "–", sp.texts.stopped, Modifier.weight(1f))
                 }
                 val profile = remember(e) { ins.profile(e) }

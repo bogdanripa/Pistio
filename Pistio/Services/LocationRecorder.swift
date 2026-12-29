@@ -113,6 +113,9 @@ final class LocationRecorder: NSObject {
             lastPoint = saved.last
             isRecording = true
             restoredFromCheckpoint = true
+        } else if recording.begunLately {
+            isRecording = true
+            restoredFromCheckpoint = true
         }
         // iOS keeps this one across launches and updates until the app stops it (older builds left it on, with its
         // location arrow): only a day that's recording may have it, see [beginBackgroundUpdates].
@@ -324,7 +327,7 @@ final class LocationRecorder: NSObject {
         // Started by Siri before the map ever asked.
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         points = []
-        recording.start()
+        recording.begin()
         liveStats = .empty
         liveSegments = []
         liveRuns = []
@@ -372,6 +375,7 @@ final class LocationRecorder: NSObject {
         if !isPaused { logQuality(force: true) }
         isRecording = false
         manager.stopMonitoringSignificantLocationChanges()
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.problemNotice])
         stopClock()
         autoPause.reset()
         pauseReason = nil
@@ -484,7 +488,8 @@ final class LocationRecorder: NSObject {
     /// How the GPS did since the last time, never where: now and then while recording, and at every pause and the end ([force]).
     private func logQuality(force: Bool = false) {
         guard !isDemo, let r = quality.report(now: Date().epoch, force: force) else { return }
-        Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a })
+        Diag.log("recording", "gps_quality", r.merging(["low_power": ProcessInfo.processInfo.isLowPowerModeEnabled]) { a, _ in a }
+            .merging(Load.sample(onScreen: UIApplication.shared.applicationState == .active)) { a, _ in a })
     }
 
     /// iOS ends the app while a day records, most often because it was swiped away in the app switcher. The day goes on
@@ -504,6 +509,41 @@ final class LocationRecorder: NSObject {
         _ = done.wait(timeout: .now() + 2)
     }
     private static let endedNotice = "pistio.recording.ended"
+    static let problemNotice = "pistio.recording.problem"
+    /// The skier's language, for a notification.
+    @ObservationIgnored var speech: () -> Speech? = { nil }
+    @ObservationIgnored private let notices = ProblemNotices(saved: UserDefaults.standard.string(forKey: "recordingProblems")) {
+        UserDefaults.standard.set($0, forKey: "recordingProblems")
+    }
+
+    /// Location was switched off or limited while a day records: nothing is recorded any more, so the skier is told, once a day for each
+    /// problem, with a tap that opens the setting (Bogdan, 29 Dec 2026). Android has the same, plus its Battery Saver (GpsSaver.kt).
+    private func checkProblems() {
+        guard isRecording, !isDemo else { return }
+        let status = manager.authorizationStatus, precise = manager.accuracyAuthorization == .fullAccuracy
+        if status == .notDetermined { return }
+        if allowed, precise {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.problemNotice])
+            return
+        }
+        Task {
+            // Not on the main thread: iOS may take its time to answer.
+            let on = await Task.detached { CLLocationManager.locationServicesEnabled() }.value
+            let problem: RecordingProblem = !on ? .locationOff : !allowed ? .locationRefused : .locationRough
+            let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+            let today = "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+            guard isRecording, !notices.wasTold(p: problem, today: today), let texts = speech()?.texts else { return }
+            notices.told(p: problem, today: today)
+            Diag.log("recording", "problem_notice", ["problem": problem.key], level: "warn")
+            let content = UNMutableNotificationContent()
+            content.title = problem.title(t: texts)
+            content.body = problem.text(t: texts)
+            content.sound = .default
+            content.interruptionLevel = .active
+            content.userInfo = ["kind": "recording_problem"]
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.problemNotice, content: content, trigger: nil))
+        }
+    }
 
     private func startClock() {
         quality.start(now: Date().epoch)
@@ -534,7 +574,7 @@ final class LocationRecorder: NSObject {
     /// Stats, segments, runs and the live state, worked out off the main thread (a full day is thousands of fixes).
     /// The state is only taken from a recent track: a checkpoint minutes old says nothing about now ("Starting…").
     private func analyse(force: Bool = false) {
-        guard isRecording, !analysing, force || points.count > 10 else { return }
+        guard isRecording, !analysing, !points.isEmpty, force || points.count > 10 else { return }
         analysing = true
         lastStatsUpdate = Date()
         let snapshot = points
@@ -604,6 +644,7 @@ final class LocationRecorder: NSObject {
                                                        "precise": manager.accuracyAuthorization == .fullAccuracy, "from": authorization == .notDetermined ? "ask" : "settings"])
         }
         authorization = status
+        checkProblems()
         if (status == .authorizedWhenInUse || status == .authorizedAlways) && ((appActive && mapWantsLocation()) || isRecording) {
             startMonitoring()
         }

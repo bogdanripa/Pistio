@@ -1658,6 +1658,11 @@
     "other": "Das sind {n} Burj Khalifas, nur bergab"
   },
   "notRecordingTap": "Zeichnet nicht auf. Tippe zum Fortsetzen.",
+  "recordingLocationOffText": "Der Standort deines Handys ist aus. Tippe, um ihn einzuschalten und weiter aufzuzeichnen.",
+  "recordingLocationRefusedText": "Pistio darf deinen Standort nicht mehr nutzen. Tippe, um es zu erlauben und weiter aufzuzeichnen.",
+  "recordingLocationRoughText": "Pistio bekommt nur deinen ungefähren Standort, und Abfahrten fehlen. Tippe, um den genauen Standort einzuschalten.",
+  "batterySaverTurnOff": "Energiesparmodus ausschalten",
+  "startAnyway": "Trotzdem starten",
   "staffAccessTitle": "Was unser Team sieht",
   "staffAccessText": "Wir sind ein kleines Team und machen Pistio besser. Dafür können wir deine Daten sehen, auch Standort und Skitage, und erfahren, wer wo einen Skitag startet. Andere Skifahrer sehen nicht mehr als bisher.",
   "addPlaceHere": "Restaurant oder WC hier ergänzen",

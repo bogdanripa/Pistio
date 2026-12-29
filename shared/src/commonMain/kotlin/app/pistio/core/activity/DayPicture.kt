@@ -62,7 +62,7 @@ object DayPicture {
     private const val LOGO_SHAPE = 876.0 / 261.0
 
     /** A day without a run has nothing to show off. */
-    fun has(day: DayInsights): Boolean = day.stats.runs > 0 && day.pieces.any { it.entry >= 0 && !it.lift }
+    fun has(day: DayInsights): Boolean = day.stats.runs > 0 && day.pieces.any { it.entry >= 0 && !it.lift && day.entries[it.entry].onTrack }
 
     /** The styles this day has enough for. */
     fun styles(day: DayInsights, map: ResortMap?): List<DayPictureStyle> = DayPictureStyle.entries.filter {
@@ -208,7 +208,7 @@ object DayPicture {
         // Every run with the lift that brought them to it.
         val rides = mutableListOf<List<Leg>>()
         var lift: Leg? = null
-        for (e in day.entries) when {
+        for (e in day.entries.filter { it.onTrack }) when {
             e.isLift -> lift = leg(day, e)
             e.isRun && e.number > 0 -> { rides += listOfNotNull(lift, leg(day, e)); lift = null }
         }

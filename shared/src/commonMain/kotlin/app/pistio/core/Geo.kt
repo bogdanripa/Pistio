@@ -36,7 +36,13 @@ data class TrackPoint(
     val altitude: Double? = null,
     val horizontalAccuracy: Double? = null,
     val speed: Double? = null,
-)
+    /** Rides since the fix before this one that only the pressure sensor saw (see [app.pistio.core.activity.UnseenRides]). */
+    val unseen: List<app.pistio.core.activity.UnseenRide>? = null,
+) {
+    /** For Swift, which doesn't see Kotlin's default arguments. */
+    constructor(time: Double, coordinate: Coordinate, altitude: Double?, horizontalAccuracy: Double?, speed: Double?) :
+        this(time, coordinate, altitude, horizontalAccuracy, speed, null)
+}
 
 @Serializable
 data class BoundingBox(

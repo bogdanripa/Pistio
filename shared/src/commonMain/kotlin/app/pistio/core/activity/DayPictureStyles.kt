@@ -33,7 +33,7 @@ private typealias Measure = (String, PictureFont, Double) -> Double
 private typealias Drawing = Pair<List<ArtShape>, List<PictureText>>
 
 /** What people rode: only runs and lifts, never the way from the hotel. */
-private fun ridden(day: DayInsights) = day.entries.filter { (it.isLift || it.isRun && it.number > 0) && it.endIndex > it.startIndex }
+private fun ridden(day: DayInsights) = day.entries.filter { (it.isLift || it.isRun && it.number > 0) && it.onTrack }
 
 /** At most [most] of an entry's points, its ends among them. */
 private fun some(e: DayEntry, most: Int): List<Int> {

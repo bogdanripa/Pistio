@@ -40,6 +40,7 @@
     "SettingsView.swift": {"*": "09 11", "AccountDeletedView": "", "FounderCard": "09b"},
     "ShakePicture.swift": "05 05b",
     "ShakeView.swift": {"*": "05 05b", "InviteQRView": ""},
+    "AwayMap.swift": "",
     "Shared.swift": {"*": "03 04", "Color": "all", "Brand": "all", "Font": "all", "HeroHeader": "02 05 09", "Ridge": "02 05 09", "SectionLabel": "09 14_events",
       "BigStat": "04", "StatTile": "04", "StatsGrid": "04", "SpeedLegend": "04", "RouteStepsView": "14_closed_today 19", "LegRow": "14_closed_today 19", "LegIcon": "14_closed_today 19",
       "RouteOverlay": "14_closed_today 19", "RouteSegmentLine": "14_closed_today 19", "ResortOverlay": "03 14_closed_today 16", "NetOverlay": "14_closed_today 16", "PisteLabels": "03 16", "PisteLabelView": "03 16"},

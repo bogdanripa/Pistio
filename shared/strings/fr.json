@@ -1658,6 +1658,11 @@
     "other": "Soit {n} Burj Khalifa, tout en descente"
   },
   "notRecordingTap": "N'enregistre plus. Touche pour reprendre.",
+  "recordingLocationOffText": "La localisation du téléphone est désactivée. Touche pour l'activer et continuer.",
+  "recordingLocationRefusedText": "Pistio n'a plus accès à ta position. Touche pour l'autoriser et continuer.",
+  "recordingLocationRoughText": "Pistio ne reçoit que ta position approximative et tes descentes se perdent. Touche pour activer la position exacte.",
+  "batterySaverTurnOff": "Désactiver l'économiseur",
+  "startAnyway": "Démarrer quand même",
   "staffAccessTitle": "Ce que voit notre équipe",
   "staffAccessText": "On est une petite équipe et on améliore Pistio. Pour ça, on peut voir tes données, y compris ta position et tes journées de ski, et on sait qui commence une journée de ski et où. Les autres skieurs ne voient rien de plus qu'avant.",
   "addPlaceHere": "Ajouter ici un resto ou des toilettes",

@@ -24,8 +24,18 @@ class RecordingFile(private val file: File) {
         return points
     }
 
-    /** The recording begins, or its points were replaced: the next save writes all of them. */
-    @Synchronized fun start() { recording++; log.start() }
+    /** Says that a day was started, until it has fixes to save. Not for a demo morning or a day that's over ([start]). */
+    private val begun = File(file.parentFile, "begun")
+
+    /** A new day, at [now] (ms). */
+    @Synchronized fun begin(now: Long) { start(); file.delete(); begun.writeWhole("$now") }
+
+    /** When the day began that an ended process left without a single fix; null when there's none, or it was over an hour ago. */
+    @Synchronized fun begunLately(now: Long): Long? =
+        runCatching { begun.readText().trim().toLong() }.getOrNull()?.takeIf { now - it in 0..3_600_000L }
+
+    /** The recording's points were replaced, or it's over: the next save writes all of them. */
+    @Synchronized fun start() { recording++; log.start(); begun.delete() }
 
     @Synchronized fun save(points: List<TrackPoint>, of: Int) {
         if (of != recording) return

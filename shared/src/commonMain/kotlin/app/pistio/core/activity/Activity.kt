@@ -89,6 +89,8 @@ class ActivitySegmenter(val config: Config = Config()) {
             // lift ridden while little was recorded; any other long gap, or one that climbed slowly (a long lunch,
             // then a lift), is a stop, which still ends the run before it ([StatsCalculator.runGroups]).
             val dt = points[i].time - points[i - 1].time
+            // What the pressure sensor saw across the gap is told apart (see [Unseen]): to the fixes it's a stop.
+            if (points[i].unseen != null) { raw[i - 1] = ActivityKind.STOPPED; continue }
             if (dt > config.minStopDuration && rodeAcross(points, i)) raw[i - 1] = ActivityKind.LIFT
             else if (dt > config.maxGap || (dt > config.minStopDuration && climbedAcross(points, i))) raw[i - 1] = ActivityKind.STOPPED
         }
@@ -117,7 +119,7 @@ class ActivitySegmenter(val config: Config = Config()) {
         if (segs.size >= 3) {
             for (k in 1 until segs.size - 1) {
                 if (segs[k].kind == ActivityKind.STOPPED && segs[k - 1].kind == ActivityKind.LIFT &&
-                    segs[k + 1].kind == ActivityKind.LIFT && segs[k].duration < 600
+                    segs[k + 1].kind == ActivityKind.LIFT && segs[k].duration < 600 && Unseen.inStop(points, segs[k]).isEmpty()
                 ) segs[k] = segs[k].copy(kind = ActivityKind.LIFT)
             }
             segs = merge(segs).toMutableList()
@@ -539,7 +541,12 @@ object StatsCalculator {
         var breaks = 0.0
         for (seg in segments) {
             when (seg.kind) {
-                ActivityKind.STOPPED -> breaks += seg.duration
+                ActivityKind.STOPPED -> {
+                    val rides = Unseen.inStop(points, seg).map { it.second }
+                    breaks += max(0.0, seg.duration - rides.sumOf { it.duration })
+                    skiing += rides.filter { !it.up }.sumOf { it.duration }
+                    lift += rides.filter { it.up }.sumOf { it.duration }
+                }
                 ActivityKind.LIFT -> {
                     lifts++
                     lift += seg.duration
@@ -553,8 +560,10 @@ object StatsCalculator {
         var runs = 0
         var runTime = 0.0
         val steps = ArrayList<Pair<Double, Double>>()
-        for (g in runGroups(points, segments, huts)) {
-            val drop = g.sumOf { descent(alt, segments[it]) }
+        lifts += Unseen.lifts(points, segments, alt).size
+        for (part in runParts(points, segments, huts)) {
+            val g = part.segments
+            val drop = g.sumOf { descent(alt, segments[it]) } + part.unseen.sumOf { it.metres }
             if (drop < MIN_RUN_DESCENT) continue
             runs++
             runTime += g.sumOf { segments[it].duration }
@@ -582,27 +591,53 @@ object StatsCalculator {
         if (points.size < 2) return emptyList()
         val alt = segmenter.smoothedAltitudes(points)
         val out = mutableListOf<RunSummary>()
-        for (g in runGroups(points, segments, huts)) {
+        for (g in runParts(points, segments, huts)) {
             val r = summarize(points, segments, alt, g, out.size + 1)
             if (r.vertical >= MIN_RUN_DESCENT) out += r
         }
         return out
     }
 
+    /** [runParts], the skiing segments only (indices into [segments]). */
+    fun runGroups(points: List<TrackPoint>, segments: List<ActivitySegment>, huts: List<Coordinate> = emptyList()): List<List<Int>> =
+        runParts(points, segments, huts).map { it.segments }.filter { it.isNotEmpty() }
+
     /**
-     * Skiing segments grouped into runs (indices into [segments]). A run ends when the skier boards a lift,
+     * Skiing segments and descents the GPS didn't see ([Unseen]) grouped into runs. A run ends when the skier boards a lift,
      * stops for longer than [LONG_BREAK], or stops for longer than [HUT_BREAK] at one of [huts].
      * Groups with little descent (skating across a flat) are included; [runs] filters them.
      */
-    fun runGroups(points: List<TrackPoint>, segments: List<ActivitySegment>, huts: List<Coordinate> = emptyList()): List<List<Int>> {
-        val out = mutableListOf<List<Int>>()
+    fun runParts(points: List<TrackPoint>, segments: List<ActivitySegment>, huts: List<Coordinate> = emptyList()): List<RunParts> {
+        val out = mutableListOf<RunParts>()
         var cur = mutableListOf<Int>()
-        fun close() { if (cur.isNotEmpty()) out += cur; cur = mutableListOf() }
+        var hidden = mutableListOf<Pair<Int, UnseenRide>>()
+        fun close() {
+            val s = cur.firstOrNull()?.let { segments[it] }
+            val e = cur.lastOrNull()?.let { segments[it] }
+            val u = hidden.firstOrNull()
+            val v = hidden.lastOrNull()
+            if (s != null || u != null) out += RunParts(cur, hidden.map { it.second },
+                listOfNotNull(s?.startIndex, u?.let { it.first - 1 }).min(), listOfNotNull(e?.endIndex, v?.first).max(),
+                listOfNotNull(s?.start, u?.second?.start).min(), listOfNotNull(e?.end, v?.second?.end).max())
+            cur = mutableListOf(); hidden = mutableListOf()
+        }
         for ((k, s) in segments.withIndex()) {
             when (s.kind) {
                 ActivityKind.SKIING -> cur += k
                 ActivityKind.LIFT -> close()
                 ActivityKind.STOPPED -> {
+                    val rides = Unseen.inStop(points, s)
+                    if (rides.isNotEmpty()) {
+                        // The same rules, ride by ride: a lift ends the run, and so does a long time doing neither.
+                        var t = s.start
+                        for (r in rides) {
+                            if (r.second.up || r.second.start - t > LONG_BREAK) close()
+                            if (!r.second.up) hidden += r
+                            t = r.second.end
+                        }
+                        if (s.end - t > LONG_BREAK || (rides.none { it.second.up } && liftInGap(points, s))) close()
+                        continue
+                    }
                     val at = points[(s.startIndex + s.endIndex) / 2].coordinate
                     if (s.duration > LONG_BREAK || (s.duration > HUT_BREAK && huts.any { it.distanceTo(at) <= HUT_RADIUS }) ||
                         liftInGap(points, s) || travelled(points, s) >= RIDE_DISTANCE
@@ -647,23 +682,25 @@ object StatsCalculator {
     }
 
     /** One run from a group of skiing segments; stops between them count as pause, not skiing. */
-    internal fun summarize(points: List<TrackPoint>, segments: List<ActivitySegment>, alt: DoubleArray, group: List<Int>, number: Int): RunSummary {
-        val first = segments[group.first()]
-        val last = segments[group.last()]
+    internal fun summarize(points: List<TrackPoint>, segments: List<ActivitySegment>, alt: DoubleArray, group: RunParts, number: Int): RunSummary {
         var moving = 0.0
         var dist = 0.0
         var down = 0.0
         var top = 0.0
         val steps = ArrayList<Pair<Double, Double>>()
-        for (k in group) {
+        for (k in group.segments) {
             val s = segments[k]
             moving += s.duration
             dist += skiDistance(points, alt, s.startIndex, s.endIndex, steps)
             down += descent(alt, s)
             top = max(top, topSpeed(points, s.startIndex, s.endIndex))
         }
-        return RunSummary(number, first.startIndex, last.endIndex, first.start, moving, dist, down, top,
-            pause = max(0.0, last.end - first.start - moving), typicalSpeed = typicalSpeed(steps, dist, moving))
+        // Only the pressure sensor saw these: metres and time, no distance or speed.
+        val seen = moving
+        moving += group.unseen.sumOf { it.duration }
+        down += group.unseen.sumOf { it.metres }
+        return RunSummary(number, group.startIndex, group.endIndex, group.start, moving, dist, down, top,
+            pause = max(0.0, group.end - group.start - moving), typicalSpeed = typicalSpeed(steps, dist, seen))
     }
 
     /** A typical speed needs this many measured steps (about as many seconds of skiing); below, the mean stands in. */

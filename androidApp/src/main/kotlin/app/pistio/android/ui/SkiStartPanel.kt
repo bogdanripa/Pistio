@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,7 +73,7 @@ internal fun StartPanel(
     val welcomeRaw by vm.container.autoResort.welcome.collectAsStateWithLifecycle()
     val welcome = welcomeRaw
     var denied by remember { mutableStateOf(false) }
-    val start = {
+    val begin = {
         Usage.tap("start", mapOf("area" to vm.mapState.value?.first?.id))
         vm.container.autoResort.dismissWelcome(); vm.tracker.startRecording()
         // Developer demo (adb shell setprop debug.pistio.demoday 1): a made-up morning on the open map.
@@ -83,6 +84,10 @@ internal fun StartPanel(
             vm.tracker.loadDemo(if (app.pistio.android.data.DemoSwitch.midLift()) app.pistio.core.activity.DemoDay.midLift(demo, app.pistio.core.Time.now()) else demo)
         }
     }
+    // Battery Saver would stop the GPS with the screen: said before the day starts (Bogdan, 29 Dec 2026), not only by a notification.
+    var saverAsks by remember { mutableStateOf(false) }
+    val start = { if (vm.tracker.saver.stopsTheDay) { app.pistio.android.Diag.log("recording", "battery_saver_asked"); saverAsks = true } else begin() }
+    if (saverAsks) BatterySaverQuestion(vm, sp, onClose = { saverAsks = false }) { saverAsks = false; begin() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else denied = true
     }
@@ -137,6 +142,38 @@ internal fun StartPanel(
             button()
         }
     }
+}
+
+/** Before START, while Battery Saver would stop the recording: the way to turn it off, big; starting anyway, small. Turned off meanwhile: the day starts. */
+@Composable
+private fun BatterySaverQuestion(vm: AppViewModel, sp: Speech, onClose: () -> Unit, onStart: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val go by androidx.compose.runtime.rememberUpdatedState(onStart)
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (!vm.tracker.saver.stopsTheDay) go()
+        onPauseOrDispose { }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        modifier = Modifier.testTag("battery_saver_question"),
+        title = { Text(sp.texts.batterySaverTitle) },
+        text = { Text(sp.texts.batterySaverText) },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.Button({
+                    Usage.tap("battery_saver_settings")
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                    if (runCatching { context.startActivity(intent) }.isFailure)
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                }, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("battery_saver_settings"),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand.Teal, contentColor = Brand.Navy)) {
+                    Text(sp.texts.batterySaverTurnOff, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+                androidx.compose.material3.TextButton({ Usage.tap("battery_saver_start_anyway"); vm.tracker.saver.knows(); onStart() },
+                    Modifier.heightIn(min = 48.dp).testTag("battery_saver_start_anyway")) { Text(sp.texts.startAnyway) }
+            }
+        },
+    )
 }
 
 /** "Sergiu and Daniel are already skiing. Let's go!" with their pictures; tap shows them on the map. */

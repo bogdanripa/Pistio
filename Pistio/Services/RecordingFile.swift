@@ -20,8 +20,24 @@ final class RecordingFile: @unchecked Sendable {
         }
     }
 
-    /// The recording begins, or its points were replaced: the next save writes all of them.
-    func start() { queue.sync { log.start() } }
+    /// Says that a day was started, until it has fixes to save. Not for a demo morning or a day that's over ([start]).
+    private var begun: URL { url.deletingLastPathComponent().appendingPathComponent("begun") }
+
+    /// A new day.
+    func begin() {
+        queue.sync { log.start(); FileStore.remove(url); _ = FileStore.writeText("\(Date().timeIntervalSince1970)", to: begun) }
+    }
+
+    /// A day began in the last hour, and the app ended without a single fix saved (updated right after START, say).
+    var begunLately: Bool {
+        queue.sync {
+            guard let t = FileStore.readText(begun).flatMap({ Double($0) }) else { return false }
+            return (0...3_600).contains(Date().timeIntervalSince1970 - t)
+        }
+    }
+
+    /// The recording's points were replaced: the next save writes all of them.
+    func start() { queue.sync { log.start(); FileStore.remove(begun) } }
 
     /// [wait]: written before this returns, for when iOS may end the app any moment.
     func save(_ points: [TrackPoint], wait: Bool = false) {
@@ -33,5 +49,5 @@ final class RecordingFile: @unchecked Sendable {
         log.written(w: w, ok: w.whole ? FileStore.writeText(w.text, to: url) : FileStore.append(w.text, to: url))
     }
 
-    func remove() { queue.sync { log.start(); FileStore.remove(url) } }
+    func remove() { queue.sync { log.start(); FileStore.remove(url); FileStore.remove(begun) } }
 }

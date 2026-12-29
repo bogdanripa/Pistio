@@ -36,6 +36,9 @@ enum Analytics {
         Diag.log("ui", "map_moved", ["across_km": metresAcross / 1000])
     }
 
+    /// The screen on top.
+    static var screen: String { trail.screen }
+
     static func foreground() { trail.sessionStarted(now: Date().epoch) }
 
     static func background() {
@@ -62,7 +65,14 @@ extension View {
 /// Crash and hang reports iOS collects (delivered at most daily, on a later launch): the essentials go to Diag.
 final class CrashReports: NSObject, MXMetricManagerSubscriber {
     static let shared = CrashReports()
-    func start() { MXMetricManager.shared.add(self) }
+    func start() {
+        MXMetricManager.shared.add(self)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                Diag.log("app", "memory_warning", Memory.log.merging(["on_screen": UIApplication.shared.applicationState == .active]) { a, _ in a }, level: "warn")
+            }
+        }
+    }
 
     /// How often iOS ended the app in the background in the last day, and why: a ski day stops recording then.
     func didReceive(_ payloads: [MXMetricPayload]) {
@@ -75,7 +85,8 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
                           "task_timeout": b.cumulativeBackgroundTaskAssertionTimeoutExitCount].filter { $0.value > 0 }
             guard !counts.isEmpty else { continue }
             let hours = Int(p.timeStampEnd.timeIntervalSince(p.timeStampBegin) / 3600)
-            Task { @MainActor in Diag.log("app", "background_exits", counts.merging(["hours": hours]) { a, _ in a }) }
+            let peak = Int(p.memoryMetrics?.peakMemoryUsage.converted(to: .megabytes).value ?? -1)
+            Task { @MainActor in Diag.log("app", "background_exits", counts.merging(["hours": hours, "peak_mb": peak]) { a, _ in a }) }
         }
     }
 

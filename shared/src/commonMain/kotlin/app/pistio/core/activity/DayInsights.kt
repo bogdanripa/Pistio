@@ -52,6 +52,8 @@ data class DayEntry(
         movingTime > 0 -> distance / movingTime
         else -> 0.0
     }
+    /** Seen by the GPS, so it can be drawn: not a ride only the pressure sensor knows of ([UnseenRides]). */
+    val onTrack: Boolean get() = endIndex - startIndex > 1
     val isRun: Boolean get() = kind == DayEntryKind.RUN
     val isLift: Boolean get() = kind == DayEntryKind.LIFT
     val isBreak: Boolean get() = kind == DayEntryKind.BREAK
@@ -211,7 +213,7 @@ class DayInsights private constructor(
             val entries = mutableListOf<DayEntry>()
             // Runs: skiing between lifts, short stops included.
             var number = 0
-            for (g in StatsCalculator.runGroups(points, segments, huts)) {
+            for (g in StatsCalculator.runParts(points, segments, huts)) {
                 val r = StatsCalculator.summarize(points, segments, alt, g, 0)
                 val inside = legs.indices.filter { k ->
                     legs[k].kind == ActivityKind.SKIING && legIdx[k].first >= r.startIndex && legIdx[k].second <= r.endIndex
@@ -236,10 +238,24 @@ class DayInsights private constructor(
                 entries += DayEntry(DayEntryKind.LIFT, 0, a, b, l.start, l.end, l.way, emptyList(), l.distance, l.vertical,
                     l.duration, 0.0, 0.0, q?.wait ?: l.waitBefore, boxOf(points, a, b))
             }
+            // Lift rides only the pressure sensor saw: which lift isn't known.
+            for (l in Unseen.lifts(points, segments, alt)) {
+                entries += DayEntry(DayEntryKind.LIFT, 0, l.startIndex, l.endIndex, l.start, l.end, null, vertical = l.vertical,
+                    movingTime = l.end - l.start, box = boxOf(points, l.startIndex, l.endIndex))
+            }
             // Long breaks outside runs (minus the queue they ended in).
             val waits = entries.filter { it.isLift && it.wait > 0 }.map { (it.start - it.wait) to it.start }
             for (s in segments) {
                 if (s.kind != ActivityKind.STOPPED) continue
+                val hidden = Unseen.inStop(points, s)
+                if (hidden.isNotEmpty()) {
+                    // Between rides nobody saw: a queue or a break, no telling, so only the long ones are breaks.
+                    val edges = listOf(s.start) + hidden.flatMap { listOf(it.second.start, it.second.end) } + s.end
+                    for (k in edges.indices step 2) if (edges[k + 1] - edges[k] > StatsCalculator.LONG_BREAK)
+                        entries += DayEntry(DayEntryKind.BREAK, 0, s.startIndex, s.endIndex, edges[k], edges[k + 1], null,
+                            pause = edges[k + 1] - edges[k], box = boxOf(points, s.startIndex, s.endIndex))
+                    continue
+                }
                 if (entries.any { it.isRun && s.start >= it.start && s.end <= it.end }) continue
                 val queued = waits.sumOf { (a, b) -> max(0.0, min(b, s.end) - max(a, s.start)) }
                 val rest = s.duration - queued
@@ -352,7 +368,7 @@ class DayInsights private constructor(
         /** "2.1 km · 3 min · top 68 km/h", "8 min · waited 4 min", "25 min". */
         fun subtitle(e: DayEntry, sp: Speech): String = when (e.kind) {
             DayEntryKind.RUN -> listOfNotNull(
-                distance(e.distance, sp), duration(e.movingTime),
+                if (e.distance > 0) distance(e.distance, sp) else sp.texts.down(distance(e.vertical, sp)), duration(e.movingTime),
                 if (e.topSpeed > 0) sp.texts.topPart + speed(e.topSpeed) else null,
             ).joinToString(" · ")
             DayEntryKind.LIFT -> listOfNotNull(

@@ -71,7 +71,7 @@ final class OwnVoice {
         let ms = Int(Date().timeIntervalSince(started) * 1000)
         switch made {
         case .success(let sound):
-            Diag.log("voice", "own", ["ms": ms, "sound_ms": (sound.count - 44) / 2 * 1000 / Int(VoiceShape.shared.SAMPLE_RATE), "memory_mb": Self.memoryMB()])
+            Diag.log("voice", "own", ["ms": ms, "sound_ms": (sound.count - 44) / 2 * 1000 / Int(VoiceShape.shared.SAMPLE_RATE), "memory_mb": Memory.usedMB])
             return sound
         case .failure(let error):
             // A pack that can't be read is worth nothing: back to the phone's voice, and a fresh download later.
@@ -79,7 +79,7 @@ final class OwnVoice {
             remove()
             return nil
         case nil:
-            Diag.log("voice", "own_too_slow", ["ms": ms, "memory_mb": Self.memoryMB()])
+            Diag.log("voice", "own_too_slow", ["ms": ms, "memory_mb": Memory.usedMB])
             return nil
         }
     }
@@ -164,16 +164,6 @@ final class OwnVoice {
     private nonisolated static func matches(_ file: URL, _ sha256: String) async -> Bool {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == sha256
-    }
-
-    /// What the app takes of the phone's memory now, as iOS counts it.
-    private static func memoryMB() -> Int {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
-        let ok = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
-        }
-        return ok == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
     }
 }
 

@@ -71,7 +71,7 @@ enum Diag {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            log("app", "background")
+            MainActor.assumeIsolated { log("app", "background", Load.sample(onScreen: true).merging(["screen": Analytics.screen]) { a, _ in a }) }
             // iOS stops the app within seconds: this asks for the time to send, so someone who never comes back still reports.
             Task { @MainActor in
                 var id = UIBackgroundTaskIdentifier.invalid
@@ -83,7 +83,7 @@ enum Diag {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            log("app", "foreground")
+            MainActor.assumeIsolated { log("app", "foreground", Load.sample(onScreen: false)) } // since it left the screen
         }
     }
 

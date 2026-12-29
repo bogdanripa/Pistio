@@ -265,6 +265,7 @@ final class AppModel {
             self?.watch.push()
             self?.liveActivity.refresh()
         }
+        recorder.speech = { [weak self] in self?.speech }
         recorder.onTick = { [weak self] in self?.liveActivity.refresh() }
         recorder.onFinishDay = { [weak self] day, track in
             self?.presence.clearNotifications()
@@ -299,7 +300,9 @@ final class AppModel {
         }
         Diag.start(server: server, deviceId: settings.deviceID)
         Diag.area = { [weak self] in self?.map?.id }
+        AwayMaps.shared.watch { [weak self] in self?.recorder.isRecording == true }
         recorder.onStart = { [weak self] resumed in
+            AwayMaps.shared.dayStarted()
             guard let self else { return }
             if resumed {
                 // Relaunched mid-recording (a crash, or iOS ending and relaunching the app): the same day goes on.
@@ -594,7 +597,8 @@ final class AppModel {
         let recording = recorder.isRecording, burst = presence.bursting
         let updating = recorder.updating || burst
         let reason = recording ? "recording" : burst ? "lift_burst" : updating ? "BUG" : "none"
-        Diag.log("location", "bg_state", ["updating": updating, "slc": false, "recording": recording, "burst": burst, "reason": reason],
+        Diag.log("location", "bg_state", ["updating": updating, "slc": recording && presence.hasAlwaysPermission, "recording": recording, "burst": burst,
+                                         "reason": reason].merging(Memory.log) { a, _ in a },
                  level: reason == "BUG" ? "error" : "info")
         #if DEBUG
         UserDefaults.standard.set("updating=\(updating) recording=\(recording) burst=\(burst) reason=\(reason)", forKey: "lastBgState")
@@ -911,6 +915,11 @@ final class AppModel {
             let hours = LiftHours.companion.today(map: m, now: Date().epoch, board: boards.of(m.id))
             Diag.log("area", "loaded", ["id": m.id, "name": m.name, "ways": m.ways.count, "nodes": m.nodes.count, "pois": m.pointsOfInterest.count,
                                         "hours": hours.resort.source.key, "liftsWithHours": Int(hours.ownCount)])
+            Task {
+                try? await Task.sleep(for: .seconds(5)) // once it's drawn
+                guard UIApplication.shared.applicationState == .active else { return }
+                Diag.log("app", "load", Load.sample(onScreen: true).merging(["when": "map_open", "ways": m.ways.count, "screen": Analytics.screen]) { a, _ in a })
+            }
             backfillPace(areaId: m.id)
             // Asked now, not on the next round: until the answer comes, today's closed slopes look open.
             Task { await refreshBoard(looking: friends.foreground) }
