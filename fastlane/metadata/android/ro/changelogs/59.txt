@@ -1,0 +1,1 @@
+Dacă Pistio se închide cât înregistrezi o zi de schi, ecranul de blocare îți spune asta, un tap îl repornește, iar ziua își păstrează traseul. Pe Android, înregistrarea ține mai bine și cu economisirea bateriei pornită. Plus tot din 1.0.14: mai mult loc pentru hartă, o animație nouă la scuturat și invitații care rămân după instalarea din magazin.
