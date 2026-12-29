@@ -305,6 +305,7 @@
   "eGTheBlueBubble": "de ex. cel cu cupolă albastră",
   "eGTheRedHut": "de ex. cabana roșie de la start",
   "eiffelTowersDown": {
+    "one": "Adică 1 turn Eiffel, numai la vale",
     "few": "Adică {n} turnuri Eiffel, numai la vale",
     "other": "Adică {n} de turnuri Eiffel, numai la vale"
   },

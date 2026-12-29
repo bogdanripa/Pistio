@@ -300,6 +300,7 @@
   "eGTheBlueBubble": "es. la cupola blu",
   "eGTheRedHut": "es. la baita rossa alla partenza",
   "eiffelTowersDown": {
+    "one": "Come 1 Torre Eiffel, tutta in discesa",
     "other": "Come {n} Torri Eiffel, tutte in discesa"
   },
   "emailSupportPistioappCom": "Scrivi a support@pistioapp.com",

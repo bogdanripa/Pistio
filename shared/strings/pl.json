@@ -305,6 +305,8 @@
   "eGTheBlueBubble": "np. niebieska osłona",
   "eGTheRedHut": "np. czerwona chatka na starcie",
   "eiffelTowersDown": {
+    "one": "To 1× wieża Eiffla, cały czas w dół",
+    "few": "To {n}× wieża Eiffla, cały czas w dół",
     "other": "To {n}× wieża Eiffla, cały czas w dół"
   },
   "emailSupportPistioappCom": "Napisz: support@pistioapp.com",

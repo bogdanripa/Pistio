@@ -300,6 +300,7 @@
   "eGTheBlueBubble": "ex. la bulle bleue",
   "eGTheRedHut": "ex. la cabane rouge au départ",
   "eiffelTowersDown": {
+    "one": "Soit 1 tour Eiffel, tout en descente",
     "other": "Soit {n} tours Eiffel, tout en descente"
   },
   "emailSupportPistioappCom": "Écrire à support@pistioapp.com",

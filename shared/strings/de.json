@@ -300,6 +300,7 @@
   "eGTheBlueBubble": "z. B. die blaue Haube",
   "eGTheRedHut": "z. B. die rote Hütte am Start",
   "eiffelTowersDown": {
+    "one": "Das ist 1 Eiffelturm, nur bergab",
     "other": "Das sind {n} Eiffeltürme, nur bergab"
   },
   "emailSupportPistioappCom": "Mail an support@pistioapp.com",

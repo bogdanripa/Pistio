@@ -300,6 +300,7 @@
   "eGTheBlueBubble": "e.g. the blue bubble",
   "eGTheRedHut": "e.g. the red hut at the start",
   "eiffelTowersDown": {
+    "one": "That's 1 Eiffel Tower, straight down",
     "other": "That's {n} Eiffel Towers, straight down"
   },
   "emailSupportPistioappCom": "Email support@pistioapp.com",
