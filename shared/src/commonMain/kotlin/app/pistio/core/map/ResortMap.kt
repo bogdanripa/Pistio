@@ -172,7 +172,7 @@ enum class ToiletLevel {
     UNKNOWN,
 }
 
-/** A place on the mountain: hut, bar, toilets, lift station, meeting point. */
+/** A place on the mountain: hut, bar, toilets, ski rental, lift station, meeting point. */
 @Serializable
 data class PointOfInterest(
     val id: String,
@@ -187,7 +187,7 @@ data class PointOfInterest(
     val toiletSource: Provenance? = null,
 ) {
     @Serializable
-    enum class Kind { RESTAURANT, BAR, TOILETS, LIFT_STATION, MEETING_POINT, JUNCTION, OTHER }
+    enum class Kind { RESTAURANT, BAR, TOILETS, LIFT_STATION, MEETING_POINT, JUNCTION, RENTAL, OTHER }
 
     companion object {
         /** Ids of the bottom stations added for lifts OSM has no station for: this, then the lift's way id. */
@@ -198,6 +198,7 @@ data class PointOfInterest(
         Kind.RESTAURANT -> "mountain restaurant"
         Kind.BAR -> "bar"
         Kind.TOILETS -> "toilets"
+        Kind.RENTAL -> "ski rental"
         else -> kind.name.lowercase().replace('_', ' ')
     }
 

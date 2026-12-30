@@ -24,7 +24,7 @@ import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
 import app.pistio.core.map.ToiletLevel
 
-/** A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that. [onUndo]: I added it myself. */
+/** A hut, bar, WC or ski rental: what it is, whether the toilets need stairs, and a one-tap report to fix that. [onUndo]: I added it myself. */
 @Composable
 fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onReport: (ToiletLevel?) -> Unit, onProblem: () -> Unit = {}, onUndo: (() -> Unit)? = null) {
     TrackScreen("poi_sheet")
@@ -35,8 +35,10 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             PointOfInterest.Kind.RESTAURANT -> texts.mountainRestaurant
             PointOfInterest.Kind.BAR -> texts.barCaf
             PointOfInterest.Kind.TOILETS -> texts.toilets
+            PointOfInterest.Kind.RENTAL -> texts.poiRental.replaceFirstChar { it.uppercase() }
             else -> name.replaceFirstChar { it.uppercase() }
         }, style = MaterialTheme.typography.bodyMedium)
+        val rental = poi.kind == PointOfInterest.Kind.RENTAL // nobody goes there for its toilets
         val (line, colour) = when {
             poi.toilets == false -> texts.noToilets to Look.grey
             !poi.hasToilets -> texts.toiletsNobodyHasSaidYet to Look.grey
@@ -46,7 +48,7 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             poi.toiletLevel == ToiletLevel.STAIRS -> texts.wcUpOrDownStairs to Look.pair(Color(PisteMapStyle.WC.toInt()), Look.ink)
             else -> texts.wcStairsOrNotNobody to Look.pair(Color(PisteMapStyle.WC.toInt()), Look.ink)
         }
-        Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
+        if (!rental) Text(line, color = colour, style = MaterialTheme.typography.titleSmall)
         // From afar this previews the way, from a start picked on the map.
         onGo?.let { go -> Button(onClick = { Usage.tap("poi_take_me"); go() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), colors = Look.blueButton()) { Text(texts.takeMeThere, style = MaterialTheme.typography.titleMedium) } }
         // Only on my map so far: there's nobody to correct, but I can take it back.
@@ -54,8 +56,8 @@ fun PoiSheet(poi: PointOfInterest, map: ResortMap?, onGo: (() -> Unit)?, onRepor
             WithUndo(AppLanguage.speech, onUndo) { FixHint(texts.placeByYou, it) }
             return@Column
         }
-        Text(texts.beenToTheToiletsHere, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!rental) Text(texts.beenToTheToiletsHere, style = MaterialTheme.typography.labelLarge)
+        if (!rental) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { Usage.tap("toilets_slope_level"); onReport(ToiletLevel.SLOPE_LEVEL) }) { Text(texts.slopeLevel) }
             OutlinedButton(onClick = { Usage.tap("toilets_stairs"); onReport(ToiletLevel.STAIRS) }) { Text(texts.toiletStairs) }
             OutlinedButton(onClick = { Usage.tap("toilets_none"); onReport(null) }) { Text(texts.toiletNone) }

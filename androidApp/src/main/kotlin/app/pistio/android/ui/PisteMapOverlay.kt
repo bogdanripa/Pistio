@@ -253,6 +253,7 @@ class PisteMapOverlay(
                     if (l.symbol == MapSymbol.RESTAURANT) hut(canvas, x, y) else label(canvas, "B", x, y, 12f, Color.WHITE, haloed = false)
                     // No "WC" tag on huts and bars: too much on the map. Their sheet still says so, and they still answer "toilets".
                 }
+                MapSymbol.RENTAL -> { badge(canvas, x, y, PisteMapStyle.RENTAL.c()); skis(canvas, x, y) }
                 MapSymbol.TOILETS -> wc(canvas, x, y, l.toilets ?: ToiletLevel.UNKNOWN, small = false)
             }
         }
@@ -383,6 +384,14 @@ class PisteMapOverlay(
         val d = density
         fill.color = Color.WHITE; canvas.drawRoundRect(RectF(x - 11.5f * d, y - 11.5f * d, x + 11.5f * d, y + 11.5f * d), 4.5f * d, 4.5f * d, fill)
         fill.color = color; canvas.drawRoundRect(RectF(x - 10 * d, y - 10 * d, x + 10 * d, y + 10 * d), 3.5f * d, 3.5f * d, fill)
+    }
+
+    /** A pair of skis: a ski rental. */
+    private fun skis(canvas: Canvas, x: Float, y: Float) {
+        val g = 14f * density
+        matrix.setScale(g / 24f, g / 24f); matrix.postTranslate(x - g / 2, y - g / 2)
+        skisPath.transform(matrix, path)
+        fill.color = Color.WHITE; canvas.drawPath(path, fill)
     }
 
     /** A little hut, as printed maps draw mountain restaurants. */

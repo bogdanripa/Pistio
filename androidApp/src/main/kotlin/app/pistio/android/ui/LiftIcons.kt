@@ -36,6 +36,9 @@ private val canvasPaths: Map<LiftKind, android.graphics.Path> = LiftKind.entries
     PathParser().parsePathString(k.iconPath).toPath().asAndroidPath()
 }
 
+/** The skis of a ski rental on the map, in the same box. */
+internal val skisPath: android.graphics.Path = PathParser().parsePathString(app.pistio.core.map.LiftIcons.SKIS).toPath().asAndroidPath()
+
 fun LiftKind.canvasPath(): android.graphics.Path = canvasPaths.getValue(this)
 
 /** A human name for the kind, for screen readers. */

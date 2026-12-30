@@ -380,6 +380,10 @@ object OsmImporter {
             pois += PointOfInterest(r.id, PointOfInterest.Kind.TOILETS, r.tags["name"], r.at, node, toilets = true,
                 toiletLevel = level, toiletSource = if ("pistio" in r.tags) Provenance.COMMUNITY else if (level == ToiletLevel.SLOPE_LEVEL) Provenance.INFERRED else Provenance.OPEN_STREET_MAP)
         }
+        for (r in raw) if (isRental(r.tags)) {
+            val node = attach(r, reach(r)) ?: continue
+            pois += PointOfInterest(r.id, PointOfInterest.Kind.RENTAL, r.tags["name"], r.at, node)
+        }
         for (r in raw) if (r.tags["aerialway"] == "station") {
             val node = attach(r, 150.0) ?: continue
             pois += PointOfInterest(r.id, PointOfInterest.Kind.LIFT_STATION, r.tags["name"], r.at, node)
@@ -566,7 +570,10 @@ object OsmImporter {
         (a.liftType in CABINS || a.liftType == LiftType.CHAIR_LIFT || a.liftType == LiftType.MIXED_LIFT) &&
         a.liftName.isNotEmpty() && a.liftName.equals(b.liftName, ignoreCase = true)
 
-    private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets"
+    private fun isPoi(tags: Map<String, String>) = foodOrDrink(tags) != null || tags["amenity"] == "toilets" || isRental(tags)
+
+    /** Ours only so far (server/extraplaces.js): the query doesn't ask OpenStreetMap for every rental shop. */
+    private fun isRental(tags: Map<String, String>) = tags["amenity"] == "ski_rental"
 
     private fun foodOrDrink(tags: Map<String, String>): PointOfInterest.Kind? = when {
         tags["amenity"] in setOf("restaurant", "fast_food") || tags["tourism"] == "alpine_hut" -> PointOfInterest.Kind.RESTAURANT

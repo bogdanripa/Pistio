@@ -12,7 +12,7 @@ import kotlin.math.pow
 import kotlin.math.tan
 
 /** What a label on the piste map is. */
-enum class MapSymbol { AREA, TOWN, LIFT, PISTE_NUMBER, PISTE_NAME, STATION, RESTAURANT, BAR, TOILETS }
+enum class MapSymbol { AREA, TOWN, LIFT, PISTE_NUMBER, PISTE_NAME, STATION, RESTAURANT, BAR, TOILETS, RENTAL }
 
 /**
  * One thing written or drawn on the piste map. [minZoom] is the Web Mercator zoom from which it shows.
@@ -38,7 +38,7 @@ data class MapLabel(
 /**
  * The look of a printed piste map, shared by the apps: bold slope lines in the European colours with
  * a white edge, numbers in coloured discs along each run, thin black lifts with station blocks and
- * their number and name along the cable, area names in capitals, the towns of an area with several, huts, bars and WCs (green when
+ * their number and name along the cable, area names in capitals, the towns of an area with several, huts, bars, ski rentals and WCs (green when
  * they're at slope level). Colours are ARGB.
  */
 object PisteMapStyle {
@@ -48,6 +48,7 @@ object PisteMapStyle {
     const val AREA_TEXT = 0xFF051840L
     const val HUT = 0xFF8A4B16L
     const val BAR = 0xFF7A3E9DL
+    const val RENTAL = 0xFF006B7DL
     const val WC = 0xFF4A5560L
     const val WC_SLOPE_LEVEL = 0xFF13915FL
 
@@ -194,6 +195,7 @@ object PisteMapStyle {
                 PointOfInterest.Kind.RESTAURANT -> MapSymbol.RESTAURANT
                 PointOfInterest.Kind.BAR -> MapSymbol.BAR
                 PointOfInterest.Kind.TOILETS -> MapSymbol.TOILETS
+                PointOfInterest.Kind.RENTAL -> MapSymbol.RENTAL
                 else -> continue
             }
             out += MapLabel("poi-${p.id}", symbol, p.name ?: "", p.coordinate,
@@ -287,6 +289,8 @@ object PisteMapStyle {
         MapSymbol.TOWN, MapSymbol.STATION -> 1 // Towns are already in order, the best known first.
         MapSymbol.RESTAURANT, MapSymbol.BAR -> if (l.toilets == ToiletLevel.SLOPE_LEVEL) 2 else 3
         MapSymbol.TOILETS -> if (l.toilets == ToiletLevel.SLOPE_LEVEL) 2 else 7
+        // Few, and at the bottom, where skis come before lunch.
+        MapSymbol.RENTAL -> 2
         MapSymbol.PISTE_NUMBER -> 4
         MapSymbol.LIFT -> 5
         MapSymbol.PISTE_NAME -> 6
@@ -300,7 +304,7 @@ object PisteMapStyle {
         MapSymbol.PISTE_NUMBER -> 24.0 to 24.0
         MapSymbol.PISTE_NAME -> 6.5 * l.text.length + 8 to 16.0
         MapSymbol.STATION -> 8.0 to 8.0
-        MapSymbol.RESTAURANT, MapSymbol.BAR, MapSymbol.TOILETS -> 26.0 to 26.0
+        MapSymbol.RESTAURANT, MapSymbol.BAR, MapSymbol.TOILETS, MapSymbol.RENTAL -> 26.0 to 26.0
     }
 
     private fun overlaps(a: DoubleArray, b: DoubleArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
