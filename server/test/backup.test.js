@@ -135,7 +135,13 @@ test('deleting the account empties its folder, later if R2 was down', async () =
   const again = await signIn('ana');
   assert.equal((await call('PUT', `/api/backup/days/d5/${REV1}`, again, day('d5'))).status, 503);
   await handle.backup.purge();
-  assert.deepEqual([...objects.keys()], [`${userPrefix('google:dan')}days/d2/${REV1}`]);
+  const marks = [...objects.keys()].filter((k) => k.startsWith('db-gone/'));
+  assert.deepEqual([...objects.keys()].filter((k) => !marks.includes(k)), [`${userPrefix('google:dan')}days/d2/${REV1}`]);
+  // One mark, so that a restored copy of the database loses the account again: the time and the hash of its id.
+  assert.equal(marks.length, 1);
+  const [, at, hash] = /^db-gone\/(\d+)-([0-9a-f]{64})$/.exec(marks[0]);
+  assert.ok(Math.abs(at - Date.now() / 1000) < 60);
+  assert.equal(`u/${hash}/`, userPrefix('google:ana'));
   assert.equal((await pool.query('SELECT 1 FROM backup_purges')).rowCount, 0);
   assert.equal((await call('PUT', `/api/backup/days/d5/${REV1}`, again, day('d5'))).status, 200);
 });
