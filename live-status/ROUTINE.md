@@ -247,6 +247,8 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   It can also join a chairlift, a drag lift and a carpet that share a name: keep only the type the board says.
 - When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
   gives the update's time: it can have the same list, slope by slope, in plain HTML.
+- A list that loads some rows at a time can need more than 10 requests. Look whether a neighbour's official page has the lifts in one, keep the requests for the slopes, and let
+  `read()` compare those lifts with the resort's own total and first rows.
 - A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
 - When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
   time it gives can be when it looked, not when the operator last changed anything.
@@ -297,3 +299,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the board has a slope in parts ("upper", "lower") and our map has one line without a clear seam, let `read()` join the parts: `unknown` while they differ.
 - A feed with only ids: the script of the resort's own drawn map can hold the names. Such a feed can also have what the list leaves out, like lifts closed for the season.
 - When two linked resorts show each other's lifts, compare both at the same minute: the neighbour's copy can be wrong.
+- Compare a site's languages: our map's names may be the local ones, and then `match.mjs` finds far more.

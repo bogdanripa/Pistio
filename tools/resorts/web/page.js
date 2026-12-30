@@ -78,7 +78,8 @@ async function resortPage() {
   // Bogdan, 2026-12-30: "refreshing for visitors - only for humans please, not robots". The server has the same rules, and more.
   person(async () => {
     const now = nowS();
-    if (now - looked < READ_AGAIN || !live?.status || now - live.status.checkedAt < READ_AGAIN) return;
+    // A resort we've just begun to monitor has no status yet: its first visitor gets the first one.
+    if (now - looked < READ_AGAIN || !live || (live.status && now - live.status.checkedAt < READ_AGAIN)) return;
     looked = now; root.classList.add('asking');
     try { const a = await json(`/api/resorts/${root.dataset.id}/look`, { method: 'POST' }); if (a.now >= (live?.now ?? 0)) live = a; } catch { /* the last status stays, with its time */ }
     root.classList.remove('asking'); render();

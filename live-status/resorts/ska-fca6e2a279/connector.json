@@ -1,0 +1,742 @@
+{
+  "area": "ska-fca6e2a279",
+  "name": "Val Gardena",
+  "source": "https://www.valgardena.it/it/vacanze-invernali-dolomiti/piste-e-impianti/impianti-aperti/",
+  "hosts": [
+    "www.valgardena.it"
+  ],
+  "timeZone": "Europe/Rome",
+  "closes": "16:30",
+  "hours": {
+    "area": "08:30-16:30",
+    "lifts": {
+      "32 Nives": "08:30-16:20",
+      "35 Cadepunt": "08:15-16:30",
+      "41 Cir": "09:00-16:30",
+      "43 Panorama": "09:00-16:30",
+      "33 Fungeia": "08:45-16:30",
+      "56 Pudra": "09:00-16:30",
+      "47 Plan de Gralba": "08:15-17:00",
+      "51 Comici 1": "09:00-16:30",
+      "52 Comici 2": "09:00-16:30",
+      "55 Sasso Levante": "09:00-16:30",
+      "15 S. Cristina - Monte Pana": "08:30-16:20",
+      "27 Cendevaves": "08:30-17:00",
+      "2 Ortisei-Furnes": "08:30-16:15",
+      "3 Furnes - Seceda": "08:30-16:15",
+      "8 Fermeda": "08:30-16:15",
+      "14 Col Raiser": "08:30-16:00",
+      "12 Cisles": "08:30-16:00",
+      "11 Gherdeina Ronda": "08:30-16:00",
+      "4 Resciesa": "09:00-16:00",
+      "1 Ortisei - Alpe di Siusi": "08:15-17:00",
+      "59 Al Sole": "08:45-16:30",
+      "65 Florian": "09:00-17:00",
+      "66 Ludy": "08:40-17:00",
+      "69 Mezdì": "08:40-17:00",
+      "70 Floralpina": "09:00-17:00",
+      "103 Passo Pordoi - Sass Pordoi": "09:00-16:30",
+      "105 Pian Frataces - Gherdecia": "08:45-16:30",
+      "107 Sass Becé": "09:00-16:40",
+      "152 Rodella - Des Alpes": "08:45-16:45",
+      "153 Norei - Cinque Dita": "09:00-16:30",
+      "154 Ciavazes - Grohmann": "08:45-16:40",
+      "155 Pradel - Salei": "08:45-16:30",
+      "151 Salei - Rodella": "08:45-16:45",
+      "156 Gabia": "08:30-16:45",
+      "19 Boé": "08:30-16:15",
+      "23 Costoratta": "08:30-16:15",
+      "34 Borest": "08:30-16:25",
+      "39 Plans": "08:30-16:15",
+      "40 Frara": "08:30-16:15",
+      "3 Portados": "09:00-16:00",
+      "9 Carpazza": "08:50-16:15",
+      "124 Lezuo": "09:00-16:30",
+      "126 Fodom": "09:00-16:30",
+      "127 Alpenrose": "08:45-16:30",
+      "6 Le Pale": "08:45-16:30",
+      "7 Campolongo": "08:45-16:30",
+      "8 Arabba Fly": "08:45-16:30"
+    },
+    "until": "2027-02-28"
+  },
+  "expect": {
+    "lifts": 81,
+    "slopes": 141
+  },
+  "items": {
+    "25 Val": [
+      "osm-way-32196076"
+    ],
+    "30 Dantercepies I": [
+      "osm-way-428982792"
+    ],
+    "31 Costabella": [
+      "osm-way-30425559"
+    ],
+    "32 Nives": [
+      "osm-way-24310618"
+    ],
+    "34 Larciunei": [
+      "osm-way-30426078"
+    ],
+    "35 Cadepunt": [
+      "osm-way-239435466"
+    ],
+    "36 Biancaneve": [
+      "osm-way-24310619"
+    ],
+    "37 Risaccia 1": [
+      "osm-way-52330698"
+    ],
+    "37 Risaccia 2": [
+      "osm-way-52330699"
+    ],
+    "41 Cir": [
+      "osm-way-24310616"
+    ],
+    "42 Val Setus": [
+      "osm-way-24310614"
+    ],
+    "43 Panorama": [
+      "osm-way-32196966"
+    ],
+    "33 Fungeia": [
+      "osm-way-32558544"
+    ],
+    "44 Piz Sella": [
+      "osm-way-29982303"
+    ],
+    "45 Piz Seteur 1": [
+      "osm-way-24310102"
+    ],
+    "56 Pudra": [
+      "osm-way-326169687"
+    ],
+    "49 Città dei Sassi": [
+      "osm-way-24310104"
+    ],
+    "50 Gran Paradiso": [
+      "osm-way-30131759"
+    ],
+    "51 Comici 1": [
+      "osm-way-28461148"
+    ],
+    "52 Comici 2": [
+      "osm-way-402323719"
+    ],
+    "53 Sotsaslong": [
+      "osm-way-30131760"
+    ],
+    "55 Sasso Levante": [
+      "osm-way-28461144"
+    ],
+    "17 Saslong": [
+      "osm-way-29980415"
+    ],
+    "18 Sochers/Ciampinoi": [
+      "osm-way-29980480"
+    ],
+    "19 Sochers": [
+      "osm-way-41964733"
+    ],
+    "38 Campo Freina": [
+      "osm-way-46775211"
+    ],
+    "39 Terza punta": [
+      "osm-way-41990869"
+    ],
+    "29 Ciampinoi": [
+      "osm-way-41990867"
+    ],
+    "22 Piza Pranseies": [
+      "osm-way-28461149"
+    ],
+    "21 Tramans": [
+      "osm-way-29980640"
+    ],
+    "24 Tschucky": [
+      "osm-way-151160050"
+    ],
+    "26 Puntea": [
+      "osm-way-245618870"
+    ],
+    "27 Cendevaves": [
+      "osm-way-245618871"
+    ],
+    "28 Parallel": [
+      "osm-way-245618869"
+    ],
+    "2 Ortisei-Furnes": [
+      "osm-way-26480774"
+    ],
+    "3 Furnes - Seceda": [
+      "osm-way-48443865"
+    ],
+    "8 Fermeda": [
+      "osm-way-30136264"
+    ],
+    "14 Col Raiser": [
+      "osm-way-42303632"
+    ],
+    "12 Cisles": [
+      "osm-way-29916208"
+    ],
+    "16 Plan da Tieja": [
+      "osm-way-149029241"
+    ],
+    "6 Furdenan": [
+      "osm-way-245617422"
+    ],
+    "7 Palmer": [
+      "osm-way-245617423"
+    ],
+    "65 Florian": [
+      "osm-way-35091658"
+    ],
+    "66 Ludy": [
+      "osm-way-211927614"
+    ],
+    "69 Mezdì": [
+      "osm-way-35091657"
+    ],
+    "70 Floralpina": [
+      "osm-way-41876668"
+    ],
+    "105 Pian Frataces - Gherdecia": [
+      "osm-way-24310196"
+    ],
+    "107 Sass Becé": [
+      "osm-way-24310198"
+    ],
+    "152 Rodella - Des Alpes": [
+      "osm-way-28461146"
+    ],
+    "154 Ciavazes - Grohmann": [
+      "osm-way-49068270"
+    ],
+    "156 Gabia": [
+      "osm-way-28461147"
+    ],
+    "19 Boé": [
+      "osm-way-20851786"
+    ],
+    "23 Costoratta": [
+      "osm-way-24310356"
+    ],
+    "34 Borest": [
+      "osm-way-321146973"
+    ],
+    "36 Sodlisia": [
+      "osm-way-24310433"
+    ],
+    "39 Plans": [
+      "osm-way-24310435"
+    ],
+    "40 Frara": [
+      "osm-way-688644462"
+    ],
+    "3 Portados": [
+      "osm-way-465145724"
+    ],
+    "9 Carpazza": [
+      "osm-way-199488366"
+    ],
+    "124 Lezuo": [
+      "osm-way-28461152"
+    ],
+    "6 Le Pale": [
+      "osm-way-24310347"
+    ],
+    "8 Arabba Fly": [
+      "osm-way-388035231"
+    ],
+    "Biancaneve (Facile)": [
+      "osm-way-208580614"
+    ],
+    "Cadepunt (Facile)": [
+      "osm-way-239435467"
+    ],
+    "Campo Freina (Medio)": [
+      "osm-way-46775212",
+      "osm-way-1485820116"
+    ],
+    "Frea (Medio)": [
+      "osm-way-688722807",
+      "osm-way-1125405609",
+      "osm-way-1129643443"
+    ],
+    "Val Setus (Medio)": [
+      "osm-way-24310613",
+      "osm-way-32548148"
+    ],
+    "Costabella (Medio)": [
+      "osm-way-799067930"
+    ],
+    "Variante Costabella (Facile)": [
+      "osm-way-41990865"
+    ],
+    "Dantercepies - Risaccia (Facile)": [
+      "osm-way-86870892"
+    ],
+    "Cir (Difficile)": [
+      "osm-way-32196964"
+    ],
+    "Frara - Val Setus (Medio)": [
+      "osm-way-24310615"
+    ],
+    "Larciunei (Facile)": [
+      "osm-way-48966877"
+    ],
+    "Nives (Facile)": [
+      "osm-way-114131055"
+    ],
+    "Skiweg Skilift Nives - La Poza (Facile)": [
+      "osm-way-1417548451",
+      "osm-way-1417548452",
+      "osm-way-1417548453",
+      "osm-way-1417548455",
+      "osm-way-1417548456",
+      "osm-way-1417549592",
+      "osm-way-1417549594"
+    ],
+    "Panorama (Medio)": [
+      "osm-way-32196968",
+      "osm-way-688722806"
+    ],
+    "Risaccia (Facile)": [
+      "osm-way-86870887"
+    ],
+    "Cir-Ria (Medio)": [
+      "osm-way-1484632637"
+    ],
+    "Pista dell'Orso (Facile)": [
+      "osm-way-145024397"
+    ],
+    "Vallelunga (Difficile)": [
+      "osm-way-32196077"
+    ],
+    "Mickey Mouse (Facile)": [
+      "osm-way-1210291741"
+    ],
+    "Frainella (Medio)": [
+      "osm-way-86870898"
+    ],
+    "Pista del Lupo (Facile)": [
+      "osm-way-1484632344"
+    ],
+    "Comici - Tramans (Medio)": [
+      "osm-way-1213013918"
+    ],
+    "Comici II (Medio)": [
+      "osm-way-208264697",
+      "osm-way-688721688"
+    ],
+    "Fungeia - Campo Freina (Facile)": [
+      "osm-way-209187035"
+    ],
+    "Gran Paradiso (Facile)": [
+      "osm-way-678450750",
+      "osm-way-691031972"
+    ],
+    "Schiappen - Sella (Facile)": [
+      "osm-way-151422782",
+      "osm-way-1131113013"
+    ],
+    "Falk (Medio)": [
+      "osm-way-688901821"
+    ],
+    "Spacca Ossi / Funtanes (Medio)": [
+      "osm-way-135176792"
+    ],
+    "Piz Seteur - Città dei Sassi (Facile)": [
+      "osm-way-1014922697"
+    ],
+    "Plan de Gralba (Facile)": [
+      "osm-way-30002736",
+      "osm-way-30002738",
+      "osm-way-49067236",
+      "osm-way-690227915",
+      "osm-way-1131113014"
+    ],
+    "Pudra (Facile)": [
+      "osm-way-475278813",
+      "osm-way-475278814"
+    ],
+    "Sotsaslong (Facile)": [
+      "osm-way-208719722",
+      "osm-way-678450748",
+      "osm-way-1131140826"
+    ],
+    "Tramans (Medio)": [
+      "osm-way-30007267",
+      "osm-way-1213884862"
+    ],
+    "Piz Seteur - Comici (Medio)": [
+      "osm-way-44283171"
+    ],
+    "Martinelli (Medio)": [
+      "osm-way-30005092",
+      "osm-way-30005097",
+      "osm-way-51980340",
+      "osm-way-151422773",
+      "osm-way-263014398",
+      "osm-way-332290593",
+      "osm-way-1337140556"
+    ],
+    "Sas Betit (Facile)": [
+      "osm-way-30005103"
+    ],
+    "Gabia (Facile)": [
+      "osm-way-52038151",
+      "osm-way-1222219835"
+    ],
+    "Cinque Dita (Medio)": [
+      "osm-way-837250287",
+      "osm-way-1337140560",
+      "osm-way-1337140561"
+    ],
+    "Salei (Medio)": [
+      "osm-way-49068272"
+    ],
+    "Grohmann (Medio)": [
+      "osm-way-444739750"
+    ],
+    "Pradel-Salei-Grohmann (Medio)": [
+      "osm-way-49068397",
+      "osm-way-135176805"
+    ],
+    "Ciampinoi 3 (Difficile)": [
+      "osm-way-30001889"
+    ],
+    "La Ciampinoi (Difficile)": [
+      "osm-way-1454195066"
+    ],
+    "Ciampinoi 4 (Medio)": [
+      "osm-way-30121435",
+      "osm-way-690517085",
+      "osm-way-1214350348"
+    ],
+    "Ciampinoi 5 (Medio)": [
+      "osm-way-30001896"
+    ],
+    "Ciampinoi 6 (Medio)": [
+      "osm-way-30121441"
+    ],
+    "Collegamento Ciampinoi - Costabella (Medio)": [
+      "osm-way-32558580"
+    ],
+    "Terza Punta (Medio)": [
+      "osm-way-41990868",
+      "osm-way-1485820115"
+    ],
+    "Saslong B (Medio)": [
+      "osm-way-30002173",
+      "osm-way-1240699921",
+      "osm-way-1254633172"
+    ],
+    "Sochers (Medio)": [
+      "osm-way-86929522"
+    ],
+    "Sochers 2 (Medio)": [
+      "osm-way-1124159184"
+    ],
+    "Collegamento Saslong - Pista B (Medio)": [
+      "osm-way-690712455",
+      "osm-way-690712458"
+    ],
+    "Cendevaves 1 (Facile)": [
+      "osm-way-688731791"
+    ],
+    "Cendevaves 2 (Facile)": [
+      "osm-way-245618874"
+    ],
+    "Bravo (Medio)": [
+      "osm-way-29996085",
+      "osm-way-30007527"
+    ],
+    "Alpha (Difficile)": [
+      "osm-way-30007395",
+      "osm-way-691058737"
+    ],
+    "Charly (Medio)": [
+      "osm-way-168308941",
+      "osm-way-1213013909"
+    ],
+    "Parallel 1 (Facile)": [
+      "osm-way-688731794"
+    ],
+    "Parallel 2 (Facile)": [
+      "osm-way-245618872"
+    ],
+    "Puntea 1 (Facile)": [
+      "osm-way-330502539"
+    ],
+    "Puntea 2 (Facile)": [
+      "osm-way-688731792"
+    ],
+    "Tschucky (Facile)": [
+      "osm-way-1213013917"
+    ],
+    "Catores (Difficile)": [
+      "osm-way-52330700"
+    ],
+    "Catores - Fermeda (Medio)": [
+      "osm-way-208580622"
+    ],
+    "Gran Pela (Difficile)": [
+      "osm-way-29920155"
+    ],
+    "Pitla Pela (Medio)": [
+      "osm-way-30120249"
+    ],
+    "Pitla Pela Variante (Medio)": [
+      "osm-way-29920101"
+    ],
+    "Colraiser (Medio)": [
+      "osm-way-1483641409"
+    ],
+    "Colraiser - Fermeda (Facile)": [
+      "osm-way-688738729"
+    ],
+    "Col Raiser - Plan Da Tieja (Facile)": [
+      "osm-way-699932220",
+      "osm-way-1483642121"
+    ],
+    "Fermeda 1 (Medio)": [
+      "osm-way-29919966",
+      "osm-way-29920096",
+      "osm-way-1131551146"
+    ],
+    "Fermeda 2 (Medio)": [
+      "osm-way-255038647"
+    ],
+    "Fermeda - S.Cristina (Facile)": [
+      "osm-way-1483653802"
+    ],
+    "Plan Da Tieja (Facile)": [
+      "osm-way-444742003"
+    ],
+    "Resciesa - Furnes (Medio)": [
+      "osm-way-245617860"
+    ],
+    "Curona (Facile)": [
+      "osm-way-208728569"
+    ],
+    "Seceda - Fermeda (Medio)": [
+      "osm-way-1483653995"
+    ],
+    "La Longia (Medio)": [
+      "osm-way-29897969",
+      "osm-way-688739193",
+      "osm-way-1124968992",
+      "osm-way-1483654492"
+    ],
+    "La Longia - Furnes (Medio)": [
+      "osm-way-30136518"
+    ],
+    "Furdenan 1 (Facile)": [
+      "osm-way-831944265"
+    ],
+    "Furdenan 2 (Facile)": [
+      "osm-way-245617424"
+    ],
+    "Palmer (Facile)": [
+      "osm-way-1483658249"
+    ],
+    "Collegamento Furdenan - cabinovia Ortisei (Facile)": [
+      "osm-way-684475121"
+    ],
+    "Collegamento Ronc-Furdenan (Facile)": [
+      "osm-way-1225013106"
+    ],
+    "Floralpina - Florian (Medio)": [
+      "osm-way-152010407",
+      "osm-way-152010409"
+    ],
+    "Florian 1 (Medio)": [
+      "osm-way-152010410",
+      "osm-way-1215098015"
+    ],
+    "Florian 2 (Medio)": [
+      "osm-way-152010415"
+    ],
+    "Florian - Zallinger - Floralpina (Medio)": [
+      "osm-way-208732386"
+    ],
+    "Ludy (Facile)": [
+      "osm-way-245617420",
+      "osm-way-245617421"
+    ],
+    "Mezdí - Sanon 1 (Medio)": [
+      "osm-way-52331807"
+    ],
+    "Al Sole - Mezdí (Facile)": [
+      "osm-way-1132441961"
+    ],
+    "40 Dantercepies II": [
+      "osm-way-688623161"
+    ],
+    "47 Plan de Gralba": [
+      "osm-way-32558472"
+    ],
+    "48 Piz Seteur/Sole": [
+      "osm-way-44283168"
+    ],
+    "15 S. Cristina - Monte Pana": [
+      "osm-way-31739643"
+    ],
+    "23 Mont de Seura": [
+      "osm-way-29980593"
+    ],
+    "81 Catores Martin": [
+      "osm-way-52330701"
+    ],
+    "11 Gherdeina Ronda": [
+      "osm-way-30213571"
+    ],
+    "1 Ortisei - Alpe di Siusi": [
+      "osm-way-35091509"
+    ],
+    "59 Al Sole": [
+      "osm-way-40395217"
+    ],
+    "103 Passo Pordoi - Sass Pordoi": [
+      "osm-way-4702284"
+    ],
+    "153 Norei - Cinque Dita": [
+      "osm-way-28461143"
+    ],
+    "155 Pradel - Salei": [
+      "osm-way-28461142"
+    ],
+    "151 Salei - Rodella": [
+      "osm-way-28461145"
+    ],
+    "126 Fodom": [
+      "osm-way-28461153"
+    ],
+    "127 Alpenrose": [
+      "osm-way-255213779"
+    ],
+    "5 Burz": [
+      "osm-way-24310345"
+    ],
+    "7 Campolongo": [
+      "osm-way-28461157"
+    ],
+    "Dantercepies (Medio)": [
+      "osm-way-32196965"
+    ],
+    "Dantercepies (Facile)": [
+      "osm-way-32558799"
+    ],
+    "Dantercepies - Selva (Facile)": [
+      "osm-way-30421855",
+      "osm-way-48966880",
+      "osm-way-30421857"
+    ],
+    "Ciampinoi - Piza Pranseies (Medio)": [
+      "osm-way-30001890"
+    ],
+    "Sef (Medio)": [
+      "osm-way-690227910"
+    ],
+    "Sef (Facile)": [
+      "osm-way-42439059",
+      "osm-way-690193672"
+    ],
+    "Paprica (Difficile)": [
+      "osm-way-48752533"
+    ],
+    "Paprika - Comici1 (Medio)": [
+      "osm-way-1231665956"
+    ],
+    "Piz Sella 5 (Medio)": [
+      "osm-way-30002730",
+      "osm-way-30002733",
+      "osm-way-331580158",
+      "osm-way-1149728471",
+      "osm-way-1489167619"
+    ],
+    "Piz Sella 5 (Difficile)": [
+      "osm-way-688721689"
+    ],
+    "Sole/Piz Seteur (Facile)": [
+      "osm-way-44283169",
+      "osm-way-49067234"
+    ],
+    "Piz Seteur - Gran Paradiso (Medio)": [
+      "osm-way-550253466"
+    ],
+    "Pista di collegamento Gran Paradiso - Sotsasslong (Medio)": [
+      "osm-way-476048943"
+    ],
+    "Città dei Sassi (Facile)": [
+      "osm-way-136634377",
+      "osm-way-691535373"
+    ],
+    "Rodella (Medio)": [
+      "osm-way-208293533",
+      "osm-way-332290594",
+      "osm-way-332290597"
+    ],
+    "Saslong (Difficile)": [
+      "osm-way-30002144",
+      "osm-way-690578984",
+      "osm-way-1240699922"
+    ],
+    "Collegamento Alpha - Bravo (Difficile)": [
+      "osm-way-315940719"
+    ],
+    "Monte Fermeda - Stazione a Monte Seceda (Medio)": [
+      "osm-way-1483654069"
+    ],
+    "Furdenan - Palmer (Facile)": [
+      "osm-way-245617426"
+    ],
+    "Palmer - Furdenan (Facile)": [
+      "osm-way-245617425"
+    ],
+    "Pilat (Medio)": [
+      "osm-way-691012574",
+      "osm-way-987160553",
+      "osm-way-1239279485"
+    ],
+    "Direttissima (Difficile)": [
+      "osm-way-987880369",
+      "osm-way-1125816033"
+    ],
+    "Punta d`Oro - Floralpina (Medio)": [
+      "osm-way-152010404"
+    ],
+    "Floralpina 27 (Facile)": [
+      "osm-way-255159933"
+    ],
+    "Floralpina 28 (Medio)": [
+      "osm-way-255159936"
+    ],
+    "Funivia Ortisei - Mezdí (Facile)": [
+      "osm-way-689001374"
+    ],
+    "Mezdì (Difficile)": [
+      "osm-way-814912658"
+    ],
+    "Mezdí (Facile)": [
+      "osm-way-1312391169"
+    ],
+    "Mezdì - Cabinovia Ortisei (Facile)": [
+      "osm-way-245617418"
+    ],
+    "Leo Demetz - Mezdí (Facile)": [
+      "osm-way-814912656"
+    ],
+    "Al Sole (Facile)": [
+      "osm-way-1132441962"
+    ],
+    "La Ria (Difficile)": [
+      "osm-way-836294511",
+      "osm-way-1484636494"
+    ]
+  }
+}

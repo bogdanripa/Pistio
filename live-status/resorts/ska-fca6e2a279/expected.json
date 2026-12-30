@@ -1,0 +1,1337 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "25 Val",
+   "name": "25 Val",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "30 Dantercepies I",
+   "name": "30 Dantercepies I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Dantercepies II",
+   "name": "40 Dantercepies II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Costabella",
+   "name": "31 Costabella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "32 Nives",
+   "name": "32 Nives",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "34 Larciunei",
+   "name": "34 Larciunei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "35 Cadepunt",
+   "name": "35 Cadepunt",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "36 Biancaneve",
+   "name": "36 Biancaneve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "37 Risaccia 1",
+   "name": "37 Risaccia 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "37 Risaccia 2",
+   "name": "37 Risaccia 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Mickey Mouse",
+   "name": "40 Mickey Mouse",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Cir",
+   "name": "41 Cir",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "42 Val Setus",
+   "name": "42 Val Setus",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "43 Panorama",
+   "name": "43 Panorama",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "33 Fungeia",
+   "name": "33 Fungeia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "44 Piz Sella",
+   "name": "44 Piz Sella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "45 Piz Seteur 1",
+   "name": "45 Piz Seteur 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "56 Pudra",
+   "name": "56 Pudra",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "47 Plan de Gralba",
+   "name": "47 Plan de Gralba",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "48 Piz Seteur/Sole",
+   "name": "48 Piz Seteur/Sole",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "49 Città dei Sassi",
+   "name": "49 Città dei Sassi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "50 Gran Paradiso",
+   "name": "50 Gran Paradiso",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "51 Comici 1",
+   "name": "51 Comici 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "52 Comici 2",
+   "name": "52 Comici 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "53 Sotsaslong",
+   "name": "53 Sotsaslong",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "55 Sasso Levante",
+   "name": "55 Sasso Levante",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "17 Saslong",
+   "name": "17 Saslong",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "18 Sochers/Ciampinoi",
+   "name": "18 Sochers/Ciampinoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Sochers",
+   "name": "19 Sochers",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "38 Campo Freina",
+   "name": "38 Campo Freina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "39 Terza punta",
+   "name": "39 Terza punta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Ciampinoi",
+   "name": "29 Ciampinoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "22 Piza Pranseies",
+   "name": "22 Piza Pranseies",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "15 S. Cristina - Monte Pana",
+   "name": "15 S. Cristina - Monte Pana",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21 Tramans",
+   "name": "21 Tramans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Mont de Seura",
+   "name": "23 Mont de Seura",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "24 Tschucky",
+   "name": "24 Tschucky",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "26 Puntea",
+   "name": "26 Puntea",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "27 Cendevaves",
+   "name": "27 Cendevaves",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "28 Parallel",
+   "name": "28 Parallel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2 Ortisei-Furnes",
+   "name": "2 Ortisei-Furnes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Furnes - Seceda",
+   "name": "3 Furnes - Seceda",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Fermeda",
+   "name": "8 Fermeda",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "81 Catores Martin",
+   "name": "81 Catores Martin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "14 Col Raiser",
+   "name": "14 Col Raiser",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Cisles",
+   "name": "12 Cisles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Gherdeina Ronda",
+   "name": "11 Gherdeina Ronda",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "16 Plan da Tieja",
+   "name": "16 Plan da Tieja",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "4 Resciesa",
+   "name": "4 Resciesa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 Ortisei - Alpe di Siusi",
+   "name": "1 Ortisei - Alpe di Siusi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Furdenan",
+   "name": "6 Furdenan",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 Palmer",
+   "name": "7 Palmer",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "59 Al Sole",
+   "name": "59 Al Sole",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "65 Florian",
+   "name": "65 Florian",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "66 Ludy",
+   "name": "66 Ludy",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "69 Mezdì",
+   "name": "69 Mezdì",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "70 Floralpina",
+   "name": "70 Floralpina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "103 Passo Pordoi - Sass Pordoi",
+   "name": "103 Passo Pordoi - Sass Pordoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105 Pian Frataces - Gherdecia",
+   "name": "105 Pian Frataces - Gherdecia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "107 Sass Becé",
+   "name": "107 Sass Becé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "152 Rodella - Des Alpes",
+   "name": "152 Rodella - Des Alpes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "153 Norei - Cinque Dita",
+   "name": "153 Norei - Cinque Dita",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "154 Ciavazes - Grohmann",
+   "name": "154 Ciavazes - Grohmann",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "155 Pradel - Salei",
+   "name": "155 Pradel - Salei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "151 Salei - Rodella",
+   "name": "151 Salei - Rodella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "156 Gabia",
+   "name": "156 Gabia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Boé",
+   "name": "19 Boé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Costoratta",
+   "name": "23 Costoratta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "34 Borest",
+   "name": "34 Borest",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "36 Sodlisia",
+   "name": "36 Sodlisia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "39 Plans",
+   "name": "39 Plans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Frara",
+   "name": "40 Frara",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Portados",
+   "name": "3 Portados",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Carpazza",
+   "name": "9 Carpazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "124 Lezuo",
+   "name": "124 Lezuo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "126 Fodom",
+   "name": "126 Fodom",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "127 Alpenrose",
+   "name": "127 Alpenrose",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Burz",
+   "name": "5 Burz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Le Pale",
+   "name": "6 Le Pale",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 Campolongo",
+   "name": "7 Campolongo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Arabba Fly",
+   "name": "8 Arabba Fly",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Biancaneve (Facile)",
+   "name": "Biancaneve",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cadepunt (Facile)",
+   "name": "Cadepunt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Campo Freina (Medio)",
+   "name": "Campo Freina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frea (Medio)",
+   "name": "Frea",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Val Setus (Medio)",
+   "name": "Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Costabella (Medio)",
+   "name": "Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Costabella (Facile)",
+   "name": "Variante Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies (Medio)",
+   "name": "Dantercepies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies - Risaccia (Facile)",
+   "name": "Dantercepies - Risaccia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies (Facile)",
+   "name": "Dantercepies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies - Selva (Facile)",
+   "name": "Dantercepies - Selva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cir (Difficile)",
+   "name": "Cir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara - Val Setus (Medio)",
+   "name": "Frara - Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Larciunei (Facile)",
+   "name": "Larciunei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Nives (Facile)",
+   "name": "Nives",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Skiweg Skilift Nives - La Poza (Facile)",
+   "name": "Skiweg Skilift Nives - La Poza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Panorama (Medio)",
+   "name": "Panorama",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Risaccia (Facile)",
+   "name": "Risaccia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cir-Ria (Medio)",
+   "name": "Cir-Ria",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pista dell'Orso (Facile)",
+   "name": "Pista dell'Orso",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Val (Facile)",
+   "name": "Val",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Vallelunga (Difficile)",
+   "name": "Vallelunga",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Val Setus - Cir (Facile)",
+   "name": "Val Setus - Cir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mickey Mouse (Facile)",
+   "name": "Mickey Mouse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frainella (Medio)",
+   "name": "Frainella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies-collegamento (Medio)",
+   "name": "Dantercepies-collegamento",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Ria (Difficile)",
+   "name": "La Ria",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pista del Lupo (Facile)",
+   "name": "Pista del Lupo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "collegamento - risaccia dantercepies (Facile)",
+   "name": "collegamento - risaccia dantercepies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi - Piza Pranseies (Medio)",
+   "name": "Ciampinoi - Piza Pranseies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sef (Medio)",
+   "name": "Sef",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Comici - Tramans (Medio)",
+   "name": "Comici - Tramans",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Comici II (Medio)",
+   "name": "Comici II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sef (Facile)",
+   "name": "Sef",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Paprica (Difficile)",
+   "name": "Paprica",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Fungeia - Campo Freina (Facile)",
+   "name": "Fungeia - Campo Freina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gran Paradiso (Facile)",
+   "name": "Gran Paradiso",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gran Paradiso - Piz Seteur (Facile)",
+   "name": "Gran Paradiso - Piz Seteur",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sella 5 (Medio)",
+   "name": "Piz Sella 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sella 5 (Difficile)",
+   "name": "Piz Sella 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Schiappen - Sella (Facile)",
+   "name": "Schiappen - Sella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Falk (Medio)",
+   "name": "Falk",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Spacca Ossi / Funtanes (Medio)",
+   "name": "Spacca Ossi / Funtanes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur - Città dei Sassi (Facile)",
+   "name": "Piz Seteur - Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Plan de Gralba (Facile)",
+   "name": "Plan de Gralba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pudra (Facile)",
+   "name": "Pudra",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sotsaslong (Facile)",
+   "name": "Sotsaslong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Tramans (Medio)",
+   "name": "Tramans",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur - Comici (Medio)",
+   "name": "Piz Seteur - Comici",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sole/Piz Seteur (Facile)",
+   "name": "Sole/Piz Seteur",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Gran Paradiso - Città dei Sassi (Facile)",
+   "name": "Collegamento Gran Paradiso - Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Paprika - Comici1 (Medio)",
+   "name": "Paprika - Comici1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur - Gran Paradiso (Medio)",
+   "name": "Piz Seteur - Gran Paradiso",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pista di collegamento Gran Paradiso - Sotsasslong (Medio)",
+   "name": "Pista di collegamento Gran Paradiso - Sotsasslong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Città dei Sassi (Facile)",
+   "name": "Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Martinelli (Medio)",
+   "name": "Martinelli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sas Betit (Facile)",
+   "name": "Sas Betit",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Passo Sella (Medio)",
+   "name": "Passo Sella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sasso Levante (Medio)",
+   "name": "Sasso Levante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gabia (Facile)",
+   "name": "Gabia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Rodella (Medio)",
+   "name": "Rodella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cinque Dita (Medio)",
+   "name": "Cinque Dita",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Salei (Medio)",
+   "name": "Salei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Grohmann (Medio)",
+   "name": "Grohmann",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Daniela (Medio)",
+   "name": "Daniela",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pradel-Salei-Grohmann (Medio)",
+   "name": "Pradel-Salei-Grohmann",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur-Plan de Gralba (Medio)",
+   "name": "Piz Seteur-Plan de Gralba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 3 (Difficile)",
+   "name": "Ciampinoi 3",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Ciampinoi (Difficile)",
+   "name": "La Ciampinoi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 4 (Medio)",
+   "name": "Ciampinoi 4",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 5 (Medio)",
+   "name": "Ciampinoi 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 6 (Medio)",
+   "name": "Ciampinoi 6",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 5 - variante (Medio)",
+   "name": "Ciampinoi 5 - variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piza Pranseies - Ciampinoi (Medio)",
+   "name": "Piza Pranseies - Ciampinoi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Ciampinoi - Costabella (Medio)",
+   "name": "Collegamento Ciampinoi - Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Terza Punta (Medio)",
+   "name": "Terza Punta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Saslong (Difficile)",
+   "name": "Saslong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Saslong B (Medio)",
+   "name": "Saslong B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sochers (Medio)",
+   "name": "Sochers",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sochers 2 (Medio)",
+   "name": "Sochers 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Saslong - Pista B (Medio)",
+   "name": "Collegamento Saslong - Pista B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Saslong - Sochers (Medio)",
+   "name": "Collegamento Saslong - Sochers",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Freina - Costabella (Medio)",
+   "name": "Collegamento Freina - Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cendevaves 1 (Facile)",
+   "name": "Cendevaves 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cendevaves 2 (Facile)",
+   "name": "Cendevaves 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Bravo (Medio)",
+   "name": "Bravo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Alpha (Difficile)",
+   "name": "Alpha",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Charly (Medio)",
+   "name": "Charly",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Parallel 1 (Facile)",
+   "name": "Parallel 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Parallel 2 (Facile)",
+   "name": "Parallel 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Puntea 1 (Facile)",
+   "name": "Puntea 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Puntea 2 (Facile)",
+   "name": "Puntea 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Tschucky (Facile)",
+   "name": "Tschucky",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Alpha - Bravo (Difficile)",
+   "name": "Collegamento Alpha - Bravo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Catores (Difficile)",
+   "name": "Catores",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Catores - Fermeda (Medio)",
+   "name": "Catores - Fermeda",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gran Pela (Difficile)",
+   "name": "Gran Pela",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pitla Pela (Medio)",
+   "name": "Pitla Pela",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pitla Pela Variante (Medio)",
+   "name": "Pitla Pela Variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Colraiser (Medio)",
+   "name": "Colraiser",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Colraiser - Fermeda (Facile)",
+   "name": "Colraiser - Fermeda",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Raiser - Plan Da Tieja (Facile)",
+   "name": "Col Raiser - Plan Da Tieja",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Fermeda 1 (Medio)",
+   "name": "Fermeda 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Fermeda 2 (Medio)",
+   "name": "Fermeda 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Monte Fermeda - Stazione a Monte Seceda (Medio)",
+   "name": "Monte Fermeda - Stazione a Monte Seceda",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Fermeda - S.Cristina (Facile)",
+   "name": "Fermeda - S.Cristina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Plan Da Tieja (Facile)",
+   "name": "Plan Da Tieja",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Resciesa - Furnes (Medio)",
+   "name": "Resciesa - Furnes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Curona (Facile)",
+   "name": "Curona",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Seceda - Fermeda (Medio)",
+   "name": "Seceda - Fermeda",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Longia (Medio)",
+   "name": "La Longia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Longia - Furnes (Medio)",
+   "name": "La Longia - Furnes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Furdenan 1 (Facile)",
+   "name": "Furdenan 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Furdenan 2 (Facile)",
+   "name": "Furdenan 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Furdenan - Palmer (Facile)",
+   "name": "Furdenan - Palmer",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Palmer (Facile)",
+   "name": "Palmer",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Palmer - Furdenan (Facile)",
+   "name": "Palmer - Furdenan",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Furdenan - cabinovia Ortisei (Facile)",
+   "name": "Collegamento Furdenan - cabinovia Ortisei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pilat (Medio)",
+   "name": "Pilat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Direttissima (Difficile)",
+   "name": "Direttissima",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Ronc-Furdenan (Facile)",
+   "name": "Collegamento Ronc-Furdenan",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Ortisei (Facile)",
+   "name": "Collegamento Ortisei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Punta d`Oro - Floralpina (Medio)",
+   "name": "Punta d`Oro - Floralpina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Floralpina 27 (Facile)",
+   "name": "Floralpina 27",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Floralpina 28 (Medio)",
+   "name": "Floralpina 28",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Floralpina - Florian (Medio)",
+   "name": "Floralpina - Florian",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian 1 (Medio)",
+   "name": "Florian 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Floralpina - Punta d`Oro (Medio)",
+   "name": "Floralpina - Punta d`Oro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian 2 (Medio)",
+   "name": "Florian 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian - Zallinger - Floralpina (Medio)",
+   "name": "Florian - Zallinger - Floralpina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Funivia Ortisei - Mezdí (Facile)",
+   "name": "Funivia Ortisei - Mezdí",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ludy (Facile)",
+   "name": "Ludy",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mezdì (Difficile)",
+   "name": "Mezdì",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mezdí (Facile)",
+   "name": "Mezdí",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mezdì - Cabinovia Ortisei (Facile)",
+   "name": "Mezdì - Cabinovia Ortisei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mezdí - Sanon 1 (Medio)",
+   "name": "Mezdí - Sanon 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Leo Demetz - Mezdí (Facile)",
+   "name": "Leo Demetz - Mezdí",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Al Sole (Facile)",
+   "name": "Al Sole",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Al Sole - Mezdí (Facile)",
+   "name": "Al Sole - Mezdí",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Mezdí - Leo Demetz (Medio)",
+   "name": "Mezdí - Leo Demetz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Verbindung Florian - Floralpina (Facile)",
+   "name": "Verbindung Florian - Floralpina",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
