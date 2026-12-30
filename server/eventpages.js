@@ -72,7 +72,8 @@ ${cover ? `<img src="${esc(cover)}" alt="${esc(d.coverAlt?.en)}">` : ''}
 <p>${esc(d.description.en)}</p>
 ${d.url ? `<p><a href="${esc(d.url)}" rel="noopener nofollow">Event website</a> (opens the organizer’s page, outside Pistio)</p>` : ''}
 ${d.pin ? `<p><a href="https://www.openstreetmap.org/?mlat=${d.pin.lat}&amp;mlon=${d.pin.lon}#map=16/${d.pin.lat}/${d.pin.lon}" rel="noopener">See it on a map</a></p>` : ''}
-</article>`,
+</article>
+<script src="/visit.js" defer></script>`,
   });
 }
 
@@ -85,7 +86,7 @@ export function eventPageRoutes({ q, now, RAW }) {
   const routes = {
     'GET /events/:slug': async (_req, _me, { slug }, res) => {
       const e = (await q("SELECT * FROM events WHERE slug = $1 AND status IN ('published', 'postponed', 'cancelled')", [slug])).rows[0];
-      html(res, e ? 200 : 404, e ? eventPage(e, now()) : missingPage(), { cache: 'no-cache' });
+      html(res, e ? 200 : 404, e ? eventPage(e, now()) : missingPage(), { cache: 'no-cache', script: "'self'", connect: "'self'" });
       return RAW;
     },
     'GET /events': async (_req, _me, _p, res) => { res.writeHead(302, { location: '/' }); res.end(); return RAW; },

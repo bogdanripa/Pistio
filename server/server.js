@@ -11,7 +11,7 @@ import { createShakeMatcher } from './shake.js';
 import { FOUNDER_SCHEMA, founderProgress, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
-import { VISITS_SCHEMA, forgetVisitors } from './visits.js';
+import { VISITS_SCHEMA, forgetVisitors, visitsReport } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
 import { userMapReport } from './usermap.js';
 import pg from 'pg';
@@ -198,7 +198,8 @@ export function createApp({
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   paceLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
-  visitLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }),
+  // Per address: a page open for an hour says so 120 times, and many phones share one address on mobile internet.
+  visitLimit = createRateLimiter({ max: 3000, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   // Logs come in without signing in too, so what a day of them may take is capped: per account, and for everyone
   // who isn't signed in together (December 2026: about 2 MB a day).
@@ -339,6 +340,7 @@ export function createApp({
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
+    website: { role: 'analytics', handle: async (req, _res, _rest, _email, json) => json(await visitsReport(q, { 7: 7, 30: 30 }[new URL(req.url, 'http://x').searchParams.get('days')] || 1)) },
     map: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await userMap()) },
     campaigns: { role: 'moderation', handle: desk({ HttpError, readJson }, campaigns.staff) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
