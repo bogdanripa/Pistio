@@ -25,6 +25,8 @@ const rome = (h, m = 0) => Date.UTC(2026, 11, 22, h - 1, m) / 1000;
 let pool, server, base, app, t = rome(10), answer = board(), fetched = 0, refuse = null;
 let mountain = null, boxes;
 const calls = [], told = [], connectors = new Map();
+/** Areas with a map of their own here: id -> way id -> tags. */
+const waysOn = {};
 before(async () => {
   pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
@@ -36,7 +38,7 @@ before(async () => {
     resortBoxes: boxes = new Map([['ska-x', [45, 7, 45.1, 7.2]], ['ska-y', [46, 7, 46.1, 7.2]], ...['poiana-brasov', 'ska-e057dafbfd', 'madonna-di-campiglio', 'ska-fd830ae87b'].map((id) => [id, [45.5, 25.5, 45.6, 25.6]])]),
     liveOptions: {
       sweepMs: 0, now: () => t, connectors, weather: async () => ({ compare: { tz: 'Europe/Rome' } }), notifyAdmin: async (x) => { told.push(x); },
-      maps: { elements: async () => mountain, ways: async () => new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
+      maps: { elements: async () => mountain, ways: async (id) => waysOn[id] ?? new Map([[1, { aerialway: 'gondola', name: 'A' }], [7, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [8, { 'piste:type': 'downhill', name: 'S', 'piste:difficulty': 'easy' }], [9, { highway: 'path' }]]) },
       get: async () => { fetched++; if (refuse) throw refuse; return { url: 'https://x.example/feed', status: 200, type: 'application/json', body: JSON.stringify(answer) }; },
       routine: async (text) => { if (refuse?.status) throw refuse; calls.push(JSON.parse(text)); return 'https://claude.ai/code/session_1'; },
     },
@@ -515,6 +517,26 @@ test('Ski amadé is its parts put together: what we read there, and the routine 
     assert.equal(later.checkedAt, t); assert.equal(later.stale, false); assert.equal(later.source, `https://${grossarl}.example/live`);
     assert.equal(later.items.find((i) => i.id === `${gastein}:s`).status, 'unknown'); assert.equal(later.items.find((i) => i.id === `${grossarl}:s`).status, 'open');
   } finally { for (const p of parts) boxes.delete(p); await pool.query('DELETE FROM live_areas'); }
+});
+
+test('Courchevel is told by the board of Les 3 Vallées, only what is on its own map', async () => {
+  const WHOLE = 'ska-68b126bc31', PART = 'ska-23365b5cea', OTHER = 'ska-13ba869607';
+  for (const id of [WHOLE, PART, OTHER]) boxes.set(id, [46, 10, 46.1, 10.1]);
+  connectors.set(WHOLE, { ...connector(), area: WHOLE, spec: { ...SPEC, area: WHOLE } });
+  waysOn[PART] = new Map([[1, { aerialway: 'gondola' }]]); waysOn[OTHER] = new Map([[99, { aerialway: 'gondola' }]]);
+  try {
+    const token = (await (await fetch(`${base}/api/session`, { method: 'POST', body: JSON.stringify({ idToken: '1' }) })).json()).token;
+    const ask = async (id, more = '') => (await fetch(`${base}/api/live?area=${id}${more}`, { headers: { authorization: `Bearer ${token}` } })).json();
+    t = rome(10); answer = board();
+    await ask(PART, '&here=1'); const before = fetched; await app.live.tick();
+    assert.equal(fetched, before + 1); assert.equal(calls.length, 0, 'no routine for a part'); assert.ok((await area(WHOLE)).snapshot);
+    const whole = await ask(WHOLE), part = await ask(PART);
+    assert.ok(whole.status.items.length > 1);
+    assert.equal(part.area, PART); assert.equal(part.read, true);
+    assert.deepEqual(part.status.items.map((i) => i.ways), [['osm-way-1']]);
+    assert.deepEqual(part.status.lifts, { open: 1, total: 1, mapped: 1 }); assert.deepEqual(part.status.slopes, { open: 0, total: 0, mapped: 0 });
+    assert.equal((await ask(OTHER)).status, null, 'nothing of it on the board');
+  } finally { for (const id of [WHOLE, PART, OTHER]) { boxes.delete(id); delete waysOn[id]; } await pool.query('DELETE FROM live_areas'); }
 });
 
 test('a skier nobody can see live starts the checks with the ski area alone, and is not written down', async () => {
