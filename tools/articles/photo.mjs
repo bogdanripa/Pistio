@@ -10,9 +10,13 @@ const get = (url) => fetch(url, { headers: { 'user-agent': 'article-photo-tool/1
 async function ask(params, width) {
   const u = new URL('https://commons.wikimedia.org/w/api.php');
   u.search = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(width), ...params }).toString();
-  const r = await get(u);
-  if (!r.ok) throw new Error(`Commons answered ${r.status}`);
-  return (await r.json()).query?.pages || [];
+  // Its search is sometimes too busy for a while.
+  for (let n = 1; ; n++) {
+    const r = await get(u), j = r.ok ? await r.json() : { error: { info: `Commons answered ${r.status}` } };
+    if (!j.error) return j.query?.pages || [];
+    if (n === 5) throw new Error(j.error.info);
+    await new Promise((f) => setTimeout(f, n * 5000));
+  }
 }
 const text = (h) => (h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
 /** Our name of the licence, or null when we may not use it. */

@@ -95,7 +95,9 @@ export function longest(elements, area, n = 5) {
   return [...groups.values()].map((g) => {
     const w = longestWay(g.pieces), top = height(w.start), bottom = height(w.end);
     return { name: g.name, colour: g.colour, km: Math.round(w.d / 100) / 10, ...(top !== null && bottom !== null ? { top: Math.round(top), bottom: Math.round(bottom), drop: Math.round(top - bottom) } : {}) };
-  }).filter((s) => s.km >= 0.3).sort((x, y) => y.km - x.km || (y.drop || 0) - (x.drop || 0)).slice(0, n);
+  }).filter((s) => s.km >= 0.3).sort((x, y) => y.km - x.km || (y.drop || 0) - (x.drop || 0))
+    // A slope that changes colour on the way is listed once, by its longest part.
+    .filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i).slice(0, n);
 }
 
 /** Where to ask for the weather: on a slope, at the height half of the slopes are above. */
