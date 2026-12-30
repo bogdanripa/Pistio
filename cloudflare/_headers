@@ -11,3 +11,12 @@
 /articles/photos/*
   ! Cache-Control
   Cache-Control: public, max-age=14400
+/*.html
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+/*.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+# The copy to look at before a change goes live isn't for search engines.
+https://pistio-site.bogdanripa.workers.dev/*
+  X-Robots-Tag: noindex
