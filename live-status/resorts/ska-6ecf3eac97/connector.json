@@ -1,0 +1,373 @@
+{
+  "area": "ska-6ecf3eac97",
+  "name": "Schmittenhöhe (Zell am See)",
+  "source": "https://www.schmitten.at/de/Winter-Bergerlebnis/Skifahren/Geoeffnete-Anlagen-und-Pisten",
+  "hosts": [
+    "www.schmitten.at"
+  ],
+  "timeZone": "Europe/Vienna",
+  "closes": "17:00",
+  "hours": {
+    "area": "09:00-16:00",
+    "lifts": {
+      "7 Schmittenhöhebahn": "08:30-17:30",
+      "1 areitXpress": "08:00-16:30",
+      "4 cityXpress": "08:00-16:30",
+      "5 Hirschkogel-Express": "08:30-16:00",
+      "13 Glocknerbahn": "08:30-16:00",
+      "15 trassXpress": "08:30-16:30",
+      "8 Sonnenalmbahn": "08:30-16:30",
+      "29 zellamseeXpress Sektion I": "08:30-16:30",
+      "28 zellamseeXpress Sektion II": "08:30-16:30",
+      "26 Ebenbergbahn": "08:30-16:30"
+    },
+    "until": "2027-04-04"
+  },
+  "expect": {
+    "lifts": 27,
+    "slopes": 52
+  },
+  "items": {
+    "7 Schmittenhöhebahn": [
+      "osm-way-5213151"
+    ],
+    "15 trassXpress": [
+      "osm-way-30473147"
+    ],
+    "8 Sonnenalmbahn": [
+      "osm-way-5217380"
+    ],
+    "1 areitXpress": [
+      "osm-way-5213001"
+    ],
+    "4 cityXpress": [
+      "osm-way-104403103"
+    ],
+    "29 zellamseeXpress Sektion I": [
+      "osm-way-1255225714"
+    ],
+    "28 zellamseeXpress Sektion II": [
+      "osm-way-447200480"
+    ],
+    "2 Areitbahn II": [
+      "osm-way-5213002"
+    ],
+    "3 Areitbahn III": [
+      "osm-way-5213003"
+    ],
+    "9 Sonnkogelbahn": [
+      "osm-way-30473153"
+    ],
+    "5 Hirschkogel-Express": [
+      "osm-way-5213141"
+    ],
+    "6 Breiteckbahn": [
+      "osm-way-103450239"
+    ],
+    "10 Sonnengratbahn": [
+      "osm-way-30473237"
+    ],
+    "11 Hochzellerbahn": [
+      "osm-way-30473305"
+    ],
+    "12 Kettingbahn": [
+      "osm-way-51522516"
+    ],
+    "13 Glocknerbahn": [
+      "osm-way-285709106"
+    ],
+    "16 Hahnkopflift": [
+      "osm-way-30473150"
+    ],
+    "17 Kapellenbahn": [
+      "osm-way-30473149"
+    ],
+    "19 Fallegglift": [
+      "osm-way-115245720"
+    ],
+    "20 Osthanglift": [
+      "osm-way-51816667"
+    ],
+    "21 Schmiedhoflift": [
+      "osm-way-51816665"
+    ],
+    "22 Hochmaisbahn": [
+      "osm-way-30473152"
+    ],
+    "23 Bambilift": [
+      "osm-way-115328459"
+    ],
+    "24 Schmidolins Zauberteppich": [
+      "osm-way-29874067"
+    ],
+    "25 Enzianlift": [
+      "osm-way-196874521"
+    ],
+    "26 Ebenbergbahn": [
+      "osm-way-104403111"
+    ],
+    "27 Schmidolins Drachentunnel": [
+      "osm-way-319924703"
+    ],
+    "1 Breiteckpiste (leicht)": [
+      "osm-way-104403113",
+      "osm-way-750898785",
+      "osm-way-750898786",
+      "osm-way-1355890135",
+      "osm-way-1355890137",
+      "osm-way-1358008562",
+      "osm-way-1358008563",
+      "osm-way-1358008565",
+      "osm-way-1358008567",
+      "osm-way-1358008569",
+      "osm-way-1358008571",
+      "osm-way-1358037652",
+      "osm-way-1358037657"
+    ],
+    "1 Breiteckpiste (mittel)": [
+      "osm-way-103497520",
+      "osm-way-1358008570"
+    ],
+    "2 Hirschkogelpiste (leicht)": [
+      "osm-way-102413628",
+      "osm-way-104403096",
+      "osm-way-712730697"
+    ],
+    "2 Hirschkogelpiste (mittel)": [
+      "osm-way-30473146",
+      "osm-way-104508076",
+      "osm-way-1015714924",
+      "osm-way-1015714925"
+    ],
+    "3 Glocknerwiese (leicht)": [
+      "osm-way-102411577",
+      "osm-way-102411580",
+      "osm-way-115245712",
+      "osm-way-712730698",
+      "osm-way-1030429739",
+      "osm-way-1358008574"
+    ],
+    "3a Skiweg Glocknerwiese (leicht)": [
+      "osm-way-104508075"
+    ],
+    "4 Schüttabfahrt (mittel)": [
+      "osm-way-135537677",
+      "osm-way-1015324676",
+      "osm-way-1358008576",
+      "osm-way-1358008578"
+    ],
+    "4a Skiweg Schüttabfahrt (mittel)": [
+      "osm-way-103450234",
+      "osm-way-230169128"
+    ],
+    "4b Skiweg Schüttabfahrt (mittel)": [
+      "osm-way-712730703"
+    ],
+    "4c Skiweg Schüttabfahrt (mittel)": [
+      "osm-way-712730704"
+    ],
+    "5a Skiweg Nord (leicht)": [
+      "osm-way-712730699"
+    ],
+    "5 Nordabfahrt (leicht)": [
+      "osm-way-103443599",
+      "osm-way-104515850",
+      "osm-way-320087134"
+    ],
+    "5 Nordabfahrt (schwer)": [
+      "osm-way-147127142",
+      "osm-way-1015934459"
+    ],
+    "6 Rennstrecke (mittel)": [
+      "osm-way-319880256",
+      "osm-way-1015934463"
+    ],
+    "8 Kapellenpiste (leicht)": [
+      "osm-way-104403121",
+      "osm-way-1358037641",
+      "osm-way-1594115345",
+      "osm-way-1594115346"
+    ],
+    "8 Kapellenpiste (mittel)": [
+      "osm-way-1358037642",
+      "osm-way-1358037651"
+    ],
+    "Hahnkopf-Piste (leicht)": [
+      "osm-way-30473155",
+      "osm-way-1358037637"
+    ],
+    "9 Kettingpiste (leicht)": [
+      "osm-way-51817394",
+      "osm-way-739671050",
+      "osm-way-1355890136",
+      "osm-way-1358984497",
+      "osm-way-1358984500",
+      "osm-way-1359529198"
+    ],
+    "9a Skiweg Kapellen (leicht)": [
+      "osm-way-104403130",
+      "osm-way-1358984501",
+      "osm-way-1359529199",
+      "osm-way-1359529200",
+      "osm-way-1359529201",
+      "osm-way-1359529202"
+    ],
+    "9b Skiweg Ketting (leicht)": [
+      "osm-way-712730696",
+      "osm-way-1127868007",
+      "osm-way-1358037639",
+      "osm-way-1358037656"
+    ],
+    "9 Kettingpiste (schwer)": [
+      "osm-way-30473233",
+      "osm-way-104403119",
+      "osm-way-1358037645",
+      "osm-way-1358037648",
+      "osm-way-1358037649",
+      "osm-way-1358037650",
+      "osm-way-1359529192"
+    ],
+    "10 Hochzellerpiste (leicht)": [
+      "osm-way-712730685",
+      "osm-way-1358984491"
+    ],
+    "11 Skiweg Sonnengrat (mittel)": [
+      "osm-way-51817392",
+      "osm-way-1358984487",
+      "osm-way-1358984488"
+    ],
+    "12 Sonnengratpiste (mittel)": [
+      "osm-way-104403129",
+      "osm-way-1358296925",
+      "osm-way-1358984493"
+    ],
+    "13 Standard Abfahrt (schwer)": [
+      "osm-way-104868819",
+      "osm-way-1015714927"
+    ],
+    "14 Trass Abfahrt (schwer)": [
+      "osm-way-30472868",
+      "osm-way-1015714929"
+    ],
+    "15 Sonnkogelpiste (mittel)": [
+      "osm-way-30473238",
+      "osm-way-51816205",
+      "osm-way-1358093011",
+      "osm-way-1358093013",
+      "osm-way-1358093015",
+      "osm-way-1358093016",
+      "osm-way-1358296912",
+      "osm-way-1358296913",
+      "osm-way-1358296919",
+      "osm-way-1358296920",
+      "osm-way-1358296921",
+      "osm-way-1358296922",
+      "osm-way-1358296923",
+      "osm-way-1358296926"
+    ],
+    "15 Sonnkogelpiste (schwer)": [
+      "osm-way-104515858",
+      "osm-way-115245713",
+      "osm-way-1358296915",
+      "osm-way-1358296916",
+      "osm-way-1358296918"
+    ],
+    "16 Alte Hochmaispiste (mittel)": [
+      "osm-way-712730693",
+      "osm-way-1358296904"
+    ],
+    "17 Osthangpiste (mittel)": [
+      "osm-way-51816670",
+      "osm-way-1358296911"
+    ],
+    "18 Schmiedhofpiste (mittel)": [
+      "osm-way-319891890",
+      "osm-way-1127868006",
+      "osm-way-1358296909"
+    ],
+    "19 Neue Hochmaispiste (mittel)": [
+      "osm-way-712730687",
+      "osm-way-1358296902"
+    ],
+    "20 Südabfahrt (mittel)": [
+      "osm-way-51815987",
+      "osm-way-1358041127",
+      "osm-way-1358041128",
+      "osm-way-1358041129",
+      "osm-way-1358041130",
+      "osm-way-1358041131",
+      "osm-way-1428933181"
+    ],
+    "21 Tannwaldabfahrt (mittel)": [
+      "osm-way-478512401",
+      "osm-way-712730684",
+      "osm-way-1357221171",
+      "osm-way-1358984494",
+      "osm-way-1358984495",
+      "osm-way-1358984496",
+      "osm-way-1359529204",
+      "osm-way-1359529205",
+      "osm-way-1359529206",
+      "osm-way-1359529208",
+      "osm-way-1359529211",
+      "osm-way-1359529212",
+      "osm-way-1359529213",
+      "osm-way-1359529214"
+    ],
+    "X2 Ketting Route (skiroute)": [
+      "osm-way-739671048"
+    ],
+    "X3 Sonnengrat Route (skiroute)": [
+      "osm-way-104878012"
+    ],
+    "X5 Sonnkogel Route (skiroute)": [
+      "osm-way-712730694"
+    ],
+    "X7 Eiskanal Route (skiroute)": [
+      "osm-way-115245717"
+    ],
+    "Piste Fallegglift (leicht)": [
+      "osm-way-115245723",
+      "osm-way-1355897636",
+      "osm-way-1355897637"
+    ],
+    "Piste Zauberteppich (leicht)": [
+      "osm-way-102414341"
+    ],
+    "5b Skiweg Nord (leicht)": [
+      "osm-way-103443594"
+    ],
+    "6 Slalomhang (schwer)": [
+      "osm-way-102413838",
+      "osm-way-1015934460"
+    ],
+    "7 Zeller Skiweg (leicht)": [
+      "osm-way-103443590",
+      "osm-way-104403122",
+      "osm-way-581136397",
+      "osm-way-581136398",
+      "osm-way-712730700",
+      "osm-way-712730701",
+      "osm-way-759922189",
+      "osm-way-1355897635"
+    ],
+    "X4 Viehhofen-Abfahrt (skiroute)": [
+      "osm-way-513219368",
+      "osm-way-1456228266"
+    ],
+    "X6 Rodeo - Buckelpiste (skiroute)": [
+      "osm-way-104516943",
+      "osm-way-1551921487"
+    ],
+    "X8 Kanonenrohr Route (skiroute)": [
+      "osm-way-104878007"
+    ],
+    "Verbindung Pinzgauer Hütte (skiroute)": [
+      "osm-way-542465919",
+      "osm-way-759922193"
+    ],
+    "Skimovie-Strecke": [
+      "osm-way-712730688"
+    ]
+  }
+}
