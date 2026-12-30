@@ -1,6 +1,6 @@
 # Pistio website
 
-Static marketing site: landing page, privacy policy, support and terms. No build step; the files here are the site.
+Static marketing site: landing page, privacy policy, support and terms. No build step; the files here are the site. Only `changelog.html` is filled in at deploy, from `CHANGELOG.md` (`tools/changelog/build.py`; `--out` writes a copy to look at).
 
 - Live at https://pistioapp.com (Pironman app `pistio`; also www.pistioapp.com, and the generated https://pistio-coolify.bogdanripa.com, which redirects browsers to pistioapp.com except /api and /.well-known).
 - `.github/workflows/deploy.yml` uploads this folder on every push to `main`.
