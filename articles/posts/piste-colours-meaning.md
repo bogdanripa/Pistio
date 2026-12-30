@@ -11,12 +11,12 @@ In most of Europe, blue slopes are easy, red are intermediate and black are adva
 
 ## What do the colours mean in each region?
 
-| Where | Easiest | Easy | Intermediate | Advanced |
-| --- | --- | --- | --- | --- |
-| Most of Europe | Green (some countries) | Blue, up to about 25% | Red, up to about 40% | Black |
-| North America | Green circle | Green circle, up to about 25% | Blue square, 25 to 40% | Black diamond, above 40% |
-| Scandinavia | Green | Blue | Red | Black |
-| Japan | Green | Green | Red | Black |
+| Where | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Most of Europe | Green or blue, up to 25% | Red, up to 40% | Black |
+| North America | Green, up to 25% | Blue, 25 to 40% | Black, over 40% |
+| Scandinavia | Green or blue | Red | Black |
+| Japan | Green | Red | Black |
 
 100% isn't a wall, it's 45 degrees. So 25% is about 14 degrees, and 40% is about 22.
 

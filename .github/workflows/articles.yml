@@ -5,7 +5,7 @@ name: articles
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths: ['articles/**']
 
 concurrency:
@@ -38,7 +38,7 @@ jobs:
           jq -e --argjson count "$count" '
             length == $count
             and all(.[]; (.status == "added" or .status == "modified")
-              and (.filename | test("^articles/((NOTES|AREAS)\\.md|posts/[a-z0-9-]{3,80}\\.(md|json)|photos/[a-z0-9-]{3,80}\\.(jpg|json))$")))
+              and (.filename | test("^articles/((NOTES|AREAS)\\.md|posts/[a-z0-9-]{3,80}\\.(md|json)|maps/[a-z0-9-]{3,80}-(wide|tall)\\.jpg|photos/[a-z0-9-]{3,80}\\.(jpg|json))$")))
             and ([.[].filename | select(test("^articles/posts/.*\\.md$"))] | length <= 5)
           ' files.json > /dev/null && echo "allowed=true" >> "$GITHUB_OUTPUT" \
             || echo "::notice::Changes more than articles: a person merges this one."
@@ -73,10 +73,23 @@ jobs:
         env:
           SLUGS: ${{ needs.scope.outputs.slugs }}
         run: node tools/articles/links.mjs $SLUGS
+      - name: Every source was opened again
+        if: needs.scope.outputs.slugs != ''
+        env:
+          SLUGS: ${{ needs.scope.outputs.slugs }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/articles/checked.mjs $SLUGS
       - name: The pages build
         run: |
           sudo apt-get install -y -qq librsvg2-bin > /dev/null
           node tools/articles/build.mjs
+      # Pictures load, nothing is cut off, and no leftovers in anything people can read.
+      - name: The finished pages look right on a computer and a phone
+        env:
+          SLUGS: ${{ needs.scope.outputs.slugs }}
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --silent playwright-core@1.66.1
+          node tools/articles/look.mjs $SLUGS
 
   merge:
     needs: [scope, check]

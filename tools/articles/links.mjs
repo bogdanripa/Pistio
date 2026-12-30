@@ -19,10 +19,10 @@ for (const p of chosen) {
   for (const name of [p.photo, ...pictures(p).map((x) => x.name)].filter(Boolean)) links.add(photo(name).url);
   for (const url of links) {
     if (url.startsWith('/')) { if (!posts.some((o) => `/articles/${o.slug}/` === url)) { broken++; console.log(`BROKEN  no such article  ${url}`); } continue; }
-    const got = await open(url);
+    const got = await open(url), said = p.body.includes(`](${url})`) ? [...p.body.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].filter((m) => m[2] === url).map((m) => m[1]) : [];
     const bad = got === 404 || got === 410 || got === 'no such site';
     if (bad) broken++;
-    console.log(`${bad ? 'BROKEN' : got === 200 ? 'ok    ' : 'look  '}  ${got}  ${url}`);
+    console.log(`${bad ? 'BROKEN' : got === 200 ? 'ok    ' : 'look  '}  ${got}  ${url}${said.length ? `   <- "${said.join('", "')}"` : ''}`);
   }
 }
 process.exit(broken ? 1 : 0);

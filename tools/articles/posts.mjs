@@ -5,6 +5,8 @@ import { catalog } from './map.mjs';
 
 const dir = new URL('../../articles/posts/', import.meta.url);
 const photos = new URL('../../articles/photos/', import.meta.url);
+/** A ski area's map pictures (picture.mjs), for screens and for phones. */
+export const maps = (slug) => ['wide', 'tall'].map((k) => new URL(`../../articles/maps/${slug}-${k}.jpg`, import.meta.url));
 /** A photo of articles/photos (made by photo.mjs): its file, what it shows, who took it, the licence. Null when there's none. */
 export function photo(name) {
   const file = new URL(`${name}.jpg`, photos), about = new URL(`${name}.json`, photos);
@@ -43,6 +45,44 @@ export const LICENCES = Object.fromEntries([['CC0', 'https://creativecommons.org
 
 const SECRET = /plj_[\w-]{20}|sk-ant-[\w-]{10}|gh[pousr]_\w{20}|github_pat_\w{20}|eyJ[\w-]{20,}\.eyJ[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY/;
 
+/** What never belongs in front of a reader. Each line is something that once got published: when a new one turns up, add it here. */
+export const LEFTOVERS = [
+  [/machine-readable|\bassumed\b|copyright claims/i, 'a leftover of the photo\'s page on Wikimedia Commons'],
+  [/\b(undefined|NaN|null|TODO|FIXME|lorem ipsum)\b|\[object|\{\{|\}\}|\*\*|\]\(|!\[/, 'a leftover of the page\'s code'],
+  [/\b(we|I) (measured?|counted|count|checked|compared|looked|opened|couldn't|could not|found|verified)\b|\bwhen we (look|check|open|wrote|write)/i, 'a note about how we work'],
+  [/\bcounts? differently|\bour (own )?(map|numbers|figures|measurements?|conversion|sources?)\b|\bat the time of writing\b|\bsources (differ|disagree|say different)/i, 'a note about our sources: settle it first, then give one figure'],
+  [/\b[Oo]n \d+ (January|February|March|April|May|June|July|August|September|October|November|December)[^.]{0,80}\b(were|was) (open|closed)\b|\b(were|was) (open|closed)\b[^.]{0,60}\bon \d+ [A-Z]/, 'what was open one day: link the live status page instead'],
+  [/[.,;:]\s*[,;]|(?<!\.)\.\.(?!\.)|\s[,.;](?=\s|$)|\(\s*\)/, 'odd punctuation'],
+];
+export const leftovers = (text) => LEFTOVERS.flatMap(([re, what]) => { const m = text.match(re); return m ? [`${what}: "${text.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}"`] : []; });
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "Saturday 2 January" must be a Saturday. Without a year it's the one closest to the article's date. */
+export function wrongDays(text, date) {
+  const now = Date.parse(date), out = [];
+  for (const [all, day, d, month, year] of text.matchAll(new RegExp(`\\b(${DAYS.join('|')}),? (?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTHS.join('|')})(?:,? (20\\d\\d))?`, 'g'))) {
+    const y = new Date(now).getUTCFullYear(), of = (x) => Date.UTC(x, MONTHS.indexOf(month), +d);
+    const at = year ? of(+year) : [y - 1, y, y + 1].map(of).sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
+    if (DAYS[new Date(at).getUTCDay()] !== day) out.push(`${all} is a ${DAYS[new Date(at).getUTCDay()]}`);
+  }
+  return out;
+}
+
+/** What [posts] say twice: the same ski area, nearly the same title, the same question. */
+export function repeats(posts) {
+  const out = [], plain = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ''), SMALL = new Set('a an and are at do does for from how in is it of on or the there this to what when where which who why with you your ski skiing'.split(' '));
+  const say = (s) => new Set(plain(s).split(/\s+/).filter((w) => w && !SMALL.has(w)));
+  const alike = (a, b) => { const x = say(a), y = say(b), both = [...x].filter((w) => y.has(w)).length; return both / (x.size + y.size - both || 1); };
+  const asked = new Map(), areas = new Map();
+  for (const p of [...posts].reverse()) {
+    if (p.kind === 'area' && p.data?.id) { if (areas.has(p.data.id)) out.push(`${p.slug}: ${p.data.name} already has an article, ${areas.get(p.data.id)}`); else areas.set(p.data.id, p.slug); }
+    for (const [, q] of p.body.matchAll(/^### (.+\?)$/gm)) { const k = plain(q); if (asked.has(k) && asked.get(k) !== p.slug) out.push(`${p.slug}: "${q}" is already answered in ${asked.get(k)}`); else asked.set(k, p.slug); }
+  }
+  // Every weekend's forecast has a title like the last one's: the date tells them apart.
+  posts.forEach((p, i) => posts.slice(i + 1).forEach((o) => { if (!(p.kind === 'weekend' && o.kind === 'weekend') ? alike(p.title, o.title) >= 0.6 : p.title === o.title) out.push(`${p.slug}: nearly the same title as ${o.slug}`); }));
+  return out;
+}
+
 export function readPosts() {
   return readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => {
     const slug = f.slice(0, -3), text = readFileSync(new URL(f, dir), 'utf8').replace(/\r/g, '');
@@ -73,6 +113,9 @@ export function problems(p, areas = catalog()) {
   no(!SECRET.test(p.text) && !SECRET.test(JSON.stringify(p.data)), 'something that looks like a secret');
   no(!/—|–\s/.test(p.text), 'no long dashes');
   no(!/<[a-z!/]/i.test(p.body), 'no HTML');
+  // The text as people read it: without the marks for tables, pictures, links and bold.
+  const read = [p.title, p.description, p.caption || '', p.body.replace(/^\{\{\w+\}\}$/gm, '').replace(/!?\[([^\]]*)\]\([^)\s]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1')].join('\n\n');
+  for (const what of [...leftovers(read), ...wrongDays(read, p.date)]) no(false, what);
   const n = words(p.body);
   no(n >= 250 && n <= 1400, `250 to 1400 words (it has ${n})`);
   no(p.text.length < 20000 && JSON.stringify(p.data).length < 400000, 'too big');
@@ -95,7 +138,12 @@ export function problems(p, areas = catalog()) {
   for (const [, t] of p.body.matchAll(/(\{\{.*?\}\})/g)) no(kind.needs.includes(t), `a table this kind doesn't have: ${t}`);
   if (kind.data) {
     no(p.data?.kind === kind.data, `its numbers, ${p.slug}.json, made with tools/articles`);
-    if (p.kind === 'area') no(areas.some((a) => a.id === p.data?.id), 'a ski area from the catalog');
+    if (p.kind === 'area') {
+      no(areas.some((a) => a.id === p.data?.id), 'a ski area from the catalog');
+      no(/^\d[\d.,]*$/.test(p.km || '') && /^\d+$/.test(p.lifts || '') && /^[\d,]+ to [\d,]+$/.test(p.heights || ''), 'the resort\'s own numbers: km: 20, lifts: 13, heights: 807 to 1,282');
+      no(/\]\(https:\/\//.test(p.numbers || ''), 'numbers: links to where km, lifts and heights come from');
+      for (const f of maps(p.slug)) no(existsSync(f) && readFileSync(f).length < 500000, `its map pictures, made with tools/articles/facts.mjs (${f.pathname.split('/').pop()})`);
+    }
   } else no(covers.includes(p.cover), `cover must be one of ${covers.join(', ')}`);
   // Never only text.
   no(!kind.photo || p.photo, 'photo: a real photo at the top (tools/articles/photo.mjs)');
@@ -110,6 +158,7 @@ export function problems(p, areas = catalog()) {
     no(jpg[0] === 0xff && jpg[1] === 0xd8 && jpg.length < 600000, `${x.name} must be a JPEG under 600 KB`);
     no(typeof f.alt === 'string' && f.alt.length >= 20 && f.alt.length <= 200, `${x.name}: alt, 20 to 200 characters on what it shows`);
     no(typeof f.by === 'string' && f.by.length <= 80 && LICENCES[f.licence], `${x.name}: who took it, and one of our licences`);
+    for (const what of [...leftovers(`${f.alt} `), ...leftovers(`${f.by} `)]) no(false, `${x.name}: ${what}`);
     no(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^\s"<>]+$/.test(f.url), `${x.name}: its page on Wikimedia Commons`);
   }
   // We send people on to whoever knows best: the resort, the forecast, the organizer.
