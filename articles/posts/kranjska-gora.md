@@ -12,8 +12,6 @@ Kranjska Gora is a small, friendly ski area in the north-west corner of Slovenia
 
 {{facts}}
 
-Resorts and maps count differently: we measure about 23 km, [skiresort.com says 20 km](https://www.skiresort.com/en/ski-resort/kranjska-gora/). It also puts the top at 1,282 m. Our map goes higher because it includes the upper Vitranc chairlift, which was [closed when we looked](https://www.ski-kranjska-gora.com/en/winter/lifts-and-slopes) on 30 December.
-
 ## Who is it for?
 
 **Go if** somebody in your group is learning, you have children, or you want a relaxed long weekend. The slopes start at the edge of the village, so nobody needs a car to go for a coffee.
@@ -24,11 +22,11 @@ Resorts and maps count differently: we measure about 23 km, [skiresort.com says 
 
 {{longest}}
 
-These are the ones with a name on our map. Poligon FIS is the black one above Podkoren. The World Cup course there, Podkoren 3, [drops 442 m in the giant slalom and 199 m in the slalom](https://en.wikipedia.org/wiki/Podkoren_3), and its steepest part is 59%. The organizers call it [one of the hardest in the World Cup](https://pokal-vitranc.com/informacije/tekmovalna-proga) for these two disciplines. Don't count on skiing it on a race weekend. Any other time it's open, go and find out how good those people really are.
+Poligon FIS is the black one above Podkoren. The World Cup course there, Podkoren 3, [drops 442 m in the giant slalom and 199 m in the slalom](https://en.wikipedia.org/wiki/Podkoren_3), and its steepest part is 59%. The organizers call it [one of the hardest in the World Cup](https://pokal-vitranc.com/informacije/tekmovalna-proga) for these two disciplines. Don't count on skiing it on a race weekend. Any other time it's open, go and find out how good those people really are.
 
 ## What does it cost, and when is it open?
 
-A day pass is [€50 for adults and €31 for children](https://www.ski-kranjska-gora.com/en/winter/price-list) born from 2012 to 2020. Lifts run from 9:00 to 16:00. On 30 December, [9 of 13 lifts and 11 of 18 slopes](https://www.ski-kranjska-gora.com/en/winter) were open, with 30 cm of snow.
+A day pass is [€50 for adults and €31 for children](https://www.ski-kranjska-gora.com/en/winter/price-list) born from 2012 to 2020. Lifts run from 9:00 to 16:00. The resort shows [which lifts and slopes are open today](https://www.ski-kranjska-gora.com/en/winter/lifts-and-slopes).
 
 There's [night skiing on Fridays and Saturdays](https://www.ski-kranjska-gora.com/en/winter/offer/night-skiing), 18:00 to 21:00. It needs its own ticket, €38 for adults, because the day pass doesn't cover it. The days can change, so look at the resort's page that week.
 
@@ -76,7 +74,7 @@ In a race crowd where everybody wears the same kind of jacket, "I'm near the fen
 
 ### Is Kranjska Gora good for beginners?
 
-Yes. Our map counts about 9 km of blue slopes, the lifts start right by the village, and the ski area is small enough that nobody gets left far behind.
+Yes. About 40% of the slopes are blue, the lifts start right by the village, and the ski area is small enough that nobody gets left far behind.
 
 ### When is the World Cup in Kranjska Gora in 2027?
 
