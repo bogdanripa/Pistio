@@ -3,7 +3,7 @@
 You add or repair one resort's **connector**: the small piece of code our server uses to read which slopes and lifts the
 resort itself, or if need be a third party, says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
 
-This file is yours to improve (step 7). Keep it under 24 KB, general and in plain words.
+This file is yours to improve (step 7). Keep it under 32 KB, general and in plain words.
 
 ## 1. Read the job
 
