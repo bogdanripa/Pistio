@@ -88,6 +88,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleIntent(intent)
+        Lag.watch(this)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        Lag.touch(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -97,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        Diag.log("app", "foreground", Load.sample(onScreen = false)) // since it left the screen
+        Diag.later("app", "foreground") { Load.sample(onScreen = false) } // since it left the screen
         Usage.sessionStarted()
         startForegroundUpdates()
         vm.friends.foreground = true
@@ -138,7 +144,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        Diag.log("app", "background", mapOf("screen" to Usage.screen) + Load.sample(onScreen = true))
+        Diag.later("app", "background") { mapOf("screen" to Usage.screen) + Load.sample(onScreen = true) }
         Usage.sessionEnded()
         Diag.flushOnLeaving()
         vm.tracker.leftScreen()

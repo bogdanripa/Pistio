@@ -5,7 +5,7 @@ import android.os.SystemClock
 import app.pistio.core.telemetry.LoadMeter
 import java.io.File
 
-/** The app's memory and processor use for the logs (see [LoadMeter]; `Memory.swift` on the iPhone). Reading them takes well under a millisecond. */
+/** The app's memory and processor use for the logs (see [LoadMeter]; `Memory.swift` on the iPhone). Read on the log thread ([Diag.later]). */
 object Load {
     private val meter = LoadMeter(iphone = false)
 

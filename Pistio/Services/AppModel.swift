@@ -918,7 +918,8 @@ final class AppModel {
             Task {
                 try? await Task.sleep(for: .seconds(5)) // once it's drawn
                 guard UIApplication.shared.applicationState == .active else { return }
-                Diag.log("app", "load", Load.sample(onScreen: true).merging(["when": "map_open", "ways": m.ways.count, "screen": Analytics.screen]) { a, _ in a })
+                let ways = m.ways.count
+                Diag.log("app", "load", later: { Load.sample(onScreen: true).merging(["when": "map_open", "ways": ways, "screen": Analytics.screen]) { a, _ in a } })
             }
             backfillPace(areaId: m.id)
             // Asked now, not on the next round: until the answer comes, today's closed slopes look open.

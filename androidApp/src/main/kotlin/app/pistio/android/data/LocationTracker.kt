@@ -222,10 +222,12 @@ class LocationTracker(private val context: Context, private val scope: Coroutine
     private fun logQuality(force: Boolean = false) {
         if (_state.value.demo) return
         val r = quality.report(System.currentTimeMillis() / 1000.0, force) ?: return
-        app.pistio.android.Diag.log("recording", "gps_quality", r + app.pistio.android.Load.sample() + mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
+        val more = mapOf("battery_saver" to saver.on, "saver_mode" to saver.mode,
             "backup_fixes" to backup.takeCount(), "pressure_readings" to baroCount,
             "pressure_runs" to unseenRuns, "pressure_lifts" to unseenLifts,
-            "pressure_span_m" to if (baroCount > 0) (baroHigh - baroLow).toInt() else -1))
+            "pressure_span_m" to if (baroCount > 0) (baroHigh - baroLow).toInt() else -1)
+        val onScreen = app.pistio.android.Diag.foreground
+        app.pistio.android.Diag.later("recording", "gps_quality") { r + app.pistio.android.Load.sample(onScreen) + more }
         baroCount = 0; baroLow = Double.MAX_VALUE; baroHigh = -Double.MAX_VALUE
         unseenRuns = 0; unseenLifts = 0
     }

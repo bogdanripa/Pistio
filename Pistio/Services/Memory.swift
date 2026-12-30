@@ -21,10 +21,9 @@ enum Memory {
     static var log: [String: Any] { ["memory_mb": usedMB, "memory_left_mb": leftMB] }
 }
 
-/// The app's memory and processor use for the logs (Shared `LoadMeter`; `Load.kt` on Android). Reading them takes well under a millisecond.
-@MainActor
+/// The app's memory and processor use for the logs (Shared `LoadMeter`; `Load.kt` on Android). Only on the log thread (`Diag.log(later:)`).
 enum Load {
-    private static let meter = LoadMeter(iphone: true)
+    nonisolated(unsafe) private static let meter = LoadMeter(iphone: true)
 
     static func sample(onScreen: Bool) -> [String: Any] {
         let cpu = Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)) / 1e9
