@@ -7,10 +7,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { browser } from '../articles/browser.mjs';
-import { drawn } from '../articles/map.mjs';
 import { around, heights, paint, sorted, x01 } from '../articles/picture.mjs';
 import { TOWNS } from '../../server/eventsubmit.js';
-import { others, resorts } from './list.mjs';
+import { GRID, features } from './features.mjs';
+import { listedOf, others, resorts } from './list.mjs';
 import { mapOf } from './maps.mjs';
 
 const dir = new URL('../../build/ground/', import.meta.url);
@@ -44,18 +44,28 @@ export function frame(points) {
   return { x: (b[0] + b[2]) / 2 - a / 2, y: (b[1] + b[3]) / 2 - c / 2, w: Math.round(a * z), h: Math.round(c * z), z };
 }
 const edges = (v) => [v.x, v.y, v.x + v.w / v.z, v.y + v.h / v.z];
-const viewOf = (ski) => frame([...ski.slopes, ...ski.lifts].flatMap((s) => s.line).map(([lon, lat]) => [x01(lon), y01(lat)]));
+/** The whole world as a ground, fine enough for a slope's points. */
+const FINE = 2e8, WHOLE = { x: 0, y: 0, w: 1, h: 1, px: [FINE, FINE] };
+/** Every point the page of [r] draws, on the world map: also of the slopes that only its live list has, outside its area's box. */
+function pointsOf(elements, r) {
+  const out = [];
+  for (const f of features(elements, r.area, WHOLE, listedOf(r))) for (const { p } of f.g) for (let i = 0; i < p.length; i += 2) out.push([p[i] / FINE / GRID, p[i + 1] / FINE / GRID]);
+  return out;
+}
+const viewOf = (elements, r) => frame(pointsOf(elements, r));
+/** Whether [points] are all on the ground [g]. A live list can grow after its picture was drawn. */
+export const holds = (g, points) => points.every(([x, y]) => x >= g.x && x <= g.x + g.w && y >= g.y && y <= g.y + g.h);
 /** Where the map is when there's no picture of its ground. */
-export const bareGround = (ski) => ({ ...placeOf(viewOf(ski)), places: [], peaks: [], blank: true });
+export const bareGround = (elements, r) => ({ ...placeOf(viewOf(elements, r)), places: [], peaks: [], blank: true });
 
 /** A resort without live status: only its relief, and the towns we know. No question to OpenStreetMap's servers, there will be many. */
 async function plain(chrome, r) {
-  const v = viewOf(drawn(await mapOf(r.id, true), r.area)), at = ([lon, lat]) => [Math.round((x01(lon) - v.x) * v.z * 10) / 10, Math.round((y01(lat) - v.y) * v.z * 10) / 10];
+  const v = viewOf(await mapOf(r.id, true), r), at = ([lon, lat]) => [Math.round((x01(lon) - v.x) * v.z * 10) / 10, Math.round((y01(lat) - v.y) * v.z * 10) / 10];
   const places = TOWNS.map(([n, , lat, lon]) => ({ n, k: 2, at: at([lon, lat]) })).filter((p) => p.at[0] > 0 && p.at[1] > 0 && p.at[0] < v.w && p.at[1] < v.h);
   await shoot(chrome, r.id, v, NOTHING, await heights(edges(v), v.z * 2), { places, peaks: [], plain: true });
 }
 async function resort(chrome, r, quick) {
-  const v = viewOf(drawn(await mapOf(r.id), r.area)), km = (v.w / v.z) * 40075 * Math.cos((r.area.box[0] * Math.PI) / 180);
+  const v = viewOf(await mapOf(r.id), r), km = (v.w / v.z) * 40075 * Math.cos((r.area.box[0] * Math.PI) / 180);
   // Relief alone is better than nothing; the next deploy tries again (poor).
   let poor = false;
   const land = sorted(quick ? (poor = true, []) : await around(edges(v), km < 16, Number(process.env.GROUND_TRIES) || 4).catch((e) => { console.log(`::warning::${r.name}: ${e.message}`); poor = true; return []; })), at = ([lon, lat]) => [Math.round((x01(lon) - v.x) * v.z * 10) / 10, Math.round((y01(lat) - v.y) * v.z * 10) / 10];
@@ -107,7 +117,9 @@ async function europe(chrome, all) {
 /** Makes what's missing; answers what couldn't be made. A resort whose ground can't be drawn now goes without: its page still works.
  *  After [GROUND_MINUTES] the rest only gets its relief, and OpenStreetMap is asked at the next deploy. */
 export async function fill(only = [], again = false) {
-  const all = resorts(), todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain || holed(r.id))), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || holed(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
+  const all = resorts(), small = new Set();
+  for (const r of all) if (groundOf(r.id) && !(await mapOf(r.id).then((m) => holds(groundOf(r.id), pointsOf(m, r)), () => true))) small.add(r.id);
+  const todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || small.has(r.id) || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain || holed(r.id))), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || holed(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
   if (!todo.length && !more.length && !far && !rest.length) return [];
   const chrome = await browser(), failed = [], until = Date.now() + (Number(process.env.GROUND_MINUTES) || 60) * 60e3;
   try {

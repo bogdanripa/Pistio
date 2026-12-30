@@ -27,6 +27,9 @@ export function others() {
   return out.sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
+/** The pieces of our map that the live list of [r] is matched to. */
+export const listedOf = (r) => new Set(r.quiet ? [] : Object.values(JSON.parse(readFileSync(new URL(`live-status/resorts/${r.board || r.id}/connector.json`, root), 'utf8')).items || {}).flat());
+
 export function resorts() {
   const dir = new URL('live-status/resorts/', root), names = JSON.parse(readFileSync(new URL('names.json', import.meta.url), 'utf8')), areas = new Map(catalog().map((a) => [a.id, a])), before = new Map(extra().map((r) => [r.id, r]));
   const all = readdirSync(dir).filter((id) => existsSync(new URL(`${id}/connector.json`, dir))).map((id) => {
