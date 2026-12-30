@@ -5,9 +5,14 @@
 // with a secret made for that day. Secret, hashes and what each visitor did go when the day is over; only the day's
 // totals stay. Never what someone typed, nor a name: site/visit.js sends only addresses of our pages and the words in DID.
 // The privacy page says all this (#website): change both together.
+//
+// The same server serves the app to people on the slopes, so visitors never cost it much, however many an ad brings: a
+// report is answered from memory, and written with everybody else's in one go every few seconds. When many are here, their
+// pages report less often (`every`); what's still too much is dropped, and the numbers are then a little low.
 
 import crypto from 'node:crypto';
 import { BlockList, isIPv6 } from 'node:net';
+import { gathered } from './jobs.js';
 
 export const VISITS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS site_daily (day date PRIMARY KEY, visitors integer NOT NULL);
@@ -37,8 +42,10 @@ const TODAY = `(now() AT TIME ZONE 'Europe/Bucharest')::date`;
 
 /** What a page can tell: 'open' (a page), 'here' (still looking), 'away' (left, or another tab), and what someone tapped or did. */
 const DID = new Set(['open', 'here', 'away', 'get_app', 'store_ios', 'store_android', 'apk', 'open_app', 'screens', 'map', 'map_full', 'search', 'share', 'partners', 'link', 'mail', 'ads_yes', 'ads_no', 'end']);
-/** Pages tell 'here' every 30 seconds: whoever was silent for longer than this is gone. */
-const HERE_S = 75;
+/** Pages tell 'here' this often, in seconds; less often once there are more than CALM reports a second. */
+const EVERY = 30, RARELY = 300, CALM = 100;
+/** More reports than this in one second aren't read at all; nor is more kept in memory than so many visitors and steps at once. */
+const MOST_A_SECOND = 1000, MOST_WAITING = 20_000;
 /** Nobody does this much in a day: what comes after isn't written down. */
 const MOST_STEPS = 300;
 
@@ -50,18 +57,6 @@ function siteOf(s) {
   return host === 'pistioapp.com' ? null : host;
 }
 const deviceOf = (browser) => (/iPhone|iPod/.test(browser) ? 'iphone' : /iPad/.test(browser) ? 'ipad' : /Android/.test(browser) ? 'android' : 'computer');
-
-// Who just tapped a campaign's link (campaigns.js), until their browser opens the homepage a moment later. Only in memory.
-const CAME_MS = 120_000, came = new Map();
-const key = (ip, browser) => `${ip}\n${browser}`;
-export function cameBy(ip, browser, code) {
-  for (const [k, c] of came) if (Date.now() - c.at > CAME_MS || came.size > 1000) came.delete(k);
-  came.set(key(ip, browser), { code: `c-${code}`, at: Date.now() });
-}
-function campaignOf(ip, browser) {
-  const c = came.get(key(ip, browser)); came.delete(key(ip, browser));
-  return c && Date.now() - c.at <= CAME_MS ? c.code : null;
-}
 
 /** Each page, tap, source, country and device of [table]'s days, with how many people. */
 const totals = (days) => `
@@ -80,43 +75,135 @@ export async function forgetVisitors(q) {
   await q(`DELETE FROM site_secret WHERE day < ${TODAY}`);
 }
 
-/** Someone on one of our pages. [told]: what the page says, { did, page, from }; an older copy of the script says nothing. */
-export async function countVisit(q, ip, browser, told = {}, land = '') {
-  if (robot(ip, browser)) return;
-  const did = told.did === undefined ? 'open' : told.did, page = pageOf(told.page);
-  if (!DID.has(did)) return;
-  const made = await q(`INSERT INTO site_secret (day, secret) VALUES (${TODAY}, $1) ON CONFLICT DO NOTHING RETURNING day`, [crypto.randomBytes(32).toString('hex')]);
-  if (made.rowCount) await forgetVisitors(q);
-  const { day, secret } = (await q(`SELECT to_char(day, 'YYYY-MM-DD') AS day, secret FROM site_secret ORDER BY day DESC LIMIT 1`)).rows[0];
-  const who = crypto.createHmac('sha256', secret).update(`${ip}\n${browser}`).digest('hex');
-  // A page that's left says so after the next one opened, sometimes: only the page they're on counts.
-  if (did === 'away') { await q('UPDATE site_seen SET here = false, seen_at = now() WHERE day = $1 AND who = $2 AND page = $3', [day, who, page]); return; }
-  const source = did === 'open' ? campaignOf(ip, browser) || siteOf(told.from) : null, country = /^[A-Z]{2}$/.test(land) && land !== 'XX' ? land : null;
-  await q(`WITH fresh AS (INSERT INTO site_seen AS s (day, who, here, page, source, country, device) VALUES ($1, $2, $3::text IS NOT NULL, $3, $4, $5, $6)
-      ON CONFLICT (day, who) DO UPDATE SET seen_at = now(), here = excluded.here, page = COALESCE(excluded.page, s.page), source = COALESCE(excluded.source, s.source), country = COALESCE(excluded.country, s.country), device = excluded.device
-      RETURNING day, xmax = 0 AS fresh)
-    INSERT INTO site_daily (day, visitors) SELECT day, 1 FROM fresh WHERE fresh ON CONFLICT (day) DO UPDATE SET visitors = site_daily.visitors + 1`, [day, who, page, source, country, deviceOf(browser)]);
-  if (page && did !== 'here') {
-    await q('INSERT INTO site_steps (day, who, did, page) SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM site_steps WHERE day = $1 AND who = $2) < $5', [day, who, did, page, MOST_STEPS]);
-  }
-}
+const bucharest = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' });
+const CAME_MS = 120_000;
 
-/**
- * What /admin/website/ shows: the visitors of today, the latest first, with what each did; and the totals of the last [days] days.
- * { now, visitors, people: [{ id, here, first, last, page, source, country, device, steps: [{ did, page, at }] }], totals: { kind: [[name, people], ...] }, campaigns: { code: name } }
- */
-export async function visitsReport(q, days = 1) {
-  const SHOW = 40, today = `day = ${TODAY}`;
-  const people = (await q(`SELECT who, here AND seen_at > now() - interval '${HERE_S} seconds' AS here, extract(epoch FROM first_at)::float8 AS first, extract(epoch FROM seen_at)::float8 AS last, page, source, country, device
-    FROM site_seen WHERE ${today} AND page IS NOT NULL ORDER BY 2 DESC, seen_at DESC LIMIT ${SHOW}`)).rows;
-  const steps = (await q(`SELECT who, did, page, extract(epoch FROM at)::float8 AS at FROM site_steps WHERE ${today} AND who = ANY($1) ORDER BY id`, [people.map((p) => p.who)])).rows;
-  const of = new Map(people.map((p) => [p.who, []])); for (const { who, ...s } of steps) of.get(who).push(s);
-  const count = (await q(`SELECT (SELECT count(*)::int FROM site_seen WHERE ${today} AND here AND seen_at > now() - interval '${HERE_S} seconds') AS now,
-    (SELECT COALESCE(sum(visitors), 0)::int FROM site_daily WHERE day > ${TODAY} - $1::int) AS visitors`, [days])).rows[0];
-  const sums = (await q(`SELECT kind, name, sum(people)::int AS people FROM (SELECT * FROM site_totals WHERE day > ${TODAY} - $1::int AND day < ${TODAY} UNION ALL ${totals(today)}) t
-    GROUP BY kind, name ORDER BY people DESC, name`, [days])).rows;
-  const kinds = { page: [], did: [], store: [], source: [], country: [], device: [] };
-  for (const s of sums) if (kinds[s.kind].length < 100) kinds[s.kind].push([s.name, s.people]);
-  const campaigns = Object.fromEntries((await q('SELECT code, name FROM campaigns WHERE name IS NOT NULL')).rows.map((c) => [`c-${c.code}`, c.name]));
-  return { ...count, people: people.map(({ who, ...p }) => ({ id: who.slice(0, 12), ...p, steps: of.get(who) })), totals: kinds, campaigns };
+/** [flushMs]: how long reports wait to be written together; [rest]: the staff page's numbers are kept this many times as long as they took to work out. */
+export function createVisits({ q, log = console, flushMs = 3000, rest = 20 }) {
+  let today = null, starting = null, forgetting = null; // { day, secret, steps: who -> how many }
+  let early = [], people = new Map(), left = new Map(), steps = [];
+
+  /** The day's secret, once a day from the database. Whoever comes in the meantime waits in [early]. */
+  function newDay(day) {
+    starting ??= (async () => {
+      await writing.flush();
+      const made = await q('INSERT INTO site_secret (day, secret) VALUES ($1, $2) ON CONFLICT DO NOTHING', [day, crypto.randomBytes(32).toString('hex')]);
+      const { secret } = (await q('SELECT secret FROM site_secret WHERE day = $1', [day])).rows[0];
+      if (made.rowCount) forgetting = forgetVisitors(q).catch((e) => log.error('website visitors:', e.message));
+      today = { day, secret, steps: new Map() };
+      const all = early; early = []; for (const x of all) take(...x);
+    })().catch((e) => { early = []; log.error('website visitors:', e.message); }).finally(() => { starting = null; });
+  }
+
+  /** Someone on one of our pages. [told]: what the page says, { did, page, from }; an older copy of the script says nothing. */
+  function count(ip, browser, told = {}, land = '') {
+    const did = told.did === undefined ? 'open' : told.did;
+    if (!DID.has(did) || robot(ip, browser)) return;
+    const seen = { ip, browser, did, page: pageOf(told.page), source: did === 'open' ? campaignOf(ip, browser) || siteOf(told.from) : null, country: /^[A-Z]{2}$/.test(land) && land !== 'XX' ? land : null, at: Date.now() / 1000 };
+    const day = bucharest.format();
+    if (today?.day === day) take(seen);
+    else { if (early.length < MOST_WAITING) early.push([seen]); newDay(day); }
+  }
+  function take({ ip, browser, did, page, source, country, at }) {
+    const who = crypto.createHmac('sha256', today.secret).update(`${ip}\n${browser}`).digest('hex'), had = people.get(who);
+    if (!had && people.size >= MOST_WAITING) return;
+    writing.soon();
+    if (did === 'away') {
+      // A page that's left says so after the next one opened, sometimes: only the page they're on counts.
+      if (!had) left.set(who, { day: today.day, page, at }); else if (had.page === page) { had.here = false; had.seen = at; }
+      return;
+    }
+    left.delete(who);
+    const p = had || { day: today.day, first: at, page: null, source: null, country: null, device: deviceOf(browser) };
+    people.set(who, Object.assign(p, { seen: at, here: page !== null, page: page ?? p.page, source: source ?? p.source, country: country ?? p.country }));
+    if (!page || did === 'here' || steps.length >= MOST_WAITING) return;
+    if (today.steps.size > 200_000) today.steps.clear();
+    const n = today.steps.get(who) || 0; if (n >= MOST_STEPS) return;
+    today.steps.set(who, n + 1); steps.push({ day: today.day, who, at, did, page });
+  }
+
+  const writing = gathered(flushMs, 'website visitors', async () => {
+    const some = [...people].map(([who, p]) => ({ who, ...p })).sort((a, b) => (a.who < b.who ? -1 : 1)), gone = [...left].map(([who, l]) => ({ who, ...l })), did = steps;
+    people = new Map(); left = new Map(); steps = [];
+    const col = (rows, ...names) => names.map((k) => rows.map((r) => r[k]));
+    if (some.length) await q(`WITH seen AS (INSERT INTO site_seen AS s (day, who, here, page, source, country, device, first_at, seen_at)
+        SELECT day, who, here, page, source, country, device, to_timestamp(first), to_timestamp(seen)
+        FROM unnest($1::date[], $2::text[], $3::boolean[], $4::text[], $5::text[], $6::text[], $7::text[], $8::float8[], $9::float8[]) u(day, who, here, page, source, country, device, first, seen)
+        ON CONFLICT (day, who) DO UPDATE SET seen_at = excluded.seen_at, here = excluded.here, page = COALESCE(excluded.page, s.page), source = COALESCE(excluded.source, s.source), country = COALESCE(excluded.country, s.country), device = excluded.device
+        RETURNING day, xmax = 0 AS fresh)
+      INSERT INTO site_daily (day, visitors) SELECT day, count(*) FROM seen WHERE fresh GROUP BY day ON CONFLICT (day) DO UPDATE SET visitors = site_daily.visitors + excluded.visitors`,
+    col(some, 'day', 'who', 'here', 'page', 'source', 'country', 'device', 'first', 'seen'));
+    if (gone.length) await q(`UPDATE site_seen s SET here = false, seen_at = to_timestamp(u.at) FROM unnest($1::date[], $2::text[], $3::text[], $4::float8[]) u(day, who, page, at)
+      WHERE s.day = u.day AND s.who = u.who AND s.page = u.page`, col(gone, 'day', 'who', 'page', 'at'));
+    if (did.length) await q(`INSERT INTO site_steps (day, who, at, did, page) SELECT day, who, to_timestamp(at), did, page
+      FROM unnest($1::date[], $2::text[], $3::float8[], $4::text[], $5::text[]) WITH ORDINALITY u(day, who, at, did, page, i) ORDER BY i`, col(did, 'day', 'who', 'at', 'did', 'page'));
+  }, { log });
+
+  // Who just tapped a campaign's link (campaigns.js), until their browser opens the homepage a moment later. Only in memory.
+  const came = new Map(), key = (ip, browser) => `${ip}\n${browser}`;
+  function cameBy(ip, browser, code) {
+    // The oldest are first.
+    for (const [k, c] of came) { if (Date.now() - c.at <= CAME_MS && came.size < MOST_WAITING) break; came.delete(k); }
+    came.delete(key(ip, browser)); came.set(key(ip, browser), { code: `c-${code}`, at: Date.now() });
+  }
+  function campaignOf(ip, browser) {
+    const c = came.get(key(ip, browser)); came.delete(key(ip, browser));
+    return c && Date.now() - c.at <= CAME_MS ? c.code : null;
+  }
+
+  // How busy it is: reports in this second, and in the last ten, which set how often pages say "here".
+  let second = 0, inSecond = 0, since = 0, reports = 0, every = EVERY, longest = EVERY;
+  /** Whether there's room for one more report now. */
+  function room() {
+    const t = Date.now(), s = Math.floor(t / 1000);
+    if (s !== second) { second = s; inSecond = 0; }
+    if (t - since > 10_000) {
+      const rate = t - since > 60_000 ? 0 : (reports * 1000) / (t - since);
+      every = Math.round(Math.min(RARELY, Math.max(EVERY, (every * rate) / CALM))); longest = Math.max(every, longest * 0.95);
+      since = t; reports = 0;
+    }
+    reports++;
+    return ++inSecond <= MOST_A_SECOND;
+  }
+
+  const kept = new Map();
+  /** [work]'s answer, kept for longer the longer it took, and one for everybody who asks. */
+  function keep(name, work) {
+    const had = kept.get(name);
+    if (had && Date.now() < had.until) return had.answer;
+    const at = Date.now(), entry = { until: Infinity, answer: work() }; kept.set(name, entry);
+    entry.answer.then(() => { entry.until = Date.now() + (Date.now() - at) * rest; }, () => kept.delete(name));
+    return entry.answer;
+  }
+  const HERE = () => `here AND seen_at > now() - interval '${Math.ceil(longest * 2.5)} seconds'`, now = `day = ${TODAY}`, SHOW = 40;
+  async function latest() {
+    await writing.flush();
+    // The last to come first, so that the list stays put while people look around; then the last to leave.
+    const visitors = (await q(`SELECT who, ${HERE()} AS here, extract(epoch FROM first_at)::float8 AS first, extract(epoch FROM seen_at)::float8 AS last, page, source, country, device
+      FROM site_seen WHERE ${now} AND page IS NOT NULL ORDER BY 2 DESC, CASE WHEN ${HERE()} THEN first_at ELSE seen_at END DESC LIMIT ${SHOW}`)).rows;
+    const did = (await q(`SELECT who, did, page, extract(epoch FROM at)::float8 AS at FROM site_steps WHERE ${now} AND who = ANY($1) ORDER BY id`, [visitors.map((p) => p.who)])).rows;
+    const of = new Map(visitors.map((p) => [p.who, []])); for (const { who, ...s } of did) of.get(who).push(s);
+    const here = (await q(`SELECT count(*)::int AS n FROM site_seen WHERE ${now} AND ${HERE()}`)).rows[0].n;
+    return { now: here, people: visitors.map(({ who, ...p }) => ({ id: who.slice(0, 12), ...p, steps: of.get(who) })) };
+  }
+  async function sums(days) {
+    const { visitors } = (await q(`SELECT COALESCE(sum(visitors), 0)::int AS visitors FROM site_daily WHERE day > ${TODAY} - $1::int`, [days])).rows[0];
+    const rows = (await q(`SELECT kind, name, sum(people)::int AS people FROM (SELECT * FROM site_totals WHERE day > ${TODAY} - $1::int AND day < ${TODAY} UNION ALL ${totals(now)}) t
+      GROUP BY kind, name ORDER BY people DESC, name`, [days])).rows;
+    const kinds = { page: [], did: [], store: [], source: [], country: [], device: [] };
+    for (const s of rows) if (kinds[s.kind].length < 100) kinds[s.kind].push([s.name, s.people]);
+    const campaigns = Object.fromEntries((await q('SELECT code, name FROM campaigns WHERE name IS NOT NULL')).rows.map((c) => [`c-${c.code}`, c.name]));
+    return { visitors, totals: kinds, campaigns };
+  }
+
+  return {
+    count, room, cameBy, flush: async () => { while (starting) await starting; await forgetting; await writing.flush(); },
+    /** What a page is told back: how many seconds until it says "here" again. */
+    get every() { return every; },
+    /**
+     * What /admin/website/ shows: the last visitors of today with what each did, and the totals of the last [days] days.
+     * { now, people: [{ id, here, first, last, page, source, country, device, steps: [{ did, page, at }] }], visitors, totals: { kind: [[name, people], ...] }, campaigns: { code: name } }
+     */
+    async report(days = 1) { const live = await keep('live', latest); return { ...live, ...(await keep(days, () => sums(days))) }; },
+  };
 }

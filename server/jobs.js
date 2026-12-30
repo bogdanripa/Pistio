@@ -33,3 +33,17 @@ export function untilTomorrow(at = new Date()) {
   next.setUTCHours(24, 5, 0, 0);
   return next.getTime() - at.getTime();
 }
+
+/**
+ * What comes in faster than it should be written: it's gathered in memory, and [write] puts all of it away at once, [ms] after
+ * the first of it (soon()) or right now (flush()). Never two at a time. What a failed write had is lost, and logged.
+ */
+export function gathered(ms, name, write, { log = console } = {}) {
+  let timer = null, last = Promise.resolve();
+  const flush = () => {
+    clearTimeout(timer); timer = null;
+    last = last.then(write).catch((e) => log.error(`${name}:`, e.message));
+    return last;
+  };
+  return { soon: () => { timer ??= setTimeout(flush, ms).unref(); }, flush };
+}
