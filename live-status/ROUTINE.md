@@ -292,3 +292,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the tourist office embeds a board that's closed to robots, look at the lift company's own ski pass shop: its "openings" page can have the same data, on a site
   that's open. Rows can carry each day's hours: use those in `read()` instead of a fixed `hours` when they change during the season.
 - To compare a drawn board with `read()`, open it in a phone's width too: name and status are then often in one block, while a wide table keeps them in separate columns.
+- Our map can hold slopes of one name from different valleys as one entry. In a big linked area, match way by way: give each way the valley of its nearest lift,
+  then compare name and colour inside that valley. An alliance's page can have all the valleys in one request, so look there before the single resorts.
+- When the board has a slope in parts ("upper", "lower") and our map has one line without a clear seam, let `read()` join the parts: `unknown` while they differ.

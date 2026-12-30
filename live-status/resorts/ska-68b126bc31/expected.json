@@ -1,0 +1,3221 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "lift/courchevel/aiguille du fruit",
+   "name": "Aiguille du Fruit",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/altiport",
+   "name": "Altiport",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/ariondaz",
+   "name": "Ariondaz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/balou",
+   "name": "Balou",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/bellecote",
+   "name": "Bellecôte",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/belvedere",
+   "name": "Belvédère",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/biollay",
+   "name": "Biollay",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/bouc blanc",
+   "name": "Bouc Blanc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/chanrossa",
+   "name": "Chanrossa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/chapelets",
+   "name": "Chapelets",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/chenus",
+   "name": "Chenus",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/cospillot",
+   "name": "Cospillot",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/dou des lanches",
+   "name": "Dou des Lanches",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/epicea",
+   "name": "Epicéa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/etoiles",
+   "name": "Etoiles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/ferme",
+   "name": "Ferme",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/foret",
+   "name": "Forêt",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/golf 1850 n°1",
+   "name": "Golf 1850 n°1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/golf 1850 n°2",
+   "name": "Golf 1850 n°2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/grandes combes",
+   "name": "Grandes Combes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/granges",
+   "name": "Granges",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/grangettes",
+   "name": "Grangettes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/grizzly",
+   "name": "Grizzly",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/gros murger",
+   "name": "Gros Murger",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/jardin alpin",
+   "name": "Jardin Alpin",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/loze a",
+   "name": "Loze A",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/loze b",
+   "name": "Loze B",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/marmottes",
+   "name": "Marmottes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/mickey",
+   "name": "Mickey",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/mine",
+   "name": "Mine",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/mon tania",
+   "name": "Mon Tania",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/nemo",
+   "name": "Némo",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/olaf",
+   "name": "Olaf",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/ours brun",
+   "name": "Ours Brun",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/petit moriond",
+   "name": "Petit Moriond",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/petite bosse",
+   "name": "Petite Bosse",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/plantrey",
+   "name": "Plantrey",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/pralong",
+   "name": "Pralong",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/praz",
+   "name": "Praz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/pyramides 1",
+   "name": "Pyramides 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/pyramides 2",
+   "name": "Pyramides 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/roc merlet",
+   "name": "Roc Merlet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/roc mugnier",
+   "name": "Roc Mugnier",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/rocher de l'ombre",
+   "name": "Rocher de l'Ombre",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/roys",
+   "name": "Roys",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/saulire",
+   "name": "Saulire",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/sheriff",
+   "name": "Sheriff",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/signal",
+   "name": "Signal",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/sources",
+   "name": "Sources",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/stade tania",
+   "name": "Stade Tania",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/suisses",
+   "name": "Suisses",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/tania",
+   "name": "Tania",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/tapis du praz",
+   "name": "Tapis du Praz",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/courchevel/tovets",
+   "name": "Tovets",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/telecorde du lac bleu",
+   "name": "Télécorde du Lac Bleu",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/verdons",
+   "name": "Verdons",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/courchevel/vizelle",
+   "name": "Vizelle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/altiport/blue",
+   "name": "Altiport",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/altipole/red",
+   "name": "Altipôle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/amoureux/red",
+   "name": "Amoureux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/americain/red",
+   "name": "Américain",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/anemones/blue",
+   "name": "Anémones",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/ariondaz/blue",
+   "name": "Ariondaz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/arolles/blue",
+   "name": "Arolles",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/bel air/red",
+   "name": "Bel Air",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/bellecote/green",
+   "name": "Bellecôte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/bellecote-pralong/green",
+   "name": "Bellecôte-Pralong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/belvedere/green",
+   "name": "Belvédère",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/belvedere-granges/green",
+   "name": "Belvédère-Granges",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/biollay/blue",
+   "name": "Biollay",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/biollay-verdons/blue",
+   "name": "Biollay-Verdons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/biollay m/red",
+   "name": "Biollay M",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/boix vives/red",
+   "name": "Boix Vives",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/bosses/black",
+   "name": "Bosses",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/bouc blanc/red",
+   "name": "Bouc Blanc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/brigues/red",
+   "name": "Brigues",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/cave des creux/red",
+   "name": "Cave des Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/chabichou/blue",
+   "name": "Chabichou",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/chanrossa/black",
+   "name": "Chanrossa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/chapelets/red",
+   "name": "Chapelets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/chenus/red",
+   "name": "Chenus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/col de la loze/blue",
+   "name": "Col de la Loze",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/combe saulire/red",
+   "name": "Combe Saulire",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/combe des pylones/black",
+   "name": "Combe des Pylônes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/coqs/red",
+   "name": "Coqs",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/cospillot/blue",
+   "name": "Cospillot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/creux/blue",
+   "name": "Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/cepes/blue",
+   "name": "Cèpes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/dou des lanches/black",
+   "name": "Dou des Lanches",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/dou du midi/red",
+   "name": "Dou du Midi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/deviation 1550/red",
+   "name": "Déviation 1550",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/easy way/blue",
+   "name": "Easy Way",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/eclipse/black",
+   "name": "Eclipse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/folyeres/blue",
+   "name": "Folyères",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/freeride lab/red",
+   "name": "Freeride Lab",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope/courchevel/gentianes/blue",
+   "name": "Gentianes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/grand couloir/black",
+   "name": "Grand Couloir",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope/courchevel/grandes bosses/red",
+   "name": "Grandes Bosses",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/grandes combes/blue",
+   "name": "Grandes Combes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/granges/blue",
+   "name": "Granges",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/gravelles/blue",
+   "name": "Gravelles",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/indiens/blue",
+   "name": "Indiens",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/jantzen/red",
+   "name": "Jantzen",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/jardin alpin/green",
+   "name": "Jardin Alpin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/jardin d'enfants tania/green",
+   "name": "Jardin d'enfants Tania",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/jean blanc/black",
+   "name": "Jean Blanc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/jean pachod/red",
+   "name": "Jean Pachod",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/kodiak area/green",
+   "name": "Kodiak Area",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/lac ariondaz/blue",
+   "name": "Lac Ariondaz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/lac bleu/blue",
+   "name": "Lac Bleu",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/lac des creux/blue",
+   "name": "Lac des Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/lanches/red",
+   "name": "Lanches",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/loze/red",
+   "name": "Loze",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/loze est/green",
+   "name": "Loze Est",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/m/black",
+   "name": "M",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/marmottes/red",
+   "name": "Marmottes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/marquetty/red",
+   "name": "Marquetty",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/marquis/blue",
+   "name": "Marquis",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/montagnes russes/blue",
+   "name": "Montagnes Russes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/moretta blanche/red",
+   "name": "Moretta Blanche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/moriond/green",
+   "name": "Moriond",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/moriond - natural canyon/blue",
+   "name": "Moriond - Natural Canyon",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/moriond - western ski park/green",
+   "name": "Moriond - Western Ski Park",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/mousserons/blue",
+   "name": "Mousserons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/mur/black",
+   "name": "Mur",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/murette/red",
+   "name": "Murette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/park city/red",
+   "name": "Park City",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/petit dou/red",
+   "name": "Petit Dou",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/petit lac/blue",
+   "name": "Petit Lac",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/petit moriond/blue",
+   "name": "Petit Moriond",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/petite bosse/green",
+   "name": "Petite Bosse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/plan fontaine/green",
+   "name": "Plan Fontaine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/plan mugnier/blue",
+   "name": "Plan Mugnier",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/plan du lac/blue",
+   "name": "Plan du Lac",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/plan du vah/red",
+   "name": "Plan du Vah",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/plantrey/green",
+   "name": "Plantrey",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/praline/green",
+   "name": "Praline",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/pralinette/green",
+   "name": "Pralinette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/pralong/blue",
+   "name": "Pralong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/pralong-suisses/blue",
+   "name": "Pralong-Suisses",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/prameruel/blue",
+   "name": "Praméruel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/proveres/blue",
+   "name": "Provères",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/pyramides/blue",
+   "name": "Pyramides",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/rama/blue",
+   "name": "Rama",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/renards/green",
+   "name": "Renards",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/roc merlet/red",
+   "name": "Roc Merlet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/roc mugnier/red",
+   "name": "Roc Mugnier",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/rochers/red",
+   "name": "Rochers",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/saint bon/red",
+   "name": "Saint Bon",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/signal/blue",
+   "name": "Signal",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/slalom park/red",
+   "name": "Slalom Park",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/sources/blue",
+   "name": "Sources",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/stade croisette/red",
+   "name": "Stade Croisette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/stade emile allais/red",
+   "name": "Stade Emile Allais",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/stade moriond/red",
+   "name": "Stade Moriond",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/stade tania/red",
+   "name": "Stade Tania",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/stade village/red",
+   "name": "Stade Village",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/suisses/black",
+   "name": "Suisses",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/super pralong/blue",
+   "name": "Super Pralong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/tovets/red",
+   "name": "Tovets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/traversee/green",
+   "name": "Traversée",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/telephone/black",
+   "name": "Téléphone",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/verdons/green",
+   "name": "Verdons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/village des enfants/green",
+   "name": "Village des Enfants",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/vizelle-combe/red",
+   "name": "Vizelle-Combe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/vizelle-creux/blue",
+   "name": "Vizelle-Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/zen ferme/green",
+   "name": "Zen Ferme",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/zen mickey/green",
+   "name": "Zen Mickey",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/zen practice/green",
+   "name": "Zen Practice",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/zen pralong/green",
+   "name": "Zen Pralong",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/courchevel/zen praz/green",
+   "name": "Zen Praz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/courchevel/zen tania g2/green",
+   "name": "Zen Tania G2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/adret",
+   "name": "Adret",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/aigle",
+   "name": "Aigle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/altiport",
+   "name": "Altiport",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/arolles",
+   "name": "Arolles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/arpasson",
+   "name": "Arpasson",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/bouquetin",
+   "name": "Bouquetin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/caves",
+   "name": "Caves",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/chalets",
+   "name": "Chalets",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/chatelet",
+   "name": "Chatelet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/cherferie",
+   "name": "Cherferie",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/combes 1",
+   "name": "Combes 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/combes 2",
+   "name": "Combes 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/cote brune",
+   "name": "Cote Brune",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/cotes",
+   "name": "Côtes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/dent burgin",
+   "name": "Dent Burgin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/doron",
+   "name": "Doron",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/fontany",
+   "name": "Fontany",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/golf",
+   "name": "Golf",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/inuits",
+   "name": "Inuits",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/legends",
+   "name": "Legends",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/loupiot",
+   "name": "Loupiot",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/loze",
+   "name": "Loze",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/mont vallon",
+   "name": "Mont Vallon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/morel",
+   "name": "Morel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/mures rouges",
+   "name": "Mûres Rouges",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/olympe 1",
+   "name": "Olympe 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/olympe 2",
+   "name": "Olympe 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/olympic",
+   "name": "Olympic",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/ourson",
+   "name": "Ourson",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/pas du lac 1",
+   "name": "Pas du Lac 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/pas du lac 2",
+   "name": "Pas du Lac 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/plan des mains",
+   "name": "Plan des Mains",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/plattieres",
+   "name": "Plattières",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/rhodos",
+   "name": "Rhodos",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/roc de tougne",
+   "name": "Roc de Tougne",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/saulire 1",
+   "name": "Saulire 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/saulire 2",
+   "name": "Saulire 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/stade",
+   "name": "Stade",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/table verte",
+   "name": "Table Verte",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/tougnete 1",
+   "name": "Tougnète 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/meribel/tougnete 2",
+   "name": "Tougnète 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/aigle/red",
+   "name": "Aigle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/alouette/red",
+   "name": "Alouette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bartavelle/black",
+   "name": "Bartavelle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/biche/blue",
+   "name": "Biche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/blaireau/red",
+   "name": "Blaireau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/blanchot/green",
+   "name": "Blanchot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bosses/black",
+   "name": "Bosses",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/boulevard loze/blue",
+   "name": "Boulevard Loze",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bourbon/blue",
+   "name": "Bourbon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bouvreuil bleue/blue",
+   "name": "Bouvreuil Bleue",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bouvreuil rouge/red",
+   "name": "Bouvreuil Rouge",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/bumpy run - bump'n'jump/green",
+   "name": "Bumpy Run - Bump'N'Jump",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/buse/red",
+   "name": "Buse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/campagnol/black",
+   "name": "Campagnol",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/chamois/red",
+   "name": "Chamois",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "slope/meribel/chardonneret bleue/blue",
+   "name": "Chardonneret Bleue",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/chardonneret rouge/red",
+   "name": "Chardonneret Rouge",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/chatelet/blue",
+   "name": "Chatelet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/choucas/blue",
+   "name": "Choucas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/combe tougnete/red",
+   "name": "Combe Tougnète",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/combe du vallon/red",
+   "name": "Combe du Vallon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/combe du laitelet/red",
+   "name": "Combe du laitelet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/coqs/red",
+   "name": "Coqs",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope/meribel/couloir tournier vertical xperience/black",
+   "name": "Couloir Tournier Vertical Xperience",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/cretes/blue",
+   "name": "Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/daguet/red",
+   "name": "Daguet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/dahu/red",
+   "name": "Dahu",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/doron/blue",
+   "name": "Doron",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/ecureuil/black",
+   "name": "Ecureuil",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/escargot/green",
+   "name": "Escargot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/eterlou/red",
+   "name": "Eterlou",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/face/black",
+   "name": "Face",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/faon/blue",
+   "name": "Faon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/foret/green",
+   "name": "Forêt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/fouine/red",
+   "name": "Fouine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/funny run - bump'n'jump/green",
+   "name": "Funny Run - Bump'N'Jump",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/geai/blue",
+   "name": "Geai",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/gelinotte/blue",
+   "name": "Gelinotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/grande rosiere/black",
+   "name": "Grande Rosière",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/grive/blue",
+   "name": "Grive",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/gypaete/red",
+   "name": "Gypaète",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/hulotte/blue",
+   "name": "Hulotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/ibex/black",
+   "name": "Ibex",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/jn'bee/blue",
+   "name": "Jn'Bee",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/julie/red",
+   "name": "Julie",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/lac de la chambre bleue/blue",
+   "name": "Lac de la Chambre Bleue",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/lac de la chambre rouge/red",
+   "name": "Lac de la Chambre Rouge",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/lapin/blue",
+   "name": "Lapin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/little himalaya/green",
+   "name": "Little Himalaya",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/lievre/blue",
+   "name": "Lièvre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/marcassin/red",
+   "name": "Marcassin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/marmotte/blue",
+   "name": "Marmotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/martre/blue",
+   "name": "Martre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/mauduit/red",
+   "name": "Mauduit",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "slope/meribel/mouflon/red",
+   "name": "Mouflon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/mures rouges/blue",
+   "name": "Mûres Rouges",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/niverolle/red",
+   "name": "Niverolle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/ours/blue",
+   "name": "Ours",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/ourson/green",
+   "name": "Ourson",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/perdrix/green",
+   "name": "Perdrix",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/pic bleu/blue",
+   "name": "Pic Bleu",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/piste des animaux/green",
+   "name": "Piste Des Animaux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/piste des inuits/green",
+   "name": "Piste Des Inuits",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/pouillard/red",
+   "name": "Pouillard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/raffort/blue",
+   "name": "Raffort",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/renard/red",
+   "name": "Renard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/renardeau/blue",
+   "name": "Renardeau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/rhodos/green",
+   "name": "Rhodos",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/roc de fer/blue",
+   "name": "Roc De Fer",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/rossignol/blue",
+   "name": "Rossignol",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/sanglier/black",
+   "name": "Sanglier",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/sapins/green",
+   "name": "Sapins",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/sittelle/blue",
+   "name": "Sittelle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/slalom world champion/green",
+   "name": "Slalom World Champion",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/snowpark - boardercross/blue",
+   "name": "Snowpark - Boardercross",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/snowpark - half pipe/blue",
+   "name": "Snowpark - Half Pipe",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/snowpark - parcours bleu/blue",
+   "name": "Snowpark - Parcours bleu",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/snowpark - parcours noir/black",
+   "name": "Snowpark - Parcours noir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/snowpark - parcours rouge/red",
+   "name": "Snowpark - Parcours rouge",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/snowpark - turn & run/blue",
+   "name": "Snowpark - Turn & Run",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/speedy run - bump'n'jump/red",
+   "name": "Speedy Run - Bump'N'Jump",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/stade corbey/black",
+   "name": "Stade Corbey",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/stade de slalom/red",
+   "name": "Stade de Slalom",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "slope/meribel/tara/blue",
+   "name": "Tara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/tetras/black",
+   "name": "Tetras",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/truite/green",
+   "name": "Truite",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/venturon/red",
+   "name": "Venturon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/meribel/villages/red",
+   "name": "Villages",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/meribel/yeti park/green",
+   "name": "Yéti Park",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/becca",
+   "name": "BECCA",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/bettex",
+   "name": "BETTEX",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/biolley 1",
+   "name": "BIOLLEY 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/biolley 2",
+   "name": "BIOLLEY 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/bruyeres",
+   "name": "BRUYERES",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/bruyeres 1",
+   "name": "BRUYERES 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/bruyeres 2",
+   "name": "BRUYERES 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/croisette",
+   "name": "CROISETTE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/doron",
+   "name": "DORON",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/granges",
+   "name": "GRANGES",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/jardin enfants",
+   "name": "JARDIN ENFANTS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/masse",
+   "name": "MASSE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/menuires",
+   "name": "MENUIRES",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/mont de la chambre",
+   "name": "MONT DE LA CHAMBRE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/pelvoux",
+   "name": "PELVOUX",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/plans",
+   "name": "PLANS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/pointe de la masse",
+   "name": "POINTE DE LA MASSE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/preyerand/carpet",
+   "name": "PREYERAND",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/preyerand/cabin",
+   "name": "PREYERAND",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/reberty/carpet",
+   "name": "REBERTY",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/reberty/chair",
+   "name": "REBERTY",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/roc",
+   "name": "ROC",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/roc 1",
+   "name": "ROC 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/roc 2",
+   "name": "ROC 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/saint martin 1",
+   "name": "SAINT MARTIN 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/saint martin express",
+   "name": "SAINT MARTIN EXPRESS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/stade",
+   "name": "STADE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift/menuires/sunny express",
+   "name": "SUNNY EXPRESS",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/teppes",
+   "name": "TEPPES",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/tortollet",
+   "name": "TORTOLLET",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/menuires/village",
+   "name": "VILLAGE",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/3 marches/blue",
+   "name": "3 Marches",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/4 vents/red",
+   "name": "4 Vents",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/aiglon/red",
+   "name": "Aiglon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/allamands/red",
+   "name": "Allamands",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/allee/red",
+   "name": "Allée",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/alpage bas/red",
+   "name": "Alpage Bas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/alpage haut/red",
+   "name": "Alpage Haut",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd echauds/blue",
+   "name": "BD Echauds",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd france/blue",
+   "name": "BD France",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd girauds/blue",
+   "name": "BD Girauds",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd guri/blue",
+   "name": "BD Guri",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd loy/blue",
+   "name": "BD Loy",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/bd masse/green",
+   "name": "BD Masse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd sunny/blue",
+   "name": "BD Sunny",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd tete/blue",
+   "name": "BD Tête",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd du mollard/blue",
+   "name": "BD du Mollard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd becca/blue",
+   "name": "Bd Becca",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd doron/green",
+   "name": "Bd Doron",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bd lance/red",
+   "name": "Bd Lance",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/becca/red",
+   "name": "Becca",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bettex/blue",
+   "name": "Bettex",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/biolley/blue",
+   "name": "Biolley",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bouquetin/blue",
+   "name": "Bouquetin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/boyes/blue",
+   "name": "Boyes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bruyeres/blue",
+   "name": "Bruyères",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/bruyeres/green",
+   "name": "Bruyères",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/chemin vallons/blue",
+   "name": "Chemin Vallons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/cherferie/red",
+   "name": "Cherferie",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/cretes/red",
+   "name": "Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/cumin bas/blue",
+   "name": "Cumin Bas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/cote brulee/blue",
+   "name": "Côte Brulée",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/dame blanche/black",
+   "name": "Dame Blanche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/david douillet bas/red",
+   "name": "David Douillet Bas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/david douillet haut/red",
+   "name": "David Douillet Haut",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/enverses/blue",
+   "name": "Enverses",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/evons/red",
+   "name": "Evons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/fontanettes/green",
+   "name": "Fontanettes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/fred covili/red",
+   "name": "Fred Covili",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/friendly natural park/blue",
+   "name": "Friendly Natural Park",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/femaz/blue",
+   "name": "Fémaz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/gaston/blue",
+   "name": "Gaston",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/grand lac/blue",
+   "name": "Grand Lac",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/grandes combes/red",
+   "name": "Grandes Combes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/gros tougne/blue",
+   "name": "Gros Tougne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/jerusalem/blue",
+   "name": "Jerusalem",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/la montagnette funslope bas/green",
+   "name": "La Montagnette Funslope Bas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/la montagnette funslope haut/green",
+   "name": "La Montagnette Funslope Haut",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/lac noir/black",
+   "name": "Lac Noir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/lac des combes/blue",
+   "name": "Lac des Combes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/les marieres/blue",
+   "name": "Les Marières",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/les pylones/black",
+   "name": "Les Pylônes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/liberty ride masse/black",
+   "name": "Liberty Ride Masse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/liberty ride riondaz/black",
+   "name": "Liberty Ride Riondaz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/longet/red",
+   "name": "Longet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/leo lacroix bas/black",
+   "name": "Léo Lacroix Bas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/leo lacroix haut/black",
+   "name": "Léo Lacroix Haut",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/masse/black",
+   "name": "Masse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/menuires/blue",
+   "name": "Menuires",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/montagnette/green",
+   "name": "Montagnette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/mont de la chambre/blue",
+   "name": "Mont de la Chambre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/mur rouge/red",
+   "name": "Mur Rouge",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/paturages bas/blue",
+   "name": "Paturages Bas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/paturages haut/blue",
+   "name": "Paturages Haut",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pelozet/blue",
+   "name": "Pelozet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pelvoux/green",
+   "name": "Pelvoux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/petits creux/blue",
+   "name": "Petits Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pixel area boarder/blue",
+   "name": "Pixel Area Boarder",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pixel area boarder hoops/blue",
+   "name": "Pixel Area Boarder Hoops",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pixel area snowpark/blue",
+   "name": "Pixel Area Snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/planes/red",
+   "name": "Planes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/plans/blue",
+   "name": "Plans",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/plans/green",
+   "name": "Plans",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/pramint/red",
+   "name": "Pramint",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/preyerand/green",
+   "name": "Preyerand",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/preyerand/blue",
+   "name": "Preyerand",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/reberty/green",
+   "name": "Reberty",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/roc 1/green",
+   "name": "Roc 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/rocher noir/black",
+   "name": "Rocher Noir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/rochers/red",
+   "name": "Rochers",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/st martin/blue",
+   "name": "St Martin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/st martin/green",
+   "name": "St Martin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/stade des combes/red",
+   "name": "Stade des Combes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/stade de slalom/red",
+   "name": "Stade de slalom",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/menuires/teppes/red",
+   "name": "Teppes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/vallons/blue",
+   "name": "Vallons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/verdet/blue",
+   "name": "Verdet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/violette/green",
+   "name": "Violette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/menuires/acces chasse/red",
+   "name": "accès Chasse",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift/valthorens/3 vallees/funitel",
+   "name": "3 Vallées",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/3 vallees/chair",
+   "name": "3 Vallées",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/boismint",
+   "name": "Boismint",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/bouchet",
+   "name": "Bouchet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/cairn",
+   "name": "Cairn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/campagnols",
+   "name": "Campagnols",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/caron",
+   "name": "Caron",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/cascades",
+   "name": "Cascades",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/castor pollux",
+   "name": "Castor Pollux",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/cime caron",
+   "name": "Cime Caron",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/deux lacs",
+   "name": "Deux Lacs",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/face nord",
+   "name": "Face Nord",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/grand fond",
+   "name": "Grand Fond",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/lac blanc",
+   "name": "Lac Blanc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/moraine",
+   "name": "Moraine",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/moutiere",
+   "name": "Moutière",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/musaraigne",
+   "name": "Musaraigne",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/orelle caron",
+   "name": "Orelle Caron",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/peyron",
+   "name": "Peyron",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/pionniers",
+   "name": "Pionniers",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/plan de l'eau",
+   "name": "Plan de l'Eau",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/plateau",
+   "name": "Plateau",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/plein sud",
+   "name": "Plein Sud",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/portette",
+   "name": "Portette",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/peclet",
+   "name": "Péclet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/rosael",
+   "name": "Rosaël",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/tapis des marmottons",
+   "name": "Tapis des Marmottons",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/thorens",
+   "name": "Thorens",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift/valthorens/telecabine d'orelle",
+   "name": "Télécabine d'Orelle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/2 combes/green",
+   "name": "2 Combes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/acces ucpa/blue",
+   "name": "Accès UCPA",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/acces balcons/red",
+   "name": "Accès balcons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/adrien theaux/red",
+   "name": "Adrien Théaux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/valthorens/ardoises/red",
+   "name": "Ardoises",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/armoise/black",
+   "name": "Armoise",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/arolle/black",
+   "name": "Arolle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/asters/red",
+   "name": "Asters",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/bd goitschel/blue",
+   "name": "Bd Goitschel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/bd rosael/blue",
+   "name": "Bd Rosaël",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/bd telepherique/blue",
+   "name": "Bd Téléphérique",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/beranger/red",
+   "name": "Beranger",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/blanchot/blue",
+   "name": "Blanchot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/bleuets/blue",
+   "name": "Bleuets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/boismint/red",
+   "name": "Boismint",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/bouchet/red",
+   "name": "Bouchet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/cairn/blue",
+   "name": "Cairn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/campagnols/green",
+   "name": "Campagnols",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/cascades/black",
+   "name": "Cascades",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/chalets/blue",
+   "name": "Chalets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/chamois/blue",
+   "name": "Chamois",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/chardons/red",
+   "name": "Chardons",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/chasse/red",
+   "name": "Chasse",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/valthorens/chocard/blue",
+   "name": "Chocard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/christine/red",
+   "name": "Christine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/cime/red",
+   "name": "Cime",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/col de l'audzin/red",
+   "name": "Col de l'Audzin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/combe de caron/black",
+   "name": "Combe de Caron",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/combe de peclet/red",
+   "name": "Combe de Peclet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/combe de rosael/black",
+   "name": "Combe de Rosaël",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/combe de thorens/green",
+   "name": "Combe de Thorens",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/coraia/red",
+   "name": "Coraia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/corniche/red",
+   "name": "Corniche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/cristaux/black",
+   "name": "Cristaux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/croissant/red",
+   "name": "Croissant",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/croix d'antide/green",
+   "name": "Croix d'Antide",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/cumin haut/blue",
+   "name": "Cumin Haut",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/dalles/blue",
+   "name": "Dalles",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/espace debutant/green",
+   "name": "Espace Débutant",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/espace junior/green",
+   "name": "Espace Junior",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/eterlou/blue",
+   "name": "Eterlou",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/experience spatiale/blue",
+   "name": "Expérience spatiale",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/face nord/blue",
+   "name": "Face Nord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/falaise/red",
+   "name": "Falaise",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/flocon/green",
+   "name": "Flocon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/fond/blue",
+   "name": "Fond",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/gentiane/blue",
+   "name": "Gentiane",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/gentianes/blue",
+   "name": "Gentianes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/genepi/blue",
+   "name": "Génépi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/haute combe/red",
+   "name": "Haute Combe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/hermine/blue",
+   "name": "Hermine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/lac blanc/red",
+   "name": "Lac Blanc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/lagopede/blue",
+   "name": "Lagopède",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/lauzes/red",
+   "name": "Lauzes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/lory/blue",
+   "name": "Lory",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/marielle goitschel/black",
+   "name": "Marielle Goitschel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/mauriennaise/red",
+   "name": "Mauriennaise",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/moraine/blue",
+   "name": "Moraine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/musaraigne/green",
+   "name": "Musaraigne",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/medaille/red",
+   "name": "Médaille",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/niverolle/blue",
+   "name": "Niverolle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/ours/blue",
+   "name": "Ours",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/peyron/blue",
+   "name": "Peyron",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/piste de l'espace/green",
+   "name": "Piste de l'espace",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/plan de l'eau/red",
+   "name": "Plan de l'Eau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/plateau/blue",
+   "name": "Plateau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/plein sud/blue",
+   "name": "Plein Sud",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/pluviometre/blue",
+   "name": "Pluviomètre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/portette/red",
+   "name": "Portette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/retour sud/blue",
+   "name": "Retour Sud",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/rhodos/red",
+   "name": "Rhodos",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/roc/green",
+   "name": "Roc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/stade yannick richard/black",
+   "name": "STADE Yannick Richard",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/valthorens/skicross jean fred chapuis/red",
+   "name": "SkiCross Jean Fred Chapuis",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/valthorens/stade chloe trespeuch/red",
+   "name": "Stade Chloé Trespeuch",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope/valthorens/tourbiere/green",
+   "name": "Tourbière",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/traversee montaulever vt/blue",
+   "name": "Traversée Montaulever VT",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/traversee des 2 lacs/green",
+   "name": "Traversée des 2 Lacs",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/tetras/blue",
+   "name": "Tétras",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/tete ronde/blue",
+   "name": "Tête Ronde",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/vt park/red",
+   "name": "VT Park",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/val tho/blue",
+   "name": "Val Tho",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/variante/red",
+   "name": "Variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/vires/red",
+   "name": "Vires",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/voie lactee/green",
+   "name": "Voie Lactée",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope/valthorens/voie de la boucle/blue",
+   "name": "Voie de la Boucle",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
