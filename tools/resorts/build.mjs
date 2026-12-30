@@ -11,11 +11,13 @@ import { HOST, page } from '../articles/build.mjs';
 import { catalog, drawn, height } from '../articles/map.mjs';
 import { readPosts } from '../articles/posts.mjs';
 import { TOWNS } from '../../server/eventsubmit.js';
+import { x01 } from '../articles/picture.mjs';
 import { features } from './features.mjs';
-import { EUROPE, WORLD, bareEurope, bareGround, covers, fill, groundOf, middleOf, pictureOf } from './ground.mjs';
+import { EUROPE, WORLD, bareEurope, bareGround, covers, fill, groundOf, middleOf, pictureOf, y01 } from './ground.mjs';
 import { latin } from './latin.mjs';
 import { others, resorts } from './list.mjs';
 import { mapOf } from './maps.mjs';
+import { townsOf } from './towns.mjs';
 import { esc, length, partsOf, quietHtml, resortsHtml } from './web/render.js';
 
 const root = new URL('../../', import.meta.url), site = new URL('site/', root), out = new URL('resorts/', site);
@@ -53,12 +55,25 @@ function hours(r) {
 }
 const far = (a, b) => { const [x, y] = middleOf(a), [u, v] = middleOf(b); return Math.hypot(x - u, y - v); };
 
+/** The app's towns on [ground], and its villages called the same way; a town they don't have joins them. [w]: how many screens of 256 px the world is, at one pixel to a pixel: the app's zoom. */
+function named(elements, r, ground) {
+  const all = townsOf(elements, catalog()).map((t) => ({ n: latin(t.n, r.country), z: t.z, at: [((x01(t.lon) - ground.x) / ground.w) * ground.px[0], ((y01(t.lat) - ground.y) / ground.h) * ground.px[1]].map((v) => Math.round(v * 10) / 10) }));
+  const towns = all.filter(({ at: [x, y] }) => x > 0 && y > 0 && x < ground.px[0] && y < ground.px[1]), places = ground.places.map((p) => ({ ...p, n: latin(p.n, r.country) }));
+  if (!towns.length) return { places };
+  const metre = ground.px[0] / (ground.w * 40075017 * Math.cos((r.area.box[0] * Math.PI) / 180));
+  for (const t of towns) {
+    const same = places.filter((p) => Math.hypot(p.at[0] - t.at[0], p.at[1] - t.at[1]) < 400 * metre)[0];
+    if (same) same.n = t.n; else if (!places.some((p) => p.n === t.n)) places.push({ n: t.n, k: 2, at: t.at });
+  }
+  return { places, towns, w: Math.round(ground.px[0] / ground.w / 256) };
+}
+
 async function resort(r, all, posts) {
   const elements = await mapOf(r.id, r.quiet), spec = r.quiet ? {} : JSON.parse(readFileSync(new URL(`live-status/resorts/${r.id}/connector.json`, root), 'utf8')), listed = new Set(Object.values(spec.items || {}).flat());
   const picture = groundOf(r.id), ground = picture || bareGround(drawn(elements, r.area)), read = (l) => l.map((p) => ({ ...p, n: latin(p.n, r.country) })), list = features(elements, r.area, ground, listed);
   if (!list.some((f) => f.k === 'lift') || !list.some((f) => f.k === 'slope')) throw new Error('no lifts or no slopes on its map');
   const dir = new URL(`${r.slug}/`, out), short = { id: r.id, slug: r.slug, name: r.name, country: r.country, tz: r.tz, ...(r.quiet ? { quiet: true } : {}) };
-  write(new URL('map.json', dir), JSON.stringify({ ...short, ground: { px: ground.px, places: read(ground.places), peaks: read(ground.peaks), ...(ground.blank ? { blank: true } : {}) }, features: list }));
+  write(new URL('map.json', dir), JSON.stringify({ ...short, ground: { px: ground.px, ...named(elements, r, ground), peaks: read(ground.peaks), ...(ground.blank ? { blank: true } : {}) }, features: list }));
   // Cloudflare writes the lists and the title of a slope's address: it needs no lines, and no pieces nobody names.
   const meta = { ...short, ...(r.quiet ? { site: r.source, lifts: list.filter((f) => f.k === 'lift').length, slopes: list.filter((f) => f.k === 'slope' && f.n).length } : {}), features: list.filter((f) => f.n || f.ids.some((i) => listed.has(i))).map(({ g, ...f }) => f) };
   write(new URL('list.json', dir), JSON.stringify(meta));

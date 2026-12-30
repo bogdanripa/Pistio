@@ -89,7 +89,8 @@ const ASSETLINKS = [{
     namespace: 'android_app',
     package_name: 'app.pistio.android',
     sha256_cert_fingerprints: [
-      // Upload key (sideloaded release APKs) and debug key. Add the Play App Signing key when Play is live.
+      // Play's own signing key (Play Console, App integrity), the upload key (sideloaded release APKs) and the debug key.
+      '29:39:42:FE:C7:B7:B2:23:97:08:C0:22:B9:3F:29:1B:1D:2B:D1:4C:63:7A:CA:39:F1:D1:7C:18:27:C1:BD:72',
       '2E:5A:9C:4E:3F:97:D2:FE:2D:9E:2D:8B:75:73:58:AC:54:40:BB:5C:9E:81:4A:3F:0B:53:DA:38:94:F7:E6:BE',
       'D9:68:DD:75:88:93:4B:A7:2E:28:BD:8A:72:9F:7F:82:31:BD:BC:13:4D:C8:36:40:9F:75:F2:48:64:2F:3D:7B',
     ],

@@ -10,6 +10,7 @@ data class Town(val name: String, val at: Coordinate)
 /**
  * The towns named on the map of a ski area that goes across several of them (Les Trois Vallées, the Dolomites), so
  * that you know which valley you're looking at. An area with one town stays as it is: its own name says enough.
+ * The website's maps have a copy of these rules: tools/resorts/towns.mjs.
  */
 object Towns {
     /** An area goes across several towns when two of them are at least this far apart (m). server/maps.js knows it too. */
