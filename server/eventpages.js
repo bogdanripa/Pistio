@@ -28,13 +28,13 @@ export const page = ({ title, description, body, head = '', late = '', style = '
 <meta name="theme-color" content="#020B22">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-${head}<link rel="icon" href="/assets/favicon.png">
-<link rel="apple-touch-icon" href="/assets/icon.png">
+${head}<link rel="icon" href="/assets/tab-2.png">
+<link rel="apple-touch-icon" href="/assets/logo-2.png">
 <link rel="stylesheet" href="${CSS}">
 ${late}<style>${style}</style>
 </head>
 <body>
-<header class="nav"><div class="wrap"><a class="brand" href="/"><img src="/assets/icon.png" alt="">Pistio</a></div></header>
+<header class="nav"><div class="wrap"><a class="brand" href="/"><img src="/assets/logo-2.png" alt="">Pistio</a></div></header>
 <main>
 ${body}
 </main>

@@ -79,9 +79,9 @@ def main():
     save(small(dark), res, "drawable-night-nodpi/pistio_logo.png")
     save(small(dark), res, "drawable-nodpi/pistio_logo_on_dark.png")  # screens that are always night
 
-    # Website.
-    save(mark(192, background=BLUE), "site/assets/icon.png", opaque=True)
-    save(mark(32, background=BLUE, radius=0.2), "site/assets/favicon.png")
+    # Website. Browsers keep /assets/* for a year (cloudflare/_headers): a changed picture needs a new name here and in every page.
+    save(mark(192, background=BLUE), "site/assets/logo-2.png", opaque=True)
+    save(mark(32, background=BLUE, radius=0.2), "site/assets/tab-2.png")
 
     # Stores and everything else.
     save(light, "docs/brand/logo.png")
