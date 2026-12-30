@@ -190,8 +190,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # No build step: the checked-out files ARE the site. Publishing from
-      # 'site', which holds only the site.
+      # Every article's pages, the sitemap, llms.txt and the homepage's newest three come from articles/.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the articles
+        run: |
+          sudo apt-get install -y -qq librsvg2-bin > /dev/null
+          node tools/articles/build.mjs
+
+      # The other page that isn't ready as checked out: its text lives in CHANGELOG.md.
+      - name: Fill in the changelog page
+        run: python3 tools/changelog/build.py
+
+      # No other build step: the checked-out files ARE the site. Publishing
+      # from 'site', which holds only the site.
       #
       # -i is an ALLOWLIST of web assets and -x removes what matches it by
       # extension but is not the site. It is an allowlist on purpose: a gap
