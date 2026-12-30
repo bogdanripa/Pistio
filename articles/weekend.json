@@ -1,0 +1,10 @@
+[
+ { "around": "Bucharest", "areas": ["ska-249b71bbd0", "ska-e057dafbfd", "ska-752b2fef10", "ska-728ca28d6c", "ska-4a96473355"] },
+ { "around": "Innsbruck", "areas": ["ska-99f28adeac", "ska-4d065e674f", "ska-05f2a87af2", "ska-0e7ba1fd10", "ska-78e5f98d85"] },
+ { "around": "Munich", "areas": ["ska-fa473fa12a", "ska-9e8a091097", "ska-2a7a0bf0fc", "ska-d98cdd6d5e"] },
+ { "around": "Geneva", "areas": ["ska-9cb83fdd2a", "ska-97a14cedc5", "ska-c2fba992cc", "ska-fa9477e20c"] },
+ { "around": "Milan", "areas": ["ska-d45b83e0e6", "ska-4c87ad2b81", "ska-f93e740601", "ska-fd830ae87b"] },
+ { "around": "Zurich", "areas": ["ska-f9d4907977", "ska-97e9df8fc8", "ska-d5ff708ce6", "ska-4ae9b0cba5"] },
+ { "around": "Vienna", "areas": ["ska-1f9b6a3906", "ska-b4584f275e", "ska-16766c0a18", "ska-1fd29b0215"] },
+ { "around": "Sofia", "areas": ["ska-82a0812eba", "ska-c32e646736", "ska-bdd08a0337"] }
+]

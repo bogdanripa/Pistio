@@ -32,3 +32,8 @@ Config/Secrets.xcconfig
 # Firebase project config for FCM (see androidApp/build.gradle.kts)
 androidApp/google-services.json
 node_modules/
+
+# Made from articles/ at deploy (tools/articles/build.mjs)
+site/articles/
+site/sitemap.xml
+site/llms.txt

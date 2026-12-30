@@ -1,0 +1,99 @@
+name: articles
+# The daily article's pull request (articles/GUIDE.md): checked, then merged and deployed without a person, and only when it
+# touches nothing but articles, their photos, and the run's notes. Anything else waits for a review.
+# Why pull_request, and who may use this: see live-status.yml.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['articles/**']
+
+concurrency:
+  group: articles-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scope:
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.files.outputs.allowed }}
+      slugs: ${{ steps.files.outputs.slugs }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          gh api "$URL/files?per_page=100" > files.json
+          count=$(gh api "$URL" --jq .changed_files)
+          jq -e --argjson count "$count" '
+            length == $count
+            and all(.[]; (.status == "added" or .status == "modified")
+              and (.filename | test("^articles/((NOTES|AREAS)\\.md|posts/[a-z0-9-]{3,80}\\.(md|json)|photos/[a-z0-9-]{3,80}\\.(jpg|json))$")))
+            and ([.[].filename | select(test("^articles/posts/.*\\.md$"))] | length <= 5)
+          ' files.json > /dev/null && echo "allowed=true" >> "$GITHUB_OUTPUT" \
+            || echo "::notice::Changes more than articles: a person merges this one."
+          echo "slugs=$(jq -r '[.[].filename | select(test("^articles/posts/[a-z0-9-]+\\.md$")) | sub("^articles/posts/"; "") | sub("\\.md$"; "")] | join(" ")' files.json)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: scope
+    if: needs.scope.outputs.allowed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # main's tools read the pull request's files.
+      - name: The pull request's articles over main's
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --depth 1 origin "$SHA"
+          git checkout "$SHA" -- articles
+          test -z "$(git status --porcelain -- . ':!articles')"
+      - run: node tools/articles/check.mjs
+      - name: Every link opens
+        if: needs.scope.outputs.slugs != ''
+        env:
+          SLUGS: ${{ needs.scope.outputs.slugs }}
+        run: node tools/articles/links.mjs $SLUGS
+      - name: The pages build
+        run: |
+          sudo apt-get install -y -qq librsvg2-bin > /dev/null
+          node tools/articles/build.mjs
+
+  merge:
+    needs: [scope, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The very commit that was checked: a later push makes this fail and starts a new run.
+      - name: Merge
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/merge" \
+            -f merge_method=squash -f sha="${{ github.event.pull_request.head.sha }}"
+      # A merge made with this token doesn't start other workflows by itself.
+      - name: Deploy
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" -f ref=main
