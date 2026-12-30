@@ -63,8 +63,16 @@ export async function around([x0, y0, x1, y1], houses = true, tries = 6) {
     } catch (e) { if (n + 1 >= tries) throw new Error(`the map around it: ${e.message}. Try again in a few minutes.`); await new Promise((f) => setTimeout(f, 5000 * (n + 1))); }
   }
 }
+/** The relief's tiles for a view. Where the closest ones have holes (rows without heights in the French and Italian Alps), one step coarser. */
 export async function heights(box, z01) {
-  const z = Math.min(14, Math.max(2, Math.round(Math.log2(z01 / 256)))), n = 2 ** z, out = [];
+  const z = Math.min(14, Math.max(2, Math.round(Math.log2(z01 / 256)))), near = await tilesOf(box, z), holes = (r) => r.tiles.filter((t) => t.png.length < 1500).length / r.tiles.length;
+  if (z < 13 || !holes(near)) return near;
+  const far = await tilesOf(box, z - 1);
+  // The sea is empty at every step: that's no hole.
+  return holes(far) < holes(near) / 2 ? far : near;
+}
+async function tilesOf(box, z) {
+  const n = 2 ** z, out = [];
   for (let x = Math.floor(box[0] * n); x <= Math.floor(box[2] * n); x++) for (let y = Math.floor(box[1] * n); y <= Math.floor(box[3] * n); y++) out.push({ x, y });
   await Promise.all(out.map(async (t) => {
     const r = await fetch(`${HEIGHTS}/${z}/${t.x}/${t.y}.png`, { headers: AGENT, signal: AbortSignal.timeout(30000) });

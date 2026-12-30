@@ -10,7 +10,7 @@ import worker from '../../cloudflare/worker.mjs';
 import { resorts } from './list.mjs';
 
 const site = fileURLToPath(new URL('../../site', import.meta.url)), TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2' };
-const all = resorts(), read = (id, name) => JSON.parse(readFileSync(new URL(`../../live-status/resorts/${id}/${name}`, import.meta.url), 'utf8'));
+const all = resorts(), read = (id, name) => JSON.parse(readFileSync(new URL(`../../live-status/resorts/${all.find((x) => x.id === id)?.board || id}/${name}`, import.meta.url), 'utf8'));
 let mode = 'day';
 const nowS = () => Math.floor(Date.now() / 1000);
 

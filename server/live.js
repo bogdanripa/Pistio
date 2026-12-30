@@ -17,7 +17,7 @@
 //   (blocked) or has no board (unsupported) waits a month. And then only if skiers are there.
 
 import crypto from 'node:crypto';
-import { liveArea } from './areaids.js';
+import { INSIDE, liveArea, wholeOf } from './areaids.js';
 import { HERE_S } from './conditions.js';
 import { reliable } from './briefing.js';
 import { closedIn, wayName } from './closedways.js';
@@ -103,15 +103,6 @@ const GROUPS = {
     'ska-ab79617040', 'ska-a848fe66f4', 'ska-3768b8c925', 'ska-748fee00e4', 'ska-6cec3bb376', 'ska-11b4273361', 'ska-6ff57b9fc9', 'ska-525c3d6dae', 'ska-26affab63c', 'ska-4984dcad2a', 'ska-00e3880c19'] },
 };
 const groupOf = (id) => (Object.hasOwn(GROUPS, id) ? GROUPS[id] : null);
-/**
- * The other way round: ski areas of our catalog that lie inside a bigger one whose board has them all. They have no connector. Their
- * status is the bigger one's, only what is on their own map (onMapOf), and whoever is there has the bigger one's board read.
- * Les 3 Vallées: Courchevel, Méribel, Val Thorens, Val Thorens - Orelle and Orelle. Zermatt - Breuil-Cervinia: Valtournenche.
- * Val di Fassa: Belvedere - Col Rodella - Passo Pordoi, Buffaure - Ciampac and Vigo di Fassa - Ciampedie.
- */
-const INSIDE = { 'ska-23365b5cea': 'ska-68b126bc31', 'ska-e13d9d82f7': 'ska-68b126bc31', 'ska-b66cd0bd82': 'ska-68b126bc31', 'ska-3ab7375c47': 'ska-68b126bc31', 'ska-13ba869607': 'ska-68b126bc31',
-  'ska-097fee0cf5': 'ska-fc76f378a2', 'ska-ae637e469a': 'ska-9b2093b6f5', 'ska-3bfbf3fc95': 'ska-9b2093b6f5', 'ska-8ff7c34b93': 'ska-9b2093b6f5' };
-const wholeOf = (id) => (Object.hasOwn(INSIDE, id) ? INSIDE[id] : null);
 /** The areas with a status of their own that [id] stands for. */
 export const partsOf = (id) => groupOf(id)?.parts ?? [wholeOf(id) ?? liveArea(id)];
 
@@ -402,7 +393,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await noteDoubts(area, snapshot, row.snapshot, spec.timeZone);
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
-      onRead(area);
+      for (const id of [area, ...Object.keys(INSIDE).filter((p) => INSIDE[p] === area)]) onRead(id);
       record('refreshed', { area, version, ms: Date.now() - started, stale, carried: !!snapshot.carried, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
         const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
@@ -530,20 +521,27 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     return { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items };
   }
 
-  /** The areas we can read, for the web pages (resortpages.js). */
-  const known = () => [...connectors.keys()].filter((area) => boxes.has(area));
+  /** What of the bigger area's [status] is [area]'s own; all of it when [area] isn't inside another. */
+  async function ownPart(area, status) {
+    const ways = status && wholeOf(area) && await maps?.ways(area).catch(() => null);
+    return ways ? onMapOf(status, ways) : status;
+  }
+
+  /** The areas we can read, for the web pages (resortpages.js), with those told by a bigger one's board. */
+  const known = () => [...connectors.keys(), ...Object.keys(INSIDE).filter((p) => connectors.has(INSIDE[p]))].filter((area) => boxes.has(area));
   /** statusOf, plus how each slope and lift `was` at the last read: a page says so when nothing is known about now. */
   async function forPage(area, t) {
-    const s = await statusOf(area, t);
+    const from = wholeOf(area) ?? area, s = await ownPart(area, await statusOf(from, t));
     if (!s) return null;
-    const was = new Map((await q('SELECT snapshot FROM live_areas WHERE area = $1', [area])).rows[0].snapshot.items.map((i) => [i.id, i.status]));
+    const was = new Map((await q('SELECT snapshot FROM live_areas WHERE area = $1', [from])).rows[0].snapshot.items.map((i) => [i.id, i.status]));
     const { failing: _, ...rest } = s;
     return { ...rest, items: s.items.map((i) => ({ ...i, was: was.get(i.id) ?? 'unknown' })) };
   }
   /** A person opened the page of [area]. Whether its board was read just now. */
   async function visit(area, t) {
-    await look(area, null, t, true);
-    return ((await q('SELECT last_ok FROM live_areas WHERE area = $1', [area])).rows[0]?.last_ok ?? 0) >= t;
+    const from = wholeOf(area) ?? area;
+    await look(from, null, t, true);
+    return ((await q('SELECT last_ok FROM live_areas WHERE area = $1', [from])).rows[0]?.last_ok ?? 0) >= t;
   }
 
   const routes = {
@@ -586,9 +584,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       else await Promise.all(parts.map((p) => look(p, me, t)));
       const told = (await Promise.all(parts.map(async (p) => ({ area: p, status: await statusOf(p, t) })))).filter((p) => p.status);
       // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
-      let status = !told.length ? null : groupOf(area) ? together(told, t) : told[0].status;
-      const ways = status && wholeOf(area) && await maps?.ways(area).catch(() => null);
-      if (ways) status = onMapOf(status, ways);
+      const status = !told.length ? null : groupOf(area) ? together(told, t) : await ownPart(area, told[0].status);
       return { area: id, now: t, read: parts.some((p) => connectors.has(p)), status };
     },
   };
