@@ -29,6 +29,10 @@ function person(use) {
   for (const k of kinds) addEventListener(k, on, { passive: true });
 }
 
+/** From a resort to the map of all of them and back, as one map: Back returns. A map on the full screen stays that way. */
+function leave(to) { try { if (mapBox.classList.contains('full')) sessionStorage.setItem('rz-full', '1'); } catch { /* then it isn't */ } location.href = to; }
+function wasFull() { try { const was = sessionStorage.getItem('rz-full'); sessionStorage.removeItem('rz-full'); return !!was; } catch { return false; } }
+
 async function resortPage() {
   let live = given(), picked = null, looked = 0, map = null;
   const meta = await json(`/resorts/${here}/map.json`).catch(() => null);
@@ -50,7 +54,8 @@ async function resortPage() {
     document.title = f?.n ? `${f.n}, ${meta.name} · Pistio` : root.dataset.title;
   }
   const wayAt = (path) => { const s = path.split('/')[3]; return s ? meta.features.find((f) => f.s === s) : null; };
-  map = resortMap(mapBox, meta, `/resorts/${here}/ground.jpg`, (f) => pick(f));
+  map = resortMap(mapBox, meta, `/resorts/${here}/ground.jpg`, (f) => pick(f), () => leave(`/resorts/#${here}`));
+  if (wasFull()) map.full(true);
   root.addEventListener('click', async (e) => {
     const a = e.target.closest('.rz-rows a');
     if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
@@ -90,12 +95,18 @@ async function allPage() {
   let all = given();
   const meta = await json('/resorts/list.json').catch(() => null);
   if (!meta) { mapBox.classList.add('failed'); return; }
-  const pins = meta.resorts.map((r) => ({ slug: r.slug, id: r.id, name: r.name.replace(/ \(.*/, ''), at: r.at, state: 'unknown', count: '' })), map = pinMap(mapBox, meta.ground, '/resorts/ground.jpg', pins, (p) => { if (p?.slug) location.href = `/resorts/${p.slug}/`; else other(p); });
+  const pins = meta.resorts.map((r) => ({ slug: r.slug, id: r.id, name: r.name.replace(/ \(.*/, ''), at: r.at, state: 'unknown', count: '' })), more = (meta.quiet || []).map((r) => ({ ...r, name: r.name.replace(/ \(.*/, '') }));
+  // /resorts/#poiana-brasov: zoomed out of that resort, so it's in the middle, as close as this map goes.
+  const home = [...pins, ...more].find((r) => r.slug === decodeURIComponent(location.hash.slice(1))) || null, open = (p) => leave(`/resorts/${p.slug}/`);
+  const map = pinMap(mapBox, meta.ground, '/resorts/ground.jpg', pins, (p) => (p?.slug ? open(p) : other(p)), { home, onIn: open });
+  map.others(more);
+  if (wasFull()) map.full(true); else if (home && (mapBox.getBoundingClientRect().bottom > innerHeight)) mapBox.scrollIntoView({ block: 'end' });
   let loading = null, others = new Map();
   /** Every other ski area there is: after the page itself is there. */
   const load = () => (loading ||= json('/resorts/search.json').then((x) => {
     const own = new Set(pins.map((p) => p.id)), [x0, y0, w] = meta.ground.at, k = meta.ground.px[0] / w;
     others = new Map(x.areas.filter((a) => !own.has(a[0])).map(([id, name, country, lat, lon]) => { const s = Math.sin((lat * Math.PI) / 180); return [id, { id, name, country, at: [((lon + 180) / 360 - x0) * k, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) - y0) * k] }]; }));
+    for (const r of more) others.set(r.id, { ...others.get(r.id), ...r, country: others.get(r.id)?.country });
     map.others([...others.values()]);
     return x;
   }).catch(() => { loading = null; return null; }));
