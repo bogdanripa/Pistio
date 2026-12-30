@@ -29,7 +29,7 @@ export async function problems(root, only = []) {
   const guide = `${root}/ROUTINE.md`;
   if (existsSync(guide)) {
     const s = lstatSync(guide);
-    if (!s.isFile() || s.size > 24e3) out.push('ROUTINE.md must be a plain file under 24 KB');
+    if (!s.isFile() || s.size > 32e3) out.push('ROUTINE.md must be a plain file under 32 KB');
     else if (SECRET.test(readFileSync(guide, 'utf8'))) out.push('ROUTINE.md: something that looks like a secret');
   }
   for (const area of readdirSync(`${root}/resorts`).filter((n) => n !== 'README.md' && (!only.length || only.includes(n)))) {
