@@ -1,0 +1,1211 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "30 Dantercepies I",
+   "name": "30 Dantercepies I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Dantercepies II",
+   "name": "40 Dantercepies II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Costabella",
+   "name": "31 Costabella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Cir",
+   "name": "41 Cir",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "42 Val Setus",
+   "name": "42 Val Setus",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "33 Fungeia",
+   "name": "33 Fungeia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "45 Piz Seteur 1",
+   "name": "45 Piz Seteur 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "47 Plan de Gralba",
+   "name": "47 Plan de Gralba",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "48 Piz Seteur/Sole",
+   "name": "48 Piz Seteur/Sole",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "49 Città dei Sassi",
+   "name": "49 Città dei Sassi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "55 Sasso Levante",
+   "name": "55 Sasso Levante",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Ciampinoi",
+   "name": "29 Ciampinoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "102 Pecol - Col dei Rossi",
+   "name": "102 Pecol - Col dei Rossi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "130 Alba - Col dei Rossi",
+   "name": "130 Alba - Col dei Rossi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "103 Passo Pordoi - Sass Pordoi",
+   "name": "103 Passo Pordoi - Sass Pordoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "104 Toè",
+   "name": "104 Toè",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105 Pian Frataces - Gherdecia",
+   "name": "105 Pian Frataces - Gherdecia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "106 Kristiania",
+   "name": "106 Kristiania",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "107 Sass Becé",
+   "name": "107 Sass Becé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108 Belvedere",
+   "name": "108 Belvedere",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "123 Gonzaga",
+   "name": "123 Gonzaga",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "154 Ciavazes - Grohmann",
+   "name": "154 Ciavazes - Grohmann",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "155 Pradel - Salei",
+   "name": "155 Pradel - Salei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 Col Alto",
+   "name": "1 Col Alto",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2 Braia Fraida",
+   "name": "2 Braia Fraida",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Boé",
+   "name": "19 Boé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "20 Vallon",
+   "name": "20 Vallon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Costoratta",
+   "name": "23 Costoratta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Costes da l'Ega",
+   "name": "29 Costes da l'Ega",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "27 Incisa",
+   "name": "27 Incisa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "34 Borest",
+   "name": "34 Borest",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "36 Sodlisia",
+   "name": "36 Sodlisia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "39 Plans",
+   "name": "39 Plans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Frara",
+   "name": "40 Frara",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Piz La Ila",
+   "name": "5 Piz La Ila",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "55 Ferata Gran Risa",
+   "name": "55 Ferata Gran Risa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Bamby",
+   "name": "6 Bamby",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Roby",
+   "name": "3 Roby",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Piz Sorega",
+   "name": "11 Piz Sorega",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Ciampai",
+   "name": "9 Ciampai",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Armentarola",
+   "name": "12 Armentarola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 Porta Vescovo",
+   "name": "1 Porta Vescovo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Portados",
+   "name": "3 Portados",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Carpazza",
+   "name": "9 Carpazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "10 Sass de la Vegla",
+   "name": "10 Sass de la Vegla",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Mesola",
+   "name": "11 Mesola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "124 Lezuo",
+   "name": "124 Lezuo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "125 Maria",
+   "name": "125 Maria",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "126 Fodom",
+   "name": "126 Fodom",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "127 Alpenrose",
+   "name": "127 Alpenrose",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Burz",
+   "name": "5 Burz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Le Pale",
+   "name": "6 Le Pale",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 Campolongo",
+   "name": "7 Campolongo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Arabba Fly",
+   "name": "8 Arabba Fly",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "24 Cherz 1",
+   "name": "24 Cherz 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Cherz 2",
+   "name": "31 Cherz 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "25 La Vizza",
+   "name": "25 La Vizza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "28 Masarei",
+   "name": "28 Masarei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Malga - Serauta",
+   "name": "41 Malga - Serauta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "43 Serauta- P.Rocca",
+   "name": "43 Serauta- P.Rocca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "13 Padon",
+   "name": "13 Padon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "14 Campo Scuola",
+   "name": "14 Campo Scuola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Antercrëp",
+   "name": "12 Antercrëp",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216052",
+   "name": "11 3-Tre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_218",
+   "name": "5 Averau",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_217",
+   "name": "4 5 Torri",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_685",
+   "name": "1 Alleghe/Piani di Pezzè",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759334",
+   "name": "46 Alpenrose",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215791",
+   "name": "7 Antercrëp",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759345",
+   "name": "45 Arabba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215669",
+   "name": "5 Arlara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215840",
+   "name": "1 Armentarola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215841",
+   "name": "9 Averau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215773",
+   "name": "22 Avoie",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550873",
+   "name": "9 Baldi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215798",
+   "name": "60 Bellunese",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216062",
+   "name": "3 Belvedere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759355",
+   "name": "40 Belvedere 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759369",
+   "name": "41 Belvedere 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215680",
+   "name": "1 Boé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215765",
+   "name": "22 Boé - Campolongo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_64162268",
+   "name": "1 A Boé variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215688",
+   "name": "5 Braia Fraida - Arlara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215777",
+   "name": "21 Burz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_215778",
+   "name": "29 Campolongo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215771",
+   "name": "52 Campo Scuola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550890",
+   "name": "5 Campo Scuola Baby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215779",
+   "name": "30 Cherz 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215780",
+   "name": "31 Cherz 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215694",
+   "name": "28 Ciampai",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216093",
+   "name": "Ciampinoi 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216094",
+   "name": "Ciampinoi - Piza Pranseies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216033",
+   "name": "13 Cinque Dita",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215700",
+   "name": "4 Col Alt 4",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_64165076",
+   "name": "5 Col Alt 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550880",
+   "name": "1 Coldai",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216021",
+   "name": "5 Col dei Rossi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_689",
+   "name": "6 Col Fioret",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215862",
+   "name": "5 Col Gallina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_216",
+   "name": "3 Col Gallina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215738",
+   "name": "9 Armentarola - Piz Sorega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550882",
+   "name": "Collegamento cab. Alleghe - Piani Pezzè",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215708",
+   "name": "36 A Sodlisia - Frara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216111",
+   "name": "Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215693",
+   "name": "8 Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215713",
+   "name": "22 A Costoratta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_260",
+   "name": "8 Croda Negra",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "slope 4_216112",
+   "name": "Dantercepies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216115",
+   "name": "Dantercepies - Selva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216046",
+   "name": "9 Diego",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216180",
+   "name": "Falk",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_215",
+   "name": "2 Falzarego",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215874",
+   "name": "4 Falzarego",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215868",
+   "name": "8 Falzarego Bai de Dones",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "lift 1_214",
+   "name": "1 Falzarego - Lagazuoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift 1_259",
+   "name": "7 Fedare",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "slope 12_6550888",
+   "name": "12 Fernazza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_709",
+   "name": "13 Fertazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550904",
+   "name": "23 Fertazza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215813",
+   "name": "65 Finau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_1762759380",
+   "name": "3 Fodoma",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 3_215720",
+   "name": "40 Frara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215722",
+   "name": "40 Frara - Sodlisia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216131",
+   "name": "Frara - Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215741",
+   "name": "40 A Frara variante dx",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 4_216097",
+   "name": "Frea",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215763",
+   "name": "41 Gardena",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216019",
+   "name": "4 Gherdecia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216013",
+   "name": "8 Gonzaga",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215726",
+   "name": "17 Gran Risa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_805336213",
+   "name": "21 Incisa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215784",
+   "name": "33 Incisa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216181",
+   "name": "Spacca Ossi / Funtanes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_609791",
+   "name": "14 La Brancia 14",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215732",
+   "name": "23 La Fraina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215881",
+   "name": "2 Lagazuoi",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_12044650",
+   "name": "32 La Vizza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215774",
+   "name": "27 Le Pale",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215883",
+   "name": "7 Limedes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759393",
+   "name": "42 Maria",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216200",
+   "name": "Martinelli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215789",
+   "name": "8 Mesola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215891",
+   "name": "90 Nuvolau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_215790",
+   "name": "6 Ornella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_12045706",
+   "name": "50 Padon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_688",
+   "name": "5 Pelmo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_708",
+   "name": "11 Pescul - Fertazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216044",
+   "name": "6 Pian Frataces",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "lift 12_686",
+   "name": "3 Piani di Pezzè/Col dei Baldi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215795",
+   "name": "34 Pista del Sole",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215681",
+   "name": "Boé - Costoratta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216177",
+   "name": "Piz Sella 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_76408941",
+   "name": "13 Piz Seteur - Gran Paradiso",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216182",
+   "name": "Piz Seteur - Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215740",
+   "name": "11 Piz Sorega B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_612504",
+   "name": "25 Plan Boè",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216185",
+   "name": "Plan de Gralba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759405",
+   "name": "4 Pordoi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216048",
+   "name": "7 Pordoi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759413",
+   "name": "11 Portados",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215901",
+   "name": "10 Potor",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_862518910",
+   "name": "Pradel-Salei-Grohmann",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215749",
+   "name": "18 Pre Dai Corf",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215682",
+   "name": "2 Boé - Crep de Mont",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215695",
+   "name": "Ciampai - La Fraina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215699",
+   "name": "Col Alt - Braia Fraida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215903",
+   "name": "91 Raccordo Nuvolau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 3_609792",
+   "name": "9 Piz Sorega B - Armentarola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759462",
+   "name": "14 Raccordo Salere - Alpenrose",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_65186381",
+   "name": "38 Rientro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550885",
+   "name": "2 Rientro",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_612505",
+   "name": "26 Rientro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215804",
+   "name": "39 Rutort",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759434",
+   "name": "1 Salere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 12_6550909",
+   "name": "21 Salere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216201",
+   "name": "Sas Betit",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216061",
+   "name": "1 Sass Becé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215806",
+   "name": "9 Sass De La Vegla",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_612624",
+   "name": "24 Savinè",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216179",
+   "name": "Schiappen - Sella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_1774621196",
+   "name": "9 Skilift Armentarola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 1_215915",
+   "name": "92 Skiweg Croda Negra",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 3_215756",
+   "name": "36 Sodlisia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_18442188",
+   "name": "Sole/Piz Seteur",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759444",
+   "name": "5 Sourasass",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216105",
+   "name": "Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215772",
+   "name": "53 Val d'Arei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_215764",
+   "name": "1 Vallon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_216219",
+   "name": "Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_612506",
+   "name": "23 Variante Avoie",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_216045",
+   "name": "2 b Variante Il Muro",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope 6_12793027",
+   "name": "28 Variante Le Pale",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_609795",
+   "name": "1 b Variante Marmotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1762759427",
+   "name": "13 Variante Ornella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_215794",
+   "name": "35 Variante Sole",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_30122634",
+   "name": "4b Variante Super Red",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 6_1769001842",
+   "name": "23 Collegamento Arabba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 4_79388405",
+   "name": "13 Collegamento Ciampinoi - Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_80533627",
+   "name": "Collegamento Piz Arlara - Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 3_805336210",
+   "name": "Collegamento Boé - Vallon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope 5_215999",
+   "name": "2 Vernel",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}

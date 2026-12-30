@@ -6,10 +6,10 @@ import { countVisit } from './visits.js';
 
 export function siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }) {
   const routes = {
-    /** Someone opened a page of the website. Never an error: nobody waits for it. */
+    /** Someone is on a page of the website: { did, page, from }, see site/visit.js. Never an error: nobody waits for it. */
     'POST /api/visit': async (req) => {
-      const ip = clientIp(req);
-      if (visitLimit(ip)) await countVisit(q, ip, str(req.headers['user-agent'], 300));
+      const ip = clientIp(req), told = await readJson(req, 1024).catch(() => null);
+      if (told && typeof told === 'object' && visitLimit(ip)) await countVisit(q, ip, str(req.headers['user-agent'], 300), told, str(req.headers['cf-ipcountry'], 2)?.toUpperCase());
       return { ok: true };
     },
 

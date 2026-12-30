@@ -1,0 +1,772 @@
+{
+  "area": "ska-ab79617040",
+  "name": "Arabba",
+  "source": "https://www.valgardena.it/it/vacanze-invernali-dolomiti/piste-e-impianti/impianti-aperti/",
+  "hosts": [
+    "www.valgardena.it",
+    "tourism.api.opendatahub.com"
+  ],
+  "timeZone": "Europe/Rome",
+  "closes": "16:30",
+  "hours": {
+    "area": "08:30-16:30",
+    "lifts": {
+      "41 Cir": "09:00-16:30",
+      "33 Fungeia": "08:45-16:30",
+      "47 Plan de Gralba": "08:15-17:00",
+      "55 Sasso Levante": "09:00-16:30",
+      "102 Pecol - Col dei Rossi": "08:30-16:40",
+      "130 Alba - Col dei Rossi": "08:30-16:40",
+      "103 Passo Pordoi - Sass Pordoi": "09:00-16:30",
+      "104 Toè": "08:45-16:40",
+      "105 Pian Frataces - Gherdecia": "08:45-16:30",
+      "106 Kristiania": "09:00-16:30",
+      "107 Sass Becé": "09:00-16:40",
+      "108 Belvedere": "08:45-16:30",
+      "123 Gonzaga": "08:45-16:30",
+      "154 Ciavazes - Grohmann": "08:45-16:40",
+      "155 Pradel - Salei": "08:45-16:30",
+      "1 Col Alto": "08:30-16:15",
+      "2 Braia Fraida": "08:45-16:15",
+      "19 Boé": "08:30-16:15",
+      "20 Vallon": "08:45-16:15",
+      "23 Costoratta": "08:30-16:15",
+      "29 Costes da l'Ega": "08:30-16:15",
+      "27 Incisa": "09:00-16:15",
+      "34 Borest": "08:30-16:25",
+      "39 Plans": "08:30-16:15",
+      "40 Frara": "08:30-16:15",
+      "5 Piz La Ila": "08:30-16:15",
+      "55 Ferata Gran Risa": "08:30-16:15",
+      "6 Bamby": "08:45-16:15",
+      "3 Roby": "08:45-16:15",
+      "11 Piz Sorega": "08:30-16:15",
+      "9 Ciampai": "08:45-16:15",
+      "12 Armentarola": "08:30-16:15",
+      "1 Porta Vescovo": "08:30-16:00",
+      "3 Portados": "09:00-16:00",
+      "9 Carpazza": "08:50-16:15",
+      "10 Sass de la Vegla": "09:00-16:15",
+      "11 Mesola": "09:00-16:15",
+      "124 Lezuo": "09:00-16:30",
+      "125 Maria": "09:00-16:30",
+      "126 Fodom": "09:00-16:30",
+      "127 Alpenrose": "08:45-16:30",
+      "6 Le Pale": "08:45-16:30",
+      "7 Campolongo": "08:45-16:30",
+      "8 Arabba Fly": "08:45-16:30",
+      "24 Cherz 1": "08:45-16:10",
+      "31 Cherz 2": "08:45-16:10",
+      "25 La Vizza": "08:40-16:30",
+      "28 Masarei": "08:50-16:30",
+      "41 Malga - Serauta": "08:40-15:30",
+      "43 Serauta- P.Rocca": "08:50-15:40",
+      "13 Padon": "08:45-16:00",
+      "12 Antercrëp": "09:00-16:30",
+      "lift 1_217": "09:00-16:30",
+      "lift 12_689": "08:30-16:00",
+      "lift 1_215": "08:00-16:30",
+      "lift 1_214": "09:00-16:40",
+      "lift 12_688": "08:30-16:00",
+      "lift 12_708": "08:00-16:00",
+      "lift 12_685": "08:30-16:00",
+      "lift 12_686": "08:30-16:00",
+      "lift 12_709": "08:00-16:00"
+    },
+    "until": "2027-02-28"
+  },
+  "expect": {
+    "lifts": 70,
+    "slopes": 180
+  },
+  "items": {
+    "30 Dantercepies I": [
+      "osm-way-428982792"
+    ],
+    "31 Costabella": [
+      "osm-way-30425559"
+    ],
+    "41 Cir": [
+      "osm-way-24310616"
+    ],
+    "42 Val Setus": [
+      "osm-way-24310614"
+    ],
+    "45 Piz Seteur 1": [
+      "osm-way-24310102"
+    ],
+    "49 Città dei Sassi": [
+      "osm-way-24310104"
+    ],
+    "55 Sasso Levante": [
+      "osm-way-28461144"
+    ],
+    "29 Ciampinoi": [
+      "osm-way-41990867"
+    ],
+    "102 Pecol - Col dei Rossi": [
+      "osm-way-32212412"
+    ],
+    "104 Toè": [
+      "osm-way-28461150"
+    ],
+    "105 Pian Frataces - Gherdecia": [
+      "osm-way-24310196"
+    ],
+    "106 Kristiania": [
+      "osm-way-28461151"
+    ],
+    "107 Sass Becé": [
+      "osm-way-24310198"
+    ],
+    "108 Belvedere": [
+      "osm-way-32547882"
+    ],
+    "123 Gonzaga": [
+      "osm-way-145026784"
+    ],
+    "154 Ciavazes - Grohmann": [
+      "osm-way-49068270"
+    ],
+    "1 Col Alto": [
+      "osm-way-20853456"
+    ],
+    "2 Braia Fraida": [
+      "osm-way-20812152"
+    ],
+    "19 Boé": [
+      "osm-way-20851786"
+    ],
+    "20 Vallon": [
+      "osm-way-30074419"
+    ],
+    "23 Costoratta": [
+      "osm-way-24310356"
+    ],
+    "29 Costes da l'Ega": [
+      "osm-way-20853458"
+    ],
+    "27 Incisa": [
+      "osm-way-30067735"
+    ],
+    "34 Borest": [
+      "osm-way-321146973"
+    ],
+    "36 Sodlisia": [
+      "osm-way-24310433"
+    ],
+    "39 Plans": [
+      "osm-way-24310435"
+    ],
+    "40 Frara": [
+      "osm-way-688644462"
+    ],
+    "5 Piz La Ila": [
+      "osm-way-20923545"
+    ],
+    "55 Ferata Gran Risa": [
+      "osm-way-30074441"
+    ],
+    "6 Bamby": [
+      "osm-way-20923544"
+    ],
+    "3 Roby": [
+      "osm-way-29030266"
+    ],
+    "11 Piz Sorega": [
+      "osm-way-20811380"
+    ],
+    "9 Ciampai": [
+      "osm-way-20923167"
+    ],
+    "12 Armentarola": [
+      "osm-way-48857426"
+    ],
+    "3 Portados": [
+      "osm-way-465145724"
+    ],
+    "9 Carpazza": [
+      "osm-way-199488366"
+    ],
+    "10 Sass de la Vegla": [
+      "osm-way-25029207"
+    ],
+    "11 Mesola": [
+      "osm-way-24310343"
+    ],
+    "124 Lezuo": [
+      "osm-way-28461152"
+    ],
+    "6 Le Pale": [
+      "osm-way-24310347"
+    ],
+    "8 Arabba Fly": [
+      "osm-way-388035231"
+    ],
+    "25 La Vizza": [
+      "osm-way-20812391"
+    ],
+    "28 Masarei": [
+      "osm-way-20812389"
+    ],
+    "13 Padon": [
+      "osm-way-24310341"
+    ],
+    "12 Antercrëp": [
+      "osm-way-24310339"
+    ],
+    "slope 5_216052": [
+      "osm-way-32211809"
+    ],
+    "lift 1_217": [
+      "osm-way-900787867"
+    ],
+    "slope 6_1762759334": [
+      "osm-way-32547911",
+      "osm-way-135176815",
+      "osm-way-331117757",
+      "osm-way-476057389",
+      "osm-way-1224058391"
+    ],
+    "slope 6_215791": [
+      "osm-way-24310342"
+    ],
+    "slope 6_1762759345": [
+      "osm-way-32547909",
+      "osm-way-476057392"
+    ],
+    "slope 1_215840": [
+      "osm-way-42690956",
+      "osm-way-923054903"
+    ],
+    "slope 1_215841": [
+      "osm-way-850621641"
+    ],
+    "slope 6_215773": [
+      "osm-way-24310346",
+      "osm-way-32123132",
+      "osm-way-1153962874"
+    ],
+    "slope 12_6550873": [
+      "osm-way-43117282",
+      "osm-way-923006237"
+    ],
+    "slope 6_215798": [
+      "osm-way-102260532"
+    ],
+    "slope 5_216062": [
+      "osm-way-199413989"
+    ],
+    "slope 6_1762759355": [
+      "osm-way-32212418",
+      "osm-way-1021622342"
+    ],
+    "slope 6_1762759369": [
+      "osm-way-32547984"
+    ],
+    "slope 3_215765": [
+      "osm-way-208264695",
+      "osm-way-1221501987",
+      "osm-way-1250013264",
+      "osm-way-1250013266",
+      "osm-way-1499453987"
+    ],
+    "slope 3_215688": [
+      "osm-way-30074474"
+    ],
+    "slope 6_215777": [
+      "osm-way-32123128",
+      "osm-way-263014396"
+    ],
+    "slope 6_215778": [
+      "osm-way-24310357"
+    ],
+    "slope 6_215771": [
+      "osm-way-1021643972"
+    ],
+    "slope 12_6550890": [
+      "osm-way-923006239"
+    ],
+    "slope 6_215779": [
+      "osm-way-32126593",
+      "osm-way-208719724",
+      "osm-way-1125704653"
+    ],
+    "slope 6_215780": [
+      "osm-way-30074447",
+      "osm-way-1126471506"
+    ],
+    "slope 3_215694": [
+      "osm-way-208446675",
+      "osm-way-1505386325"
+    ],
+    "slope 4_216093": [
+      "osm-way-30001896"
+    ],
+    "slope 3_215700": [
+      "osm-way-923054913"
+    ],
+    "slope 12_6550880": [
+      "osm-way-43117237",
+      "osm-way-923006238"
+    ],
+    "slope 5_216021": [
+      "osm-way-32212416"
+    ],
+    "lift 12_689": [
+      "osm-way-43117220"
+    ],
+    "slope 1_215862": [
+      "osm-way-32127208"
+    ],
+    "lift 1_216": [
+      "osm-way-32127068"
+    ],
+    "slope 4_216111": [
+      "osm-way-799067930"
+    ],
+    "slope 3_215693": [
+      "osm-way-32151010",
+      "osm-way-32151011",
+      "osm-way-32151012",
+      "osm-way-208580620",
+      "osm-way-923054914"
+    ],
+    "slope 3_215713": [
+      "osm-way-135176798",
+      "osm-way-1149728052",
+      "osm-way-1221501985",
+      "osm-way-1221501992"
+    ],
+    "lift 1_260": [
+      "osm-way-32212855"
+    ],
+    "slope 5_216046": [
+      "osm-way-1014922696"
+    ],
+    "slope 4_216180": [
+      "osm-way-688901821"
+    ],
+    "lift 1_215": [
+      "osm-way-32126945"
+    ],
+    "slope 1_215874": [
+      "osm-way-32127216",
+      "osm-way-923006233"
+    ],
+    "lift 1_214": [
+      "osm-way-32126810"
+    ],
+    "slope 12_6550888": [
+      "osm-way-43117270",
+      "osm-way-923006235",
+      "osm-way-923006236"
+    ],
+    "slope 6_1762759380": [
+      "osm-way-32200368"
+    ],
+    "slope 3_215720": [
+      "osm-way-1109078263"
+    ],
+    "slope 4_216131": [
+      "osm-way-24310615"
+    ],
+    "slope 4_216097": [
+      "osm-way-688722807"
+    ],
+    "slope 3_215763": [
+      "osm-way-135176793"
+    ],
+    "slope 5_216013": [
+      "osm-way-199483828"
+    ],
+    "slope 3_215726": [
+      "osm-way-30074439"
+    ],
+    "slope 3_805336213": [
+      "osm-way-32150681"
+    ],
+    "slope 4_216181": [
+      "osm-way-135176792"
+    ],
+    "slope 3_609791": [
+      "osm-way-30074457"
+    ],
+    "slope 3_215732": [
+      "osm-way-30074437"
+    ],
+    "slope 1_215881": [
+      "osm-way-49436054"
+    ],
+    "slope 1_215883": [
+      "osm-way-49436048",
+      "osm-way-850618475"
+    ],
+    "slope 6_1762759393": [
+      "osm-way-32212420",
+      "osm-way-199486646",
+      "osm-way-209194333",
+      "osm-way-1225648401"
+    ],
+    "slope 4_216200": [
+      "osm-way-30005092",
+      "osm-way-51980340",
+      "osm-way-151422773"
+    ],
+    "slope 6_215789": [
+      "osm-way-24310338"
+    ],
+    "slope 1_215891": [
+      "osm-way-851560205",
+      "osm-way-888611022"
+    ],
+    "slope 6_215790": [
+      "osm-way-32200366",
+      "osm-way-261752046",
+      "osm-way-923006210",
+      "osm-way-1021622332",
+      "osm-way-1021622335"
+    ],
+    "lift 12_688": [
+      "osm-way-43117219"
+    ],
+    "lift 12_708": [
+      "osm-way-43117222"
+    ],
+    "slope 5_216044": [
+      "osm-way-24310197",
+      "osm-way-32212413",
+      "osm-way-32559639",
+      "osm-way-32559644",
+      "osm-way-32559645",
+      "osm-way-893003620"
+    ],
+    "slope 6_215795": [
+      "osm-way-32150682"
+    ],
+    "slope 3_215681": [
+      "osm-way-105855720"
+    ],
+    "slope 4_216182": [
+      "osm-way-1014922697"
+    ],
+    "slope 3_215740": [
+      "osm-way-32150678",
+      "osm-way-262473688"
+    ],
+    "slope 4_216185": [
+      "osm-way-30002738",
+      "osm-way-49067236"
+    ],
+    "slope 6_1762759405": [
+      "osm-way-255213784",
+      "osm-way-402214946",
+      "osm-way-402214948",
+      "osm-way-1021622347"
+    ],
+    "slope 5_216048": [
+      "osm-way-208293535"
+    ],
+    "slope 6_1762759413": [
+      "osm-way-51997426"
+    ],
+    "slope 1_215901": [
+      "osm-way-850619615"
+    ],
+    "slope 4_862518910": [
+      "osm-way-49068397",
+      "osm-way-135176805"
+    ],
+    "slope 3_215749": [
+      "osm-way-149396303"
+    ],
+    "slope 3_215682": [
+      "osm-way-32230287"
+    ],
+    "slope 3_215695": [
+      "osm-way-51996434"
+    ],
+    "slope 6_1762759462": [
+      "osm-way-1021622339"
+    ],
+    "slope 12_6550885": [
+      "osm-way-43117418",
+      "osm-way-844777429",
+      "osm-way-931366793"
+    ],
+    "slope 6_612505": [
+      "osm-way-32123154"
+    ],
+    "slope 6_215804": [
+      "osm-way-331286534"
+    ],
+    "slope 6_1762759434": [
+      "osm-way-32126456",
+      "osm-way-48798843",
+      "osm-way-1011005830",
+      "osm-way-1021622340",
+      "osm-way-1021622343",
+      "osm-way-1021643975"
+    ],
+    "slope 4_216201": [
+      "osm-way-30005103"
+    ],
+    "slope 6_215806": [
+      "osm-way-24310344"
+    ],
+    "slope 6_612624": [
+      "osm-way-32123147",
+      "osm-way-331964374",
+      "osm-way-923006216",
+      "osm-way-1132741908",
+      "osm-way-1132741909"
+    ],
+    "slope 4_216179": [
+      "osm-way-1131113013"
+    ],
+    "slope 3_1774621196": [
+      "osm-way-48857429"
+    ],
+    "slope 1_215915": [
+      "osm-way-32212857"
+    ],
+    "slope 3_215756": [
+      "osm-way-327245145"
+    ],
+    "slope 6_1762759444": [
+      "osm-way-261752048",
+      "osm-way-1017392296",
+      "osm-way-402214944",
+      "osm-way-1021622348"
+    ],
+    "slope 6_215772": [
+      "osm-way-32126293",
+      "osm-way-923054924"
+    ],
+    "slope 3_215764": [
+      "osm-way-30074420",
+      "osm-way-332014023"
+    ],
+    "slope 6_612506": [
+      "osm-way-52460059",
+      "osm-way-1220954627"
+    ],
+    "slope 5_216045": [
+      "osm-way-1337112296"
+    ],
+    "slope 5_609795": [
+      "osm-way-199413991"
+    ],
+    "slope 6_1762759427": [
+      "osm-way-48798845"
+    ],
+    "slope 5_30122634": [
+      "osm-way-209194340"
+    ],
+    "slope 3_80533627": [
+      "osm-way-208580616",
+      "osm-way-209187048",
+      "osm-way-402966408",
+      "osm-way-919755857"
+    ],
+    "slope 3_805336210": [
+      "osm-way-1250013265",
+      "osm-way-1499453988"
+    ],
+    "slope 5_215999": [
+      "osm-way-32212417",
+      "osm-way-199413987"
+    ],
+    "40 Dantercepies II": [
+      "osm-way-688623161"
+    ],
+    "47 Plan de Gralba": [
+      "osm-way-32558472"
+    ],
+    "33 Fungeia": [
+      "osm-way-32558544"
+    ],
+    "48 Piz Seteur/Sole": [
+      "osm-way-44283168"
+    ],
+    "130 Alba - Col dei Rossi": [
+      "osm-way-366561435"
+    ],
+    "103 Passo Pordoi - Sass Pordoi": [
+      "osm-way-4702284"
+    ],
+    "155 Pradel - Salei": [
+      "osm-way-28461142"
+    ],
+    "1 Porta Vescovo": [
+      "osm-way-151422774"
+    ],
+    "125 Maria": [
+      "osm-way-49493344"
+    ],
+    "126 Fodom": [
+      "osm-way-28461153"
+    ],
+    "127 Alpenrose": [
+      "osm-way-255213779"
+    ],
+    "5 Burz": [
+      "osm-way-24310345"
+    ],
+    "7 Campolongo": [
+      "osm-way-28461157"
+    ],
+    "24 Cherz 1": [
+      "osm-way-20812392"
+    ],
+    "31 Cherz 2": [
+      "osm-way-20812393"
+    ],
+    "41 Malga - Serauta": [
+      "osm-way-28461156",
+      "osm-way-32548266"
+    ],
+    "43 Serauta- P.Rocca": [
+      "osm-way-32548267"
+    ],
+    "lift 1_218": [
+      "osm-way-850621640"
+    ],
+    "lift 1_259": [
+      "osm-way-32212852"
+    ],
+    "lift 12_685": [
+      "osm-way-43117187"
+    ],
+    "lift 12_686": [
+      "osm-way-43117188"
+    ],
+    "lift 12_709": [
+      "osm-way-43117221"
+    ],
+    "slope 3_215669": [
+      "osm-way-919755859"
+    ],
+    "slope 3_64165076": [
+      "osm-way-923006221"
+    ],
+    "slope 4_216115": [
+      "osm-way-30421855",
+      "osm-way-48966880",
+      "osm-way-30421857"
+    ],
+    "slope 3_215680": [
+      "osm-way-24310390",
+      "osm-way-42217193",
+      "osm-way-30074423",
+      "osm-way-923006217"
+    ],
+    "slope 3_64162268": [
+      "osm-way-51998108"
+    ],
+    "slope 4_216112": [
+      "osm-way-32196965"
+    ],
+    "slope 4_216094": [
+      "osm-way-30001890"
+    ],
+    "slope 4_216177": [
+      "osm-way-30002733",
+      "osm-way-331580158"
+    ],
+    "slope 4_18442188": [
+      "osm-way-44283169"
+    ],
+    "slope 4_76408941": [
+      "osm-way-550253466"
+    ],
+    "slope 4_216105": [
+      "osm-way-136634377",
+      "osm-way-691535373"
+    ],
+    "slope 4_79388405": [
+      "osm-way-32558580"
+    ],
+    "slope 4_216219": [
+      "osm-way-24310613"
+    ],
+    "slope 3_215738": [
+      "osm-way-923006230"
+    ],
+    "slope 3_609792": [
+      "osm-way-923054907"
+    ],
+    "slope 12_6550882": [
+      "osm-way-43117218"
+    ],
+    "slope 3_215708": [
+      "osm-way-24310434"
+    ],
+    "slope 3_215699": [
+      "osm-way-923054911"
+    ],
+    "slope 1_215868": [
+      "osm-way-49436055"
+    ],
+    "slope 1_215903": [
+      "osm-way-32212854"
+    ],
+    "slope 12_6550904": [
+      "osm-way-923054901"
+    ],
+    "slope 3_215722": [
+      "osm-way-1107322387"
+    ],
+    "slope 3_215741": [
+      "osm-way-32200059"
+    ],
+    "slope 5_216033": [
+      "osm-way-837250287"
+    ],
+    "slope 5_216019": [
+      "osm-way-52085632"
+    ],
+    "slope 5_216061": [
+      "osm-way-42690313",
+      "osm-way-135176800",
+      "osm-way-262804547"
+    ],
+    "slope 6_215784": [
+      "osm-way-30074448"
+    ],
+    "slope 6_12044650": [
+      "osm-way-30075936",
+      "osm-way-653585312"
+    ],
+    "slope 6_215774": [
+      "osm-way-48800394",
+      "osm-way-263014395"
+    ],
+    "slope 6_12793027": [
+      "osm-way-32126482"
+    ],
+    "slope 6_12045706": [
+      "osm-way-24310340",
+      "osm-way-48832840",
+      "osm-way-1021622336",
+      "osm-way-1021643973",
+      "osm-way-1017396499",
+      "osm-way-48796151",
+      "osm-way-923054921",
+      "osm-way-1252917458"
+    ],
+    "slope 6_612504": [
+      "osm-way-570340101",
+      "osm-way-1220954628"
+    ],
+    "slope 6_65186381": [
+      "osm-way-51997472",
+      "osm-way-476057387",
+      "osm-way-1122492145"
+    ],
+    "slope 12_6550909": [
+      "osm-way-49249101",
+      "osm-way-1021644747"
+    ]
+  }
+}
