@@ -161,6 +161,12 @@ class PisteMapPreview {
                     if (l.symbol == MapSymbol.RESTAURANT) hut(g, x, y)
                     if (l.toilets != null) wc(g, x + 13, y - 11, l.toilets, small = true)
                 }
+                MapSymbol.RENTAL -> {
+                    icon(g, x, y, PisteMapStyle.RENTAL.awt(), "")
+                    val t = g.transform
+                    g.translate(x - 7, y - 7); g.scale(14.0 / 24, 14.0 / 24)
+                    g.color = Color.WHITE; g.fill(liftIconPath(app.pistio.core.map.LiftIcons.SKIS)); g.transform = t
+                }
                 MapSymbol.TOILETS -> wc(g, x, y, l.toilets ?: ToiletLevel.UNKNOWN, small = false)
             }
         }

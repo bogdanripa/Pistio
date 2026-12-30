@@ -250,6 +250,11 @@ test('our own places are added once, inside the box only, until the map has them
   assert.deepEqual(withPlaces(once, box, []), []);
 });
 
+test("Casa Belcin's ski rental and Restaurant Imperfect are on Sinaia's map", () => {
+  const here = withPlaces([], [45.34, 25.52, 45.355, 25.54]).map((e) => [e.tags.amenity, e.tags.name]);
+  assert.deepEqual(here, [['ski_rental', 'Casa Belcin - Rent and go'], ['restaurant', 'Restaurant Imperfect']]);
+});
+
 test('Lupului, which its resort opens in parts, is two ways that meet in one point, however often the file is gone through', () => {
   const nodes = [1, 468083786, 2].map((id, i) => ({ type: 'node', id, lat: 45.05 - i / 100, lon: 25.05 }));
   const way = { type: 'way', id: 208664632, nodes: [1, 468083786, 2], tags: { 'piste:type': 'downhill', name: 'Lupului' } };

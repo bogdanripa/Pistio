@@ -1,7 +1,7 @@
 import SwiftUI
 import Shared
 
-/// A hut, bar or WC: what it is, whether the toilets need stairs, and a one-tap report to fix that.
+/// A hut, bar, WC or ski rental: what it is, whether the toilets need stairs, and a one-tap report to fix that.
 struct PoiSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +14,7 @@ struct PoiSheet: View {
         case .restaurant: return texts.mountainRestaurant
         case .bar: return texts.barCaf
         case .toilets: return texts.toilets
+        case .rental: return sentence(texts.poiRental)
         default: return sentence(model.speech.poiName(poi: poi, map: model.map))
         }
     }
@@ -37,7 +38,8 @@ struct PoiSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(sentence(model.speech.poiName(poi: poi, map: model.map))).font(.title2.bold())
             Text(kind).foregroundStyle(.secondary)
-            Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1)
+            // Nobody goes to a ski rental for its toilets.
+            if poi.kind != .rental { Text(toiletLine.0).font(.headline).foregroundStyle(toiletLine.1) }
             // From afar this previews the way, from a start picked on the map.
             Button {
                 Analytics.tap("poi_take_me")
@@ -54,13 +56,15 @@ struct PoiSheet: View {
                     FixHint(text: texts.placeByYou).frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
-                Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
-                HStack {
-                    Button(texts.slopeLevel) { Analytics.tap("toilets_slope_level"); model.reportToilets(at: poi, level: .slopeLevel) }
-                    Button(texts.toiletStairs) { Analytics.tap("toilets_stairs"); model.reportToilets(at: poi, level: .stairs) }
-                    Button(texts.toiletNone) { Analytics.tap("toilets_none"); model.reportToilets(at: poi, level: nil) }
+                if poi.kind != .rental {
+                    Text(texts.beenToTheToiletsHere).font(.subheadline.weight(.semibold))
+                    HStack {
+                        Button(texts.slopeLevel) { Analytics.tap("toilets_slope_level"); model.reportToilets(at: poi, level: .slopeLevel) }
+                        Button(texts.toiletStairs) { Analytics.tap("toilets_stairs"); model.reportToilets(at: poi, level: .stairs) }
+                        Button(texts.toiletNone) { Analytics.tap("toilets_none"); model.reportToilets(at: poi, level: nil) }
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
                 Button { Analytics.tap("report_problem"); problem = true } label: { Label(texts.reportAProblem, systemImage: "flag") }
             }
             Spacer()

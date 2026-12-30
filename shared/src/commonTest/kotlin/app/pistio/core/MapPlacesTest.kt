@@ -3,6 +3,8 @@ package app.pistio.core
 import app.pistio.core.community.*
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.MapSymbol
+import app.pistio.core.map.PisteMapStyle
 import app.pistio.core.map.PointOfInterest.Kind
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
@@ -110,5 +112,18 @@ class MapPlacesTest {
         assertEquals(true, down.toilets)
         assertEquals(ToiletLevel.STAIRS, down.toiletLevel)
         assertEquals(false, read(near(3, 20, """"amenity":"bar","toilets":"no","pistio":"yes"""")).single().toilets)
+    }
+
+    /** As server/extraplaces.js puts it into a resort's map. */
+    @Test fun aSkiRentalIsOnTheMapButIsNeitherFoodNorAMeetingPoint() {
+        val end = SampleResort.JSON.lastIndexOf(']')
+        val m = OsmImporter.build("s", "S", SampleResort.JSON.substring(0, end) +
+            """,{"type":"node","id":9000000000000001,"lat":${SampleResort.bottom.latitude},"lon":${SampleResort.bottom.longitude},"tags":{"amenity":"ski_rental","name":"Casa Belcin"}}""" +
+            SampleResort.JSON.substring(end), OsmImporter.Options())
+        val p = m.pointsOfInterest.single { it.name == "Casa Belcin" }
+        assertEquals(Kind.RENTAL, p.kind)
+        assertTrue(!p.servesDrinks && !p.hasToilets)
+        assertEquals(MapSymbol.RENTAL, PisteMapStyle.labels(m).single { it.poiId == p.id }.symbol)
+        assertEquals("ski rental", sp.poiName(p.copy(name = null), m))
     }
 }

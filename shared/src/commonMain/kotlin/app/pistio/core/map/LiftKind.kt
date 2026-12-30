@@ -96,6 +96,11 @@ object LiftIcons {
         "M2.7 19.7 L14.7 7.7 L16.3 9.3 L4.3 21.3 Z " + // shaft
             "M11.5 3.5 L21 3 L20.5 12.5 Z" // head
 
+    /** Two skis side by side, tips up, with their bindings: a ski rental on the map. */
+    const val SKIS =
+        "M7 1 L9.6 4.5 V22.5 H4.4 V4.5 Z M3 11 H11 V16 H3 Z " +
+            "M17 1 L19.6 4.5 V22.5 H14.4 V4.5 Z M13 11 H21 V16 H13 Z"
+
     fun path(kind: LiftKind): String = when (kind) {
         LiftKind.GONDOLA -> GONDOLA
         LiftKind.CHAIR -> CHAIR

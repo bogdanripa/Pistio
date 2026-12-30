@@ -39,6 +39,14 @@ struct LiftGlyph: Shape {
     }
 }
 
+/// A pair of skis, for a ski rental on the map.
+struct SkisGlyph: Shape {
+    private static let unit = LiftGlyph.parse(LiftIcons.shared.SKIS)
+    func path(in rect: CGRect) -> Path {
+        Self.unit.applying(CGAffineTransform(a: rect.width / 24, b: 0, c: 0, d: rect.height / 24, tx: rect.minX, ty: rect.minY))
+    }
+}
+
 extension LiftKind {
     static func of(_ type: LiftType?) -> LiftKind { LiftKind.companion.of(type: type) }
 

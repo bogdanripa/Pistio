@@ -159,6 +159,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
             PointOfInterest.Kind.LIFT_STATION -> texts.poiLiftStation
             PointOfInterest.Kind.MEETING_POINT -> texts.poiMeetingPoint
             PointOfInterest.Kind.JUNCTION -> texts.poiJunction
+            PointOfInterest.Kind.RENTAL -> texts.poiRental
             PointOfInterest.Kind.OTHER -> texts.poiOther
         }
     }

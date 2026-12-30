@@ -42,7 +42,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
      */
     fun recommend(
         group: List<Participant>,
-        candidates: List<PointOfInterest> = router.map.pointsOfInterest,
+        candidates: List<PointOfInterest> = router.map.pointsOfInterest.filter { it.kind != PointOfInterest.Kind.RENTAL }, // a shop isn't where to wait
         limit: Int = 3,
         minSeparation: Double = 250.0,
     ): List<MeetUpPlan> {

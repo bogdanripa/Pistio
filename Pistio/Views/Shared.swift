@@ -692,6 +692,11 @@ struct PisteLabelView: View {
                     .padding(1.5).background(RoundedRectangle(cornerRadius: 5).fill(.white))
                 // No "WC" tag on huts and bars: too much on the map. Their sheet still says so.
             }
+        case .rental:
+            SkisGlyph().fill(.white).frame(width: 14, height: 14)
+                .frame(width: 20, height: 20)
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color(argb: style.RENTAL)))
+                .padding(1.5).background(RoundedRectangle(cornerRadius: 5).fill(.white))
         default: // toilets
             WCTag(level: label.toilets ?? .unknown, small: false)
         }

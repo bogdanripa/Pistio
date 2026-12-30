@@ -117,6 +117,7 @@ The map is meant to read like the printed piste map at the lift station, not a r
 - **Number discs** on the runs ("53" in a red disc), repeated every 900 m on long runs, with names when you zoom in.
   **Lift labels** ("32 Fortini Express") run along the line. **Area names** (Spinale, Grostè, 5 Laghi…) appear
   in large serif type.
+- **Ski rentals** as a dark teal badge with skis; only the ones in `server/extraplaces.js`, not every shop OpenStreetMap has.
 - **Huts and bars** as brown and purple badges. A **WC** tag shows which have toilets, and it is green when
   the toilets are at slope level.
 - Labels never overlap. `PisteMapStyle.labels()` picks what to show at each zoom level, in priority order.
