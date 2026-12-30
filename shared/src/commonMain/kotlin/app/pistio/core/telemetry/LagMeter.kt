@@ -34,13 +34,13 @@ class LagMeter {
     private var worstControl = ""
     private var slow = 0
     private var freezes = 0
-    private var frozen = 0L
+    private var frozen = 0
     private var longest = 0
     private var told = 0
 
     /**
      * A tap on [control] was on screen [ms] after the finger left it. [waited]: the part before the app began to act on it
-     * (busy with something else), null when the finger wasn't seen: then [ms] counts from there. A "slow_tap", or null.
+     * (busy with something else), null when the finger wasn't seen: then [ms] counts from there. [screen]: the one on top now, so after a tab it is the page that came. A "slow_tap", or null.
      */
     fun tap(control: String, screen: String, ms: Int, waited: Int?): Map<String, Any>? {
         val name = UsageTrail.snake(control)

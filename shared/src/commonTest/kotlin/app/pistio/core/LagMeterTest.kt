@@ -26,7 +26,7 @@ class LagMeterTest {
         assertNull(m.freeze(300, "ski", null, null))
         assertEquals(mapOf("ms" to 1200, "screen" to "ski", "after" to "tab", "since_tap_ms" to 80), m.freeze(1200, "ski", "tab", 80))
         val r = m.visitEnded()!!
-        assertEquals(listOf<Any?>(0, 2, 1500L, 1200), listOf("taps", "freezes", "frozen_ms", "longest_freeze_ms").map { r[it] })
+        assertEquals(listOf<Any?>(0, 2, 1500, 1200), listOf("taps", "freezes", "frozen_ms", "longest_freeze_ms").map { r[it] })
     }
 
     @Test
