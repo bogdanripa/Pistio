@@ -1,6 +1,7 @@
 // /resorts/ on this machine as at Cloudflare, with made-up live data:   node tools/resorts/dev.mjs [port]
 // Build first (tools/articles/build.mjs, tools/resorts/build.mjs). ?pi= on any page sets how it goes on: day (default), night, off
-// (the Pi is off, its copy is 5 hours old), old (last read days ago), none (nothing answers).
+// (the Pi is off, its copy is 5 hours old), old (last read days ago), none (nothing answers), new (never read yet, until
+// someone looks).
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
@@ -38,7 +39,8 @@ globalThis.fetch = async (q) => {
   if (mode === 'none' || (mode === 'off' && url.hostname === 'pistioapp.com')) throw new Error('off');
   if (url.pathname.endsWith('/searched') || url.pathname === '/api/visit') { console.log('counted', url.pathname); return Response.json({ ok: true }); }
   if (url.pathname.endsWith('/around')) { if (mode === 'off' || mode === 'none') throw new Error('off'); return Response.json({ ...made(all[0].id), status: undefined }); }
-  if (url.pathname.endsWith('/look')) console.log('a person looks', url.pathname);
+  if (url.pathname.endsWith('/look')) { console.log('a person looks', url.pathname); if (mode === 'new') mode = 'day'; }
+  if (mode === 'new' && url.pathname.endsWith('/live')) return Response.json({ ...made(url.pathname.match(/(ska-\w+|madonna-di-campiglio)/)[1]), status: null });
   return url.pathname.startsWith('/api/resorts') || url.pathname.startsWith('/live/') ? answer(url.pathname) : Response.json({ error: 'not_found' }, { status: 404 });
 };
 const file = (path) => { const f = site + decodeURIComponent(path); return !path.includes('..') && existsSync(f) && statSync(f).isFile() ? new Response(readFileSync(f), { headers: { 'content-type': TYPES[f.split('.').at(-1)] || 'application/octet-stream' } }) : null; };
