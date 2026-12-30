@@ -1,0 +1,479 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "7 Schmittenhöhebahn",
+   "name": "7 Schmittenhöhebahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "15 trassXpress",
+   "name": "15 trassXpress",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Sonnenalmbahn",
+   "name": "8 Sonnenalmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 areitXpress",
+   "name": "1 areitXpress",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "4 cityXpress",
+   "name": "4 cityXpress",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 zellamseeXpress Sektion I",
+   "name": "29 zellamseeXpress Sektion I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "28 zellamseeXpress Sektion II",
+   "name": "28 zellamseeXpress Sektion II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2 Areitbahn II",
+   "name": "2 Areitbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Areitbahn III",
+   "name": "3 Areitbahn III",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Sonnkogelbahn",
+   "name": "9 Sonnkogelbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Hirschkogel-Express",
+   "name": "5 Hirschkogel-Express",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Breiteckbahn",
+   "name": "6 Breiteckbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "10 Sonnengratbahn",
+   "name": "10 Sonnengratbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Hochzellerbahn",
+   "name": "11 Hochzellerbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Kettingbahn",
+   "name": "12 Kettingbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "13 Glocknerbahn",
+   "name": "13 Glocknerbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "16 Hahnkopflift",
+   "name": "16 Hahnkopflift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "17 Kapellenbahn",
+   "name": "17 Kapellenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Fallegglift",
+   "name": "19 Fallegglift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "20 Osthanglift",
+   "name": "20 Osthanglift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21 Schmiedhoflift",
+   "name": "21 Schmiedhoflift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "22 Hochmaisbahn",
+   "name": "22 Hochmaisbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Bambilift",
+   "name": "23 Bambilift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "24 Schmidolins Zauberteppich",
+   "name": "24 Schmidolins Zauberteppich",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "25 Enzianlift",
+   "name": "25 Enzianlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "26 Ebenbergbahn",
+   "name": "26 Ebenbergbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "27 Schmidolins Drachentunnel",
+   "name": "27 Schmidolins Drachentunnel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 Breiteckpiste (leicht)",
+   "name": "1 Breiteckpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "1 Breiteckpiste (mittel)",
+   "name": "1 Breiteckpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2 Hirschkogelpiste (leicht)",
+   "name": "2 Hirschkogelpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2 Hirschkogelpiste (mittel)",
+   "name": "2 Hirschkogelpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "3 Glocknerwiese (leicht)",
+   "name": "3 Glocknerwiese",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "3a Skiweg Glocknerwiese (leicht)",
+   "name": "3a Skiweg Glocknerwiese",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "4 Schüttabfahrt (mittel)",
+   "name": "4 Schüttabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "4a Skiweg Schüttabfahrt (mittel)",
+   "name": "4a Skiweg Schüttabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "4b Skiweg Schüttabfahrt (mittel)",
+   "name": "4b Skiweg Schüttabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "4c Skiweg Schüttabfahrt (mittel)",
+   "name": "4c Skiweg Schüttabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "5a Skiweg Nord (leicht)",
+   "name": "5a Skiweg Nord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "5 Nordabfahrt (leicht)",
+   "name": "5 Nordabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "5 Nordabfahrt (schwer)",
+   "name": "5 Nordabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "6 Rennstrecke (mittel)",
+   "name": "6 Rennstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8 Kapellenpiste (leicht)",
+   "name": "8 Kapellenpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8 Kapellenpiste (mittel)",
+   "name": "8 Kapellenpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Hahnkopf-Piste (leicht)",
+   "name": "Hahnkopf-Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "9 Kettingpiste (leicht)",
+   "name": "9 Kettingpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "9a Skiweg Kapellen (leicht)",
+   "name": "9a Skiweg Kapellen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "9b Skiweg Ketting (leicht)",
+   "name": "9b Skiweg Ketting",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "9 Kettingpiste (schwer)",
+   "name": "9 Kettingpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "10 Hochzellerpiste (leicht)",
+   "name": "10 Hochzellerpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "11 Skiweg Sonnengrat (mittel)",
+   "name": "11 Skiweg Sonnengrat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "12 Sonnengratpiste (mittel)",
+   "name": "12 Sonnengratpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "13 Standard Abfahrt (schwer)",
+   "name": "13 Standard Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "14 Trass Abfahrt (schwer)",
+   "name": "14 Trass Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "15 Sonnkogelpiste (mittel)",
+   "name": "15 Sonnkogelpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "15 Sonnkogelpiste (schwer)",
+   "name": "15 Sonnkogelpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "16 Alte Hochmaispiste (mittel)",
+   "name": "16 Alte Hochmaispiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "17 Osthangpiste (mittel)",
+   "name": "17 Osthangpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "18 Schmiedhofpiste (mittel)",
+   "name": "18 Schmiedhofpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "19 Neue Hochmaispiste (mittel)",
+   "name": "19 Neue Hochmaispiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "20 Südabfahrt (mittel)",
+   "name": "20 Südabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "21 Tannwaldabfahrt (mittel)",
+   "name": "21 Tannwaldabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "X1 Breiteck Route (skiroute)",
+   "name": "X1 Breiteck Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "X2 Ketting Route (skiroute)",
+   "name": "X2 Ketting Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "X3 Sonnengrat Route (skiroute)",
+   "name": "X3 Sonnengrat Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "X5 Sonnkogel Route (skiroute)",
+   "name": "X5 Sonnkogel Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "X7 Eiskanal Route (skiroute)",
+   "name": "X7 Eiskanal Route",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piste Fallegglift (leicht)",
+   "name": "Piste Fallegglift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piste Enzianlift (leicht)",
+   "name": "Piste Enzianlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piste Drachentunnel (leicht)",
+   "name": "Piste Drachentunnel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piste Zauberteppich (leicht)",
+   "name": "Piste Zauberteppich",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piste Bambilift (leicht)",
+   "name": "Piste Bambilift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "5b Skiweg Nord (leicht)",
+   "name": "5b Skiweg Nord",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "6 Slalomhang (schwer)",
+   "name": "6 Slalomhang",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "7 Zeller Skiweg (leicht)",
+   "name": "7 Zeller Skiweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "X4 Viehhofen-Abfahrt (skiroute)",
+   "name": "X4 Viehhofen-Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "X6 Rodeo - Buckelpiste (skiroute)",
+   "name": "X6 Rodeo - Buckelpiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "X8 Kanonenrohr Route (skiroute)",
+   "name": "X8 Kanonenrohr Route",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Verbindung Pinzgauer Hütte (skiroute)",
+   "name": "Verbindung Pinzgauer Hütte",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Skimovie-Strecke",
+   "name": "Skimovie-Strecke",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}

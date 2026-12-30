@@ -238,6 +238,7 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
 - To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
+  Its names and numbers can be newer than our map's and settle most LOOKs. A way deleted there still answers one version back (`ways=<id>v<n>`), with its old tags and line.
 - If a third party's footer credits another site for the statuses, look at that one too.
 - A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
   of totals, let `read()` compare the page's totals with it every time and throw when they differ.
