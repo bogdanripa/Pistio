@@ -613,7 +613,8 @@ final class ScreenTourUITests: XCTestCase {
                 _ = here(field, 5)
                 typeText(in: field, "Ahornbahn")
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ahornbahn'")).firstMatch
-                if here(row, 10) { row.tap() } else { XCTFail("the lift isn't found") }
+                // At the largest text a row is ~3 lines tall and its lower half runs under the floating search bar: tap its top.
+                if here(row, 10) { row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() } else { XCTFail("the lift isn't found") }
                 sleep(1)
                 if tap("showOnMap") {
                     XCTAssertTrue(here(el("liftHours"), 15), "no hours on the lift's card")
@@ -648,7 +649,7 @@ final class ScreenTourUITests: XCTestCase {
                 _ = here(field, 5)
                 typeText(in: field, word)
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", word)).firstMatch
-                if here(row, 10) { row.tap() } else { XCTFail("\(word) isn't found") }
+                if here(row, 10) { row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() } else { XCTFail("\(word) isn't found") }
                 sleep(1)
                 shot("\(slug)-details-live-status\(name)")
                 guard tap("showOnMap") else { continue }
