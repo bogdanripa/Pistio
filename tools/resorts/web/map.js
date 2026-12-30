@@ -10,11 +10,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /**
  * A map one can move and zoom. [ground]: { px, blank, more: [{ src, box }] }, with pictures of what's around it; [box]: what must fit, [x0, y0, x1, y1]; [paint](ctx, view) draws on the ground;
  * [tap](x, y) in the ground's pixels, [reach] = a finger's width there. On a phone one finger scrolls the page and two move the map, until it's full screen.
+ * [start]: { x, y } to open on, as close as it goes. [beyond]("out" or "in", px, py): someone zooms on where this map ends; { out: true, in: true } says at which ends.
  */
-export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
+export function viewer(root, { ground, picture, box, paint, tap, max = 7, start = null, beyond = {} }) {
   const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
   // The biggest first: the closer pictures go on top. Each is fetched when it's first in view.
-  const pictures = [...(ground.more || []), ...(ground.blank ? [] : [{ src: picture, box: [0, 0, ...ground.px] }])].sort((a, b) => b.box[2] - b.box[0] - a.box[2] + a.box[0]), ends = pictures[0]?.box || [0, 0, ...ground.px];
+  const pictures = [...(ground.more || []), ...(ground.blank ? [] : [{ src: picture, box: [0, 0, ...ground.px] }])].sort((a, b) => b.box[2] - b.box[0] - a.box[2] + a.box[0]), reach = pictures[0]?.box || [0, 0, ...ground.px];
   let W = 0, H = 0, dpr = 1, min = 1, view = null, asked = 0, anim = null, touched = false, around = '238,243,252';
 
   const fit = (b, room = 1) => Math.min(W / Math.max(1, b[2] - b[0]), H / Math.max(1, b[3] - b[1])) * room;
@@ -22,15 +23,15 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
   /** The ground's edge stays outside the window, as long as the ground is big enough. */
   function hold(v) {
     const s = clamp(v.s, min, Math.max(max, min)), keep = (at, size, a, b) => (size / s >= b - a ? (a + b) / 2 : clamp(at, a + size / s / 2, b - size / s / 2));
-    return { s, x: keep(v.x, W, ends[0], ends[2]), y: keep(v.y, H, ends[1], ends[3]) };
+    return { s, x: keep(v.x, W, reach[0], reach[2]), y: keep(v.y, H, reach[1], reach[3]) };
   }
   function size() {
     const w = root.clientWidth, h = root.clientHeight;
     if (!w || !h || (w === W && h === H)) return;
     W = w; H = h; dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    min = Math.min(Math.max(W / (ends[2] - ends[0]), H / (ends[3] - ends[1])), fit(box, 0.9));
-    view = hold(touched && view ? view : whole());
+    min = Math.min(Math.max(W / (reach[2] - reach[0]), H / (reach[3] - reach[1])), fit(box, 0.9));
+    view = hold(touched && view ? view : start ? { ...start, s: max } : whole());
     draw();
   }
   function draw() { if (!asked) asked = requestAnimationFrame(() => { asked = 0; if (view) now(); }); }
@@ -51,7 +52,18 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
       if (!i && (x > 0 || u < W)) for (const [from, to] of [[x, x + 70], [u, u - 70]]) { const g = ctx.createLinearGradient(from, 0, to, 0); g.addColorStop(0, `rgba(${around},1)`); g.addColorStop(1, `rgba(${around},0)`); ctx.fillStyle = g; ctx.fillRect(Math.min(from, to) - 1, 0, 72, H); }
     });
     paint(ctx, { ...view, W, H, at });
-    root.classList.toggle('least', view.s <= min * 1.01); root.classList.toggle('most', view.s >= Math.max(max, min) * 0.99);
+    root.classList.toggle('least', !beyond.out && ends(-1)); root.classList.toggle('most', !beyond.in && ends(1));
+  }
+  /** Whether there's no more to zoom, out (-1) or in (1). */
+  const ends = (way) => (way < 0 ? view.s <= min * 1.01 : view.s >= Math.max(max, min) * 0.99);
+  /** A gesture that begins where the map ends, and goes on for a while, leaves it. One that only arrives there doesn't. */
+  let pushed = null;
+  function push(k, px, py, fresh) {
+    if (fresh) pushed = { way: Math.sign(Math.log(k)), at: ends(Math.sign(Math.log(k))), k: 0 };
+    const way = pushed.way;
+    if (!pushed.at || !beyond[way < 0 ? 'out' : 'in'] || !ends(way)) return;
+    pushed.k += Math.log(k);
+    if (pushed.k * way > 0.6) { pushed.at = false; beyond[way < 0 ? 'out' : 'in'](px, py); }
   }
   function go(to, ms = 320) {
     const from = view, t0 = performance.now(), end = hold(to);
@@ -67,10 +79,10 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
     if (smooth) go(to, 220); else { cancelAnimationFrame(anim); view = hold(to); draw(); }
   }
 
-  const fingers = new Map(); let moved = 0, two = null;
+  const fingers = new Map(), beside = matchMedia('(min-width:900px)'); let moved = 0, two = null, rolled = -1e9, coasting = !!start;
   const place = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const middle = () => { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
-  canvas.addEventListener('pointerdown', (e) => { if (e.button > 0) return; fingers.set(e.pointerId, place(e)); if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId); if (fingers.size === 1) moved = 0; else { moved = 99; two = middle(); } cancelAnimationFrame(anim); });
+  canvas.addEventListener('pointerdown', (e) => { if (e.button > 0) return; fingers.set(e.pointerId, place(e)); if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId); if (fingers.size === 1) moved = 0; else { moved = 99; two = middle(); pushed = null; } cancelAnimationFrame(anim); });
   canvas.addEventListener('pointermove', (e) => {
     const was = fingers.get(e.pointerId), at = place(e);
     if (!was) { if (e.pointerType === 'mouse') canvas.style.cursor = tap(...inside(at), 9 / view.s, true) ? 'pointer' : ''; return; }
@@ -78,7 +90,7 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
     if (fingers.size === 2) {
       const m = middle(); touched = true;
       view = { ...view, x: view.x - (m.x - two.x) / view.s, y: view.y - (m.y - two.y) / view.s };
-      zoom(m.d / two.d, m.x, m.y); two = m;
+      if (m.d !== two.d) push(m.d / two.d, m.x, m.y, !pushed); zoom(m.d / two.d, m.x, m.y); two = m;
     } else if (fingers.size === 1) {
       moved += Math.hypot(at[0] - was[0], at[1] - was[1]);
       if (moved > 5) { touched = true; view = hold({ ...view, x: view.x - (at[0] - was[0]) / view.s, y: view.y - (at[1] - was[1]) / view.s }); draw(); }
@@ -90,16 +102,21 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
   // Safari zooms the whole page with two fingers unless told not to.
   canvas.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   canvas.addEventListener('wheel', (e) => {
-    // All the way out, the wheel scrolls the page again.
-    if (e.deltaY > 0 && view.s <= min * 1.01) return;
-    e.preventDefault(); zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 24 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0032)), ...place(e));
+    // The gesture that led here from a resort's map still rolls on for a moment: it mustn't zoom this one too.
+    if (coasting) { if (e.timeStamp < 600 || e.timeStamp - rolled < 180) { rolled = e.timeStamp; e.preventDefault(); return; } coasting = false; }
+    // All the way out, the wheel scrolls the page again: unless the map stays beside the page and there's another one to go to.
+    if (e.deltaY > 0 && ends(-1) && !(beyond.out && (e.ctrlKey || beside.matches || root.classList.contains('full')))) return;
+    e.preventDefault(); if (!e.deltaY) return;
+    const k = Math.exp(-clamp(e.deltaY * (e.deltaMode ? 24 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0032)), fresh = e.timeStamp - rolled > 180 || (pushed && Math.sign(Math.log(k)) !== pushed.way);
+    rolled = e.timeStamp; push(k, ...place(e), fresh || !pushed); zoom(k, ...place(e));
   }, { passive: false });
   canvas.addEventListener('dblclick', (e) => zoom(2, ...place(e), true));
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-map]');
     if (!b) return;
-    if (b.dataset.map === 'in') zoom(1.8, W / 2, H / 2, true);
-    if (b.dataset.map === 'out') zoom(1 / 1.8, W / 2, H / 2, true);
+    if (b.dataset.map === 'in') { if (ends(1) && beyond.in) beyond.in(W / 2, H / 2); else zoom(1.8, W / 2, H / 2, true); }
+    // The whole resort in view is far enough: a last bit of zoom would look like a button that doesn't work.
+    if (b.dataset.map === 'out') { if (beyond.out && view.s <= whole().s * 1.05) beyond.out(); else zoom(1 / 1.8, W / 2, H / 2, true); }
     if (b.dataset.map === 'full') full(!root.classList.contains('full'));
   });
   function full(on) {
@@ -111,7 +128,7 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7 }) {
   new ResizeObserver(size).observe(root); size();
   document.fonts?.ready.then(draw);
   return {
-    draw, zoom, full,
+    draw, zoom, full, on: (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2],
     /** Brings [b] into view, above whatever covers the bottom [below] px. */
     show(b, below = 0, most = 2.6) { touched = true; const s = clamp(Math.min(W / Math.max(1, b[2] - b[0]), (H - below) / Math.max(1, b[3] - b[1])) * 0.62, Math.max(min, view.s), Math.max(most, view.s)); go({ s, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 + below / 2 / s }, 480); },
     whole() { go(whole()); },
@@ -185,7 +202,7 @@ export function boxOf(features) {
 }
 
 /** A resort's map. [onPick](feature or null) after a tap. */
-export function resortMap(root, map, picture, onPick) {
+export function resortMap(root, map, picture, onPick, onOut) {
   const { features, ground } = map; let shut = new Set(), picked = null;
   for (const f of features) { f.box = boxOf([f]); f.line = f.g.reduce((a, b) => (b.p.length > a.p.length ? b : a)); f.number = f.n.match(/^(\d{1,3}[a-z]?)\b/i)?.[1] || null; }
   const slopes = features.filter((f) => f.k === 'slope'), lifts = features.filter((f) => f.k === 'lift');
@@ -255,7 +272,7 @@ export function resortMap(root, map, picture, onPick) {
     }
   }
 
-  const v = viewer(root, { ground, picture, box: boxOf(features), paint, tap(x, y, reach, only) {
+  const v = viewer(root, { ground, picture, box: boxOf(features), beyond: { out: onOut }, paint, tap(x, y, reach, only) {
     let best = null, least = reach;
     for (const f of features) {
       if (x < f.box[0] - reach || y < f.box[1] - reach || x > f.box[2] + reach || y > f.box[3] + reach) continue;
@@ -273,9 +290,9 @@ export function resortMap(root, map, picture, onPick) {
 
 /**
  * The map of all the resorts. [pins], those with a page: [{ id, slug, name, at, state, count }]. The others come later (rest): small dots.
- * [onPick](pin or other) after a tap, or null.
+ * [onPick](pin or other) after a tap, or null. [home]: the resort it opens on. [onIn](pin or other): someone zooms on, over a resort with a page (it has a slug).
  */
-export function pinMap(root, ground, picture, pins, onPick) {
+export function pinMap(root, ground, picture, pins, onPick, { home = null, onIn } = {}) {
   let rest = [], picked = null;
   const xs = pins.map((p) => p.at[0]), ys = pins.map((p) => p.at[1]), DOT = { open: '#0B9E6E', closed: '#FF4D2E', night: '#3B4A78', old: '#7C89A8', unknown: '#7C89A8' }; let groups = [];
   /** Pins that would cover each other are one, until there's room. */
@@ -291,6 +308,9 @@ export function pinMap(root, ground, picture, pins, onPick) {
     ctx.beginPath();
     for (const p of rest) { const [x, y] = v.at(...p.at); if (x < -9 || y < -9 || x > v.W + 9 || y > v.H + 9) continue; shown.push([p, x, y]); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); }
     ctx.lineWidth = r > 3 ? 2 : 1; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#5B6C99'; ctx.fill();
+    // One with a page of its own is a bit more than a dot.
+    ctx.beginPath(); for (const [p, x, y] of shown) if (p.slug) { ctx.moveTo(x + r + 1.5, y); ctx.arc(x, y, r + 1.5, 0, 7); } ctx.stroke(); ctx.fillStyle = INK; ctx.fill();
+    if (home) { const [x, y] = v.at(...home.at), q = pins.includes(home) ? 19 : r + 8; ctx.beginPath(); ctx.arc(x, y, q, 0, 7); ctx.fillStyle = '#00D8CC'; ctx.fill(); if (!pins.includes(home)) { ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, 7); ctx.fillStyle = INK; ctx.fill(); } }
     const names = [];
     for (const g of groups) if (g.of.length === 1) {
       const [p] = g.of, w = wide(ctx, p.name, 13), low = p.count ? wide(ctx, p.count, 11, 700) : 0, most = Math.max(w, low), h = p.count ? 32 : 18;
@@ -303,7 +323,7 @@ export function pinMap(root, ground, picture, pins, onPick) {
       free(x, y, 22, 22, 0); free(x, y - 25, wide(ctx, picked.name, 13), 16, 2); text(ctx, picked.name, x, y - 24, { size: 13, colour: '#051840', halo: 4 });
     }
     towns(ctx, v, ground.places, free, '#8A96B2');
-    if (v.s > 2.2) for (const [p, x, y] of shown) { const w = wide(ctx, p.name, 12, 700); if (p !== picked && w < 190 && free(x, y + r + 9, w, 14, 2)) text(ctx, p.name, x, y + r + 9, { size: 12, weight: 700, colour: '#42506F' }); }
+    if (v.s > 2.2) for (const [p, x, y] of shown.toSorted((a, b) => !!b[0].slug - !!a[0].slug)) { const w = wide(ctx, p.name, 12, 700); if (p !== picked && w < 190 && free(x, y + r + 9, w, 14, 2)) text(ctx, p.name, x, y + r + 9, { size: 12, weight: 700, colour: p.slug ? '#051840' : '#42506F' }); }
     for (const g of groups) {
       const many = g.of.length > 1, states = g.of.map((p) => p.state), state = ['open', 'closed', 'night'].find((s) => states.includes(s)) || 'old', r = many ? 16 : 11;
       ctx.beginPath(); ctx.arc(g.x, g.y, r + 3, 0, 7); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(5,24,64,.35)'; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
@@ -313,7 +333,12 @@ export function pinMap(root, ground, picture, pins, onPick) {
     }
     for (const [p, x, y] of names) { text(ctx, p.name, x, y - (p.count ? 7 : 0), { size: 13, colour: '#051840', halo: 4 }); if (p.count) text(ctx, p.count, x, y + 9, { size: 11, weight: 700, colour: p.state === 'open' ? '#08734F' : '#42506F', halo: 4 }); }
   }
-  const v = viewer(root, { ground, picture, max: 10, box: [Math.min(...xs) - 60, Math.min(...ys) - 40, Math.max(...xs) + 60, Math.max(...ys) + 40], paint, tap(x, y, reach, only) {
+  /** The resort with a page nearest to a place on the screen, if it's right there. */
+  function under(px, py) {
+    const near = [...pins, ...rest.filter((p) => p.slug)].map((p) => { const [x, y] = v.on(...p.at); return [p, Math.hypot(x - px, y - py)]; }).sort((a, b) => a[1] - b[1])[0];
+    if (near?.[1] < 60) onIn(near[0]);
+  }
+  const v = viewer(root, { ground, picture, max: 10, start: home && { x: home.at[0], y: home.at[1] }, beyond: { in: onIn && under }, box: [Math.min(...xs) - 60, Math.min(...ys) - 40, Math.max(...xs) + 60, Math.max(...ys) + 40], paint, tap(x, y, reach, only) {
     const near = groups.map((g) => [g, Math.hypot(g.gx - x, g.gy - y)]).filter(([, d]) => d < reach * 2).sort((a, b) => a[1] - b[1])[0]?.[0];
     if (!near) {
       let other = null, least = reach;
@@ -327,7 +352,7 @@ export function pinMap(root, ground, picture, pins, onPick) {
     return near;
   } });
   return {
-    draw: v.draw,
+    draw: v.draw, full: v.full,
     others(list) { rest = list; v.draw(); },
     pick(p, move) { picked = p; if (p && move) v.show([p.at[0] - 8, p.at[1] - 8, p.at[0] + 8, p.at[1] + 8], 90, 5); v.draw(); },
   };

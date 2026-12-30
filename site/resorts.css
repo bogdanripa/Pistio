@@ -136,3 +136,5 @@ body:has(.rz) .nav{background:var(--night)}
 .rz-card .btn{flex:none;padding:13px 18px;font-size:15px;color:#fff;box-shadow:none}
 @media (max-width:480px){.rz-all .rz-card{flex-wrap:wrap}.rz-all .rz-card>div{flex-basis:70%}.rz-all .rz-card .btn{order:3;flex:1;justify-content:center}}
 @media (max-width:480px){.rz-card [data-share]:not(.said){width:48px;padding:0;justify-content:center}.rz-card [data-share]:not(.said) span{display:none}.rz-card{gap:10px;padding-right:8px}.rz-card .rz-state{border-radius:12px}}
+/* From a resort's map to the map of all of them, and back: one melts into the other. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
