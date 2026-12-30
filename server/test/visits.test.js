@@ -7,20 +7,24 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
-import { forgetVisitors } from '../visits.js';
+import { createVisits, forgetVisitors } from '../visits.js';
 
 const CLIENT = '1034522380993-5hkufctglrlm0ssbnrp7e972ur8i04mg.apps.googleusercontent.com';
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
-let pool, server, base; const q = (sql, args) => pool.query(sql, args);
+let pool, app, server, base; const q = (sql, args) => pool.query(sql, args);
 
+async function start() {
+  server?.close();
+  const verify = async (t) => ({ id: `google:${t}`, email: `${t}@example.com`, emailVerified: true, audience: CLIENT });
+  app = createApp({ pool, verify, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
+    env: { ANALYTICS_EMAIL: 'owner@example.com', EVENTS_STAFF: 'helper@example.com' }, dayStartTiming: { sweepMs: 0 }, visitOptions: { rest: 0 } });
+  server = http.createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}`;
+}
 before(async () => {
   pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   await q('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool); await migrate(pool);
-  const verify = async (t) => ({ id: `google:${t}`, email: `${t}@example.com`, emailVerified: true, audience: CLIENT });
-  server = http.createServer(createApp({ pool, verify, overpass: { get: async () => ({ body: '{}', cache: 'hit' }), warm: async () => {} },
-    env: { ANALYTICS_EMAIL: 'owner@example.com', EVENTS_STAFF: 'helper@example.com' }, dayStartTiming: { sweepMs: 0 } }));
-  await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}`;
+  await start();
 });
 after(async () => { server.close(); await pool.end(); });
 
@@ -29,6 +33,7 @@ async function tell(body, { ip = '1.1.1.1', agent = PHONE, land = 'IT' } = {}) {
   assert.equal(r.status, 200);
 }
 async function report(days = 1, who = 'owner') {
+  await app.flush();
   const r = await fetch(`${base}/api/admin/website?days=${days}`, { headers: { cookie: `__Secure-pistioStaff=${who}` } });
   return { status: r.status, ...(await r.json()) };
 }
@@ -67,6 +72,7 @@ test('robots, made-up things and addresses that hold more than a page are not wr
   assert.equal(r.people.length, had.people.length); assert.equal(r.visitors, had.visitors + 1, 'an older script, or an odd page, is still a visitor');
   assert.equal((await q(`SELECT 1 FROM site_steps WHERE page LIKE '%Ana%' OR did LIKE 'typed%'`)).rowCount, 0);
   for (let i = 0; i < 320; i++) await tell({ did: 'open', page: `/x${i}` }, { ip: '5.5.5.5' });
+  await app.flush();
   assert.equal((await q(`SELECT max(n)::int AS n FROM (SELECT count(*) AS n FROM site_steps GROUP BY who) t`)).rows[0].n, 300);
   await q(`DELETE FROM site_steps WHERE page LIKE '/x%'`); await q(`DELETE FROM site_seen WHERE page LIKE '/x%'`);
 });
@@ -78,6 +84,7 @@ test('the next day only totals are left, and the last 7 days add up', async () =
   await forgetVisitors(q); await forgetVisitors(q);
   for (const t of ['site_seen', 'site_secret', 'site_steps']) assert.equal((await q(`SELECT 1 FROM ${t}`)).rowCount, 0, t);
   const today = await report(); assert.deepEqual([today.people, today.totals.page, today.visitors], [[], [], 0]);
+  await start(); // knows only the day before's secret
   await tell({ did: 'open', page: '/' });
   const week = await report(7);
   assert.deepEqual([of(week, 'page')['/'], of(week, 'did').get_app, of(week, 'store').any, of(week, 'country').IT], [3, 1, 1, 2]);
@@ -99,7 +106,25 @@ test('everything the page can say, the server knows and staff can read', () => {
 
 test('an invite’s address, with a friend’s name in it, never leaves the page', () => {
   const sent = [], loc = { pathname: '/i/QW5h', hostname: 'pistioapp.com', search: '?d=QW5h' };
-  vm.runInContext(readFileSync(new URL('../../site/visit.js', import.meta.url), 'utf8'), vm.createContext({ navigator: { userAgent: PHONE }, location: loc, URL, Set, Date, JSON, setInterval() {}, addEventListener() {}, window: {},
-    document: { referrer: 'https://l.instagram.com/?u=secret', querySelector: () => null, addEventListener() {} }, fetch: async (_u, o) => { sent.push(o.body); } }));
+  vm.runInContext(readFileSync(new URL('../../site/visit.js', import.meta.url), 'utf8'), vm.createContext({ navigator: { userAgent: PHONE }, location: loc, URL, Set, Date, JSON, setTimeout() {}, clearTimeout() {}, addEventListener() {}, window: {},
+    document: { referrer: 'https://l.instagram.com/?u=secret', querySelector: () => null, addEventListener() {} }, fetch: async (_u, o) => { sent.push(o.body); return { json: () => ({ every: 30 }) }; } }));
   assert.deepEqual(sent.map((s) => JSON.parse(s)), [{ did: 'open', page: '/invite.html', from: 'l.instagram.com' }]);
+});
+
+test('with very many at once: written together, fewer signs of life asked for, too much is dropped, and it calms down again', async (t) => {
+  let writes = 0, at = Date.parse('2027-01-10T12:00:00Z'); t.mock.method(Date, 'now', () => at);
+  const v = createVisits({ q: async (sql) => { writes++; return { rowCount: 1, rows: [{ secret: 's' }] }; }, flushMs: 1e6 });
+  const crowd = (n) => { let let_in = 0; for (let i = 0; i < n; i++) if (v.room()) { let_in++; v.count(`10.0.${i >> 8}.${i & 255}`, PHONE, { did: 'open', page: '/' }); } return let_in; };
+  assert.equal(v.every, 30);
+  for (let s = 0; s < 12; s++) { assert.equal(crowd(1800), 1000); at += 1000; }
+  await v.flush(); assert.ok(writes < 12, `${writes} queries for 12,000 reports`);
+  assert.equal(v.every, 300);
+  for (let s = 0; s < 40; s++) { crowd(3); at += 1000; } assert.equal(v.every, 30);
+});
+
+test('a database that fails costs the counts, not the next ones', async () => {
+  let up = false; const wrote = [], v = createVisits({ log: { error() {} }, flushMs: 1e6, q: async (sql) => { if (!up) throw new Error('down'); wrote.push(sql); return { rowCount: 0, rows: [{ secret: 's' }] }; } });
+  v.count('1.1.1.1', PHONE, { did: 'open', page: '/' }); await v.flush();
+  up = true; v.count('1.1.1.1', PHONE, { did: 'open', page: '/' }); await v.flush();
+  assert.equal(wrote.filter((x) => x.includes('INSERT INTO site_steps')).length, 1);
 });

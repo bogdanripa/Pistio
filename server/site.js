@@ -2,15 +2,15 @@
 
 import { HttpError, RAW, clientIp, readJson, sha256, str } from './http.js';
 import { validEmail } from './testflight.js';
-import { countVisit } from './visits.js';
 
-export function siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }) {
+export function siteRoutes({ q, latestApk, notifyTestflight, visits, visitLimit, testflightLimit }) {
   const routes = {
-    /** Someone is on a page of the website: { did, page, from }, see site/visit.js. Never an error: nobody waits for it. */
+    /** Someone is on a page of the website: { did, page, from }, see site/visit.js. Never an error: nobody waits for it. Answers when to say "here" again. */
     'POST /api/visit': async (req) => {
+      if (!visits.room()) return { every: 300 };
       const ip = clientIp(req), told = await readJson(req, 1024).catch(() => null);
-      if (told && typeof told === 'object' && visitLimit(ip)) await countVisit(q, ip, str(req.headers['user-agent'], 300), told, str(req.headers['cf-ipcountry'], 2)?.toUpperCase());
-      return { ok: true };
+      if (told && typeof told === 'object' && visitLimit(ip, 1)) visits.count(ip, str(req.headers['user-agent'], 300), told, str(req.headers['cf-ipcountry'], 2)?.toUpperCase());
+      return { every: visits.every };
     },
 
     /** Always the newest Android build: a redirect to the APK on the newest published GitHub release. */

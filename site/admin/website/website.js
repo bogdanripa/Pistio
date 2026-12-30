@@ -50,10 +50,10 @@
   let drawn = '';
   function people() {
     // Every five seconds, but only when something changed: what's being read, or has the keyboard, stays put.
-    const now = JSON.stringify([data.people.map((p) => (p.here ? { ...p, last: 0 } : p)), data.campaigns, [...all]]); if (now === drawn) return; drawn = now;
+    const now = JSON.stringify([data.people.map((p) => (p.here ? { ...p, last: 0 } : p)), data.campaigns, data.now, [...all]]); if (now === drawn) return; drawn = now;
     const had = document.activeElement?.dataset?.who;
     const here = data.people.filter((p) => p.here), gone = data.people.filter((p) => !p.here);
-    $('people').replaceChildren(el('h2', { textContent: 'Here now' }), here.length ? el('div', { className: 'visitors' }, ...here.map(visitor)) : el('div', { className: 'visitors' }, el('p', { className: 'empty', textContent: 'Nobody at the moment. Whoever comes shows up here within seconds.' })),
+    $('people').replaceChildren(el('h2', { textContent: data.now > here.length ? `Here now: the last ${here.length} to come, of ${data.now.toLocaleString('en')}` : 'Here now' }), here.length ? el('div', { className: 'visitors' }, ...here.map(visitor)) : el('div', { className: 'visitors' }, el('p', { className: 'empty', textContent: 'Nobody at the moment. Whoever comes shows up here within seconds.' })),
       ...(gone.length ? [el('h2', { textContent: 'Earlier today' }), el('div', { className: 'visitors' }, ...gone.map(visitor))] : []));
     if (had) document.querySelector(`[data-who="${had}"]`)?.focus();
   }

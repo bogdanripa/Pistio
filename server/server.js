@@ -11,7 +11,7 @@ import { createShakeMatcher } from './shake.js';
 import { FOUNDER_SCHEMA, founderProgress, syncBadgeDay, badgeStep, badges, badgeShare } from './founders.js';
 import { COMMUNITY_SCHEMA, communityRoutes } from './community.js';
 import { reports, rollup, REACTIVATION_SCHEMA } from './reactivation.js';
-import { VISITS_SCHEMA, forgetVisitors, visitsReport } from './visits.js';
+import { VISITS_SCHEMA, createVisits, forgetVisitors } from './visits.js';
 import { OVERVIEW_SCHEMA, overviewReport, overviewRollup } from './overview.js';
 import { userMapReport } from './usermap.js';
 import pg from 'pg';
@@ -198,8 +198,8 @@ export function createApp({
   testflightLimit = createRateLimiter({ max: 5, windowMs: 3600 * 1000 }),
   queueLimit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }),
   paceLimit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }),
-  // Per address: a page open for an hour says so 120 times, and many phones share one address on mobile internet.
-  visitLimit = createRateLimiter({ max: 3000, windowMs: 3600 * 1000 }),
+  // Per address: a page open for an hour says so 120 times, and hundreds of phones share one address on mobile internet.
+  visitLimit = createBudget({ max: 20_000, windowMs: 3600 * 1000 }),
   logLimit = createRateLimiter({ max: 240, windowMs: 3600 * 1000 }),
   // Logs come in without signing in too, so what a day of them may take is capped: per account, and for everyone
   // who isn't signed in together (December 2026: about 2 MB a day).
@@ -231,6 +231,7 @@ export function createApp({
   eventOptions = {},
   signupOptions = {},
   skiDayOptions = {},
+  visitOptions = {},
   env = process.env,
   backupStore = createStore(env),
 }) {
@@ -334,13 +335,14 @@ export function createApp({
     waiting: async () => await foundSlopes.staff.waiting() + await foundPlaces.staff.waiting(),
   };
   const desks = { closed: closedWays.staff, found, webcams: conditions.staff, messages: moderation.staff, problems: problems.staff };
-  const campaigns = campaignRoutes({ q });
+  const visits = createVisits({ q, ...visitOptions });
+  const campaigns = campaignRoutes({ q, cameBy: visits.cameBy });
   const overview = overviewReport(q, latestApk);
   const userMap = userMapReport(q, resorts);
   const staff = staffRoutes({ HttpError, readJson, verify, client: GOOGLE_WEB_CLIENT, env, parts: {
     events: { role: 'events', handle: eventStaff },
     overview: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await overview()) },
-    website: { role: 'analytics', handle: async (req, _res, _rest, _email, json) => json(await visitsReport(q, { 7: 7, 30: 30 }[new URL(req.url, 'http://x').searchParams.get('days')] || 1)) },
+    website: { role: 'analytics', handle: async (req, _res, _rest, _email, json) => json(await visits.report({ 7: 7, 30: 30 }[new URL(req.url, 'http://x').searchParams.get('days')] || 1)) },
     map: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await userMap()) },
     campaigns: { role: 'moderation', handle: desk({ HttpError, readJson }, campaigns.staff) },
     analytics: { role: 'analytics', handle: async (_req, _res, _rest, _email, json) => json(await reports(q)) },
@@ -370,7 +372,7 @@ export function createApp({
       onLog: [skiDayNotice({ q, env, resorts, now, ...skiDayOptions }), (me, e) => live.dayStarted(me, e).catch((err) => console.error('live:', err.message))] }).routes,
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
     ...shareRoutes({ q, places }).routes,
-    ...siteRoutes({ q, latestApk, notifyTestflight, visitLimit, testflightLimit }).routes,
+    ...siteRoutes({ q, latestApk, notifyTestflight, visits, visitLimit, testflightLimit }).routes,
     ...campaigns.routes,
     ...requests.routes,
     ...backup.routes,
@@ -478,6 +480,8 @@ export function createApp({
     }
   };
   handle.sessions = sessions;
+  /** What's gathered in memory, written now: before the server stops. */
+  handle.flush = () => Promise.all([visits.flush(), campaigns.flush()]);
   handle.foundSlopes = foundSlopes;
   handle.foundPlaces = foundPlaces;
   handle.dayStarts = dayStarts;
@@ -592,7 +596,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       : send(res, 503, { error: 'no_database' }));
   }
   // Graceful on SIGTERM: a deploy no longer cuts requests in flight (see lifecycle.js).
-  const app = serve(handle, { port, host: process.env.HOST || '::', pool });
+  const app = serve(handle, { port, host: process.env.HOST || '::', pool: pool && { end: async () => { await handle.flush(); await pool.end(); } } });
   exitOnSignals(app.shutdown);
   await app.listening;
   console.log(`pistio server on :${port} (${process.env.GIT_SHA || 'dev'})`);

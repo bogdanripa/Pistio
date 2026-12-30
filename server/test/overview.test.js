@@ -51,15 +51,16 @@ test('website visitors: once a day each, robots never, and yesterday’s hashes 
   const pool = new pg.Pool({ connectionString: url }), q = (sql, args) => pool.query(sql, args);
   await migrate(pool);
   await q('DELETE FROM site_daily; DELETE FROM site_seen; DELETE FROM site_secret');
-  const app = createApp({ pool, latestApk: async () => ({ downloads: 12 }) });
-  const server = http.createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  let app = createApp({ pool, latestApk: async () => ({ downloads: 12 }) });
+  const server = http.createServer((req, res) => app(req, res)); await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(async () => { server.close(); await pool.end(); });
   const visit = async (ip, browser = 'Mozilla/5.0 Safari') => { const r = await fetch(`http://127.0.0.1:${server.address().port}/api/visit`, { method: 'POST', headers: { 'x-forwarded-for': ip, 'user-agent': browser } }); assert.equal(r.status, 200); };
   await visit('1.1.1.1'); await visit('1.1.1.1'); await visit('2.2.2.2'); await visit('1.1.1.1', 'Mozilla/5.0 Firefox'); await visit('3.3.3.3', 'Googlebot/2.1');
-  const total = async () => (await q('SELECT sum(visitors)::int AS n FROM site_daily')).rows[0].n;
+  const total = async () => { await app.flush(); return (await q('SELECT sum(visitors)::int AS n FROM site_daily')).rows[0].n; };
   assert.equal(await total(), 3);
   assert.doesNotMatch(JSON.stringify((await q('SELECT * FROM site_seen')).rows), /1\.1\.1\.1|Mozilla/);
   for (const table of ['site_seen', 'site_secret', 'site_daily']) await q(`UPDATE ${table} SET day = day - 1`);
+  app = createApp({ pool, latestApk: async () => ({ downloads: 12 }) }); // knows nothing of the day before
   await visit('1.1.1.1');
   assert.equal(await total(), 4, 'the same person on another day counts again');
   assert.equal((await q('SELECT 1 FROM site_seen')).rowCount, 1); assert.equal((await q('SELECT 1 FROM site_secret')).rowCount, 1);

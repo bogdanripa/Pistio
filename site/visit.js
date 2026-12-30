@@ -4,7 +4,9 @@
   if (navigator.webdriver) return;
   const address = () => (location.pathname.startsWith('/i/') ? '/invite.html' : location.pathname);
   let page = address(), told = new Set(), active = Date.now();
-  const send = (did, more) => { fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ did, page, ...more }) }).catch(() => {}); };
+  let every = 30, timer = 0;
+  /** Says it, and hears back in how many seconds to say "here": later when many people are on the site. */
+  const send = (did, more) => { fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ did, page, ...more }) }).then((r) => r.json()).then((r) => { every = r.every || every; }).catch(() => {}); };
   /** Once per page: the second tap on the same thing says nothing new. */
   const tell = (did) => { if (did && !told.has(did)) { told.add(did); send(did); } };
   const open = (more) => { told = new Set(); send('open', more); };
@@ -43,7 +45,8 @@
     const end = document.querySelector('footer');
     if (end && window.IntersectionObserver) new IntersectionObserver((all) => { if (scrollY > 100 && all.some((x) => x.isIntersecting)) tell('end'); }).observe(end);
     // A page left open on a desk isn't someone looking.
-    setInterval(() => { if (!document.hidden && Date.now() - active < 180_000) send('here'); }, 30_000);
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden && Date.now() - active < 180_000) send('here'); later(); }, every * 1000); };
+    later();
     document.addEventListener('visibilitychange', () => { active = Date.now(); send(document.hidden ? 'away' : 'here'); });
     addEventListener('pageshow', (e) => { if (e.persisted) open(); });
   }
