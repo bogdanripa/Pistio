@@ -1,0 +1,827 @@
+{
+ "updatedAt": 1798632720,
+ "items": [
+  {
+   "id": "21707",
+   "name": "TSF Alpette",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "102585",
+   "name": "Tapis Bosquets",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108322",
+   "name": "TK Champamé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105565",
+   "name": "Tapis Coolidge",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "97318",
+   "name": "TK Gentianes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21717",
+   "name": "TK Lutins",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105863",
+   "name": "TK Orée des Pistes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3792",
+   "name": "TSF Petite Aiguille",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3787",
+   "name": "TC Venosc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "97315",
+   "name": "Tapis Vikings",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "97316",
+   "name": "TK Vikings",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105996",
+   "name": "Accès 1800",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105711",
+   "name": "Accès 2 Alpes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105716",
+   "name": "Accès Bosquets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105717",
+   "name": "Accès Lutins",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105715",
+   "name": "Accès Petite Aiguille",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105710",
+   "name": "Accès Vallée Blanche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105712",
+   "name": "Accès Village",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105705",
+   "name": "Champamé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105706",
+   "name": "Espace apprentissage Coolidges",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105718",
+   "name": "Espace apprentissage Bosquets",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105713",
+   "name": "Espace apprentissage Vikings",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105714",
+   "name": "Gentianes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105709",
+   "name": "Lutins",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105719",
+   "name": "Orée des pistes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "3797",
+   "name": "TSF La Côte",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3779",
+   "name": "TSF Mont de Lans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "97317",
+   "name": "TC Super Venosc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "102582",
+   "name": "TMX Vallée Blanche",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105723",
+   "name": "Accès Super Venosc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105721",
+   "name": "Côte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108325",
+   "name": "Le Fioc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105722",
+   "name": "Mont de Lans",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108328",
+   "name": "Pied Moutet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "102635",
+   "name": "Super Venosc",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "102597",
+   "name": "Vallée Blanche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105862",
+   "name": "TMX Belle Etoile",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105993",
+   "name": "TK Séa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3786",
+   "name": "TSF Thuit-Crêtes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3783",
+   "name": "TSD Village",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105992",
+   "name": "Tapis de la Voûte",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105681",
+   "name": "Accès Thuit Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105701",
+   "name": "Demoiselles",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105700",
+   "name": "Espace apprentissage Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108330",
+   "name": "Muzelle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105704",
+   "name": "Valentin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "72907",
+   "name": "TSD Crêtes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "102581",
+   "name": "TMX diable",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3791",
+   "name": "TSF Super Diable",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105696",
+   "name": "Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108342",
+   "name": "Descente",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108338",
+   "name": "Diable",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "108347",
+   "name": "L'Y",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108340",
+   "name": "Petit Diable",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105702",
+   "name": "Petites Crêtes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105692",
+   "name": "Super Diable",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "3789",
+   "name": "TSD Fée",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "72906",
+   "name": "TC Pierre Grosse",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3798",
+   "name": "TSF Sautet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105675",
+   "name": "Aymes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108059",
+   "name": "Baucé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108055",
+   "name": "Clots",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108053",
+   "name": "Emparis",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108052",
+   "name": "Fée",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108054",
+   "name": "Gours",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108051",
+   "name": "La Roux",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "108034",
+   "name": "La Selle",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108050",
+   "name": "La Sure",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108056",
+   "name": "Lavanche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108058",
+   "name": "Mursiolle",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108057",
+   "name": "Pierre Grosse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105670",
+   "name": "Sautet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105676",
+   "name": "Thuit 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "3796",
+   "name": "TSD Bellecombe",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108033",
+   "name": "Tapis Express 2600",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108039",
+   "name": "Tapis du Grand Plan",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105994",
+   "name": "Jandri Tronçon 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108341",
+   "name": "Accès Sagnes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105683",
+   "name": "Accès Toura",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108346",
+   "name": "Belle Étoile",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108331",
+   "name": "Bellecombe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108354",
+   "name": "Chalmette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108036",
+   "name": "Combes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108349",
+   "name": "Courbe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108352",
+   "name": "Déversoir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108332",
+   "name": "Espace apprentissage 2600",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108339",
+   "name": "Grand Couloir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108348",
+   "name": "Grand Nord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105682",
+   "name": "Les whoops de Bellecombe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108035",
+   "name": "Sagnes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108333",
+   "name": "Tête Moute",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108351",
+   "name": "Thuit",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108343",
+   "name": "Vallons du Diable",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108040",
+   "name": "TK Envers",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "72623",
+   "name": "TSD Toura",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108049",
+   "name": "Aiguilles Rouges",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105655",
+   "name": "Envers",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108048",
+   "name": "Grand Creux",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108047",
+   "name": "Lac Noir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108046",
+   "name": "Toura",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105991",
+   "name": "Tapis de 3200",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21690",
+   "name": "Ascenceur Incliné",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21701",
+   "name": "TK Lauze",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21694",
+   "name": "TK Dôme Nord",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105864",
+   "name": "TK Dôme Sud",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "21689",
+   "name": "Funiculaire Dôme Express",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105995",
+   "name": "Jandri Tronçon 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21696",
+   "name": "TK Muretouse",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "21692",
+   "name": "TK Puy Salié 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21693",
+   "name": "TK Puy Salié 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3788",
+   "name": "TSD Signal",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105653",
+   "name": "Accès Belvédère",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105677",
+   "name": "Accès Funiculaire",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108064",
+   "name": "Accès Lauze",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105648",
+   "name": "Brèche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108072",
+   "name": "Côte Borel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108060",
+   "name": "Côte Rouge",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108355",
+   "name": "Dôme Nord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105647",
+   "name": "Ecrins",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105990",
+   "name": "Espace apprentissage 3200",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "102615",
+   "name": "Espace Slalom Dôme Nord",
+   "kind": "slope",
+   "status": "scheduled"
+  },
+  {
+   "id": "102621",
+   "name": "Espace Slalom Lauze",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "102620",
+   "name": "Espace Slalom Muretouse",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "102616",
+   "name": "Espace Slalom Premium",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "108350",
+   "name": "Jandri",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105654",
+   "name": "La balade du Jandri",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108037",
+   "name": "Lac Mantel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108065",
+   "name": "Lauze",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105680",
+   "name": "Mantel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "105646",
+   "name": "Mura",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108066",
+   "name": "Muretouse",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108062",
+   "name": "Puy Salié",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108067",
+   "name": "Roche Mantel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105649",
+   "name": "Serre Palas",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105875",
+   "name": "Signal",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "108353",
+   "name": "Soreiller",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105650",
+   "name": "Les whoops du Jandri",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
