@@ -1,10 +1,10 @@
 // Campaign links, https://pistioapp.com/c-<code>: each one counts its clicks and opens the homepage. A code needs no
 // setting up: the first click on it makes the campaign, and /admin/campaigns/ (site/admin/campaigns) gives it a name.
-// Only a number per day is kept, nothing about who clicked: the privacy page says so.
+// Only a number per day is kept. Which link brought a visitor is part of what visits.js knows for that day: the privacy page says so.
 
 import { HttpError, RAW, clientIp, str } from './http.js';
 import { createRateLimiter } from './testflight.js';
-import { robot } from './visits.js';
+import { cameBy, robot } from './visits.js';
 
 export const CAMPAIGNS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS campaigns (code text PRIMARY KEY, name text, created_at timestamptz NOT NULL DEFAULT now(), last_click timestamptz);
@@ -26,6 +26,7 @@ export function campaignRoutes({ q, log = console,
   async function count(req, code) {
     const ip = clientIp(req), browser = str(req.headers['user-agent'], 300);
     if (!code || robot(ip, browser) || ahead(req) || !clickLimit(ip)) return;
+    cameBy(ip, browser, code);
     const known = (await q('SELECT 1 FROM campaigns WHERE code = $1', [code])).rowCount;
     if (!known && !newLimit(ip)) return;
     await q(`WITH c AS (INSERT INTO campaigns (code, last_click) VALUES ($1, now()) ON CONFLICT (code) DO UPDATE SET last_click = now() RETURNING code)
