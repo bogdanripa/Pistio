@@ -69,7 +69,7 @@ function named(elements, r, ground) {
 }
 
 async function resort(r, all, posts) {
-  const elements = await mapOf(r.id, r.quiet), spec = r.quiet ? {} : JSON.parse(readFileSync(new URL(`live-status/resorts/${r.id}/connector.json`, root), 'utf8')), listed = new Set(Object.values(spec.items || {}).flat());
+  const elements = await mapOf(r.id, r.quiet), spec = r.quiet ? {} : JSON.parse(readFileSync(new URL(`live-status/resorts/${r.board || r.id}/connector.json`, root), 'utf8')), listed = new Set(Object.values(spec.items || {}).flat());
   const picture = groundOf(r.id), ground = picture || bareGround(drawn(elements, r.area)), read = (l) => l.map((p) => ({ ...p, n: latin(p.n, r.country) })), list = features(elements, r.area, ground, listed);
   if (!list.some((f) => f.k === 'lift') || !list.some((f) => f.k === 'slope')) throw new Error('no lifts or no slopes on its map');
   const dir = new URL(`${r.slug}/`, out), short = { id: r.id, slug: r.slug, name: r.name, country: r.country, tz: r.tz, ...(r.quiet ? { quiet: true } : {}) };

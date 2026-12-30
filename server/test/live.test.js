@@ -536,6 +536,8 @@ test('Courchevel is told by the board of Les 3 Vallées, only what is on its own
     assert.deepEqual(part.status.items.map((i) => i.ways), [['osm-way-1']]);
     assert.deepEqual(part.status.lifts, { open: 1, total: 1, mapped: 1 }); assert.deepEqual(part.status.slopes, { open: 0, total: 0, mapped: 0 });
     assert.equal((await ask(OTHER)).status, null, 'nothing of it on the board');
+    assert.ok(app.live.known().includes(PART)); assert.deepEqual((await app.live.forPage(PART, t)).items.map((i) => [i.ways[0], i.was]), [['osm-way-1', 'open']]);
+    t += 1900; assert.equal(await app.live.visit(PART, t), true, "its page has the whole's board read"); assert.equal(fetched, before + 2);
   } finally { for (const id of [WHOLE, PART, OTHER]) { boxes.delete(id); delete waysOn[id]; } await pool.query('DELETE FROM live_areas'); }
 });
 

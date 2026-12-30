@@ -2,6 +2,7 @@
 // Names and addresses come from the connector; names.json has the few that read better another way. An address stays for good.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { INSIDE } from '../../server/areaids.js';
 import { catalog } from '../articles/map.mjs';
 
 const root = new URL('../../', import.meta.url);
@@ -33,7 +34,13 @@ export function resorts() {
     if (!area) throw new Error(`${id} isn't in shared/catalog/skiareas.tsv`);
     const name = names[id]?.name || before.get(id)?.name || spec.name;
     return { id, area, name, slug: names[id]?.slug || before.get(id)?.slug || slugOf(name), country: area.country, tz: spec.timeZone, source: spec.source, thirdParty: spec.thirdParty || null };
-  }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  });
+  // Inside a bigger ski area, told by its board (server/areaids.js): live too. [board]: whose connector it is.
+  for (const r of extra()) {
+    const whole = INSIDE[r.id] && all.find((o) => o.id === INSIDE[r.id]), area = areas.get(r.id);
+    if (whole && area && !all.some((o) => o.id === r.id)) all.push({ ...r, area, country: area.country, thirdParty: whole.thirdParty, board: whole.id });
+  }
+  all.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const twice = all.find((r, i) => !r.slug || all.findIndex((o) => o.slug === r.slug) !== i);
   if (twice) throw new Error(`${twice.id}: the address /resorts/${twice.slug}/ is taken. Give it another in tools/resorts/names.json`);
   return all;
