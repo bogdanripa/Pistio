@@ -12,6 +12,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { AwsClient } from 'aws4fetch';
+import { goneKey } from './dbbackup.js';
 import { isReview } from './rideshare.js';
 import { createRateLimiter } from './testflight.js';
 
@@ -202,6 +203,8 @@ export function backupRoutes({ q, onRecording, HttpError, env, raw, store = crea
       if (!store) return;
       for (const { prefix, asked_at: asked } of (await q('SELECT prefix, asked_at::text AS asked_at FROM backup_purges')).rows) {
         try {
+          // The database's nightly copies still have the account: a mark, so that it's deleted again if one is ever restored.
+          await store.put(goneKey(Date.parse(asked) / 1000, prefix.slice(2, -1)), Buffer.alloc(0));
           const n = await purge(prefix);
           await q('DELETE FROM backup_purges WHERE prefix = $1 AND asked_at = $2::timestamptz', [prefix, asked]);
           log('purged', { objects: n });

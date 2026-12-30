@@ -45,6 +45,7 @@ import { eventAdmin } from './eventadmin.js';
 import { accountRoutes, desk, resortNames, staffRoutes } from './staff.js';
 import { PARTNERS_API, PARTNERS_COOKIE, PARTNERS_PAGES, partnerEvents } from './partners.js';
 import { BACKUP_SCHEMA, backupRoutes, createStore } from './backup.js';
+import { checkCopies, untilCheck } from './dbbackup.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from './webcams-seed.js';
 import { closedWayRoutes } from './closedways.js';
 import { foundSlopeRoutes } from './foundslopes.js';
@@ -483,6 +484,7 @@ export function createApp({
   handle.briefing = briefing;
   handle.live = live;
   handle.backup = backup;
+  handle.checkCopies = () => checkCopies({ store: backupStore, notify: notifyAdmin });
   handle.events = events; handle.eventForm = eventForm;
   return handle;
 }
@@ -568,6 +570,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // backed-up days of deleted accounts that R2 didn't delete at the time; skier weather reports, 7 days.
     for (const what of ['groupChat', 'receipts', 'sessions', 'foundSlopes', 'foundPlaces', 'backup', 'conditions', 'briefing',
       'moderation', 'problems', 'events', 'eventForm', 'pace']) daily(`${what} cleanup`, () => handle[what].purge());
+    // The database's nightly copies: made, and none too old.
+    every(untilCheck, 'database copies', () => handle.checkCopies());
     // The seeded webcams, once (never over a moderator's choice).
     handle.conditions.seed(WEBCAM_SEEDS).then(() => handle.conditions.retire(WEBCAM_RETIRED))
       .catch((e) => console.error('webcam seed:', e.message));

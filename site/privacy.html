@@ -29,7 +29,7 @@
 </section>
 
 <article class="doc">
-  <p class="updated">Effective 28 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
+  <p class="updated">Effective 30 December 2026 · Applies to the Pistio apps for iPhone, Android, Apple Watch and Wear OS, and to this website.</p>
 
   <div class="tldr">
     <h3>The short version</h3>
@@ -164,7 +164,7 @@
     <li><b>Apple TestFlight</b>: if you joined the earlier iPhone beta, we entered your Apple account email in App Store Connect so Apple could send you the invite. <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>.</li>
     <li><b>Google Play</b>: where you install Pistio on Android; if you joined the Android beta, we entered your Google account email in the Google Play Console. <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
     <li><b>Email delivery</b>: beta requests reach us by email, so our email provider handles the address you gave us.</li>
-    <li><b>Cloudflare</b>: stores the backup copies of your ski days (R2 storage), serves the ski-area maps and the spoken voice the apps download, and carries the traffic between the apps and our servers. When the app downloads one of them, Cloudflare receives your IP address and which map or voice file it is. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
+    <li><b>Cloudflare</b>: stores the backup copies of your ski days and the encrypted nightly copies of our database (R2 storage), serves the ski-area maps and the spoken voice the apps download, and carries the traffic between the apps and our servers. When the app downloads one of them, Cloudflare receives your IP address and which map or voice file it is. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
     <li><b>Meta</b>: when you make an account, our team gets a WhatsApp message with your name and whether you signed in with Google or Apple, so we know someone new joined. When you're signed in and start a ski day, it gets one with your name and the ski area, also when sharing is off, so we know who is using Pistio on the slopes and can improve it. Meta also gets data from our homepage, but only if you allow ad cookies there, see <a href="#website">This website</a>. <a href="https://www.facebook.com/privacy/policy/">Meta's privacy policy</a>.</li>
     <li><b>Our hosting provider</b>: runs the servers that store your account, friends, groups, messages, shared location and contributions.</li>
   </ul>
@@ -185,6 +185,7 @@
     <li>Shared live locations are kept only while needed to show them to your friends: just the latest one, never a history. The one position per ski day and ski area stays with your account, until you delete it.</li>
     <li>Messages are deleted after 14 days. Copies in a report are deleted 30 days after we deal with it, and within 12 months at most.</li>
     <li>Backup copies of your ski days stay until you delete the day or your account. If our storage can't be reached at that moment, we try again every day until they are gone.</li>
+    <li>Every night we make a safety copy of our server's database, so a broken disk doesn't cost you your account, friends and groups. One is kept on our server for 14 days, and one, encrypted, with Cloudflare for 30 days. So anything deleted from our server can stay in those copies for up to 30 days more. The latest live position of each skier is only in the copies on our server, never in the ones with Cloudflare. We use these copies only to bring the service back after a failure, and then we delete again the accounts that were deleted in the meantime.</li>
     <li>Your home country stays until you clear it or delete your account. The events you're going to, and partners' messages, are deleted 30 days after the event ends, and the note of which events you were shown after about 60 days. What a partner sends in is deleted after 180 days; an event we list stays as a public listing. The partner's email address, and a record of the changes and messages they made, stay with it, out of sight, until the partner asks us to remove them.</li>
     <li>Map contributions may stay on the map after you leave, because others rely on them, but they are no longer linked to you.</li>
     <li>Stretches skied off our map are deleted once we've decided about them, and after 12 months at most.</li>
