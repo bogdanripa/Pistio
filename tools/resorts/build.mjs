@@ -18,7 +18,7 @@ import { latin } from './latin.mjs';
 import { listedOf, others, resorts } from './list.mjs';
 import { mapOf } from './maps.mjs';
 import { placesOf } from './places.mjs';
-import { townsOf } from './towns.mjs';
+import { nameOf, townsOf } from './towns.mjs';
 import { esc, length, partsOf, quietHtml, resortsHtml } from './web/render.js';
 
 const root = new URL('../../', import.meta.url), site = new URL('site/', root), out = new URL('resorts/', site);
@@ -108,7 +108,13 @@ ${mapOn(`Map of ${r.name}: slopes in their colours, and lifts`, part('card', '')
 ${DATA}` }));
   // And the article about it leads here.
   for (const p of stories) { const f = new URL(`articles/${p.slug}/index.html`, site); if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replace('</div>\n</article>', `<p class="story-live"><a class="btn btn-glow" href="${at}">${r.quiet ? `Piste map of ${esc(r.name)}` : `What’s open in ${esc(r.name)} now`}</a></p>\n</div>\n</article>`)); }
-  return { r, meta };
+  return { r, meta, villages: villagesOf(elements, r) };
+}
+
+/** The cities, towns and villages of [r]'s map that people may know it by: in the ski area or up to 2 km from it. */
+export function villagesOf(elements, r) {
+  const [a, b, c, d] = r.area.box, up = 2 / 111, side = up / Math.cos((a * Math.PI) / 180);
+  return [...new Set(elements.filter((e) => e.type === 'node' && ['city', 'town', 'village'].includes(e.tags?.place) && nameOf(e.tags) && e.lat > a - up && e.lat < c + up && e.lon > b - side && e.lon < d + side).map((e) => latin(nameOf(e.tags), r.country)))];
 }
 
 /** What the search on /resorts/ knows: { areas: [[id, name, country, lat, lon]], towns: [[name, country, [area ids]]] }. A page's own resort goes by its page's id. */
@@ -120,6 +126,8 @@ function searchable(made, quiet) {
   const near = (lat, lon) => all.map((a) => [a, km(lat, lon, a.box)]).filter(([, d]) => d < 8).sort((x, y) => pages.has(y[0].id) - pages.has(x[0].id) || x[1] - y[1]).slice(0, 3).map(([a]) => id(a));
   const towns = new Map(TOWNS.map(([n, c, lat, lon]) => [`${n} ${c}`, [n, c, near(lat, lon)]]));
   for (const { r } of made) for (const p of groundOf(r.id)?.places || []) if (p.k < 3) { const key = `${p.n} ${r.country}`, t = towns.get(key); if (!t) towns.set(key, [p.n, r.country, [r.id]]); else if (!t[2].includes(r.id)) t[2].push(r.id); }
+  // And the villages on their maps, also where the ground has none (a page without live status): inside the ski area or within 2 km of it.
+  for (const { r, villages } of [...made, ...quiet]) for (const n of villages) { const key = `${n} ${r.country}`, t = towns.get(key); if (!t) towns.set(key, [n, r.country, [r.id]]); else if (!t[2].includes(r.id)) t[2].push(r.id); }
   return { areas: all.map((a) => [id(a), a.name, a.country, ...[a.box[0] + a.box[2], a.box[1] + a.box[3]].map((x) => Number((x / 2).toFixed(3)))]), towns: [...towns.values()].filter((t) => t[2].length) };
 }
 
