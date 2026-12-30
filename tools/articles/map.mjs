@@ -1,4 +1,4 @@
-// What Pistio's own map says about a ski area: slopes by colour, the longest ones, lifts, heights, and a drawing of it.
+// What Pistio's own map says about a ski area: slopes by colour, the longest ones, lifts, heights, and what its picture shows.
 // Source: the published maps (server/maps.js), OpenStreetMap data (ODbL) with terrain heights.
 
 import { readFileSync } from 'node:fs';
@@ -108,28 +108,16 @@ export function middle(elements, area) {
   return { lat: p.lat, lon: p.lon, alt: Math.round(p.h) };
 }
 
-/** The area drawn in 1200 x 630: slopes in their colours, lifts as thin lines. */
-function drawing({ slopes, outlines, lifts }, of) {
-  const shown = slopes.length ? slopes : outlines, all = [...shown, ...lifts].flatMap((w) => w.pts);
-  const lat0 = all.reduce((s, p) => s + p.lat, 0) / all.length, k = Math.cos((lat0 * Math.PI) / 180);
-  const xs = all.map((p) => p.lon * k), ys = all.map((p) => -p.lat);
-  const x0 = xs.reduce((m, v) => Math.min(m, v)), x1 = xs.reduce((m, v) => Math.max(m, v)), y0 = ys.reduce((m, v) => Math.min(m, v)), y1 = ys.reduce((m, v) => Math.max(m, v));
-  const z = Math.min(1080 / (x1 - x0 || 1e-6), 510 / (y1 - y0 || 1e-6)), dx = (1200 - (x1 - x0) * z) / 2, dy = (630 - (y1 - y0) * z) / 2;
-  const line = (pts) => {
-    let last = null; const out = [];
-    pts.forEach((p, i) => {
-      const x = Math.round((p.lon * k - x0) * z + dx), y = Math.round((-p.lat - y0) * z + dy);
-      if (last && i < pts.length - 1 && Math.hypot(x - last[0], y - last[1]) < 5) return;
-      out.push(`${last ? '' : 'M'}${x} ${y}`); last = [x, y];
-    });
-    return out.join(' ');
+/** What the map picture shows (picture.mjs): slopes with their colour and name, lifts with theirs, summits and villages. */
+export function drawn(elements, area) {
+  const w = ways(elements, area), of = colours(area.country), line = (pts) => pts.map((p) => [p.lon, p.lat]);
+  return {
+    slopes: (w.slopes.length ? w.slopes : w.outlines).filter((s) => !offPiste(s.tags)).map((s) => ({ name: label(s.tags), colour: of[s.tags['piste:difficulty']] || 'unrated', m: lengthOf(s.pts), line: line(s.pts) })),
+    lifts: w.lifts.map((l) => ({ name: (l.tags.name || l.tags.ref || '').trim(), m: lengthOf(l.pts), line: line(l.pts) })),
   };
-  const art = { lifts: lifts.map((l) => line(l.pts)).join('') };
-  for (const s of shown) { const c = of[s.tags['piste:difficulty']] || 'blue'; art[c] = (art[c] || '') + line(s.pts); }
-  return art;
 }
 
-/** Everything an article's tables and picture need. */
+/** Everything an article's tables need. */
 export function facts(elements, area) {
   const w = ways(elements, area), of = colours(area.country);
   const km = {}, names = new Set();
@@ -146,6 +134,6 @@ export function facts(elements, area) {
     id: area.id, name: area.name, country: area.country,
     slopeKm: Object.fromEntries(Object.entries(km).map(([c, v]) => [c, Math.round(v * 10) / 10])), named: names.size, lifts,
     ...(ends.length ? { base: Math.round(ends[0]), top: Math.round(ends.at(-1)) } : {}),
-    longest: longest(elements, area), art: drawing(w, of),
+    longest: longest(elements, area),
   };
 }

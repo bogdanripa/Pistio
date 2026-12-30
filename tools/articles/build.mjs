@@ -6,8 +6,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KINDS, LICENCES, SCREENS, photo, pictures, problems, readPosts, section } from './posts.mjs';
+import { KINDS, LICENCES, SCREENS, maps, photo, pictures, problems, readPosts, section } from './posts.mjs';
 
 const site = new URL('../../site/', import.meta.url), HOST = 'https://pistioapp.com';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,18 +44,19 @@ const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map(
 
 // ---------- the tables made from our own numbers ----------
 const dot = (c) => `<span class="dot" style="background:${COLOUR[c] || COLOUR.unrated}"></span>`;
-const note = (d) => `<p class="updated">Measured on Pistio’s map, ${nice(d.at)}. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. The resort may count differently.</p>`;
+const OSM = 'Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const note = (d) => `<p class="updated">From Pistio’s map, ${nice(d.at)}. ${OSM}.</p>`;
 function tablesOf(p) {
   const d = p.data;
   if (p.kind === 'area') {
     const km = Object.entries(d.slopeKm).sort((x, y) => Object.keys(COLOUR).indexOf(x[0]) - Object.keys(COLOUR).indexOf(y[0])), all = km.reduce((s, [, v]) => s + v, 0);
-    const rows = [['Slopes', `<b>${Math.round(all)} km</b>`], ...km.filter(([, v]) => v >= 0.1).map(([c, v]) => [`${dot(c)}${c === 'unrated' ? 'No colour on the map' : cap(c)}`, `${v} km`]),
-      ['Lifts', `<b>${Object.values(d.lifts).reduce((s, n) => s + n, 0)}</b>: ${Object.entries(d.lifts).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, '') : k}`).join(', ')}`],
-      ...(d.top ? [['Lifts run between', `${d.base} m and ${d.top} m`]] : [])];
-    return { '{{facts}}': `${table(['In numbers', ''], rows)}\n  ${note(d)}`,
+    // The totals are the resort's own (the article's fields); our map only says how the colours share them.
+    const rows = [['Slopes', `<b>${esc(p.km)} km</b>`], ...km.filter(([c, v]) => c !== 'unrated' && v / all >= 0.01).map(([c, v]) => [`${dot(c)}${cap(c)}`, `${Math.round((v / all) * 100)}%`]),
+      ['Lifts', `<b>${esc(p.lifts)}</b>`], ['Lowest and highest point', `${esc(p.heights)} m`]];
+    return { '{{facts}}': `${table(['In numbers', ''], rows)}\n  <p class="updated">From ${inline(p.numbers)} and Pistio’s map. ${OSM}.</p>`,
       '{{longest}}': table(['Longest slopes', 'Length', 'Drop'], d.longest.map((s) => [`${dot(s.colour)}${esc(s.name)}`, `${s.km} km`, s.drop > 0 ? `${s.drop} m` : ''])) };
   }
-  if (p.kind === 'longest') return { '{{longest}}': `${table(['', 'Slope', 'Ski area', 'Length', 'Drop'], d.slopes.map((s, i) => [i + 1, `${dot(s.colour)}${esc(s.name)}`, `${esc(s.area)}, ${country(s.country)}`, `${s.km} km`, s.drop > 0 ? `${s.drop} m` : '']))}\n  ${note(d)}` };
+  if (p.kind === 'longest') return { '{{longest}}': `${table(['', 'Slope', 'Length', 'Drop'], d.slopes.map((s, i) => [i + 1, `${dot(s.colour)}<b>${esc(s.name)}</b><br>${esc(s.area)}, ${country(s.country)}`, `${s.km} km`, s.drop > 0 ? `${s.drop} m` : '']))}\n  ${note(d)}` };
   if (p.kind === 'weekend') {
     const short = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
     const of = (x) => [`<b>${x.sunH} h sun</b>`, `${x.minC === x.maxC ? '' : `${x.minC} to `}${x.maxC} °C`, x.snowCm && `${x.snowCm} cm snow`, x.rainMm && !x.snowCm && 'rain', x.gustKmh > 45 && `gusts ${x.gustKmh} km/h`].filter(Boolean).join('<br>');
@@ -65,14 +67,8 @@ function tablesOf(p) {
 }
 
 // ---------- pictures ----------
-/** The ski area as our map has it, or the drawing the article names. */
-function cover(p) {
-  if (!p.data?.art) return readFileSync(new URL(p.kind === 'weekend' ? 'covers/sun.svg' : p.kind === 'longest' ? 'covers/slopes.svg' : `covers/${p.cover}.svg`, import.meta.url), 'utf8');
-  const { lifts, ...slopes } = p.data.art;
-  const shown = { green: '#2FD06B', blue: '#4C82FF', red: '#FF4D3D', black: '#05070d' };
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A8A"/><stop offset=".55" stop-color="#1450e0"/><stop offset="1" stop-color="#00B9C4"/></linearGradient></defs><rect width="1200" height="630" fill="#F3F6FB"/><rect width="1200" height="630" fill="url(#s)" opacity=".16"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${lifts}" stroke="#5A6788" stroke-width="3" stroke-dasharray="10 7"/><g stroke="#fff" stroke-width="13">${Object.values(slopes).map((d) => `<path d="${d}"/>`).join('')}</g>${Object.entries(slopes).map(([c, d]) => `<path d="${d}" stroke="${shown[c] || shown.blue}" stroke-width="7"/>`).join('')}</g></svg>\n`;
-}
+/** The drawing the article names. */
+const cover = (p) => readFileSync(new URL(p.kind === 'weekend' ? 'covers/sun.svg' : p.kind === 'longest' ? 'covers/slopes.svg' : `covers/${p.cover || 'slopes'}.svg`, import.meta.url), 'utf8');
 /** Link previews want a bitmap. Without the converter (on a laptop) they get the site's banner. */
 function bitmap(svg, png) {
   try { execFileSync('rsvg-convert', ['-w', '1200', '-h', '630', '-o', fileURLToPath(png), fileURLToPath(svg)]); return true; } catch (e) { if (process.env.CI) throw e; return false; }
@@ -136,9 +132,9 @@ function article(p, posts, image) {
     { '@type': 'FAQPage', mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: plain(a.replace(/\n+/g, ' ')) } })) },
     { '@type': 'BreadcrumbList', itemListElement: [['Articles', '/articles/'], [k.group, `/articles/${k.at}/`], [p.title, at]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${HOST}${item}` })) }] };
   const near = [...posts.filter((o) => o !== p && o.kind === p.kind), ...posts.filter((o) => o !== p && o.kind !== p.kind)].slice(0, 2);
-  const map = p.data?.art && ((first) => `<figure class="${first ? 'story-cover' : 'story-map'}"><img src="cover.svg" width="1200" height="630" alt="Piste map of ${esc(p.data.name)}: slopes in their colours, lifts dashed"><figcaption>The slopes and lifts of ${esc(p.data.name)} on Pistio’s map. <span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span></figcaption></figure>`);
-  const cover = p.photo ? figure(photo(p.photo), p.caption, true) : map ? map(true) : '<figure class="story-cover"><img src="cover.svg" width="1200" height="630" alt=""></figure>';
-  const second = p.photo && map ? `${map(false)}\n  ` : '';
+  const cover = p.photo ? figure(photo(p.photo), p.caption, true) : '<figure class="story-cover"><img src="cover.svg" width="1200" height="630" alt=""></figure>';
+  // Phones get their own map, with names big enough to read (picture.mjs).
+  const map = `/articles/maps/${p.slug}`, second = p.kind === 'area' ? `<figure class="story-map ski-map"><picture><source media="(max-width:620px)" srcset="${map}-tall.jpg" width="750" height="880"><img src="${map}-wide.jpg" width="1520" height="880" alt="Map of ${esc(p.data.name)}: slopes in their colours, lifts, villages and roads"></picture><figcaption>The slopes and lifts of ${esc(p.data.name)}. <span>${OSM}. Relief: <a href="/terms.html">Terrain Tiles</a></span></figcaption></figure>\n  ` : '';
   // "With Pistio" stands apart, with a picture of the app.
   const own = section(p, 'With Pistio');
   const app = `<aside class="story-app"><div><h2>With Pistio</h2>${html(own)}</div><img src="/assets/app-${p.screen}.webp" width="660" height="1434" loading="lazy" alt="${esc(SCREENS[p.screen])}"></aside>`;
@@ -198,6 +194,7 @@ export function build() {
   for (const p of posts) {
     write(`${p.slug}/cover.svg`, cover(p));
     for (const name of [p.photo, ...pictures(p).map((x) => x.name)].filter(Boolean)) { mkdirSync(new URL('photos/', out), { recursive: true }); copyFileSync(photo(name).file, new URL(`photos/${name}.jpg`, out)); }
+    if (p.kind === 'area') { mkdirSync(new URL('maps/', out), { recursive: true }); for (const f of maps(p.slug)) copyFileSync(f, new URL(`maps/${basename(fileURLToPath(f))}`, out)); }
     images.set(p, p.photo ? picture(p) : bitmap(new URL(`${p.slug}/cover.svg`, out), new URL(`${p.slug}/cover.png`, out)) ? `${urlOf(p)}cover.png` : '/assets/banner.jpg');
   }
   for (const p of posts) write(`${p.slug}/index.html`, article(p, posts, images.get(p)));

@@ -1,10 +1,11 @@
-// The numbers of an article, from Pistio's own map. The article's tables and picture are drawn from this file, never typed.
-//   node tools/articles/facts.mjs <area id> <slug>             one ski area  -> articles/posts/<slug>.json
+// The numbers of an article, from Pistio's own map. The article's tables are made from this file, never typed.
+//   node tools/articles/facts.mjs <area id> <slug>             one ski area  -> articles/posts/<slug>.json, and its map pictures
 //   node tools/articles/facts.mjs --longest RO,BG <slug>       the longest slopes of whole countries
 //   node tools/articles/facts.mjs --find sinaia                ids of the ski areas with that name
 
 import { writeFileSync } from 'node:fs';
-import { catalog, facts, loadMap, longest } from './map.mjs';
+import { catalog, drawn, facts, loadMap, longest } from './map.mjs';
+import { draw } from './picture.mjs';
 
 const [first, second, third] = process.argv.slice(2);
 const today = new Date().toISOString().slice(0, 10);
@@ -12,8 +13,7 @@ const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const save = (slug, data) => {
   if (!/^[a-z0-9-]{3,80}$/.test(slug || '')) throw new Error('a slug like sinaia-ski-area, please');
   writeFileSync(new URL(`../../articles/posts/${slug}.json`, import.meta.url), `${JSON.stringify(data)}\n`);
-  const { art, ...shown } = data;
-  console.log(JSON.stringify(shown, null, 1));
+  console.log(JSON.stringify(data, null, 1));
 };
 
 if (first === '--find') {
@@ -33,5 +33,7 @@ if (first === '--find') {
 } else {
   const area = catalog().find((a) => a.id === first);
   if (!area) throw new Error(`no ski area ${first}: try --find <name>`);
-  save(second, { kind: 'area', at: today, ...facts(await loadMap(area.id), area) });
+  const map = await loadMap(area.id);
+  save(second, { kind: 'area', at: today, ...facts(map, area) });
+  await draw(drawn(map, area), second);
 }

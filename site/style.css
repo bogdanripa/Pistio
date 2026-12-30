@@ -352,6 +352,7 @@ footer .wrap>span:last-child{display:flex;flex-wrap:wrap;row-gap:10px}
 .story-doc figure img{width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover}
 .story-doc .story-cover{margin:0 calc(-1*clamp(22px,5vw,70px)) 34px}
 .story-map img{border-radius:18px}
+.story-doc .ski-map img{aspect-ratio:auto}
 .story-doc figcaption{font-size:14px;line-height:1.5;color:var(--muted);padding-top:10px}
 .story-cover figcaption{padding:10px clamp(22px,5vw,70px) 0}
 .story-doc ol{padding-left:24px}
