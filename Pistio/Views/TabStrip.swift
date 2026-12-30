@@ -1,11 +1,16 @@
 import SwiftUI
 import Shared
 
-/// The five tabs as icons, without words (Bogdan, 28 Dec 2026: more room for the map, "i find the icons quite telling").
-/// Our own: iOS's bar stays 83 pt high with or without words. This one takes 68 on a phone with a home indicator and 48 on
-/// one without. VoiceOver still says each tab's name, and holding an icon with large text on shows it big.
+/// The five tabs as icons, without words, on short phones only (Bogdan, 30 Dec 2026: "on the iPhone SE just show the icons as
+/// today, but in a pro show it as it was"): there every point goes to the map, and iOS's bar stays 83 pt high with or without
+/// words. This one takes 48, 68 above a home indicator. Everywhere else it's iOS's own bar. VoiceOver still says each tab's
+/// name, and holding an icon with large text on shows it big.
 struct TabStrip: View {
     @Environment(AppModel.self) private var model
+    /// Under 700 pt high: an iPhone SE (667), or a bigger phone zoomed to that size.
+    static let used = max(UIScreen.main.bounds.height, UIScreen.main.bounds.width) < 700
+    /// The tab under the finger: it lights up at once, before its page is drawn.
+    @State private var picked: AppModel.Tab?
     /// The strip the phone keeps for its home indicator, 0 on an iPhone SE.
     let homeIndicator: CGFloat
 
@@ -29,14 +34,21 @@ struct TabStrip: View {
         .accessibilityIdentifier("tabs")
         .padding(.bottom, homeIndicator > Self.reach ? -Self.reach : 0)
         .background(Color.brandCard, ignoresSafeAreaEdges: .bottom)
-        .sensoryFeedback(.selection, trigger: model.selectedTab)
+        .sensoryFeedback(.selection, trigger: picked ?? model.selectedTab)
     }
 
     private func item(_ tab: AppModel.Tab, _ place: Int, _ name: String, _ icon: String, new: Int = 0) -> some View {
-        let on = model.selectedTab == tab
+        let on = (picked ?? model.selectedTab) == tab
         return Button {
             Analytics.tap("tab", ["tab": "\(tab)"])
-            if on { Self.backToFirstPage() } else { model.selectedTab = tab }
+            if model.selectedTab == tab { Self.backToFirstPage(); return }
+            picked = tab
+            // The page after the light: drawing a tab for the first time held both back.
+            Task {
+                try? await Task.sleep(for: .milliseconds(20))
+                if let picked { model.selectedTab = picked }
+                picked = nil
+            }
         } label: {
             Image(systemName: icon).font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(on ? Color.brandInk : Color.brandInk.opacity(0.65))

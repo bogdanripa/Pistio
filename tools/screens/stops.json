@@ -104,6 +104,7 @@
     "SkiParts.kt": {"*": "09 11", "RouteBanner": "", "VoiceButton": "03 04", "SearchFilter": "03", "SlopeSearch": "03", "FounderCard": "09b"},
     "SkiScreen.kt": {"*": "02 03 04 11", "NearbyBanner": "11"},
     "SkiStartPanel.kt": "03 11",
+    "TabLabels.kt": "03 05 09 11",
     "SlopeCardSheet.kt": "03 11"
   },
   "shared": {

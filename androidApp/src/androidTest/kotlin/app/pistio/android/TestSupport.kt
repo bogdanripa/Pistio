@@ -301,9 +301,9 @@ fun ComposeTestRule.tapText(text: String, substring: Boolean = false) {
     onAllNodes(hasText(text, substring = substring, ignoreCase = true))[0].performClickSafe()
 }
 
-/** Tapping a tab by its name: the bar shows icons only, the name is what TalkBack says. */
+/** Tapping a tab by its name: under its icon, or only said by TalkBack on a short phone. */
 fun ComposeTestRule.tapTab(name: String) {
-    val tab = hasContentDescription(name) and isSelectable()
+    val tab = (hasContentDescription(name) or hasText(name)) and isSelectable()
     waitUntil(20_000) { onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
     onAllNodes(tab)[0].performClick()
 }
