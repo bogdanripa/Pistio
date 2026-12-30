@@ -298,3 +298,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A feed with only ids: the script of the resort's own drawn map can hold the names. Such a feed can also have what the list leaves out, like lifts closed for the season.
 - When two linked resorts show each other's lifts, compare both at the same minute: the neighbour's copy can be wrong.
 - Compare a site's languages: our map's names may be the local ones, and then `match.mjs` finds far more.
+- When an alliance's site is closed to robots, look for the region's open data portal: it can carry the alliance's own statuses, with numbers, lengths, places and a free licence.
+  Compare its records' times: they show how often it looks. If that's hours, take the lifts from a quicker page.
