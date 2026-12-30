@@ -145,6 +145,13 @@ export function cardHtml(meta, f, live, now) {
   const state = i ? `<span class="rz-state ${last ? 'old' : i.now || 'unknown'}">${esc(last ? `${wasWords(i)}${i.was && i.was !== 'unknown' ? `, ${stamp(live.status.checkedAt, live.status.tz)}` : ''}` : words(i, now))}</span>` : '';
   return `<div class="rz-card" style="--tone:${f.k === 'lift' ? '#1C2F63' : TONES[f.c]}">${badge(f)}<div><small>${esc(f.n || i ? facts(f) : facts(f).split(' · ').slice(1).join(' · '))}</small><b>${esc(f.n || i?.name || kindOf(f))}</b>${state}</div><button type="button" data-share aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M6 11H5v9.5h14V11h-1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share</span></button><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
 }
+const PLACES = { food: ['Mountain restaurant', '#8A4B16'], bar: ['Bar or café', '#7A3E9D'], rent: ['Ski rental', '#006B7D'], wc: ['Toilets', '#4A5560'] };
+const TOILETS = { flat: 'Toilets at slope level, no stairs', stairs: 'Toilets up or down stairs', yes: 'Has toilets', no: 'No toilets' };
+/** A restaurant, bar, ski rental or toilets, after a tap on its badge. */
+export function placeHtml(p) {
+  const [kind, tone] = PLACES[p.k], more = p.w && !(p.k === 'wc' && p.w === 'yes') ? TOILETS[p.w] : '';
+  return `<div class="rz-card" style="--tone:${tone}"><div>${p.n ? `<small>${kind}</small>` : ''}<b>${esc(p.n || kind)}</b>${more ? `<small>${more}</small>` : ''}</div><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
+}
 /** A ski area without live status, on the map of all of them. [slug]: when it has a page all the same. */
 export const otherHtml = (name, where, slug) => `<div class="rz-card" style="--tone:#5B6C99"><div><small>${esc(where)}</small><b>${esc(name)}</b><small>${slug ? 'Piste map, lifts, slopes and weather. No live status yet.' : 'No page yet. Piste map and directions are in the Pistio app.'}</small></div><a class="btn btn-glow" href="${slug ? `/resorts/${slug}/` : '/#download'}">${slug ? 'Open' : 'Get the app'}</a><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
 /** The places in a page that are filled in anew: here, and at Cloudflare. */

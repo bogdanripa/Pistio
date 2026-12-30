@@ -3,7 +3,7 @@
 import { boardAt } from '../../../server/liveboard.js';
 import { pinMap, resortMap } from './map.js';
 import { land, searchBox } from './search.js';
-import { cardHtml, headHtml, listsHtml, otherHtml, resortLine, resortsHtml, sentence, weatherHtml, webcamsHtml } from './render.js';
+import { cardHtml, headHtml, listsHtml, otherHtml, placeHtml, resortLine, resortsHtml, sentence, weatherHtml, webcamsHtml } from './render.js';
 
 const root = document.querySelector('.rz'), mapBox = root.querySelector('.rz-map'), here = root.dataset.slug, part = (name) => root.querySelector(`[data-part="${name}"]`);
 const nowS = () => Math.floor(Date.now() / 1000), EVERY = 5 * 60_000, READ_AGAIN = 1800;
@@ -46,13 +46,13 @@ async function resortPage() {
     fill('weather', weatherHtml(live, now, meta.tz)); fill('webcams', webcamsHtml(live)); fill('say', said ? `<p>${esc(said)}</p>` : '');
     // Not while someone goes through it with the keyboard: their place would be lost.
     if (!part('lists').contains(document.activeElement)) fill('lists', listsHtml(meta, live, now, opened));
-    fill('card', picked ? cardHtml(meta, picked, live, now) : '');
+    fill('card', !picked ? '' : picked.g ? cardHtml(meta, picked, live, now) : placeHtml(picked));
     mapBox.classList.toggle('dots', !!live && boardAt(live, now).items.some((i) => i.closedUntil > now));
     map?.live(live, now);
   }
   function pick(f, { move = false, address = true } = {}) {
     picked = f; map?.pick(f, move); render();
-    if (address) history.replaceState(null, '', `/resorts/${here}/${f ? `${f.s}/` : ''}`);
+    if (address) history.replaceState(null, '', `/resorts/${here}/${f?.g ? `${f.s}/` : ''}`);
     document.title = f?.n ? `${f.n}, ${meta.name} · Pistio` : root.dataset.title;
   }
   const wayAt = (path) => { const s = path.split('/')[3]; return s ? meta.features.find((f) => f.s === s) : null; };

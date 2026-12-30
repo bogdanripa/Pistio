@@ -24,7 +24,7 @@ export async function loadMap(id) {
   return (await r.json()).elements;
 }
 
-const metres = (a, b) => {
+export const metres = (a, b) => {
   const r = Math.PI / 180;
   return Math.hypot((b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r), (b.lat - a.lat) * r) * 6371000;
 };

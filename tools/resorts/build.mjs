@@ -17,6 +17,7 @@ import { EUROPE, WORLD, bareEurope, bareGround, covers, fill, groundOf, middleOf
 import { latin } from './latin.mjs';
 import { listedOf, others, resorts } from './list.mjs';
 import { mapOf } from './maps.mjs';
+import { placesOf } from './places.mjs';
 import { townsOf } from './towns.mjs';
 import { esc, length, partsOf, quietHtml, resortsHtml } from './web/render.js';
 
@@ -59,13 +60,14 @@ const far = (a, b) => { const [x, y] = middleOf(a), [u, v] = middleOf(b); return
 function named(elements, r, ground) {
   const all = townsOf(elements, catalog()).map((t) => ({ n: latin(t.n, r.country), z: t.z, at: [((x01(t.lon) - ground.x) / ground.w) * ground.px[0], ((y01(t.lat) - ground.y) / ground.h) * ground.px[1]].map((v) => Math.round(v * 10) / 10) }));
   const towns = all.filter(({ at: [x, y] }) => x > 0 && y > 0 && x < ground.px[0] && y < ground.px[1]), places = ground.places.map((p) => ({ ...p, n: latin(p.n, r.country) }));
-  if (!towns.length) return { places };
+  const w = Math.round(ground.px[0] / ground.w / 256);
+  if (!towns.length) return { places, w };
   const metre = ground.px[0] / (ground.w * 40075017 * Math.cos((r.area.box[0] * Math.PI) / 180));
   for (const t of towns) {
     const same = places.filter((p) => Math.hypot(p.at[0] - t.at[0], p.at[1] - t.at[1]) < 400 * metre)[0];
     if (same) same.n = t.n; else if (!places.some((p) => p.n === t.n)) places.push({ n: t.n, k: 2, at: t.at });
   }
-  return { places, towns, w: Math.round(ground.px[0] / ground.w / 256) };
+  return { places, towns, w };
 }
 
 async function resort(r, all, posts) {
@@ -73,7 +75,7 @@ async function resort(r, all, posts) {
   const picture = groundOf(r.id), ground = picture || bareGround(elements, r), read = (l) => l.map((p) => ({ ...p, n: latin(p.n, r.country) })), list = features(elements, r.area, ground, listed);
   if (!list.some((f) => f.k === 'lift') || !list.some((f) => f.k === 'slope')) throw new Error('no lifts or no slopes on its map');
   const dir = new URL(`${r.slug}/`, out), short = { id: r.id, slug: r.slug, name: r.name, country: r.country, tz: r.tz, ...(r.quiet ? { quiet: true } : {}) };
-  write(new URL('map.json', dir), JSON.stringify({ ...short, ground: { px: ground.px, ...named(elements, r, ground), peaks: read(ground.peaks), ...(ground.blank ? { blank: true } : {}) }, features: list }));
+  write(new URL('map.json', dir), JSON.stringify({ ...short, ground: { px: ground.px, ...named(elements, r, ground), peaks: read(ground.peaks), ...(ground.blank ? { blank: true } : {}) }, places: placesOf(elements, ground, new Set(list.flatMap((f) => f.ids)), r.country), features: list }));
   // Cloudflare writes the lists and the title of a slope's address: it needs no lines, and no pieces nobody names.
   const meta = { ...short, ...(r.quiet ? { site: r.source, lifts: list.filter((f) => f.k === 'lift').length, slopes: list.filter((f) => f.k === 'slope' && f.n).length } : {}), features: list.filter((f) => f.n || f.ids.some((i) => listed.has(i))).map(({ g, ...f }) => f) };
   write(new URL('list.json', dir), JSON.stringify(meta));
