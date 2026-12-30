@@ -3,7 +3,7 @@
 You add or repair one resort's **connector**: the small piece of code our server uses to read which slopes and lifts the
 resort itself, or if need be a third party, says are open. Skiers are at that resort right now. Read `SAFETY.md` first. It wins over everything here.
 
-This file is yours to improve (step 7). Keep it under 24 KB, general and in plain words.
+This file is yours to improve (step 7). Keep it under 23 KB, general and in plain words: several resorts can add to it at once, and over 24 KB the checks on `main` fail.
 
 ## 1. Read the job
 
@@ -233,38 +233,30 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   of the operator's other pages: the home page can have the day's messages and totals.
 - A "checking your browser" page can come with status 200, and only on some requests. Look inside the first answers, above all
   one much smaller than the others, before writing a connector. Seen once, stop asking that site: don't retry until it lets you in.
-  Its words follow the browser's language ("One moment", "Un moment"), and it can come in place of a script or a sitemap while the page itself loads.
-- A total drawn by a script can say 0 in the HTML, with the real number in a `data-` attribute next to it.
+  It can come in place of a script or a sitemap while the page itself loads.
 - When the board has the slope or lift number in its own column, put it before the name in `read()`: `match.mjs` then finds most by itself.
 - Read the remarks next to a status too: "closed, wind" is `hold`, and "open, only the last part" is `unknown`.
 - To see where our ways are, `api.openstreetmap.org/api/0.6/ways.json?ways=…` and then `nodes.json?nodes=…` give many in two requests.
   Its names and numbers can be newer than our map's and settle most LOOKs. A way deleted there still answers one version back (`ways=<id>v<n>`), with its old tags and line.
-- If a third party's footer credits another site for the statuses, look at that one too.
 - A page can hold statuses from when the site was last built, which only the browser refreshes. If the site also has an open, timed feed
   of totals, let `read()` compare the page's totals with it every time and throw when they differ.
-- `match.mjs` can be SURE of a short leftover piece when the board has no numbers: compare lengths when two of ours share a name.
-  It can also be SURE of a long one whose name on our map is another slope's: when the board gives lengths, add up ours and compare all of them.
-  It can also join a chairlift, a drag lift and a carpet that share a name: keep only the type the board says.
-- When the resort's board comes from a provider that's closed to robots, look for a ski portal that names that provider as its source and
-  gives the update's time: it can have the same list, slope by slope, in plain HTML.
+- `match.mjs` can be SURE and wrong: of a short leftover piece, of another slope with that name, or of a chairlift, a drag lift and a carpet that share one.
+  Compare lengths where the board gives them, and keep only the type of lift it says.
+- When the board's provider is closed to robots, look for a ski portal that names it as its source, with the update's time. When a portal's footer
+  credits another site, look at that one too.
 - A list that loads some rows at a time can need more than 10 requests. Look whether a neighbour's official page has the lifts in one, keep the requests for the slopes, and let
   `read()` compare those lifts with the resort's own total and first rows.
 - A board's first view can leave slopes out, for example those that hang under no lift. Open its filters ("slopes", "lifts") and compare the counts.
-- When a third party copies an operator's page we can't open, check it against the town hall's latest announcement in the local news. The
-  time it gives can be when it looked, not when the operator last changed anything.
+- A third party's time can be when it looked, not when the operator last changed anything. Check it against the town hall's latest announcement.
 - Look with the server's own client (`createLiveFetch`, or a first `try.mjs`) before you build on a site: one that answers curl or the browser can refuse our server.
-- A resort's shared board can lag behind the boards of its lift companies. Where there are several operators, compare them at the same minute, and read each one's own.
-- When a page often stalls, repeat the very same request before you blame our headers or name. The site may just be slow. A WordPress page names its
-  JSON version in its `Link` header: with `?_fields=content` it can hold the same table in a fraction of the size.
+- When a page often stalls, repeat the very same request before you blame our headers or name. A WordPress page names its smaller JSON version in its `Link` header.
 - A third party that's right at one resort can be wrong at the next. When its page also credits another site's total, compare the two: if they differ
   even after the browser's refresh, its own list isn't kept up there.
 - Read a site's robots.txt before you ask for a page, not in the same command: some are open to everybody but AI robots, by name.
   If it closes the site to Claude's robots (ClaudeBot, Claude-User, anthropic-ai; read the rule under the names, it can also be an `Allow`), don't fetch its pages by any means: no browser, no script, not under our server's name either. When everybody else may,
   our server may too: write that in the notes and in your report, and ask for a copy of the page's HTML saved by a person. A connector can be written from that.
-- A site named after the resort isn't always the operator's. Look for the company behind it, and for what other sites say about it.
+- A site named after the resort isn't always the operator's. Look for the company behind it.
 - An address can redirect to a site that already told us no. Ask without following redirects first (`curl` without `-L`), and look where it points.
-- A line such as "the slope is open" on a webcam site can be a typed announcement without a date. Look in the page's data for its time and source, and
-  don't count a second site that repeats it as a second sign.
 - A board can keep a lift "open" on a day the operator's own notice says it's closed. Compare its lifts with its slopes and with the day's notice, also for the areas next
   door on the same page. When they disagree, let `read()` make such an "open" `unknown`. Read the page again around closing time: what changes is what somebody keeps up.
 - Look at a board after closing time too. If one part of the resort closes its list and another leaves it "open" under a later time, the server can take that for an evening
@@ -278,27 +270,24 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   With several mountains, count the requests first (10 at most): take a page that has many mountains at once for the ones on the edge, and the operator's own board for the middle.
   The tourist office may have one page per mountain with lifts and slopes together, half the requests of the pass company's list.
 - A page's `.md` or text version can be an old copy without the statuses. Look at the time it was made, and compare its totals with the HTML.
-- A small ski area can have stood still for years while guides still describe it. Search the local news for its last season early on, and look at our own names and
-  OpenStreetMap's tags ("closed", `disused:`). Say what you found in the notes: a gondola there may only carry walkers.
-- A list can hold one name twice: in two colours it's two slopes (put the colour in the `id`), in one colour with two statuses it's `unknown`. Read the dated notices under
+- A small ski area can have stood still for years while guides still describe it. Early on, search the local news for its last season, and look at
+  OpenStreetMap's tags ("closed", `disused:`).
+- A list can hold one name twice: in two colours it's two slopes (put the colour in the `id`), in one colour with two statuses it's `unknown`, unless the ski pass alliance's own list settles it. Read the dated notices under
   the list too: a slope can stay "open" there on days the notice closes it.
 - Numbers change when a resort renumbers its slopes. Look for this winter's piste map as a picture on the operator's site, and enlarge it part by part: it settles most of the LOOKs.
-- When a list has a slope twice, open and closed, one row can be left over from earlier. Look at the ski pass alliance's own list for the same resort before you settle for `unknown`.
 - A tab that answers curl with the first tab's list may only want the page's own `x-requested-with` header. When names are empty, try the page in the local language.
 - When the piste map is drawn to scale, lay our ways over it, fitted on the lift stations: it shows two slopes side by side, or one way of ours that holds two of theirs.
 - A page can put the opening hours on top of its feed: after closing it draws "closed" while the feed still says open. Read the page's script for that, compare the two within
   the hours, and give the server the feed's word with `hours`: it does the same.
-- A status code that the legend leaves out: the site's style sheet shows which of the others it's drawn like (same icon, same colour).
 - A piste map drawn as SVG inside the page can name its groups after the slopes and lifts and colour their markers with today's status. Where each group lies says
   which line belongs to which number, and a marker that never takes a status colour is a part the board says nothing about.
 - When the tourist office embeds a board that's closed to robots, look at the lift company's own ski pass shop: its "openings" page can have the same data, on a site
   that's open. Rows can carry each day's hours: use those in `read()` instead of a fixed `hours` when they change during the season.
-- To compare a drawn board with `read()`, open it in a phone's width too: name and status are then often in one block, while a wide table keeps them in separate columns.
 - Our map can hold slopes of one name from different valleys as one entry. In a big linked area, match way by way: give each way the valley of its nearest lift,
   then compare name and colour inside that valley. An alliance's page can have all the valleys in one request, so look there before the single resorts.
 - When the board has a slope in parts ("upper", "lower") and our map has one line without a clear seam, let `read()` join the parts: `unknown` while they differ.
 - A feed with only ids: the script of the resort's own drawn map can hold the names. Such a feed can also have what the list leaves out, like lifts closed for the season.
-- When two linked resorts show each other's lifts, compare both at the same minute: the neighbour's copy can be wrong.
+- A shared board, or a neighbour's copy, can lag or be wrong. Where there are several operators, compare them at the same minute, and read each one's own.
 - Compare a site's languages: our map's names may be the local ones, and then `match.mjs` finds far more.
 - When an alliance's site is closed to robots, look for the region's open data portal: it can carry the alliance's own statuses, with numbers, lengths, places and a free licence.
   Compare its records' times: they show how often it looks. If that's hours, take the lifts from a quicker page.
