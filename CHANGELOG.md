@@ -4,6 +4,13 @@ What's new in every version, for skiers. The website's https://pistioapp.com/cha
 
 Every version bump adds its entry on top, in the same pull request; the checks fail without it. Same format as below: `## version - date`, one bold line that sums it up, then a short list. Write what a skier notices, most important first. Leave out server, staff and build work.
 
+## 1.0.19 - 30 December 2026
+**A new logo, and ski rentals on the map.**
+- Pistio has a new logo.
+- Ski rentals on the map, starting with Casa Belcin in Sinaia.
+- Links to a resort, slope or lift on pistioapp.com open right in the app.
+- Live lift and slope status at Bansko, Les Trois Vallées, Les Deux Alpes, Zermatt - Breuil-Cervinia, Val Gardena, Alta Badia, Val di Fassa, Arabba and Zell am See.
+
 ## 1.0.18 - 30 December 2026
 **Faster taps, more map on small phones.**
 - The menu at the bottom answers taps faster. On small phones it shows only the icons, so the map gets more room.
