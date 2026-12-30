@@ -143,7 +143,7 @@ final class LongNamesUITests: XCTestCase {
     /// Friends tab with the demo group (long names, long group name), and a friend's sheet.
     func test03_friends_and_group() {
         launch(Self.lang, ["-demoGroup", "YES"])
-        let tab = app.buttons["tab.1"]
+        let tab = app.tab(1)
         XCTAssertTrue(tab.waitForExistence(timeout: 30))
         tab.tap()
         sleep(2)
@@ -181,9 +181,9 @@ final class LongNamesUITests: XCTestCase {
                 .waitForExistence(timeout: 5), "the typed message in the conversation")
             assertNothingCut("friend sheet, conversation")
         }
-        app.buttons["tab.2"].tap()
+        app.tab(2).tap()
         assertNothingCut("logbook")
-        app.buttons["tab.4"].tap()
+        app.tab(4).tap()
         assertNothingCut("more")
     }
 }
