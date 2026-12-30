@@ -8,6 +8,7 @@ import app.pistio.core.Time
 import app.pistio.core.routing.RoutePreview
 import app.pistio.core.telemetry.CrashTrace
 import app.pistio.core.telemetry.FirstSteps
+import app.pistio.core.telemetry.LagMeter
 import app.pistio.core.telemetry.LogBuffer
 import app.pistio.core.telemetry.Telemetry
 import app.pistio.core.telemetry.UsageTrail
@@ -26,9 +27,13 @@ import java.io.File
  * Diagnostic logging: structured events kept on disk and sent in batches every minute and when the app goes
  * to the background. Offline, or before the server knows /api/logs (404), they simply wait. No GPS tracks
  * (positions only rounded to ~100 m), no tokens or emails (see [Telemetry]). A crash is written to disk as
- * it happens and sent on the next launch. The main thread never waits for any of it.
+ * it happens and sent on the next launch. The main thread never waits for any of it: it notes the time and hands the
+ * event to [thread], which does the rest (Bogdan, 30 Dec 2026: "all logs should be async. Should not impact performance").
  */
 object Diag {
+    /** Every event is made and kept here, in the order they happened. */
+    private val thread = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "pistio-log").apply { isDaemon = true } }
+
     private val buffer = LogBuffer()
     private var file: File? = null
     private var crashFile: File? = null
@@ -58,21 +63,34 @@ object Diag {
             loaded.complete(Unit)
             saveSoon()
         }
-        crashFile = File(app.filesDir, "diag-crash.txt")
+        val crash = File(app.filesDir, "diag-crash.txt")
+        crashFile = crash
         // Last run's crash, if any.
-        crashFile?.takeIf { it.exists() }?.let { f ->
-            log("crash", "previous_run", mapOf("trace" to f.readText()), "error")
-            f.delete()
+        onThread {
+            if (crash.exists()) {
+                log("crash", "previous_run", mapOf("trace" to crash.readText()), "error")
+                crash.delete()
+            }
         }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashFile?.writeText("build $build ($version)\n" + CrashTrace.clean(e.stackTraceToString())) }
+            // What was logged just before it is kept too.
+            settle(1)
             // A crash in the first moments: what the last run left is read first, or this run's events couldn't be kept.
             runCatching { runBlocking { withTimeoutOrNull(2_000) { loaded.await() } } }
             save()
             previous?.uncaughtException(t, e)
         }
         this.app = app
+        onThread { started(app) }
+        scope.launch(Dispatchers.IO) {
+            // In the pocket, logs go up every 15 minutes instead of every minute (battery).
+            while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush(slowly = foreground) }
+        }
+    }
+
+    private fun started(app: Application) {
         val known = app.getSharedPreferences("first_steps", android.content.Context.MODE_PRIVATE)
         val fresh = !known.contains("openedAt") && runCatching {
             app.packageManager.getPackageInfo(app.packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
@@ -83,14 +101,25 @@ object Diag {
             "language" to java.util.Locale.getDefault().toLanguageTag(),
             "low_power" to (app.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true)))
         runCatching { exitReasons(app) }
-        scope.launch(Dispatchers.IO) {
-            // In the pocket, logs go up every 15 minutes instead of every minute (battery).
-            while (true) { delay(60_000); if (foreground || Time.now() - lastFlush > 15 * 60) flush(slowly = foreground) }
-        }
     }
 
-    fun log(category: String, event: String, data: Map<String, Any?> = emptyMap(), level: String = "info") {
-        val e = runCatching { Telemetry.event(Time.now(), level, category, event, area(), data) }.getOrNull() ?: return
+    /** Runs [work] on the log thread, after everything logged so far. A failure there never reaches the app. */
+    fun onThread(work: () -> Unit) { runCatching { thread.execute { runCatching(work) } } }
+
+    /** Waits (at most [seconds]) until everything logged so far is in the buffer. Never on the main thread, but for a crash. */
+    private fun settle(seconds: Long) { runCatching { thread.submit {}.get(seconds, java.util.concurrent.TimeUnit.SECONDS) } }
+
+    fun log(category: String, event: String, data: Map<String, Any?> = emptyMap(), level: String = "info") = later(category, event, level) { data }
+
+    /** The same with [data] worked out on the log thread, for what takes a moment to measure or put together. Null: nothing to log after all. */
+    fun later(category: String, event: String, level: String = "info", data: () -> Map<String, Any?>?) {
+        val at = Time.now()
+        val place = runCatching { area() }.getOrNull()
+        onThread { data()?.let { add(at, level, category, event, place, it) } }
+    }
+
+    private fun add(at: Double, level: String, category: String, event: String, place: String?, data: Map<String, Any?>) {
+        val e = Telemetry.event(at, level, category, event, place, data)
         synchronized(buffer) { buffer.add(e) }
         saveSoon()
         FirstSteps.of(category, event, data)?.let(::first)
@@ -99,7 +128,7 @@ object Diag {
     }
 
     fun error(category: String, event: String, t: Throwable, data: Map<String, Any?> = emptyMap()) =
-        log(category, event, data + mapOf("error" to "${t.javaClass.simpleName}: ${t.message}", "at" to t.stackTrace.take(4).joinToString(" < ")), "error")
+        later(category, event, "error") { data + mapOf("error" to "${t.javaClass.simpleName}: ${t.message}", "at" to t.stackTrace.take(4).joinToString(" < ")) }
 
     /** On background, and every minute. */
     fun flushSoon() { scope?.launch(Dispatchers.IO) { flush(slowly = foreground) } }
@@ -205,13 +234,14 @@ object Diag {
     fun flushOnLeaving() {
         val s = scope ?: return
         s.launch(Dispatchers.IO) {
+            settle(2) // the visit's own summary was logged just now
             save()
             flush()
             if (synchronized(buffer) { buffer.size } > 0) app?.let { LogUpload.schedule(it) }
         }
     }
 
-    /** Taps log on the main thread: they never wait for the disk, only for the list to be copied. */
+    /** Never on the main thread, but for a crash. */
     private fun save() {
         if (!loaded.isCompleted) return
         runCatching { synchronized(saving) { val events = synchronized(buffer) { buffer.snapshot() }; file?.writeText(LogBuffer.encode(events)) } }
@@ -224,31 +254,47 @@ object Diag {
  * The same names and fields as on the iPhone ([UsageTrail]). No positions, no texts.
  */
 object Usage {
+    /** Both only on the log thread. */
     private val trail = UsageTrail()
-    private var lastMove = 0.0
+    private val lag = LagMeter()
+    @Volatile private var lastMove = 0.0
 
-    /** The screen on top. */
-    val screen: String get() = synchronized(trail) { trail.screen }
+    /** The screen on top. Only on the log thread ([Diag.later]). */
+    val screen: String get() = trail.screen
 
-    fun sessionStarted() = synchronized(trail) { trail.sessionStarted(Time.now()) }
+    fun sessionStarted() { val now = Time.now(); Diag.onThread { trail.sessionStarted(now) } }
 
-    fun sessionEnded() { synchronized(trail) { trail.sessionEnded(Time.now()) }?.let { Diag.log("app", "session", it) } }
+    fun sessionEnded() {
+        val now = Time.now()
+        Lag.left()
+        Diag.later("app", "session") { trail.sessionEnded(now) }
+        Diag.later("perf", "response") { lag.visitEnded() }
+    }
 
-    fun opened(name: String, from: String?) = Diag.log("ui", "screen", synchronized(trail) { trail.opened(name, Time.now(), from) })
+    fun opened(name: String, from: String?) { val now = Time.now(); Diag.later("ui", "screen") { trail.opened(name, now, from) } }
 
-    fun closed(name: String) { synchronized(trail) { trail.closed(name, Time.now()) }?.let { Diag.log("ui", "screen_close", it) } }
+    fun closed(name: String) { val now = Time.now(); Diag.later("ui", "screen_close") { trail.closed(name, now) } }
 
-    /** A control used, with the screen it's on. Every button, row and tap area says so (tools/usage/check.py). */
-    fun tap(control: String, data: Map<String, Any?> = emptyMap()) = Diag.log("ui", "tap", data + synchronized(trail) { trail.tap(control) })
+    /** A control used, with the screen it's on. Every button, row and tap area says so (tools/usage/check.py). How fast the app answered is timed too ([Lag]). */
+    fun tap(control: String, data: Map<String, Any?> = emptyMap()) {
+        Lag.tapped(control)
+        Diag.later("ui", "tap") { data + trail.tap(control) }
+    }
 
-    /** The same in a route preview: under its own name, which never carries the ski area. */
-    fun previewTap(control: String) = Diag.log(RoutePreview.LOG, "tap", synchronized(trail) { trail.tap(control) })
+    /** The same in a route preview: under its own name, which never carries the ski area. Not timed: "perf" events do carry it. */
+    fun previewTap(control: String) = Diag.later(RoutePreview.LOG, "tap") { trail.tap(control) }
+
+    /** [control] was answered on screen [ms] after the tap: logged by itself only when slow, and in the visit's summary. */
+    fun answered(control: String, ms: Int, waited: Int?) = Diag.later("perf", "slow_tap", "warn") { lag.tap(control, trail.screen, ms, waited) }
+
+    /** The app stood still for [ms]. */
+    fun froze(ms: Int, control: String?, sinceTap: Int?) = Diag.later("perf", "freeze", "warn") { lag.freeze(ms, trail.screen, control, sinceTap) }
 
     /** Android's share sheet opened with an "invite", "group", "event", "badge" or "day" (it doesn't say if it was sent; the iPhone's does). */
     fun shareOpened(what: String) = Diag.log("share_sheet", "opened", mapOf("what" to what))
 
     /** A setting changed: what it is now, never a name or another text of theirs. */
-    fun setting(name: String, value: Any?) = Diag.log("ui", "setting", mapOf("name" to UsageTrail.snake(name), "value" to value))
+    fun setting(name: String, value: Any?) = Diag.later("ui", "setting") { mapOf("name" to UsageTrail.snake(name), "value" to value) }
 
     /** The map moved by hand: at most every 20 seconds, and how far in, not where. */
     fun mapMoved(metresAcross: Double) {

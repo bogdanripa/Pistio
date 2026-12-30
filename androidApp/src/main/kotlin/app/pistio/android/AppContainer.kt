@@ -669,7 +669,7 @@ class AppContainer(app: Application) {
                     Diag.log("area", "loaded", mapOf("id" to m.id, "name" to m.name, "ways" to m.ways.size,
                         "nodes" to m.nodes.size, "pois" to m.pointsOfInterest.size, "hours" to hours.resort.source.key, "liftsWithHours" to hours.ownCount))
                     // Once it's drawn.
-                    launch { kotlinx.coroutines.delay(5_000); if (Diag.foreground) Diag.log("app", "load", mapOf("when" to "map_open", "ways" to m.ways.size, "screen" to Usage.screen) + Load.sample()) }
+                    launch { kotlinx.coroutines.delay(5_000); if (Diag.foreground) Diag.later("app", "load") { mapOf("when" to "map_open", "ways" to m.ways.size, "screen" to Usage.screen) + Load.sample() } }
                 }
             }
         }

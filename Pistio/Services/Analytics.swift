@@ -6,28 +6,54 @@ import Shared
 /// long, the controls they use, one summary per visit, and crash/hang reports from MetricKit.
 @MainActor
 enum Analytics {
-    /// Which screens are open and what is used on them: the same names and fields as on Android.
-    private static let trail = UsageTrail()
+    /// Which screens are open and what is used on them: the same names and fields as on Android. Both only on the log thread.
+    nonisolated(unsafe) private static let trail = UsageTrail()
+    nonisolated(unsafe) private static let lag = LagMeter()
     private static var lastMove = Date.distantPast
 
-    static func opened(_ name: String) { Diag.log("ui", "screen", trail.opened(name: name, now: Date().epoch, from: nil)) }
+    static func opened(_ name: String) {
+        let now = Date().epoch
+        Diag.log("ui", "screen", later: { trail.opened(name: name, now: now, from: nil) })
+    }
 
     static func closed(_ name: String) {
-        if let d = trail.closed(name: name, now: Date().epoch) { Diag.log("ui", "screen_close", d) }
+        let now = Date().epoch
+        Diag.log("ui", "screen_close", later: { trail.closed(name: name, now: now) })
     }
 
     /// A control used, with the screen it's on. Every button, row and tap area says so (tools/usage/check.py).
+    /// How fast the app answered is timed too (`Lag`).
     static func tap(_ control: String, _ data: [String: Any?] = [:]) {
-        Diag.log("ui", "tap", data.merging(trail.tap(control: control)) { _, new in new })
+        Lag.shared.tapped(control)
+        let data = Diag.plain(data)
+        Diag.log("ui", "tap", later: { data.merging(trail.tap(control: control)) { _, new in new } })
     }
 
-    /// The same in a route preview: under its own name, which never carries the ski area.
+    /// The same in a route preview: under its own name, which never carries the ski area. Not timed: "perf" events do carry it.
     static func previewTap(_ control: String, _ data: [String: Any?] = [:]) {
-        Diag.log(RoutePreview.companion.LOG, "tap", data.merging(trail.tap(control: control)) { _, new in new })
+        let data = Diag.plain(data)
+        Diag.log(RoutePreview.companion.LOG, "tap", later: { data.merging(trail.tap(control: control)) { _, new in new } })
+    }
+
+    /// [control] was answered on screen [ms] after the tap: logged by itself only when slow, and in the visit's summary.
+    static func answered(_ control: String, ms: Int, waited: Int?) {
+        Diag.log("perf", "slow_tap", level: "warn", later: {
+            lag.tap(control: control, screen: trail.screen, ms: Int32(clamping: ms), waited: waited.map { KotlinInt(value: Int32(clamping: $0)) })
+        })
+    }
+
+    /// The app stood still for [ms].
+    static func froze(ms: Int, after control: String?, sinceTap: Int?) {
+        Diag.log("perf", "freeze", level: "warn", later: {
+            lag.freeze(ms: Int32(clamping: ms), screen: trail.screen, control: control, sinceTap: sinceTap.map { KotlinInt(value: Int32(clamping: $0)) })
+        })
     }
 
     /// A setting changed: what it is now, never a name or another text of theirs.
-    static func setting(_ name: String, _ value: Any?) { Diag.log("ui", "setting", ["name": UsageTrail.companion.snake(s: name), "value": value]) }
+    static func setting(_ name: String, _ value: Any?) {
+        let value = Diag.plain(["value": value])
+        Diag.log("ui", "setting", later: { value.merging(["name": UsageTrail.companion.snake(s: name)]) { a, _ in a } })
+    }
 
     /// The map moved by hand: at most every 20 seconds, and how far in, not where.
     static func mapMoved(metresAcross: Double) {
@@ -36,13 +62,20 @@ enum Analytics {
         Diag.log("ui", "map_moved", ["across_km": metresAcross / 1000])
     }
 
-    /// The screen on top.
-    static var screen: String { trail.screen }
+    /// The screen on top. Only on the log thread (`Diag.log(later:)`).
+    nonisolated static var screen: String { trail.screen }
 
-    static func foreground() { trail.sessionStarted(now: Date().epoch) }
+    static func foreground() {
+        let now = Date().epoch
+        Diag.onThread { trail.sessionStarted(now: now) }
+        Lag.shared.watch()
+    }
 
     static func background() {
-        if let d = trail.sessionEnded(now: Date().epoch) { Diag.log("app", "session", d) }
+        let now = Date().epoch
+        Lag.shared.left()
+        Diag.log("app", "session", later: { trail.sessionEnded(now: now) })
+        Diag.log("perf", "response", later: { lag.visitEnded() })
     }
 }
 
@@ -95,16 +128,16 @@ final class CrashReports: NSObject, MXMetricManagerSubscriber {
             for c in p.crashDiagnostics ?? [] {
                 let tree = String(data: c.callStackTree.jsonRepresentation(), encoding: .utf8) ?? ""
                 Task { @MainActor in
-                    Diag.log("crash", "metrickit", ["exception": c.exceptionType?.intValue ?? -1, "signal": c.signal?.intValue ?? -1,
+                    Diag.log("crash", "metrickit", level: "error", later: { ["exception": c.exceptionType?.intValue ?? -1, "signal": c.signal?.intValue ?? -1,
                                                     "reason": c.terminationReason ?? "", "build": c.metaData.applicationBuildVersion,
-                                                    "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)], level: "error")
+                                                    "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)] })
                 }
             }
             for h in p.hangDiagnostics ?? [] {
                 let tree = String(data: h.callStackTree.jsonRepresentation(), encoding: .utf8) ?? ""
                 Task { @MainActor in
-                    Diag.log("crash", "hang", ["duration_s": h.hangDuration.converted(to: .seconds).value,
-                                               "build": h.metaData.applicationBuildVersion, "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)], level: "error")
+                    Diag.log("crash", "hang", level: "error", later: { ["duration_s": h.hangDuration.converted(to: .seconds).value,
+                                               "build": h.metaData.applicationBuildVersion, "stack": CrashTrace.shared.metricKit(json: tree, max: CrashTrace.shared.MAX)] })
                 }
             }
         }

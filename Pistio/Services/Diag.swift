@@ -5,10 +5,11 @@ import Shared
 /// Diagnostic logging: structured events kept on disk and sent in batches every minute and when the app goes
 /// to the background. Offline, or before the server knows /api/logs (404), they simply wait. No GPS tracks
 /// (positions only rounded to ~100 m), no tokens or emails (see `Telemetry`). A crash is written to disk as
-/// it happens and sent on the next launch. The main thread never waits for any of it.
+/// it happens and sent on the next launch. The main thread never waits for any of it: it notes the time and hands the event
+/// to `queue`, which does the rest (Bogdan, 30 Dec 2026: "all logs should be async. Should not impact performance").
 enum Diag {
     private static let buffer = LogBuffer(max: 5000)
-    /// Little work, but never at a low priority: see `TaskPriority.sharedCode`.
+    /// Every event is made and kept here, in the order they happened. Little work, but never at a low priority: see `TaskPriority.sharedCode`.
     private static let queue = DispatchQueue(label: "app.pistio.diag", qos: .userInitiated)
     private static var server: PistioServer?
     private static var deviceId = "unknown"
@@ -34,12 +35,14 @@ enum Diag {
     static func start(server: PistioServer, deviceId: String) {
         self.server = server
         self.deviceId = deviceId
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Whatever is logged from here on waits its turn behind this.
-        queue.async { buffer.load(s: try? String(contentsOf: file, encoding: .utf8)) }
-        if let crash = try? String(contentsOf: crashFile, encoding: .utf8) {
-            log("crash", "previous_run", ["trace": crash], level: "error")
-            try? FileManager.default.removeItem(at: crashFile)
+        queue.async {
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            buffer.load(s: try? String(contentsOf: file, encoding: .utf8))
+            if let crash = try? String(contentsOf: crashFile, encoding: .utf8) {
+                add(Date().timeIntervalSince1970, "error", "crash", "previous_run", nil, ["trace": crash])
+                try? FileManager.default.removeItem(at: crashFile)
+            }
         }
         _ = runBuild // worked out now, not inside a crash
         NSSetUncaughtExceptionHandler { e in
@@ -71,7 +74,7 @@ enum Diag {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { log("app", "background", Load.sample(onScreen: true).merging(["screen": Analytics.screen]) { a, _ in a }) }
+            log("app", "background", later: { Load.sample(onScreen: true).merging(["screen": Analytics.screen]) { a, _ in a } })
             // iOS stops the app within seconds: this asks for the time to send, so someone who never comes back still reports.
             Task { @MainActor in
                 var id = UIBackgroundTaskIdentifier.invalid
@@ -83,11 +86,42 @@ enum Diag {
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { log("app", "foreground", Load.sample(onScreen: false)) } // since it left the screen
+            log("app", "foreground", later: { Load.sample(onScreen: false) }) // since it left the screen
         }
     }
 
     static func log(_ category: String, _ event: String, _ data: [String: Any?] = [:], level: String = "info") {
+        let data = plain(data)
+        log(category, event, level: level, later: { data })
+    }
+
+    /// The same with [data] worked out on the log thread, for what takes a moment to measure or put together. Nil: nothing to
+    /// log after all. What it holds must be fine to read there: numbers, texts, or passed through `plain`.
+    static func log(_ category: String, _ event: String, level: String = "info", later data: @escaping @Sendable () -> [String: Any?]?) {
+        let ts = Date().timeIntervalSince1970, place = Diag.area()
+        queue.async {
+            guard let data = data() else { return }
+            add(ts, level, category, event, place, data)
+        }
+    }
+
+    /// Runs [work] on the log thread, after everything logged so far.
+    static func onThread(_ work: @escaping @Sendable () -> Void) { queue.async(execute: work) }
+
+    /// [data] as it is now: numbers and texts stay as they are, anything else becomes text here, since it may change
+    /// or belong to the main thread.
+    static func plain(_ data: [String: Any?]) -> [String: Any?] {
+        data.mapValues { v -> Any? in
+            switch v {
+            case nil: return nil
+            case is String, is NSNumber, is Double, is Int, is Bool, is Coordinate: return v
+            case let some?: return "\(some)"
+            }
+        }
+    }
+
+    /// On `queue`.
+    private static func add(_ ts: Double, _ level: String, _ category: String, _ event: String, _ place: String?, _ data: [String: Any?]) {
         let clean = data.mapValues { v -> Any in
             switch v {
             case nil: return "null"
@@ -101,11 +135,8 @@ enum Diag {
             }
         }
         if let step = FirstSteps.shared.of(category: category, event: event, data: clean) { first(step) }
-        let ts = Date().timeIntervalSince1970, place = Diag.area()
-        queue.async {
-            buffer.add(e: Telemetry.shared.event(ts: ts, level: level, category: category, event: event, area: place, data: clean))
-            saveSoon()
-        }
+        buffer.add(e: Telemetry.shared.event(ts: ts, level: level, category: category, event: event, area: place, data: clean))
+        saveSoon()
     }
 
     /// On disk within a few seconds, so what led up to a crash or a kill isn't lost with the process. On `queue`.
