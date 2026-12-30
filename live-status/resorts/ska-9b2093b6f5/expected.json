@@ -1,0 +1,899 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "101 Canazei - Pecol",
+   "name": "101 Canazei - Pecol",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "130 Alba - Col dei Rossi",
+   "name": "130 Alba - Col dei Rossi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "141 Campitello - Col Rodella",
+   "name": "141 Campitello - Col Rodella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "103 Passo Pordoi - Sass Pordoi",
+   "name": "103 Passo Pordoi - Sass Pordoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "102 Pecol - Col dei Rossi",
+   "name": "102 Pecol - Col dei Rossi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Col dei Rossi (rossa)",
+   "name": "Col dei Rossi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Diego (nera)",
+   "name": "Diego",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Gare (rossa)",
+   "name": "Variante Gare",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Gherdecia (rossa)",
+   "name": "Gherdecia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pian Frataces (rossa)",
+   "name": "Pian Frataces",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Canazei (rossa)",
+   "name": "Canazei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "104 Toè",
+   "name": "104 Toè",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "106 Kristiania",
+   "name": "106 Kristiania",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Variante Super Red (rossa)",
+   "name": "Variante Super Red",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "105 Pian Frataces - Gherdecia",
+   "name": "105 Pian Frataces - Gherdecia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "108 Belvedere",
+   "name": "108 Belvedere",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Belvedere (blu)",
+   "name": "Belvedere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "107 Sass Becé",
+   "name": "107 Sass Becé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Sass Becé (rossa)",
+   "name": "Sass Becé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Marmotte (rossa)",
+   "name": "Variante Marmotte",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Vernel (rossa)",
+   "name": "Vernel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Il Muro (nera)",
+   "name": "Variante Il Muro",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "124 Lezuo",
+   "name": "124 Lezuo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Belvedere 1 (rossa)",
+   "name": "Belvedere 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Belvedere 2 (rossa)",
+   "name": "Belvedere 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "126 Fodom",
+   "name": "126 Fodom",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Arabba (blu)",
+   "name": "Arabba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "125 Maria",
+   "name": "125 Maria",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Pordoi (rossa)",
+   "name": "Pordoi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Maria (blu)",
+   "name": "Maria",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "123 Gonzaga",
+   "name": "123 Gonzaga",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Gonzaga (rossa)",
+   "name": "Gonzaga",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "155 Pradel - Salei",
+   "name": "155 Pradel - Salei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3-Tre (rossa)",
+   "name": "3-Tre",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "3-Tre var. agonistica (rossa)",
+   "name": "3-Tre var. agonistica",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "3-Tre - Mortic (rossa)",
+   "name": "3-Tre - Mortic",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "151 Salei - Rodella",
+   "name": "151 Salei - Rodella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "152 Rodella - Des Alpes",
+   "name": "152 Rodella - Des Alpes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Rodella (rossa)",
+   "name": "Rodella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "154 Ciavazes - Grohmann",
+   "name": "154 Ciavazes - Grohmann",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Salei (rossa)",
+   "name": "Salei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Grohmann (rossa)",
+   "name": "Grohmann",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "153 Norei - Cinque Dita",
+   "name": "153 Norei - Cinque Dita",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Cinque Dita (rossa)",
+   "name": "Cinque Dita",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "55 Sasso Levante",
+   "name": "55 Sasso Levante",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Martinelli (rossa)",
+   "name": "Martinelli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sasso Levante (rossa)",
+   "name": "Sasso Levante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Passo Sella (rossa)",
+   "name": "Passo Sella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "156 Gabia",
+   "name": "156 Gabia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Gabia (blu)",
+   "name": "Gabia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "161 Col de Lin",
+   "name": "161 Col de Lin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Col de Lin (blu)",
+   "name": "Col de Lin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Campo scuola Col da Faè (blu)",
+   "name": "Campo scuola Col da Faè",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "162 Avisio",
+   "name": "162 Avisio",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "Avisio Fraina (blu)",
+   "name": "Avisio Fraina",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "201 Pozza - Buffaure",
+   "name": "201 Pozza - Buffaure",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Buffaure Panorama (rossa)",
+   "name": "Buffaure Panorama",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Vulcano (nera)",
+   "name": "Vulcano",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "202 Buffaure di sotto",
+   "name": "202 Buffaure di sotto",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Buffaure di sotto (rossa)",
+   "name": "Buffaure di sotto",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Salvan (blu)",
+   "name": "Salvan",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "206 Col de Valvacin",
+   "name": "206 Col de Valvacin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Valvacin (rossa)",
+   "name": "Valvacin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Valvacin B (rossa)",
+   "name": "Valvacin B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "207 Pala del Geiger",
+   "name": "207 Pala del Geiger",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Pala del Geiger (rossa)",
+   "name": "Pala del Geiger",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "204 Baby Buffaure",
+   "name": "204 Baby Buffaure",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Baby Buffaure (blu)",
+   "name": "Baby Buffaure",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "205 Pozza - Aloch",
+   "name": "205 Pozza - Aloch",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Aloch (nera)",
+   "name": "Aloch",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Aloch Variante Checene (rossa)",
+   "name": "Aloch Variante Checene",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "131 Alba - Ciampac",
+   "name": "131 Alba - Ciampac",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Ciampac - Alba (nera)",
+   "name": "Ciampac - Alba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "136 Roseal - Giumela",
+   "name": "136 Roseal - Giumela",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Roseal (rossa)",
+   "name": "Roseal",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "137 Orsa Maggiore",
+   "name": "137 Orsa Maggiore",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Orsa Maggiore (rossa)",
+   "name": "Orsa Maggiore",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "132 Ciampac - Sella Brunech",
+   "name": "132 Ciampac - Sella Brunech",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Sella Brunech (rossa)",
+   "name": "Sella Brunech",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Sella Brunech (nera)",
+   "name": "Variante Sella Brunech",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "134 Sasso di Rocca",
+   "name": "134 Sasso di Rocca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Sasso di Rocca 1 (rossa)",
+   "name": "Sasso di Rocca 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sasso di Rocca 2 (rossa)",
+   "name": "Sasso di Rocca 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "133 Delle Baite",
+   "name": "133 Delle Baite",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Delle Baite - Campo scuola (blu)",
+   "name": "Delle Baite - Campo scuola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "211 Vigo - Ciampedie",
+   "name": "211 Vigo - Ciampedie",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Thoeni (rossa)",
+   "name": "Thoeni",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Ciampedie - Thoeni (rossa)",
+   "name": "Collegamento Ciampedie - Thoeni",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "215 Pian Pecei - Ciampedie",
+   "name": "215 Pian Pecei - Ciampedie",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Ciampedie - Pian Pecei (blu)",
+   "name": "Ciampedie - Pian Pecei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "217 Vajolet 1",
+   "name": "217 Vajolet 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Vajolet 1 (blu)",
+   "name": "Vajolet 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "218 Vajolet 2",
+   "name": "218 Vajolet 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Vajolet 2 (blu)",
+   "name": "Vajolet 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "223 Pian Pecei - Pra Martin",
+   "name": "223 Pian Pecei - Pra Martin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Pra Martin (rossa)",
+   "name": "Pra Martin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cigolade (blu)",
+   "name": "Cigolade",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Alberto Tomba (nera)",
+   "name": "Alberto Tomba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "212 Campo scuola Ciampedie",
+   "name": "212 Campo scuola Ciampedie",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Campo scuola Ciampedie (blu)",
+   "name": "Campo scuola Ciampedie",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Vernel + Gherdecia",
+   "name": "Vernel + Gherdecia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "30 Dantercepies I",
+   "name": "30 Dantercepies I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Dantercepies II",
+   "name": "40 Dantercepies II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Costabella",
+   "name": "31 Costabella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Cir",
+   "name": "41 Cir",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "42 Val Setus",
+   "name": "42 Val Setus",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "33 Fungeia",
+   "name": "33 Fungeia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "45 Piz Seteur 1",
+   "name": "45 Piz Seteur 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "47 Plan de Gralba",
+   "name": "47 Plan de Gralba",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "48 Piz Seteur/Sole",
+   "name": "48 Piz Seteur/Sole",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "49 Città dei Sassi",
+   "name": "49 Città dei Sassi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Ciampinoi",
+   "name": "29 Ciampinoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "65 Florian",
+   "name": "65 Florian",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Boé",
+   "name": "19 Boé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Costoratta",
+   "name": "23 Costoratta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "34 Borest",
+   "name": "34 Borest",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "36 Sodlisia",
+   "name": "36 Sodlisia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "39 Plans",
+   "name": "39 Plans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Frara",
+   "name": "40 Frara",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Portados",
+   "name": "3 Portados",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Carpazza",
+   "name": "9 Carpazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "127 Alpenrose",
+   "name": "127 Alpenrose",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Burz",
+   "name": "5 Burz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Le Pale",
+   "name": "6 Le Pale",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 Campolongo",
+   "name": "7 Campolongo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Arabba Fly",
+   "name": "8 Arabba Fly",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Frea (Medio)",
+   "name": "Frea",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Val Setus (Medio)",
+   "name": "Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Costabella (Medio)",
+   "name": "Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies (Medio)",
+   "name": "Dantercepies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Dantercepies - Selva (Facile)",
+   "name": "Dantercepies - Selva",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara - Val Setus (Medio)",
+   "name": "Frara - Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi - Piza Pranseies (Medio)",
+   "name": "Ciampinoi - Piza Pranseies",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sella 5 (Medio)",
+   "name": "Piz Sella 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Schiappen - Sella (Facile)",
+   "name": "Schiappen - Sella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Falk (Medio)",
+   "name": "Falk",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Spacca Ossi / Funtanes (Medio)",
+   "name": "Spacca Ossi / Funtanes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur - Città dei Sassi (Facile)",
+   "name": "Piz Seteur - Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Plan de Gralba (Facile)",
+   "name": "Plan de Gralba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sole/Piz Seteur (Facile)",
+   "name": "Sole/Piz Seteur",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Seteur - Gran Paradiso (Medio)",
+   "name": "Piz Seteur - Gran Paradiso",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Città dei Sassi (Facile)",
+   "name": "Città dei Sassi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sas Betit (Facile)",
+   "name": "Sas Betit",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pradel-Salei-Grohmann (Medio)",
+   "name": "Pradel-Salei-Grohmann",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampinoi 5 (Medio)",
+   "name": "Ciampinoi 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Ciampinoi - Costabella (Medio)",
+   "name": "Collegamento Ciampinoi - Costabella",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian 1 (Medio)",
+   "name": "Florian 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian 2 (Medio)",
+   "name": "Florian 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Florian - Zallinger - Floralpina (Medio)",
+   "name": "Florian - Zallinger - Floralpina",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}

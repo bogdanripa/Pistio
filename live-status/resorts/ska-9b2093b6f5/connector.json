@@ -1,0 +1,535 @@
+{
+  "area": "ska-9b2093b6f5",
+  "name": "Val di Fassa",
+  "source": "https://www.fassa.com/it/piste-e-impianti/skiarea/belvedere-col-rodella",
+  "hosts": [
+    "www.fassa.com",
+    "www.valgardena.it"
+  ],
+  "timeZone": "Europe/Rome",
+  "hours": {
+    "area": "08:30-16:30",
+    "lifts": {
+      "101 Canazei - Pecol": "08:30-17:00",
+      "130 Alba - Col dei Rossi": "08:30-16:40",
+      "141 Campitello - Col Rodella": "08:30-17:00",
+      "103 Passo Pordoi - Sass Pordoi": "09:00-16:30",
+      "102 Pecol - Col dei Rossi": "08:30-16:40",
+      "104 Toè": "08:45-16:40",
+      "106 Kristiania": "09:00-16:30",
+      "105 Pian Frataces - Gherdecia": "08:45-16:30",
+      "108 Belvedere": "08:45-16:30",
+      "107 Sass Becé": "09:00-16:40",
+      "124 Lezuo": "09:00-16:30",
+      "126 Fodom": "09:00-16:30",
+      "125 Maria": "09:00-16:30",
+      "123 Gonzaga": "08:45-16:30",
+      "155 Pradel - Salei": "08:45-16:30",
+      "151 Salei - Rodella": "08:45-16:45",
+      "152 Rodella - Des Alpes": "08:45-16:45",
+      "154 Ciavazes - Grohmann": "08:45-16:40",
+      "153 Norei - Cinque Dita": "09:00-16:30",
+      "55 Sasso Levante": "09:00-17:00",
+      "156 Gabia": "08:30-16:45",
+      "161 Col de Lin": "09:00-16:30",
+      "131 Alba - Ciampac": "08:30-16:25",
+      "136 Roseal - Giumela": "08:30-16:25",
+      "137 Orsa Maggiore": "08:45-16:30",
+      "134 Sasso di Rocca": "08:30-16:25",
+      "211 Vigo - Ciampedie": "08:30-16:00",
+      "217 Vajolet 1": "08:30-16:00",
+      "218 Vajolet 2": "08:30-16:10",
+      "223 Pian Pecei - Pra Martin": "08:40-16:20",
+      "41 Cir": "09:00-16:30",
+      "33 Fungeia": "08:45-16:30",
+      "47 Plan de Gralba": "08:15-17:00",
+      "65 Florian": "09:00-17:00",
+      "19 Boé": "08:30-16:15",
+      "23 Costoratta": "08:30-16:15",
+      "34 Borest": "08:30-16:25",
+      "39 Plans": "08:30-16:15",
+      "40 Frara": "08:30-16:15",
+      "3 Portados": "09:00-16:00",
+      "6 Le Pale": "08:45-16:30",
+      "7 Campolongo": "08:45-16:30",
+      "8 Arabba Fly": "08:45-16:30",
+      "9 Carpazza": "08:50-16:15",
+      "127 Alpenrose": "08:45-16:30"
+    },
+    "until": "2027-02-28"
+  },
+  "expect": {
+    "lifts": 61,
+    "slopes": 80
+  },
+  "items": {
+    "101 Canazei - Pecol": [
+      "osm-way-4702282"
+    ],
+    "130 Alba - Col dei Rossi": [
+      "osm-way-366561435"
+    ],
+    "141 Campitello - Col Rodella": [
+      "osm-way-1464345944"
+    ],
+    "103 Passo Pordoi - Sass Pordoi": [
+      "osm-way-4702284"
+    ],
+    "102 Pecol - Col dei Rossi": [
+      "osm-way-32212412"
+    ],
+    "104 Toè": [
+      "osm-way-28461150"
+    ],
+    "106 Kristiania": [
+      "osm-way-28461151"
+    ],
+    "105 Pian Frataces - Gherdecia": [
+      "osm-way-24310196"
+    ],
+    "108 Belvedere": [
+      "osm-way-32547882"
+    ],
+    "107 Sass Becé": [
+      "osm-way-24310198"
+    ],
+    "124 Lezuo": [
+      "osm-way-28461152"
+    ],
+    "126 Fodom": [
+      "osm-way-28461153"
+    ],
+    "125 Maria": [
+      "osm-way-49493344"
+    ],
+    "123 Gonzaga": [
+      "osm-way-145026784"
+    ],
+    "155 Pradel - Salei": [
+      "osm-way-28461142"
+    ],
+    "151 Salei - Rodella": [
+      "osm-way-28461145"
+    ],
+    "152 Rodella - Des Alpes": [
+      "osm-way-28461146"
+    ],
+    "154 Ciavazes - Grohmann": [
+      "osm-way-49068270"
+    ],
+    "153 Norei - Cinque Dita": [
+      "osm-way-28461143"
+    ],
+    "55 Sasso Levante": [
+      "osm-way-28461144"
+    ],
+    "156 Gabia": [
+      "osm-way-28461147"
+    ],
+    "161 Col de Lin": [
+      "osm-way-326021879"
+    ],
+    "162 Avisio": [
+      "osm-way-326020524"
+    ],
+    "201 Pozza - Buffaure": [
+      "osm-way-4702278"
+    ],
+    "202 Buffaure di sotto": [
+      "osm-way-29428779"
+    ],
+    "206 Col de Valvacin": [
+      "osm-way-29415727"
+    ],
+    "207 Pala del Geiger": [
+      "osm-way-49357309"
+    ],
+    "204 Baby Buffaure": [
+      "osm-way-1030955551"
+    ],
+    "205 Pozza - Aloch": [
+      "osm-way-27255606"
+    ],
+    "131 Alba - Ciampac": [
+      "osm-way-49357314"
+    ],
+    "136 Roseal - Giumela": [
+      "osm-way-84653314"
+    ],
+    "137 Orsa Maggiore": [
+      "osm-way-49357308"
+    ],
+    "132 Ciampac - Sella Brunech": [
+      "osm-way-49357315"
+    ],
+    "134 Sasso di Rocca": [
+      "osm-way-84653315"
+    ],
+    "133 Delle Baite": [
+      "osm-way-84658109"
+    ],
+    "211 Vigo - Ciampedie": [
+      "osm-way-30791793"
+    ],
+    "215 Pian Pecei - Ciampedie": [
+      "osm-way-30792512"
+    ],
+    "217 Vajolet 1": [
+      "osm-way-30792482"
+    ],
+    "218 Vajolet 2": [
+      "osm-way-30792484"
+    ],
+    "223 Pian Pecei - Pra Martin": [
+      "osm-way-30792355"
+    ],
+    "212 Campo scuola Ciampedie": [
+      "osm-way-151641974"
+    ],
+    "Col dei Rossi (rossa)": [
+      "osm-way-32212416"
+    ],
+    "Diego (nera)": [
+      "osm-way-1014922696"
+    ],
+    "Gherdecia (rossa)": [
+      "osm-way-52085632"
+    ],
+    "Vernel + Gherdecia": [
+      "osm-way-199413987"
+    ],
+    "Pian Frataces (rossa)": [
+      "osm-way-32212413",
+      "osm-way-32559639",
+      "osm-way-32559644",
+      "osm-way-32559645",
+      "osm-way-893003620"
+    ],
+    "Canazei (rossa)": [
+      "osm-way-98477486",
+      "osm-way-262804072",
+      "osm-way-262804075"
+    ],
+    "Variante Super Red (rossa)": [
+      "osm-way-209194340"
+    ],
+    "Belvedere (blu)": [
+      "osm-way-199413989"
+    ],
+    "Sass Becé (rossa)": [
+      "osm-way-42690313"
+    ],
+    "Variante Marmotte (rossa)": [
+      "osm-way-199413991"
+    ],
+    "Variante Il Muro (nera)": [
+      "osm-way-1337112296"
+    ],
+    "Belvedere 1 (rossa)": [
+      "osm-way-32212418",
+      "osm-way-1021622342",
+      "osm-way-1017390946",
+      "osm-way-1017390947",
+      "osm-way-1017390948",
+      "osm-way-1017390950",
+      "osm-way-1456070859",
+      "osm-way-1456070860",
+      "osm-way-1456070864"
+    ],
+    "Belvedere 2 (rossa)": [
+      "osm-way-32547984"
+    ],
+    "Arabba (blu)": [
+      "osm-way-32547909"
+    ],
+    "Pordoi (rossa)": [
+      "osm-way-208293535"
+    ],
+    "Maria (blu)": [
+      "osm-way-32212420",
+      "osm-way-199486646",
+      "osm-way-1225648401"
+    ],
+    "Gonzaga (rossa)": [
+      "osm-way-199483828"
+    ],
+    "3-Tre (rossa)": [
+      "osm-way-32211809",
+      "osm-way-1337140559"
+    ],
+    "3-Tre var. agonistica (rossa)": [
+      "osm-way-52038524"
+    ],
+    "3-Tre - Mortic (rossa)": [
+      "osm-way-86960120",
+      "osm-way-262804078"
+    ],
+    "Rodella (rossa)": [
+      "osm-way-208293533",
+      "osm-way-332290594",
+      "osm-way-332290597"
+    ],
+    "Salei (rossa)": [
+      "osm-way-49068272"
+    ],
+    "Grohmann (rossa)": [
+      "osm-way-444739750"
+    ],
+    "Buffaure Panorama (rossa)": [
+      "osm-way-29503601",
+      "osm-way-168921392",
+      "osm-way-168921404"
+    ],
+    "Vulcano (nera)": [
+      "osm-way-331371637"
+    ],
+    "Buffaure di sotto (rossa)": [
+      "osm-way-29503600",
+      "osm-way-1030955550"
+    ],
+    "Salvan (blu)": [
+      "osm-way-29503599"
+    ],
+    "Valvacin (rossa)": [
+      "osm-way-88188231"
+    ],
+    "Valvacin B (rossa)": [
+      "osm-way-904657336"
+    ],
+    "Pala del Geiger (rossa)": [
+      "osm-way-84656019"
+    ],
+    "Baby Buffaure (blu)": [
+      "osm-way-1030955552"
+    ],
+    "Aloch (nera)": [
+      "osm-way-328528000",
+      "osm-way-1156102426"
+    ],
+    "Aloch Variante Checene (rossa)": [
+      "osm-way-839380272"
+    ],
+    "Ciampac - Alba (nera)": [
+      "osm-way-208093053",
+      "osm-way-208093056"
+    ],
+    "Roseal (rossa)": [
+      "osm-way-84653317"
+    ],
+    "Orsa Maggiore (rossa)": [
+      "osm-way-49357312"
+    ],
+    "Sella Brunech (rossa)": [
+      "osm-way-84653335"
+    ],
+    "Variante Sella Brunech (nera)": [
+      "osm-way-261902466"
+    ],
+    "Sasso di Rocca 1 (rossa)": [
+      "osm-way-84653319"
+    ],
+    "Sasso di Rocca 2 (rossa)": [
+      "osm-way-331371635"
+    ],
+    "Delle Baite - Campo scuola (blu)": [
+      "osm-way-92326853"
+    ],
+    "Thoeni (rossa)": [
+      "osm-way-208093057"
+    ],
+    "Collegamento Ciampedie - Thoeni (rossa)": [
+      "osm-way-839380273"
+    ],
+    "Ciampedie - Pian Pecei (blu)": [
+      "osm-way-335033076"
+    ],
+    "Vajolet 2 (blu)": [
+      "osm-way-839380274"
+    ],
+    "Pra Martin (rossa)": [
+      "osm-way-261902469"
+    ],
+    "Cigolade (blu)": [
+      "osm-way-231319847",
+      "osm-way-1025917605"
+    ],
+    "Campo scuola Ciampedie (blu)": [
+      "osm-way-328527599"
+    ],
+    "Vajolet 1 (blu)": [
+      "osm-way-30792447"
+    ],
+    "Alberto Tomba (nera)": [
+      "osm-way-30792445"
+    ],
+    "Cinque Dita (rossa)": [
+      "osm-way-837250287",
+      "osm-way-1337140560",
+      "osm-way-1337140561"
+    ],
+    "Martinelli (rossa)": [
+      "osm-way-30005092",
+      "osm-way-30005097",
+      "osm-way-51980340",
+      "osm-way-151422773",
+      "osm-way-263014398",
+      "osm-way-332290593",
+      "osm-way-1337140556"
+    ],
+    "Gabia (blu)": [
+      "osm-way-52038151",
+      "osm-way-1222219835"
+    ],
+    "Frea (Medio)": [
+      "osm-way-688722807"
+    ],
+    "Val Setus (Medio)": [
+      "osm-way-24310613"
+    ],
+    "Costabella (Medio)": [
+      "osm-way-799067930"
+    ],
+    "Frara - Val Setus (Medio)": [
+      "osm-way-24310615"
+    ],
+    "Dantercepies (Medio)": [
+      "osm-way-32196965"
+    ],
+    "Dantercepies - Selva (Facile)": [
+      "osm-way-30421855",
+      "osm-way-48966880",
+      "osm-way-30421857"
+    ],
+    "Schiappen - Sella (Facile)": [
+      "osm-way-1131113013"
+    ],
+    "Falk (Medio)": [
+      "osm-way-688901821"
+    ],
+    "Spacca Ossi / Funtanes (Medio)": [
+      "osm-way-135176792"
+    ],
+    "Piz Seteur - Città dei Sassi (Facile)": [
+      "osm-way-1014922697"
+    ],
+    "Plan de Gralba (Facile)": [
+      "osm-way-30002738",
+      "osm-way-49067236"
+    ],
+    "Ciampinoi - Piza Pranseies (Medio)": [
+      "osm-way-30001890"
+    ],
+    "Piz Sella 5 (Medio)": [
+      "osm-way-30002733",
+      "osm-way-331580158"
+    ],
+    "Sole/Piz Seteur (Facile)": [
+      "osm-way-44283169"
+    ],
+    "Piz Seteur - Gran Paradiso (Medio)": [
+      "osm-way-550253466"
+    ],
+    "Sas Betit (Facile)": [
+      "osm-way-30005103"
+    ],
+    "Città dei Sassi (Facile)": [
+      "osm-way-136634377",
+      "osm-way-691535373"
+    ],
+    "Pradel-Salei-Grohmann (Medio)": [
+      "osm-way-49068397",
+      "osm-way-135176805"
+    ],
+    "Ciampinoi 5 (Medio)": [
+      "osm-way-30001896"
+    ],
+    "Collegamento Ciampinoi - Costabella (Medio)": [
+      "osm-way-32558580"
+    ],
+    "Florian 1 (Medio)": [
+      "osm-way-152010410",
+      "osm-way-1215098015"
+    ],
+    "Florian 2 (Medio)": [
+      "osm-way-152010415"
+    ],
+    "Florian - Zallinger - Floralpina (Medio)": [
+      "osm-way-208732386"
+    ],
+    "30 Dantercepies I": [
+      "osm-way-428982792"
+    ],
+    "31 Costabella": [
+      "osm-way-30425559"
+    ],
+    "40 Dantercepies II": [
+      "osm-way-688623161"
+    ],
+    "41 Cir": [
+      "osm-way-24310616"
+    ],
+    "42 Val Setus": [
+      "osm-way-24310614"
+    ],
+    "33 Fungeia": [
+      "osm-way-32558544"
+    ],
+    "45 Piz Seteur 1": [
+      "osm-way-24310102"
+    ],
+    "47 Plan de Gralba": [
+      "osm-way-32558472"
+    ],
+    "48 Piz Seteur/Sole": [
+      "osm-way-44283168"
+    ],
+    "49 Città dei Sassi": [
+      "osm-way-24310104"
+    ],
+    "29 Ciampinoi": [
+      "osm-way-41990867"
+    ],
+    "65 Florian": [
+      "osm-way-35091658"
+    ],
+    "19 Boé": [
+      "osm-way-20851786"
+    ],
+    "23 Costoratta": [
+      "osm-way-24310356"
+    ],
+    "34 Borest": [
+      "osm-way-321146973"
+    ],
+    "36 Sodlisia": [
+      "osm-way-24310433"
+    ],
+    "39 Plans": [
+      "osm-way-24310435"
+    ],
+    "40 Frara": [
+      "osm-way-688644462"
+    ],
+    "3 Portados": [
+      "osm-way-465145724"
+    ],
+    "5 Burz": [
+      "osm-way-24310345"
+    ],
+    "6 Le Pale": [
+      "osm-way-24310347"
+    ],
+    "7 Campolongo": [
+      "osm-way-28461157"
+    ],
+    "8 Arabba Fly": [
+      "osm-way-388035231"
+    ],
+    "9 Carpazza": [
+      "osm-way-199488366"
+    ],
+    "127 Alpenrose": [
+      "osm-way-255213779"
+    ]
+  }
+}
