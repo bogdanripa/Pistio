@@ -51,4 +51,3 @@ It's the hardest normal colour. North America adds double black diamonds for eve
 ## Sources
 
 - [Wikipedia: Piste, slope ratings by region](https://en.wikipedia.org/wiki/Piste)
-- The angles in degrees are our own conversion.
