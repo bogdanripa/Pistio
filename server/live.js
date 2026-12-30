@@ -106,9 +106,11 @@ const groupOf = (id) => (Object.hasOwn(GROUPS, id) ? GROUPS[id] : null);
 /**
  * The other way round: ski areas of our catalog that lie inside a bigger one whose board has them all. They have no connector. Their
  * status is the bigger one's, only what is on their own map (onMapOf), and whoever is there has the bigger one's board read.
- * Les 3 Vallées: Courchevel, Méribel, Val Thorens, Val Thorens - Orelle and Orelle.
+ * Les 3 Vallées: Courchevel, Méribel, Val Thorens, Val Thorens - Orelle and Orelle. Zermatt - Breuil-Cervinia: Valtournenche.
+ * Val di Fassa: Belvedere - Col Rodella - Passo Pordoi, Buffaure - Ciampac and Vigo di Fassa - Ciampedie.
  */
-const INSIDE = Object.fromEntries(['ska-23365b5cea', 'ska-e13d9d82f7', 'ska-b66cd0bd82', 'ska-3ab7375c47', 'ska-13ba869607'].map((id) => [id, 'ska-68b126bc31']));
+const INSIDE = { 'ska-23365b5cea': 'ska-68b126bc31', 'ska-e13d9d82f7': 'ska-68b126bc31', 'ska-b66cd0bd82': 'ska-68b126bc31', 'ska-3ab7375c47': 'ska-68b126bc31', 'ska-13ba869607': 'ska-68b126bc31',
+  'ska-097fee0cf5': 'ska-fc76f378a2', 'ska-ae637e469a': 'ska-9b2093b6f5', 'ska-3bfbf3fc95': 'ska-9b2093b6f5', 'ska-8ff7c34b93': 'ska-9b2093b6f5' };
 const wholeOf = (id) => (Object.hasOwn(INSIDE, id) ? INSIDE[id] : null);
 /** The areas with a status of their own that [id] stands for. */
 export const partsOf = (id) => groupOf(id)?.parts ?? [wholeOf(id) ?? liveArea(id)];
