@@ -40,7 +40,7 @@ export function find(typed, index, pages) {
 
 /** [line](id): the live status of a resort with a page. [load](): search.json, or null. [other](id): someone picked a ski area without a page. */
 export function searchBox(form, meta, line, load, other) {
-  const input = form.querySelector('input'), box = form.querySelector('.rz-found'), pages = new Map(meta.resorts.map((r) => [r.id, r.name])), slugs = new Map(meta.resorts.map((r) => [r.id, r.slug])); let index = null, now = [];
+  const input = form.querySelector('input'), box = form.querySelector('.rz-found'), all = [...meta.resorts, ...(meta.quiet || [])], pages = new Map(all.map((r) => [r.id, r.name])), slugs = new Map(all.map((r) => [r.id, r.slug])), quiet = new Set((meta.quiet || []).map((r) => r.id)); let index = null, now = [];
   const show = (html) => { box.innerHTML = html; box.hidden = !html; };
   async function look() {
     const typed = input.value;
@@ -48,10 +48,10 @@ export function searchBox(form, meta, line, load, other) {
     index ||= await load();
     if (typed !== input.value) return;
     // Without the whole list, the resorts with a page still can be found.
-    now = find(typed, index || { areas: meta.resorts.map((r) => [r.id, r.name, '']), towns: [] }, pages);
+    now = find(typed, index || { areas: all.map((r) => [r.id, r.name, '']), towns: [] }, pages);
     if (!now.length) return show(`<p role="status">No resort or town called “${esc(typed.trim())}”. Check the spelling, or look on the map.</p>`);
     show(`<ul class="rz-rows">${now.map((r, i) => {
-      const page = slugs.get(r.id), l = page && line(r.id), where = [r.town && flat(r.town) !== flat(r.name) ? `near ${r.town}` : '', r.country && land(r.country)].filter(Boolean).join(', '), small = page ? l.text : `${where}${where ? ' · ' : ''}no live page yet`;
+      const page = slugs.get(r.id), l = page && (quiet.has(r.id) ? { state: 'none', text: 'piste map' } : line(r.id)), where = [r.town && flat(r.town) !== flat(r.name) ? `near ${r.town}` : '', r.country && land(r.country)].filter(Boolean).join(', '), small = page ? l.text : `${where}${where ? ' · ' : ''}no page yet`;
       const inside = `<i class="rz-dot ${page ? l.state : 'none'}"></i><span class="rz-name"><b>${esc(r.name)}</b><small>${esc(page && where ? `${where} · ${small}` : small)}</small></span>`;
       return `<li>${page ? `<a href="/resorts/${page}/" data-pick="${i}">${inside}</a>` : `<button type="button" data-pick="${i}">${inside}</button>`}</li>`;
     }).join('')}</ul>`);

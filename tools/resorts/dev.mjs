@@ -37,6 +37,7 @@ globalThis.fetch = async (q) => {
   const url = new URL(q.url || q);
   if (mode === 'none' || (mode === 'off' && url.hostname === 'pistioapp.com')) throw new Error('off');
   if (url.pathname.endsWith('/searched') || url.pathname === '/api/visit') { console.log('counted', url.pathname); return Response.json({ ok: true }); }
+  if (url.pathname.endsWith('/around')) { if (mode === 'off' || mode === 'none') throw new Error('off'); return Response.json({ ...made(all[0].id), status: undefined }); }
   if (url.pathname.endsWith('/look')) console.log('a person looks', url.pathname);
   return url.pathname.startsWith('/api/resorts') || url.pathname.startsWith('/live/') ? answer(url.pathname) : Response.json({ error: 'not_found' }, { status: 404 });
 };

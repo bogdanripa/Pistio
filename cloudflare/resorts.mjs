@@ -52,7 +52,7 @@ export async function resorts(req, env, ctx, url) {
   const list = await file(env, url, `/resorts/${slug}/list.json`);
   if (!list) return null;
   const meta = await list.json();
-  if (way === 'live.json' && more === undefined) return json(await live(meta.id, ctx));
+  if (way === 'live.json' && more === undefined) return meta.quiet ? null : json(await live(meta.id, ctx));
   // One address per page, with the slash.
   if (way === undefined || (way && more === undefined)) return away(`${url.pathname}/${url.search}`, 301);
   if (more) return null;
@@ -61,12 +61,13 @@ export async function resorts(req, env, ctx, url) {
   if (way && !f) return away(`/resorts/${slug}/${url.search}`, 302);
   const page = await file(env, url, `/resorts/${slug}/index.html`);
   if (!page) return null;
-  const [status, html] = [await soon(live(meta.id, ctx), ctx), await page.text()], parts = partsOf(meta, status, now, { way: f });
+  // Without live status there's nothing to ask for; the browser gets the weather itself.
+  const [status, html] = [meta.quiet ? null : await soon(live(meta.id, ctx), ctx), await page.text()], parts = partsOf(meta, status, now, { way: f });
   let out = PARTS.reduce((h, name) => (parts[name] || status ? put(h, name, parts[name]) : h), html);
   out = put(out, 'data', data(status));
   const said = sentence(status, now, meta.name);
   if (f) {
-    const name = f.n || facts(f), title = `${name}, ${meta.name}`, words = `${name} in ${meta.name}: ${facts(f)}. See on the live piste map whether it's open.`;
+    const name = f.n || facts(f), title = `${name}, ${meta.name}`, words = `${name} in ${meta.name}: ${facts(f)}. ${meta.quiet ? 'See it on the piste map.' : "See on the live piste map whether it's open."}`;
     out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} · Pistio</title>`).replace(/(<meta property="og:title" content=")[^"]*/, (_, a) => a + esc(title))
       .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, (_, a) => a + esc(words)).replace(/(<meta property="og:url" content=")[^"]*/, (_, a) => `${a}${HOST}/resorts/${slug}/${f.s}/`);
   } else if (said) out = out.replace(/(<meta name="description" content=")([^"]*)/, (_, a, b) => `${a}${esc(said)} ${b}`);

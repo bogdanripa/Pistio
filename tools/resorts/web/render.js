@@ -33,6 +33,12 @@ export function headHtml(live, now) {
   return `${chip}${tiles && `<div class="rz-counts${last ? ' old' : ''}">${tiles}</div>`}
 <p class="rz-source">${last ? 'We don’t know what’s open right now.' : `${esc(source(live, now))}.`}${old ? ' Our live updates are paused right now.' : ''}${link ? ` <a href="${esc(link)}" rel="noopener">${esc(hostOf(link))}</a>` : ''}</p>`;
 }
+/** The top of a resort whose board we don't read (meta.quiet): what's on its map, and where its own status is. */
+export function quietHead(meta) {
+  const site = web(meta.site), tile = (n, what) => (n ? `<div class="rz-count"><b>${n}</b><span>${what}</span></div>` : '');
+  return `<p class="rz-chip off">No live status here yet</p><div class="rz-counts">${tile(meta.lifts, 'lifts on the map')}${tile(meta.slopes, 'slopes on the map')}</div>
+${site ? `<p class="rz-source">What’s open today is on the resort’s own site.</p><a class="btn btn-glow rz-site" href="${esc(site)}" rel="noopener">${esc(hostOf(site))}</a>` : '<p class="rz-source">We don’t know what’s open today.</p>'}`;
+}
 /** One sentence for people and robots who read only the top: "5 of 11 lifts and 5 of 8 slopes are open (Read from the resort 4 min ago)." */
 export function sentence(live, now, name) {
   const b = boardAt(live, now);
@@ -126,17 +132,24 @@ export function resortsHtml(meta, all, now) {
   }).join('')}</ul></section>`).join('');
 }
 
+/** The resorts with a page but no live status, by country: links for people and robots who don't use the map. */
+export function quietHtml(meta) {
+  const list = meta.quiet || [], countries = [...new Set(list.map((r) => r.countryName))].sort((a, b) => a.localeCompare(b));
+  if (!list.length) return '';
+  return `<section class="rz-part" id="more"><h2>Piste maps</h2><p>Map, lifts, slopes and weather, without live status yet.</p>${countries.map((c) => { const own = list.filter((r) => r.countryName === c); return `<details class="rz-land"><summary><b>${esc(c)}</b><span>${own.length}</span></summary><ul class="rz-rows">${own.map((r) => `<li><a href="/resorts/${r.slug}/"><span class="rz-name"><b>${esc(r.name)}</b></span></a></li>`).join('')}</ul></details>`; }).join('')}</section>`;
+}
+
 /** What a tap on the map, or the address of one slope or lift, opens. */
 export function cardHtml(meta, f, live, now) {
   const b = boardAt(live, now), i = b.items.find((x) => x.ways.some((w) => f.ids.includes(w))), last = b.mode === 'last';
   const state = i ? `<span class="rz-state ${last ? 'old' : i.now || 'unknown'}">${esc(last ? `${wasWords(i)}${i.was && i.was !== 'unknown' ? `, ${stamp(live.status.checkedAt, live.status.tz)}` : ''}` : words(i, now))}</span>` : '';
   return `<div class="rz-card" style="--tone:${f.k === 'lift' ? '#1C2F63' : TONES[f.c]}">${badge(f)}<div><small>${esc(f.n || i ? facts(f) : facts(f).split(' · ').slice(1).join(' · '))}</small><b>${esc(f.n || i?.name || kindOf(f))}</b>${state}</div><button type="button" data-share aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M6 11H5v9.5h14V11h-1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share</span></button><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
 }
-/** A ski area without a page, on the map of all of them. */
-export const otherHtml = (name, where) => `<div class="rz-card" style="--tone:#5B6C99"><div><small>${esc(where)}</small><b>${esc(name)}</b><small>No live page yet. Piste map and directions are in the Pistio app.</small></div><a class="btn btn-glow" href="/#download">Get the app</a><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
+/** A ski area without live status, on the map of all of them. [slug]: when it has a page all the same. */
+export const otherHtml = (name, where, slug) => `<div class="rz-card" style="--tone:#5B6C99"><div><small>${esc(where)}</small><b>${esc(name)}</b><small>${slug ? 'Piste map, lifts, slopes and weather. No live status yet.' : 'No page yet. Piste map and directions are in the Pistio app.'}</small></div><a class="btn btn-glow" href="${slug ? `/resorts/${slug}/` : '/#download'}">${slug ? 'Open' : 'Get the app'}</a><button type="button" class="x" data-close aria-label="Close">×</button></div>`;
 /** The places in a page that are filled in anew: here, and at Cloudflare. */
 export const PARTS = ['head', 'weather', 'lists', 'webcams', 'say', 'card'];
 export function partsOf(meta, live, now, { way = null, opened = [] } = {}) {
   const said = sentence(live, now, meta.name);
-  return { head: headHtml(live, now), weather: weatherHtml(live, now, meta.tz), lists: listsHtml(meta, live, now, opened), webcams: webcamsHtml(live), say: said ? `<p>${esc(said)}</p>` : '', card: way ? cardHtml(meta, way, live, now) : '' };
+  return { head: meta.quiet ? quietHead(meta) : headHtml(live, now), weather: weatherHtml(live, now, meta.tz), lists: listsHtml(meta, live, now, opened), webcams: webcamsHtml(live), say: said ? `<p>${esc(said)}</p>` : '', card: way ? cardHtml(meta, way, live, now) : '' };
 }

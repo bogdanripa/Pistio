@@ -1,0 +1,70 @@
+id	name	time zone	site	first day|last day|opens|closes|said by
+ska-68b126bc31	Les 3 Vallées	Europe/Paris	https://www.les3vallees.com/	2026-12-05|2027-04-18|09:00|16:30|les3vallees.com
+ska-d95a2f3765	Les Portes du Soleil	Europe/Paris	https://www.portesdusoleil.com/	
+ska-e13d9d82f7	Méribel	Europe/Paris	https://www.meribel.net/	2026-12-05|2027-04-18|09:00|16:30|les3vallees.com
+ska-23365b5cea	Courchevel	Europe/Paris	https://www.courchevel.com/	2026-12-05|2027-04-18|09:00|16:30|les3vallees.com
+ska-b66cd0bd82	Val Thorens	Europe/Paris	https://www.valthorens.com/	2026-11-21|2027-05-02|09:15|16:30|les3vallees.com
+ska-075db54045	Les Menuires	Europe/Paris	https://www.lesmenuires.com/	
+ska-a6e33a705c	Tignes - Val d'Isère	Europe/Paris	https://www.tignes.net/	
+ska-f47f7e05cc	La Plagne	Europe/Paris	https://www.la-plagne.com/	
+ska-dec537b602	Les Arcs	Europe/Paris	https://www.lesarcs.com/	
+ska-1164f5d49e	Alpe d'Huez	Europe/Paris	https://www.alpedhuez.com/	
+ska-0476a1aa89	Les 2 Alpes	Europe/Paris	https://www.les2alpes.com/	
+ska-97a14cedc5	Megève	Europe/Paris	https://www.megeve.com/	
+ska-9cb83fdd2a	La Clusaz	Europe/Paris	https://www.laclusaz.com/	
+ska-96f96948c6	Les Gets - Morzine	Europe/Paris	https://www.lesgets.com/	
+ska-b1a655113e	Montgenèvre	Europe/Paris	https://www.montgenevre.com/	
+ska-efaa82d7ae	Le Grand Massif	Europe/Paris	https://www.grand-massif.com/	
+ska-775634f8f5	Les Sybelles	Europe/Paris	https://www.sybelles.ski/	
+ska-9d0b2c5e0f	Vars - Risoul	Europe/Paris	https://www.vars.com/	
+ska-0eb3f50550	Ski Arlberg	Europe/Vienna	https://www.skiarlberg.at/	
+ska-37ee9c6ba5	SkiWelt Wilder Kaiser - Brixental	Europe/Vienna	https://www.skiwelt.at/	
+ska-180faeea32	Saalbach Hinterglemm Leogang Fieberbrunn	Europe/Vienna	https://www.saalbach.com/	
+ska-1eeb56a801	Kitzbühel (KitzSki)	Europe/Vienna	https://www.kitzski.at/	
+ska-e587928ea7	Serfaus-Fiss-Ladis	Europe/Vienna	https://www.serfaus-fiss-ladis.at/	
+ska-78e5f98d85	Sölden	Europe/Vienna	https://www.soelden.com/	
+ska-0e7ba1fd10	Mayrhofen	Europe/Vienna	https://www.mayrhofen.at/	2026-12-25|2027-04-11|08:00|16:00|mayrhofen.at
+ska-bbbfaa2781	Zillertal Arena	Europe/Vienna	https://www.zillertalarena.com/	
+ska-b28af96232	Obertauern	Europe/Vienna	https://www.obertauern.com/	
+ska-e61adbd637	Silvretta Montafon	Europe/Vienna	https://www.silvretta-montafon.at/	
+ska-f94a892361	Obergurgl-Hochgurgl	Europe/Vienna	https://www.obergurgl.com/	
+ska-b0a93ffd62	Bad Kleinkirchheim	Europe/Vienna	https://www.badkleinkirchheim.com/	
+ska-fc76f378a2	Zermatt - Cervinia	Europe/Zurich	https://www.matterhornparadise.ch/	
+ska-fa9477e20c	Verbier (4 Vallées)	Europe/Zurich	https://www.verbier4vallees.ch/	
+ska-4ae9b0cba5	Arosa Lenzerheide	Europe/Zurich	https://arosalenzerheide.swiss/	
+ska-403c8d67dd	Davos (Parsenn)	Europe/Zurich	https://www.davosklostersmountains.ch/	
+ska-d5ff708ce6	Laax	Europe/Zurich	https://www.laax.com/	
+ska-fc37a3084e	Saas-Fee	Europe/Zurich	https://www.saas-fee.ch/	
+ska-7764d597cd	Crans-Montana	Europe/Zurich	https://www.mycma.ch/	
+ska-42e7619de4	Adelboden-Lenk	Europe/Zurich	https://www.adelboden-lenk.ch/	
+ska-f9beaf4e37	St. Moritz (Corviglia)	Europe/Zurich	https://www.mountains.ch/	
+ska-17b19c745f	Grindelwald - Wengen	Europe/Zurich	https://www.jungfrau.ch/	
+ska-fca6e2a279	Val Gardena	Europe/Rome	https://www.valgardena.it/	
+ska-04d84a3789	Alta Badia	Europe/Rome	https://www.altabadia.org/	
+ska-56ced770e4	Cortina d'Ampezzo	Europe/Rome	https://www.impianticortina.it/	
+ska-0295b1657f	Kronplatz (Plan de Corones)	Europe/Rome	https://www.kronplatz.com/	
+ska-35a6ed0e1f	Sestriere	Europe/Rome	https://www.vialattea.it/	
+ska-a82f34f376	Sauze d'Oulx	Europe/Rome	https://www.vialattea.it/	
+ska-9b2093b6f5	Val di Fassa	Europe/Rome	https://www.fassa.com/	
+ska-5ffd86e237	Monterosa Ski	Europe/Rome	https://www.visitmonterosa.com/	
+ska-dcb15d6d85	Alpe di Siusi (Seiser Alm)	Europe/Rome	https://www.seiseralm.it/	
+ska-de4f884c40	Grandvalira	Europe/Andorra	https://www.grandvalira.com/	
+ska-125d023386	Baqueira Beret	Europe/Madrid	https://www.baqueira.es/	
+ska-5ee4bbf3ab	Sierra Nevada	Europe/Madrid	https://sierranevada.es/	
+ska-0f46917975	Formigal	Europe/Madrid	https://www.formigal-panticosa.com/	
+ska-9e8a091097	Zugspitze	Europe/Berlin	https://zugspitze.de/	
+ska-7c478a9b3d	Kopaonik	Europe/Belgrade	https://www.skijalistasrbije.rs/	
+ska-5ea6683e3b	Åre	Europe/Stockholm	https://www.skistar.com/en/ski-destinations/are/	
+ska-24ab41e143	Trysil	Europe/Oslo	https://www.skistar.com/en/ski-destinations/trysil/	
+ska-3fb321f768	Șureanu	Europe/Bucharest	https://www.sureanu.com/	
+ska-763f564071	Semenic	Europe/Bucharest		
+ska-19291bcc85	Whistler Blackcomb	America/Vancouver	https://www.whistlerblackcomb.com/	
+ska-df5bcaa2d8	Lake Louise	America/Edmonton	https://www.skilouise.com/	
+ska-2e930948b6	Banff Sunshine Village	America/Edmonton	https://www.skibanff.com/	
+ska-b7cad93e85	Mont Tremblant	America/Toronto	https://www.tremblant.ca/	
+ska-88a22ba234	Vail	America/Denver	https://www.vail.com/	
+ska-27206747b0	Breckenridge	America/Denver	https://www.breckenridge.com/	
+ska-03b56bd47b	Aspen Snowmass	America/Denver	https://www.aspensnowmass.com/	
+ska-3dad9d62b1	Park City	America/Denver	https://www.parkcitymountain.com/	
+ska-ba4944ecd2	Mammoth Mountain	America/Los_Angeles	https://www.mammothmountain.com/	
+ska-7467b4b92b	Niseko United	Asia/Tokyo	https://www.niseko.ne.jp/	
