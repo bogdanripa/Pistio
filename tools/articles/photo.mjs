@@ -20,6 +20,8 @@ async function ask(params, width) {
   }
 }
 const text = (h) => (h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+// Old uploads say "No machine-readable author provided. Ana assumed (based on copyright claims).": we credit Ana.
+const author = (h) => (text(h).match(/^No machine-readable author provided\. (.+?) assumed/)?.[1] || text(h)).slice(0, 80) || 'Unknown author';
 /** Our name of the licence, or null when we may not use it. */
 const licence = (m) => { const l = text(m?.LicenseShortName?.value).replace(/^CC-/, 'CC ').replace(/^CC0.*/, 'CC0').replace(/^public domain$/i, 'Public domain'); return LICENCES[l] ? l : null; };
 
@@ -47,7 +49,7 @@ if (first === '--find' || first === '--category') {
   }
   const out = new URL('../../articles/photos/', import.meta.url);
   mkdirSync(out, { recursive: true });
-  const about = { alt: third, by: text(info.extmetadata.Artist?.value).slice(0, 80) || 'Unknown author', licence: licence(info.extmetadata), url: info.descriptionurl };
+  const about = { alt: third, by: author(info.extmetadata.Artist?.value), licence: licence(info.extmetadata), url: info.descriptionurl };
   writeFileSync(new URL(`${second}.jpg`, out), jpg);
   writeFileSync(new URL(`${second}.json`, out), `${JSON.stringify(about, null, 1)}\n`);
   console.log(about, `${Math.round(jpg.length / 1000)} KB. Look at it before you use it.`);
