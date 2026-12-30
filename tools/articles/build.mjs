@@ -78,7 +78,7 @@ function bitmap(svg, png) {
 // ---------- pages ----------
 const NAV = `<header class="nav">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/icon.png" alt="">pistio</a>
+    <a class="brand" href="/"><img src="/assets/logo-2.png" alt="">pistio</a>
     <nav><a class="hide-xs" href="/">Home</a><a href="/resorts/">Resorts</a><a class="hide-s" href="/articles/">Articles</a><a class="nav-get" href="/#download">Get the app</a></nav>
   </div>
 </header>`;
@@ -106,7 +106,7 @@ export const page = ({ title, description, at, image, ld, type = 'website', body
 <meta property="og:url" content="${HOST}${at}">
 <meta property="og:image" content="${HOST}${image}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/assets/favicon.png">
+<link rel="icon" href="/assets/tab-2.png">
 <link rel="stylesheet" href="/style.css">${head && `\n${head}`}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
@@ -124,7 +124,7 @@ ${FOOT}
 const picture = (p) => (p.photo ? `/articles/photos/${p.photo}.jpg` : `${urlOf(p)}cover.svg`);
 const card = (p, level = 'h3') => `<a class="story" href="${urlOf(p)}"><img src="${picture(p)}" width="1200" height="630" loading="lazy" alt=""><div><small>${esc(KINDS[p.kind].group)} · <time datetime="${p.date}">${nice(p.date)}</time></small><${level}>${esc(p.title)}</${level}><p>${esc(p.description)}</p></div></a>`;
 const minutes = (p) => Math.max(1, Math.round(p.body.split(/\s+/).length / 220));
-const publisher = { '@type': 'Organization', name: 'Pistio', url: `${HOST}/`, logo: { '@type': 'ImageObject', url: `${HOST}/assets/icon.png` } };
+const publisher = { '@type': 'Organization', name: 'Pistio', url: `${HOST}/`, logo: { '@type': 'ImageObject', url: `${HOST}/assets/logo-2.png` } };
 
 function article(p, posts, image) {
   const at = urlOf(p), k = KINDS[p.kind], tables = tablesOf(p), qa = section(p, 'Questions').split(/^### /m).slice(1).map((q) => { const i = q.indexOf('\n'); return [q.slice(0, i).trim(), q.slice(i).trim()]; });
