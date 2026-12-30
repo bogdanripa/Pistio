@@ -190,54 +190,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Every article's pages, the sitemap, llms.txt and the homepage's newest three come from articles/.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build the articles
+      # The articles, the changelog page, and what may be public: see the script.
+      - name: Build the site
         run: |
           sudo apt-get install -y -qq librsvg2-bin > /dev/null
-          node tools/articles/build.mjs
+          tools/site/build.sh "$GITHUB_SHA"
 
-      # The other page that isn't ready as checked out: its text lives in CHANGELOG.md.
-      - name: Fill in the changelog page
-        run: python3 tools/changelog/build.py
-
-      # No other build step: the checked-out files ARE the site. Publishing
-      # from 'site', which holds only the site.
-      #
-      # -i is an ALLOWLIST of web assets and -x removes what matches it by
-      # extension but is not the site. It is an allowlist on purpose: a gap
-      # here makes one asset 404, which you will notice; a gap in a
-      # denylist publishes source code on the public URL, which nobody
-      # notices. If an asset is missing from the deployed site, it is
-      # almost certainly an extension not in the -i list.
-      #
-      # index.html must end up at the zip's ROOT.
-      - name: Package the bundle
+      # pistioapp.com itself: Cloudflare has the files, so the pages don't need the Pi (cloudflare/).
+      # The token may only change Workers. Without it this step does nothing, and the Pi's copy below still goes out.
+      - name: Publish to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
         run: |
-          cd site
-          # Browsers keep styles and scripts for hours, so new HTML could meet
-          # old ones. A new address on every deploy makes them fetch it.
-          find . -name '*.html' -exec sed -i -E "s#((href|src)=\"/?([a-z-]+/)*[a-z-]+\.(css|js))\"#\1?v=${GITHUB_SHA::8}\"#" {} +
-          if grep -rnE --include='*.html' '(href|src)="[^":]*\.(css|js)"' .; then echo "stylesheet or script without a version"; exit 1; fi
-          zip -qr "$GITHUB_WORKSPACE/site.zip" . \
-            -i '*.html' '*.htm' '*.css' '*.js' '*.mjs' \
-               '*.map' '*.json' '*.txt' '*.xml' '*.svg' \
-               '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' \
-               '*.avif' '*.ico' '*.bmp' '*.woff' '*.woff2' \
-               '*.ttf' '*.otf' '*.eot' '*.mp3' '*.mp4' \
-               '*.webm' '*.ogg' '*.wav' '*.pdf' '*.webmanifest' \
-               '*.csv' \
-            -x '.git/*' '.github/*' '.gitignore' 'node_modules/*' 'package.json' \
-               'package-lock.json' 'yarn.lock' 'pnpm-lock.yaml' 'Dockerfile*' '.dockerignore' \
-               'docker-compose*' 'test/*' 'tests/*' '__tests__/*' '*.test.js' \
-               '*.spec.js' 'migrations/*' '*.sql' '*.md' '.env' \
-               '.env.*'
-          # Printed on every run: the bundle is PUBLIC, so what went into
-          # it is worth one line of log rather than a discovery later.
-          unzip -l "$GITHUB_WORKSPACE/site.zip"
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::no CLOUDFLARE_API_TOKEN: Cloudflare keeps the site it has"; exit 0; fi
+          node --test cloudflare/worker.test.mjs
+          npx --yes wrangler@4.177.0 deploy --config cloudflare/wrangler.jsonc --message "$GITHUB_SHA"
 
+      # The same files on the Pi: the way back if Cloudflare's copy ever misbehaves (site/README.md).
+      #
       # PAAS_KEY is this app's scoped deploy key. It is already in the repo:
       # apps_create returns it and github_secret_set installs it. Nothing for
       # a human to paste.
@@ -247,9 +221,10 @@ jobs:
       # commit time, which is a guess — and a wrong one whenever a deploy was
       # rolled back, because then the newer timestamp belongs to the older
       # build.
-      - name: Upload the frontend
+      - name: Upload the Pi's copy
+        if: ${{ !cancelled() }}
         run: |
           curl -fsS -X PUT \
             -H "Authorization: Bearer ${{ secrets.PAAS_KEY }}" \
-            --data-binary @site.zip \
+            --data-binary @build/site.zip \
             "https://api-coolify.bogdanripa.com/apps/pistio/frontend?commit=${{ github.sha }}"

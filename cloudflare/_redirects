@@ -1,0 +1,2 @@
+# A friend's invite: the page opens the app or offers it. (Pironman has the same rule, for when the Pi serves the site.)
+/i/* /invite.html?d=:splat 302
