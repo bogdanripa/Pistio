@@ -1,0 +1,18 @@
+// The website at Cloudflare. How it goes live, and how to go back to the Pi: site/README.md.
+{
+  "name": "pistio-site",
+  "account_id": "f18cc1b5df0e759d5d35dd0a8bea6aa7",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // The routes that put it on pistioapp.com are set by hand in the dashboard, so that no deploy undoes a way back to the Pi.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "../build/site",
+    "binding": "ASSETS",
+    // Every address stays what it was: /privacy.html is not sent on to /privacy.
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}
