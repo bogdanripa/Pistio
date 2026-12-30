@@ -175,7 +175,7 @@ class ConditionsAppTest {
         assertEquals("ska-249b71bbd0", find("sinaia").single().area.id)
         // Found by its catalog name too, once.
         for (q in listOf("campiglio", "dolomiti di brenta")) assertEquals(listOf("madonna-di-campiglio"), find(q).map { it.area.id }, q)
-        assertEquals(1, find("pinzolo").size)
+        assertEquals("ska-6bce0c5b43", find("pinzolo").first().area.id)
         // Bogdan, 2026-12-27: "Transalpina avem? Și Borșa?"
         for (q in listOf("transalpina", "vidra")) assertEquals(listOf("ska-b4b7ce46a8"), find(q).map { it.area.id }, q)
         assertTrue(find("borsa").any { it.area.id == "ska-9f9b233192" })
@@ -187,6 +187,21 @@ class ConditionsAppTest {
         assertEquals(listOf("Sinaia", "Poiana Brașov"), sections.first().rows.map { it.area.name })
         val rows = sections.flatMap { it.rows }
         assertEquals(rows.size, rows.distinctBy { it.area.name }.size, rows.map { it.area.name }.toString())
+    }
+
+    /** Bogdan, 2026-12-30: "Pls add itter": the village of Itter is in the SkiWelt, whose name says nothing about it. */
+    @Test fun aSkiAreaIsFoundByTheVillagesNextToIt() {
+        fun find(q: String) = Explore.sections(catalog, Coordinate(47.27, 11.39), emptyMap(), ResortInfo.presets, q, en).single().rows
+        for (q in listOf("itter", "Itter ", "ITT")) assertTrue(find(q).any { it.area.id == "ska-37ee9c6ba5" && it.village == "Itter" }, q)
+        assertEquals("ska-37ee9c6ba5", find("Itter").first().area.id)
+        assertTrue(find("Itter").first().subtitle(en).startsWith("Itter · Austria · "), find("Itter").first().subtitle(en))
+        assertEquals("Söll", find("soll").first { it.area.id == "ska-37ee9c6ba5" }.village) // accents don't matter
+        // An area whose own name has it stays first, and doesn't say its village too.
+        assertEquals("Sölden", find("solden").first().area.name); assertEquals(null, find("solden").first().village)
+        assertTrue(find("tter").none { it.village != null }); assertTrue(find("it").none { it.village != null })
+        // The presets too, by their own id, and a list without villages is still read.
+        assertTrue(find("pinzolo").any { it.area.id == "madonna-di-campiglio" })
+        assertEquals("Sinaia", SkiAreaCatalog.parse("h\na\tSinaia\tRO\t45\t25\t45.1\t25.1").areas.single().name)
     }
 
     @Test fun notificationSettingsReadWithDefaults() {

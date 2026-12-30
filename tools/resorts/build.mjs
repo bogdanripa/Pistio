@@ -112,7 +112,7 @@ ${DATA}` }));
 }
 
 /** What the search on /resorts/ knows: { areas: [[id, name, country, lat, lon]], towns: [[name, country, [area ids]]] }. A page's own resort goes by its page's id. */
-function searchable(made, quiet) {
+export function searchable(made, quiet) {
   const own = new Map(made.map(({ r }) => [r.area.id, r.id])), pages = new Set([...made, ...quiet].map(({ r }) => r.area.id)), all = catalog().filter((a) => a.name);
   const km = (lat, lon, [a, b, c, d]) => Math.hypot(Math.max(a - lat, 0, lat - c) * 111, Math.max(b - lon, 0, lon - d) * 111 * Math.cos((lat * Math.PI) / 180));
   const id = (a) => own.get(a.id) || a.id;
@@ -120,6 +120,8 @@ function searchable(made, quiet) {
   const near = (lat, lon) => all.map((a) => [a, km(lat, lon, a.box)]).filter(([, d]) => d < 8).sort((x, y) => pages.has(y[0].id) - pages.has(x[0].id) || x[1] - y[1]).slice(0, 3).map(([a]) => id(a));
   const towns = new Map(TOWNS.map(([n, c, lat, lon]) => [`${n} ${c}`, [n, c, near(lat, lon)]]));
   for (const { r } of made) for (const p of groundOf(r.id)?.places || []) if (p.k < 3) { const key = `${p.n} ${r.country}`, t = towns.get(key); if (!t) towns.set(key, [p.n, r.country, [r.id]]); else if (!t[2].includes(r.id)) t[2].push(r.id); }
+  // And the villages next to every ski area (shared/catalog/skiareas.tsv): one with a page first, and then only a few without.
+  for (const a of [...all].sort((x, y) => pages.has(y.id) - pages.has(x.id))) for (const v of a.villages) { const n = latin(v, a.country), key = `${n} ${a.country}`, t = towns.get(key); if (!t) towns.set(key, [n, a.country, [id(a)]]); else if (!t[2].includes(id(a)) && (pages.has(a.id) || t[2].length < 3)) t[2].push(id(a)); }
   return { areas: all.map((a) => [id(a), a.name, a.country, ...[a.box[0] + a.box[2], a.box[1] + a.box[3]].map((x) => Number((x / 2).toFixed(3)))]), towns: [...towns.values()].filter((t) => t[2].length) };
 }
 

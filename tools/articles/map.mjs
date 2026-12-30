@@ -11,10 +11,10 @@ const JAPAN = { novice: 'green', easy: 'green', intermediate: 'red', advanced: '
 export const colours = (country) => (['US', 'CA', 'AU', 'NZ', 'CL', 'AR'].includes(country) ? AMERICA : country === 'JP' ? JAPAN : EUROPE);
 const PRESETS = { 'madonna-di-campiglio': 'ska-fd830ae87b', 'poiana-brasov': 'ska-e057dafbfd' };
 
-/** Every ski area we have a map of: { id, name, country, box }. */
+/** Every ski area we have a map of: { id, name, country, box, villages }: the villages are those next to it, the nearest first. */
 export const catalog = () => readFileSync(new URL('shared/catalog/skiareas.tsv', root), 'utf8').trim().split('\n').slice(1).map((l) => {
   const [id, name, country, ...box] = l.split('\t');
-  return { id: `ska-${id}`, name, country, box: box.slice(0, 4).map(Number) };
+  return { id: `ska-${id}`, name, country, box: box.slice(0, 4).map(Number), villages: (box[4] || '').split('|').filter(Boolean) };
 });
 
 export async function loadMap(id) {

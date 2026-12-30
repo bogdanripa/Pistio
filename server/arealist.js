@@ -20,7 +20,7 @@ export function listFile(tsv) {
   const ids = new Set();
   for (const row of rows) {
     const f = row.split('\t');
-    if (f.length !== 7 || !f[0] || !f[1] || !f.slice(3).every((x) => x.trim() && Number.isFinite(Number(x)))) throw new Error(`bad row: ${row}`);
+    if ((f.length !== 7 && f.length !== 8) || !f[0] || !f[1] || !f.slice(3, 7).every((x) => x.trim() && Number.isFinite(Number(x)))) throw new Error(`bad row: ${row}`);
     if (ids.has(f[0])) throw new Error(`twice: ${f[0]}`);
     ids.add(f[0]);
   }
