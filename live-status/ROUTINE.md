@@ -295,3 +295,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - Our map can hold slopes of one name from different valleys as one entry. In a big linked area, match way by way: give each way the valley of its nearest lift,
   then compare name and colour inside that valley. An alliance's page can have all the valleys in one request, so look there before the single resorts.
 - When the board has a slope in parts ("upper", "lower") and our map has one line without a clear seam, let `read()` join the parts: `unknown` while they differ.
+- Where two valleys share a ski area, the neighbour's tourist office often lists both: a quick second source, and a spare. Compare the site's languages too: our map's names
+  may be the local ones, and then `match.mjs` finds far more.
