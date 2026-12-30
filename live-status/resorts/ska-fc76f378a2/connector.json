@@ -1,0 +1,688 @@
+{
+  "area": "ska-fc76f378a2",
+  "name": "Zermatt - Breuil-Cervinia",
+  "source": "https://www.cervinia.it/en/impianti",
+  "hosts": [
+    "www.cervinia.it",
+    "cervinia-api.devtherocks.it"
+  ],
+  "timeZone": "Europe/Zurich",
+  "hours": {
+    "area": "08:30-17:30",
+    "lifts": {
+      "cervinia cable car breuil-plan maison": "08:30-16:50",
+      "cervinia cable car plateau rosa": "09:00-16:10",
+      "cervinia gondola cime bianche laghi": "09:00-16:20",
+      "cervinia gondola breuil-plan maison": "08:45-16:00",
+      "cervinia chairlift bontadini": "09:20-16:00",
+      "cervinia chairlift cretaz": "09:00-16:00",
+      "cervinia chairlift fornet": "09:15-16:00",
+      "cervinia chairlift pancheron": "09:00-15:50",
+      "cervinia chairlift plan maison": "09:10-15:50",
+      "cervinia chairlift campetto": "08:40-16:30",
+      "cervinia chairlift cielo alto": "08:30-16:15",
+      "cervinia chairlift goillet": "09:15-15:50",
+      "cervinia ski tow baby la vieille": "08:45-16:30",
+      "cervinia magic carpet tappeto cretaz": "08:30-16:30",
+      "cervinia magic carpet tappeto plan maison": "08:30-16:30",
+      "valtournenche gondola salette": "08:40-16:45",
+      "valtournenche chairlift bec carre": "09:05-15:45",
+      "valtournenche chairlift gran sometta": "09:30-16:00",
+      "valtournenche chairlift becca d aran": "08:50-16:10",
+      "valtournenche chairlift du col": "09:15-16:30",
+      "valtournenche chairlift motta": "08:50-16:10",
+      "valtournenche magic carpet desert": "09:00-16:25",
+      "valtournenche magic carpet snowpark": "09:00-16:25",
+      "z614143": "08:40-16:55",
+      "z614145": "09:00-16:00",
+      "z824853": "09:10-16:00",
+      "z614138": "08:40-16:45",
+      "z614147": "08:50-16:50",
+      "z614148": "08:50-16:50",
+      "z614141": "08:50-16:30",
+      "z614142": "09:00-16:20",
+      "z614144": "09:00-15:50",
+      "z614105": "08:40-16:45",
+      "z614106": "08:50-16:35",
+      "z614111": "09:00-16:25",
+      "z614112": "09:00-16:25",
+      "z614108": "09:10-16:40",
+      "z614103": "09:00-16:45",
+      "z614109": "09:00-16:55",
+      "z614110": "09:00-16:45",
+      "z614104": "08:50-16:45",
+      "z614107": "09:00-16:45",
+      "z613980": "08:50-16:30",
+      "z613979": "09:10-16:20"
+    },
+    "until": "2027-04-25"
+  },
+  "expect": {
+    "lifts": 52,
+    "slopes": 110
+  },
+  "items": {
+    "cervinia cable car plateau rosa": [
+      "osm-way-22341544"
+    ],
+    "cervinia chairlift cretaz": [
+      "osm-way-22341549"
+    ],
+    "cervinia blue 10 alpe giomein 2": [
+      "osm-way-29998316"
+    ],
+    "cervinia blue 14 baby cretaz": [
+      "osm-way-49884629"
+    ],
+    "cervinia blue 2 cretaz": [
+      "osm-way-29998134"
+    ],
+    "cervinia blue 26 rocce nere 1": [
+      "osm-way-54378448",
+      "osm-way-57871633",
+      "osm-way-1163012893"
+    ],
+    "cervinia blue 4 plan torrette": [
+      "osm-way-29913352",
+      "osm-way-50243345",
+      "osm-way-1163432942",
+      "osm-way-1163432943"
+    ],
+    "cervinia red 11 gran roc-pre de veau": [
+      "osm-way-29917191"
+    ],
+    "cervinia red 13 ventina cielo alto": [
+      "osm-way-23399488",
+      "osm-way-23399491",
+      "osm-way-29999209",
+      "osm-way-50249648",
+      "osm-way-1053282752",
+      "osm-way-1100801638"
+    ],
+    "cervinia red 16 cielo alto-cervinia": [
+      "osm-way-50249653",
+      "osm-way-50249654",
+      "osm-way-1100801641"
+    ],
+    "cervinia red 24 pancheron": [
+      "osm-way-32204230",
+      "osm-way-86429065",
+      "osm-way-86429070",
+      "osm-way-101518901",
+      "osm-way-1053284092"
+    ],
+    "cervinia red 29 rocce bianche": [
+      "osm-way-86429062"
+    ],
+    "cervinia red 3 plan torrette-pre de veau": [
+      "osm-way-440720751"
+    ],
+    "cervinia red 34 raccordo cielo alto-bardoney": [
+      "osm-way-1100651988"
+    ],
+    "cervinia red 36 gran sometta 1": [
+      "osm-way-32201527"
+    ],
+    "cervinia red 37 gran sometta 3": [
+      "osm-way-32137062",
+      "osm-way-32206497",
+      "osm-way-1392866282"
+    ],
+    "cervinia red 38 gran sometta 2": [
+      "osm-way-32137061",
+      "osm-way-32206494"
+    ],
+    "cervinia red 39 gaspard": [
+      "osm-way-49884635"
+    ],
+    "cervinia red 46 bontadini 2": [
+      "osm-way-50243350",
+      "osm-way-44333268",
+      "osm-way-440764605",
+      "osm-way-440764607",
+      "osm-way-440764608"
+    ],
+    "cervinia red 47 fornet 2": [
+      "osm-way-50249658"
+    ],
+    "cervinia black 21 cielo alto 1": [
+      "osm-way-50249649",
+      "osm-way-1551199291",
+      "osm-way-1551199292"
+    ],
+    "valtournenche chairlift motta": [
+      "osm-way-30833738"
+    ],
+    "valtournenche magic carpet snowpark": [
+      "osm-way-95750716"
+    ],
+    "valtournenche blue 10 du col": [
+      "osm-way-30833745"
+    ],
+    "valtournenche blue 11 gran sometta": [
+      "osm-way-32137057"
+    ],
+    "valtournenche blue 14 tunnel": [
+      "osm-way-93487603",
+      "osm-way-1163396662",
+      "osm-way-1163396663"
+    ],
+    "valtournenche blue 2 campetto": [
+      "osm-way-50243329",
+      "osm-way-95750725"
+    ],
+    "valtournenche blue 4 motta": [
+      "osm-way-95750695",
+      "osm-way-263293810"
+    ],
+    "valtournenche blue 9 baracon": [
+      "osm-way-93486892"
+    ],
+    "valtournenche red 12 gran lago": [
+      "osm-way-95751549"
+    ],
+    "valtournenche red 1a chateau": [
+      "osm-way-95750699",
+      "osm-way-263293794"
+    ],
+    "valtournenche red 6 canalino": [
+      "osm-way-54380603"
+    ],
+    "z614137": [
+      "osm-way-22338264"
+    ],
+    "z614139": [
+      "osm-way-22337638"
+    ],
+    "z614142": [
+      "osm-way-399058541"
+    ],
+    "z613979": [
+      "osm-way-22330670"
+    ],
+    "z613994": [
+      "osm-way-22941635",
+      "osm-way-30833429",
+      "osm-way-332911416",
+      "osm-way-332911417"
+    ],
+    "z613998": [
+      "osm-way-28542021"
+    ],
+    "z613995": [
+      "osm-way-22941642"
+    ],
+    "z613997": [
+      "osm-way-28542022",
+      "osm-way-905070723"
+    ],
+    "z613990": [
+      "osm-way-296199299"
+    ],
+    "z613993": [
+      "osm-way-59147348",
+      "osm-way-174141123",
+      "osm-way-229166834",
+      "osm-way-229166837",
+      "osm-way-905056539",
+      "osm-way-905056545"
+    ],
+    "z613992": [
+      "osm-way-22941639",
+      "osm-way-207858210",
+      "osm-way-207858212",
+      "osm-way-207858213",
+      "osm-way-296199301",
+      "osm-way-905056541",
+      "osm-way-905056543"
+    ],
+    "z613996": [
+      "osm-way-22941641",
+      "osm-way-30833432"
+    ],
+    "z614000": [
+      "osm-way-22941836",
+      "osm-way-263293821",
+      "osm-way-905024744"
+    ],
+    "z613999": [
+      "osm-way-155880352"
+    ],
+    "z614001": [
+      "osm-way-28542019",
+      "osm-way-1132496344",
+      "osm-way-1390418642"
+    ],
+    "z614002": [
+      "osm-way-1390418643"
+    ],
+    "z614005": [
+      "osm-way-22941645",
+      "osm-way-30833430",
+      "osm-way-1047690131",
+      "osm-way-1433977108"
+    ],
+    "z614004": [
+      "osm-way-148113001"
+    ],
+    "z614172": [
+      "osm-way-23399484"
+    ],
+    "z614175": [
+      "osm-way-44334073"
+    ],
+    "z614169": [
+      "osm-way-28561377",
+      "osm-way-45840254"
+    ],
+    "z614181": [
+      "osm-way-30833441"
+    ],
+    "z614170": [
+      "osm-way-1385736101"
+    ],
+    "z614171": [
+      "osm-way-23398593",
+      "osm-way-1386965073",
+      "osm-way-1516161746"
+    ],
+    "z614173": [
+      "osm-way-57372032"
+    ],
+    "z614165": [
+      "osm-way-23398590",
+      "osm-way-30833433",
+      "osm-way-155880347",
+      "osm-way-1047690125",
+      "osm-way-1386959390",
+      "osm-way-1386959392",
+      "osm-way-1574217736"
+    ],
+    "z614164": [
+      "osm-way-58069456"
+    ],
+    "z614167": [
+      "osm-way-23398589"
+    ],
+    "z614166": [
+      "osm-way-57372031"
+    ],
+    "z614177": [
+      "osm-way-23400215",
+      "osm-way-1047690120"
+    ],
+    "z614182": [
+      "osm-way-23400216"
+    ],
+    "z614158": [
+      "osm-way-23398588"
+    ],
+    "z614160": [
+      "osm-way-23400217"
+    ],
+    "z614174": [
+      "osm-way-23398344"
+    ],
+    "z614149": [
+      "osm-way-155880358"
+    ],
+    "z614153": [
+      "osm-way-28561486"
+    ],
+    "z614157": [
+      "osm-way-109770282",
+      "osm-way-109770283",
+      "osm-way-132624421",
+      "osm-way-132624492",
+      "osm-way-1047690111",
+      "osm-way-1047690112"
+    ],
+    "z614162": [
+      "osm-way-399076186"
+    ],
+    "z614163": [
+      "osm-way-148114155"
+    ],
+    "z614176": [
+      "osm-way-54070470"
+    ],
+    "z614156": [
+      "osm-way-23398342",
+      "osm-way-311774720"
+    ],
+    "z614115": [
+      "osm-way-22462843",
+      "osm-way-22467272",
+      "osm-way-22467274",
+      "osm-way-22467275",
+      "osm-way-53576839",
+      "osm-way-905048253"
+    ],
+    "z614120": [
+      "osm-way-28541223",
+      "osm-way-1047690132",
+      "osm-way-1421556618"
+    ],
+    "z614122": [
+      "osm-way-22467261",
+      "osm-way-905018121"
+    ],
+    "z614128": [
+      "osm-way-30833426"
+    ],
+    "z614114": [
+      "osm-way-22467267",
+      "osm-way-991906979",
+      "osm-way-1044431724",
+      "osm-way-1044431726",
+      "osm-way-1044568266"
+    ],
+    "z614130": [
+      "osm-way-40091613",
+      "osm-way-399077978",
+      "osm-way-868337632",
+      "osm-way-1044431735"
+    ],
+    "z614116": [
+      "osm-way-22467270",
+      "osm-way-217319360",
+      "osm-way-905730814",
+      "osm-way-1428939561",
+      "osm-way-1459564619"
+    ],
+    "z614113": [
+      "osm-way-30833002"
+    ],
+    "z614117": [
+      "osm-way-22467263",
+      "osm-way-30833424",
+      "osm-way-42756944",
+      "osm-way-53576840",
+      "osm-way-180243320",
+      "osm-way-180243321",
+      "osm-way-296326625",
+      "osm-way-905048248",
+      "osm-way-905048250"
+    ],
+    "z614127": [
+      "osm-way-22462841"
+    ],
+    "z614129": [
+      "osm-way-30833425"
+    ],
+    "z614123": [
+      "osm-way-905018123",
+      "osm-way-905018124",
+      "osm-way-905018125"
+    ],
+    "z614125": [
+      "osm-way-22941632",
+      "osm-way-1469498142"
+    ],
+    "cervinia cable car breuil-plan maison": [
+      "osm-way-22341548"
+    ],
+    "cervinia gondola breuil-plan maison": [
+      "osm-way-114942017"
+    ],
+    "cervinia gondola cime bianche laghi": [
+      "osm-way-322784212"
+    ],
+    "cervinia chairlift bontadini": [
+      "osm-way-22341547"
+    ],
+    "cervinia chairlift fornet": [
+      "osm-way-22341546"
+    ],
+    "cervinia chairlift pancheron": [
+      "osm-way-49885289"
+    ],
+    "cervinia chairlift plan maison": [
+      "osm-way-22341545"
+    ],
+    "cervinia chairlift campetto": [
+      "osm-way-29997875"
+    ],
+    "cervinia chairlift cielo alto": [
+      "osm-way-50249647"
+    ],
+    "cervinia chairlift goillet": [
+      "osm-way-102661014"
+    ],
+    "cervinia ski tow baby la vieille": [
+      "osm-way-29999098"
+    ],
+    "cervinia magic carpet tappeto cretaz": [
+      "osm-way-49884628"
+    ],
+    "cervinia magic carpet tappeto plan maison": [
+      "osm-way-322784409"
+    ],
+    "cervinia blue 5 plan maison-cervinia": [
+      "osm-way-57871629"
+    ],
+    "cervinia blue 5a": [
+      "osm-way-440725633"
+    ],
+    "cervinia blue 6 plan maison": [
+      "osm-way-23399743",
+      "osm-way-399074833"
+    ],
+    "cervinia blue 8 baby la vielle 1": [
+      "osm-way-29999109"
+    ],
+    "cervinia blue 8bis baby la vielle 2": [
+      "osm-way-44333271"
+    ],
+    "cervinia red 29bis alpe giomein 1": [
+      "osm-way-23399740"
+    ],
+    "cervinia red 3. pre de veau-pirovano": [
+      "osm-way-440720752",
+      "osm-way-440720753"
+    ],
+    "cervinia red 3.00 pirovano-cervinia": [
+      "osm-way-29912834",
+      "osm-way-54372298",
+      "osm-way-54372355",
+      "osm-way-1163317131"
+    ],
+    "cervinia red 6 teodulo-bontadini": [
+      "osm-way-28540389",
+      "osm-way-50243349",
+      "osm-way-751001447",
+      "osm-way-1034277842",
+      "osm-way-1053284848",
+      "osm-way-1386965072"
+    ],
+    "cervinia red 6. fornet 1": [
+      "osm-way-28531546",
+      "osm-way-44333270"
+    ],
+    "cervinia red 6a plateau rosà-teodulo": [
+      "osm-way-32202325"
+    ],
+    "cervinia red 6bis teodulo-plan maison": [
+      "osm-way-29917614",
+      "osm-way-54379050"
+    ],
+    "cervinia red 7 ventina-cime bianche laghi": [
+      "osm-way-23399485"
+    ],
+    "cervinia red 7. ventina goillet": [
+      "osm-way-32137063",
+      "osm-way-32201529",
+      "osm-way-102661030"
+    ],
+    "cervinia red 7.00 ventina bardoney": [
+      "osm-way-32207151"
+    ],
+    "valtournenche gondola salette": [
+      "osm-way-30833737"
+    ],
+    "valtournenche chairlift bec carre": [
+      "osm-way-30833739"
+    ],
+    "valtournenche chairlift gran sometta": [
+      "osm-way-30833742"
+    ],
+    "valtournenche chairlift becca d aran": [
+      "osm-way-93487599"
+    ],
+    "valtournenche chairlift du col": [
+      "osm-way-30833740"
+    ],
+    "valtournenche blue 7 100 fontaine": [
+      "osm-way-50243327",
+      "osm-way-93487600"
+    ],
+    "valtournenche red 1 reine blanche alta": [
+      "osm-way-30833746",
+      "osm-way-263293800"
+    ],
+    "valtournenche red 1 reine blanche media": [
+      "osm-way-93486891"
+    ],
+    "valtournenche red 1 reine blanche bassa": [
+      "osm-way-95750691",
+      "osm-way-32151638",
+      "osm-way-32151643",
+      "osm-way-32151652",
+      "osm-way-32151659",
+      "osm-way-1590425068",
+      "osm-way-1590425069"
+    ],
+    "valtournenche red 15 noussan": [
+      "osm-way-30833747"
+    ],
+    "valtournenche red 5 canestrini": [
+      "osm-way-50243336"
+    ],
+    "valtournenche red 8bis salette": [
+      "osm-way-95750696"
+    ],
+    "z613757": [
+      "osm-way-903540909"
+    ],
+    "z614138": [
+      "osm-way-46715051"
+    ],
+    "z614147": [
+      "osm-way-333301451"
+    ],
+    "z614148": [
+      "osm-way-333301450"
+    ],
+    "z614143": [
+      "osm-way-22337636"
+    ],
+    "z614140": [
+      "osm-way-22341540"
+    ],
+    "z614145": [
+      "osm-way-519981791"
+    ],
+    "z824853": [
+      "osm-way-618950310"
+    ],
+    "z614144": [
+      "osm-way-22341538"
+    ],
+    "z614141": [
+      "osm-way-22341536"
+    ],
+    "z613980": [
+      "osm-way-22338265"
+    ],
+    "z613756": [
+      "osm-way-22330086"
+    ],
+    "z614105": [
+      "osm-way-171854366"
+    ],
+    "z614106": [
+      "osm-way-22330669"
+    ],
+    "z614108": [
+      "osm-way-22330668"
+    ],
+    "z614109": [
+      "osm-way-171854364"
+    ],
+    "z614110": [
+      "osm-way-28541394"
+    ],
+    "z614103": [
+      "osm-way-28541221"
+    ],
+    "z614104": [
+      "osm-way-22330667"
+    ],
+    "z614111": [
+      "osm-way-660153038"
+    ],
+    "z614112": [
+      "osm-way-903540908"
+    ],
+    "z613978": [
+      "osm-way-54880257"
+    ],
+    "z824846": [
+      "osm-way-44334075"
+    ],
+    "z824850": [
+      "osm-way-30833440"
+    ],
+    "z824847": [
+      "osm-way-44334074"
+    ],
+    "z824848": [
+      "osm-way-57372030"
+    ],
+    "z613991": [
+      "osm-way-22941637",
+      "osm-way-436291242"
+    ],
+    "z614006": [
+      "osm-way-53764523"
+    ],
+    "z614168": [
+      "osm-way-1461645523"
+    ],
+    "z614154": [
+      "osm-way-28561488",
+      "osm-way-54070484",
+      "osm-way-101836840",
+      "osm-way-101836846",
+      "osm-way-237290006",
+      "osm-way-237290009",
+      "osm-way-311774719",
+      "osm-way-972314302",
+      "osm-way-972314303",
+      "osm-way-1037782178",
+      "osm-way-1194638820",
+      "osm-way-1537164779",
+      "osm-way-28561183"
+    ],
+    "z614161": [
+      "osm-way-399076190"
+    ],
+    "z614118": [
+      "osm-way-28541393",
+      "osm-way-53576835",
+      "osm-way-905048254",
+      "osm-way-905067859",
+      "osm-way-905067860"
+    ],
+    "z614132": [
+      "osm-way-180243322",
+      "osm-way-1044431732"
+    ],
+    "z614058": [
+      "osm-way-29913604"
+    ],
+    "z613743": [
+      "osm-way-95750746"
+    ]
+  }
+}

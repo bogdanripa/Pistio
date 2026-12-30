@@ -1,0 +1,1049 @@
+{
+ "updatedAt": 1798633542,
+ "items": [
+  {
+   "id": "cervinia cable car breuil-plan maison",
+   "name": "Breuil-Plan Maison (cable car)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia cable car plateau rosa",
+   "name": "Plateau Rosa (cable car)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia gondola cime bianche laghi",
+   "name": "Cime Bianche Laghi (gondola)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia gondola breuil-plan maison",
+   "name": "Breuil-Plan Maison (gondola)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift bontadini",
+   "name": "Bontadini (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift cretaz",
+   "name": "Cretaz (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift fornet",
+   "name": "Fornet (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift pancheron",
+   "name": "Pancheron (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift plan maison",
+   "name": "Plan Maison (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift campetto",
+   "name": "Campetto (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift cielo alto",
+   "name": "Cielo Alto (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia chairlift goillet",
+   "name": "Goillet (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia ski tow baby la vieille",
+   "name": "Baby La Vieille (ski tow)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia magic carpet tappeto cretaz",
+   "name": "Tappeto Cretaz (magic carpet)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia magic carpet tappeto plan maison",
+   "name": "Tappeto Plan Maison (magic carpet)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 10 alpe giomein 2",
+   "name": "10 Alpe Giomein 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 14 baby cretaz",
+   "name": "14 Baby Cretaz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 2 cretaz",
+   "name": "2 Cretaz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 26 rocce nere 1",
+   "name": "26 Rocce Nere 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 4 plan torrette",
+   "name": "4 Plan Torrette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 5",
+   "name": "5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 5 plan maison-cervinia",
+   "name": "5 Plan Maison-Cervinia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 5a",
+   "name": "5a",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 6 bassa",
+   "name": "6 Bassa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 6 plan maison",
+   "name": "6 Plan Maison",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 8 baby la vielle 1",
+   "name": "8 Baby La Vielle 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia blue 8bis baby la vielle 2",
+   "name": "8bis Baby La Vielle 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 11 gran roc-pre de veau",
+   "name": "11 Gran Roc-Pre De Veau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 13 ventina cielo alto",
+   "name": "13 Ventina Cielo Alto",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 16 cielo alto-cervinia",
+   "name": "16 Cielo Alto-Cervinia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 16bis cielo alto-cervinia",
+   "name": "16bis Cielo Alto-Cervinia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 24 pancheron",
+   "name": "24 Pancheron",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 29 rocce bianche",
+   "name": "29 Rocce Bianche",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 29bis alpe giomein 1",
+   "name": "29bis Alpe Giomein 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 3 plan torrette-pre de veau",
+   "name": "3 Plan Torrette-Pre De Veau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 3. pre de veau-pirovano",
+   "name": "3. Pre De Veau-Pirovano",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 3.00 pirovano-cervinia",
+   "name": "3.00 Pirovano-Cervinia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 34 raccordo cielo alto-bardoney",
+   "name": "34 Raccordo Cielo Alto-Bardoney",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 36 gran sometta 1",
+   "name": "36 Gran Sometta 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 37 gran sometta 3",
+   "name": "37 Gran Sometta 3",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 38 gran sometta 2",
+   "name": "38 Gran Sometta 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 39 gaspard",
+   "name": "39 Gaspard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 46 bontadini 2",
+   "name": "46 Bontadini 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 47 fornet 2",
+   "name": "47 Fornet 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 6 teodulo-bontadini",
+   "name": "6 Teodulo-Bontadini",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 6. fornet 1",
+   "name": "6. Fornet 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 6a plateau rosà-teodulo",
+   "name": "6a Plateau Rosà-Teodulo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 6bis teodulo-plan maison",
+   "name": "6bis Teodulo-Plan Maison",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 7 ventina-cime bianche laghi",
+   "name": "7 Ventina-Cime Bianche Laghi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 7. ventina goillet",
+   "name": "7. Ventina Goillet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia red 7.00 ventina bardoney",
+   "name": "7.00 Ventina Bardoney",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia black 21 cielo alto 1",
+   "name": "21 Cielo Alto 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia other 70 snowpark",
+   "name": "70 Snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia other percorso battuto cime biance laghi",
+   "name": "Percorso Battuto Cime Biance Laghi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "cervinia other percorso battuto fornet",
+   "name": "Percorso Battuto Fornet",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche gondola salette",
+   "name": "Salette (gondola)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche chairlift bec carre",
+   "name": "Bec Carre (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche chairlift gran sometta",
+   "name": "Gran Sometta (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche chairlift becca d aran",
+   "name": "Becca D Aran (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche chairlift du col",
+   "name": "Du Col (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche chairlift motta",
+   "name": "Motta (chairlift)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche magic carpet desert",
+   "name": "Desert (magic carpet)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche magic carpet snowpark",
+   "name": "Snowpark (magic carpet)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 10 du col",
+   "name": "10 Du Col",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 11 gran sometta",
+   "name": "11 Gran Sometta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 14 tunnel",
+   "name": "14 Tunnel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 18 parco giochi",
+   "name": "18 Parco Giochi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 2 campetto",
+   "name": "2 Campetto",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 4 motta",
+   "name": "4 Motta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 7 100 fontaine",
+   "name": "7 100 Fontaine",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche blue 9 baracon",
+   "name": "9 Baracon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 1 reine blanche alta",
+   "name": "1 Reine Blanche Alta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 1 reine blanche bassa",
+   "name": "1 Reine Blanche Bassa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 1 reine blanche media",
+   "name": "1 Reine Blanche Media",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 12 gran lago",
+   "name": "12 Gran Lago",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 15 noussan",
+   "name": "15 Noussan",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 1a chateau",
+   "name": "1a Chateau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 5 canestrini",
+   "name": "5 Canestrini",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 6 canalino",
+   "name": "6 Canalino",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "valtournenche red 8bis salette",
+   "name": "8bis Salette",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613757",
+   "name": "Zermatt - Furi (Matterhorn Express)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614137",
+   "name": "Zermatt - Furi",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z614138",
+   "name": "Furi - Schwarzsee (Matterhorn Express)",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "z614147",
+   "name": "Schwarzsee - Furgg (Matterhorn Express)",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "z614148",
+   "name": "Furgg - Trockener Steg (Matterhorn Express)",
+   "kind": "lift",
+   "status": "hold"
+  },
+  {
+   "id": "z614139",
+   "name": "Furi - Trockener Steg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614143",
+   "name": "Furi - Riffelberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614140",
+   "name": "Trockener Steg - Klein Matterhorn",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z614145",
+   "name": "3S Matterhorn Glacier Ride",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z824853",
+   "name": "3S Matterhorn Glacier Ride II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614144",
+   "name": "Furggsattel",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z614141",
+   "name": "Furgg - Sandiger Boden",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z614142",
+   "name": "Hirli",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z613980",
+   "name": "Gifthittli",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z613979",
+   "name": "Gant - Hohtälli",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z613756",
+   "name": "Zermatt - Sunnegga",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614105",
+   "name": "Sunnegga - Blauherd",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614106",
+   "name": "Blauherd - Rothorn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614108",
+   "name": "Gant - Blauherd (Hublot Express)",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614109",
+   "name": "Eja - Sunnegga",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614110",
+   "name": "Eja - Breitboden",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614103",
+   "name": "Eisfluh",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614104",
+   "name": "Patrullarve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614111",
+   "name": "Tuftern - Tufternkumme",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614112",
+   "name": "Tufternkumme - Rothorn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z614107",
+   "name": "Leisee Shuttle",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "z613978",
+   "name": "Rote Nase",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z824846",
+   "name": "Plateau Rosa 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z824850",
+   "name": "Plateau Rosa 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z824847",
+   "name": "Plateau Rosa 3",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z824848",
+   "name": "Gobba di Rollin",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "z613994",
+   "name": "36 Gornergrat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613998",
+   "name": "45 Iglupiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613995",
+   "name": "37 Riffelhorn",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z613997",
+   "name": "38 Rotenboden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z613990",
+   "name": "28 White Hare",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613991",
+   "name": "29 Kelle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613993",
+   "name": "26 Grünsee",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613992",
+   "name": "27 Balmbrunnen",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z613996",
+   "name": "35 Gifthittli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614000",
+   "name": "39 Riffelalp",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613999",
+   "name": "40 Riffelboden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614001",
+   "name": "41 Landtunnel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614002",
+   "name": "42 Schweigmatten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614005",
+   "name": "44 Hohtälli",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614004",
+   "name": "25 Berter",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614006",
+   "name": "29 Kelle Schwarz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614172",
+   "name": "88 Testa II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614175",
+   "name": "87 Verbindungspiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614169",
+   "name": "83 Plateau Rosa",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614181",
+   "name": "84 Ventina Glacier",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614168",
+   "name": "85 Matterhorn Glacier Paradise",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614170",
+   "name": "81 Fiererpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614171",
+   "name": "80 Testa Grigia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z1982676",
+   "name": "80 Testa Grigia, tratto Teodulo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614173",
+   "name": "73 Gandegg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614165",
+   "name": "71 Theodulgletscher",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614164",
+   "name": "72 Furggsattel",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614167",
+   "name": "70 Schusspiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614166",
+   "name": "69 Matterhorn",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614177",
+   "name": "66 Theodulsee",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614182",
+   "name": "65 Rennstrecke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614158",
+   "name": "64 Garten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614160",
+   "name": "63 Sandiger Boden",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614174",
+   "name": "61 Skiweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614149",
+   "name": "57 Aroleid",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614153",
+   "name": "51 Weisse Perle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614154",
+   "name": "52 Stafelalp",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614157",
+   "name": "50 Blatten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614162",
+   "name": "53 Oberer Tiefbach",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614163",
+   "name": "55 Hirli",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614176",
+   "name": "56 Kuhbodmen",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614161",
+   "name": "54 Hörnli",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614156",
+   "name": "62 Furgg - Furi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614115",
+   "name": "7 Standard",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614118",
+   "name": "6 Easy run",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z1983599",
+   "name": "6a Adlerpiste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614120",
+   "name": "5 Eisfluh",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614122",
+   "name": "14 Kumme",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614128",
+   "name": "12 Schneehuhn",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614114",
+   "name": "1 Untere National",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614130",
+   "name": "2 Ried",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614132",
+   "name": "2a Riedweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614131",
+   "name": "3 Howette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614116",
+   "name": "4 Brunnjeschbord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614113",
+   "name": "8 Obere National",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614117",
+   "name": "9 Tuftern",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614127",
+   "name": "11 Rotweng",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614129",
+   "name": "13 Downhill",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "z614123",
+   "name": "15 Tufternkumme",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614125",
+   "name": "19 Fluhalp",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z1983637",
+   "name": "75 Verbindung Theodulsee",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z614058",
+   "name": "3bis Falliniere",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "z613743",
+   "name": "8a Becca d’Aran",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
