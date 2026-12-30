@@ -93,7 +93,7 @@ export async function countVisit(q, ip, browser, told = {}, land = '') {
   if (did === 'away') { await q('UPDATE site_seen SET here = false, seen_at = now() WHERE day = $1 AND who = $2 AND page = $3', [day, who, page]); return; }
   const source = did === 'open' ? campaignOf(ip, browser) || siteOf(told.from) : null, country = /^[A-Z]{2}$/.test(land) && land !== 'XX' ? land : null;
   await q(`WITH fresh AS (INSERT INTO site_seen AS s (day, who, here, page, source, country, device) VALUES ($1, $2, $3::text IS NOT NULL, $3, $4, $5, $6)
-      ON CONFLICT (day, who) DO UPDATE SET seen_at = now(), here = excluded.here, page = COALESCE(excluded.page, s.page), source = COALESCE(excluded.source, s.source), country = COALESCE(excluded.country, s.country)
+      ON CONFLICT (day, who) DO UPDATE SET seen_at = now(), here = excluded.here, page = COALESCE(excluded.page, s.page), source = COALESCE(excluded.source, s.source), country = COALESCE(excluded.country, s.country), device = excluded.device
       RETURNING day, xmax = 0 AS fresh)
     INSERT INTO site_daily (day, visitors) SELECT day, 1 FROM fresh WHERE fresh ON CONFLICT (day) DO UPDATE SET visitors = site_daily.visitors + 1`, [day, who, page, source, country, deviceOf(browser)]);
   if (page && did !== 'here') {
