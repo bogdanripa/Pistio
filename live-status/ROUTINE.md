@@ -285,3 +285,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - When the piste map is drawn to scale, lay our ways over it, fitted on the lift stations: it shows two slopes side by side, or one way of ours that holds two of theirs.
 - A page can put the opening hours on top of its feed: after closing it draws "closed" while the feed still says open. Read the page's script for that, compare the two within
   the hours, and give the server the feed's word with `hours`: it does the same.
+- A status code that the legend leaves out: the site's style sheet shows which of the others it's drawn like (same icon, same colour).
