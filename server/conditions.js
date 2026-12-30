@@ -61,6 +61,10 @@ export const NEAR_M = 6000;
 const CAMS_NEAR_M = 2500;
 export const HIDE_AFTER_BROKEN = 3;
 const WEATHER_TTL_MS = 20 * 60 * 1000;
+/** The web pages of all resorts ask around the clock, and Open-Meteo gives us 10,000 calls a day: an hour is new enough there. */
+const PAGE_WEATHER_TTL_MS = 60 * 60 * 1000;
+/** Open-Meteo refuses (429) many calls at once, as after a restart. So a few at a time, and a minute's rest after a refusal. */
+const WEATHER_AT_ONCE = 3, WEATHER_REST_MS = 60 * 1000;
 
 const rad = (d) => (d * Math.PI) / 180;
 export function distanceM(a, b) {
@@ -106,20 +110,34 @@ export async function openMeteoPoint({ lat, lon, alt }, fetchImpl = fetch) {
 }
 
 export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt = openMeteoPoint, areaPoints = async () => null, notifyAdmin = async () => {}, adminKey, resorts = { near: () => null }, log = console }) {
-  const cache = new Map();
-  async function weather(p) {
+  const cache = new Map(), asking = new Map(), queue = [];
+  let busy = 0, restUntil = 0;
+  /** Runs [work] when fewer than WEATHER_AT_ONCE others run. */
+  async function inTurn(work) {
+    if (busy >= WEATHER_AT_ONCE) await new Promise((go) => { queue.push(go); }); else busy++;
+    // Whoever is done hands its place to the next one.
+    try { return await work(); } finally { const next = queue.shift(); if (next) next(); else busy--; }
+  }
+  async function weather(p, ttl = WEATHER_TTL_MS) {
     const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)},${Number.isFinite(p.alt) ? Math.round(p.alt / 25) * 25 : ''}`;
     const hit = cache.get(key);
-    if (hit && Date.now() - hit.at < WEATHER_TTL_MS) return hit.value;
-    try {
-      const value = { ...await weatherAt(p), at: now() };
-      if (cache.size > 2000) cache.clear();
-      cache.set(key, { at: Date.now(), value });
-      return value;
-    } catch (e) {
-      log.error('weather', e.message);
-      return hit?.value ?? null; // stale beats nothing
-    }
+    if (hit && Date.now() - hit.at < ttl) return hit.value;
+    if (asking.has(key)) return asking.get(key);
+    const answer = inTurn(async () => {
+      if (Date.now() < restUntil) return hit?.value ?? null;
+      try {
+        const value = { ...await weatherAt(p), at: now() };
+        if (cache.size > 2000) cache.clear();
+        cache.set(key, { at: Date.now(), value });
+        return value;
+      } catch (e) {
+        if (/\b429\b/.test(e.message)) restUntil = Date.now() + WEATHER_REST_MS;
+        log.error('weather', e.message);
+        return hit?.value ?? null; // stale beats nothing
+      }
+    }).finally(() => asking.delete(key));
+    asking.set(key, answer);
+    return answer;
   }
 
   const point = (lat, lon, alt) => {
@@ -184,7 +202,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
   async function forPage(id, [s, w, n, e]) {
     const center = { lat: (s + n) / 2, lon: (w + e) / 2 }, near = Math.max(1000, Math.min(20000, distanceM(center, { lat: n, lon: e })));
     const known = await areaPoints({ id, center, r: near }).catch(() => null);
-    const [top, mid, base] = await Promise.all([weather(known?.top || center), known ? weather(known.mid) : null, known && known.top.alt - known.base.alt >= 150 ? weather(known.base) : null]);
+    const [top, mid, base] = await Promise.all([weather(known?.top || center, PAGE_WEATHER_TTL_MS), known ? weather(known.mid, PAGE_WEATHER_TTL_MS) : null, known && known.top.alt - known.base.alt >= 150 ? weather(known.base, PAGE_WEATHER_TTL_MS) : null]);
     const main = mid || top;
     return {
       weather: main ? { at: Math.min(...[top, mid, base].filter(Boolean).map((x) => x.at)), top: brief(top), mid: brief(mid), base: brief(base), days: main.days || [] } : null,

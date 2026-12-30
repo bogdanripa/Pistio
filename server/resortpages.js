@@ -9,7 +9,7 @@
 
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
-import { clientIp } from './http.js';
+import { RAW, clientIp } from './http.js';
 import { boardAt } from './liveboard.js';
 import { createRateLimiter } from './testflight.js';
 import { robot } from './visits.js';
@@ -21,12 +21,12 @@ const HEADERS = { 'content-type': 'application/json', 'content-encoding': 'gzip'
 export const ALL = 'all';
 export const liveKey = (id) => `live/${id}.json`;
 /** Everyone who opens a page within this time gets the same answer. */
-const KEEP_MS = 30_000;
+const KEEP_MS = 30_000, AROUND_MS = 10 * 60_000;
 /** A copy at Cloudflare is made anew at most this often, besides after each read of the resort's board. */
 const COPY_S = 600;
 
 export function resortPageRoutes({ q, live, conditions, boxes, store = null, now, limit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }), weatherLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), log = console }) {
-  const kept = new Map(), copied = new Map();
+  const kept = new Map(), copied = new Map(), packed = new WeakMap(), arounds = new Map();
 
   async function put(id, answer) {
     if (!store) return;
@@ -46,6 +46,27 @@ export function resortPageRoutes({ q, live, conditions, boxes, store = null, now
     const answer = make(id);
     kept.set(id, { at: Date.now(), answer });
     answer.then((a) => { if (now() - (copied.get(id) ?? 0) > COPY_S) put(id, a); }, () => kept.delete(id));
+    return answer;
+  }
+
+  /** Packed once, however many ask: a big resort's status is 60 KB, and all of it leaves through the Pi's own line. */
+  async function sendPacked(req, res, answer) {
+    if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return answer;
+    if (!packed.has(answer)) packed.set(answer, gzip(JSON.stringify(answer)));
+    const body = await packed.get(answer);
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip', 'cache-control': 'no-store' });
+    res.end(body);
+    return RAW;
+  }
+  /** Weather and webcams of [id], kept for a while: the same for everyone. */
+  function around(id) {
+    const hit = arounds.get(id);
+    if (hit && Date.now() - hit.at < AROUND_MS) return hit.answer;
+    if (arounds.size >= 500) arounds.delete(arounds.keys().next().value);
+    const answer = conditions.forPage(id, boxes.get(id));
+    arounds.set(id, { at: Date.now(), answer });
+    // One without weather is asked for again: Open-Meteo may answer next time.
+    answer.then((a) => { if (!a.weather) arounds.delete(id); }, () => arounds.delete(id));
     return answer;
   }
 
@@ -79,19 +100,18 @@ export function resortPageRoutes({ q, live, conditions, boxes, store = null, now
     /** For /resorts/: { now, resorts: { id: { mode, lifts, slopes, opens, checkedAt, tempC, ... } } }. */
     'GET /api/resorts': async () => overview(),
     /** For a resort's page: { now, status (as GET /api/live, plus `was` per item), weather, webcams }. Never reads the resort's board. */
-    'GET /api/resorts/:id/live': async (_req, _me, { id }) => answerFor(known(id, HttpError)),
+    'GET /api/resorts/:id/live': async (req, _me, { id }, res) => sendPacked(req, res, await answerFor(known(id, HttpError))),
     /** The same, after reading the board again if it's time: someone is really there. */
-    'POST /api/resorts/:id/look': async (req, _me, { id }) => {
+    'POST /api/resorts/:id/look': async (req, _me, { id }, res) => {
       known(id, HttpError);
-      if (!person(req)) return answerFor(id);
-      return answerFor(id, { fresh: await live.visit(id, now()) });
+      return sendPacked(req, res, await answerFor(id, { fresh: person(req) && await live.visit(id, now()) }));
     },
     /** Weather and webcams of any ski area, for the pages without live status (tools/resorts/more.tsv): it asks nothing at the resort and
      *  starts nothing. Not for robots: there are thousands of areas, and each asks Open-Meteo. */
     'GET /api/resorts/:id/around': async (req, _me, { id }) => {
       if (!boxes.has(id)) throw new HttpError(404, 'no_such_resort');
       if (!person(req, weatherLimit)) throw new HttpError(403, 'not_for_robots');
-      return { now: now(), weather: null, webcams: [], ...(await conditions.forPage(id, boxes.get(id))) };
+      return { now: now(), weather: null, webcams: [], ...(await around(id)) };
     },
     /** Someone picked this ski area in the search, with or without a page. */
     'POST /api/resorts/:id/searched': async (req, _me, { id }) => {

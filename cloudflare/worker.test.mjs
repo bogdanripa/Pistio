@@ -122,3 +122,24 @@ test('a village called like a ski area comes first, by the name skiers use', () 
   assert.deepEqual(named.slice(0, 3).sort(), ['Courchevel', 'Méribel', 'Méribel-Mottaret']);
   assert.ok(!named.includes('Belvedere') && !named.includes('La Gittaz'));
 });
+
+test('a thousand visitors of a resort page ask the Pi once', async () => {
+  const store = new Map(), asked = [], live = { area: 'ska-1', now: Date.now() / 1000, status: { source: 'https://a.example', tz: 'Europe/Paris', checkedAt: Date.now() / 1000 - 60, updatedAt: null, items: [{ id: 'l1', kind: 'lift', name: 'Lift', ways: ['osm-way-1'], status: 'open', was: 'open' }] }, weather: null, webcams: [] };
+  const files = { '/resorts/a/list.json': JSON.stringify({ id: 'ska-1', slug: 'a', name: 'A', tz: 'Europe/Paris', features: [{ s: 'lift', n: 'Lift', k: 'lift', t: 'Gondola', m: 900, ids: ['osm-way-1'] }] }), '/resorts/a/index.html': '<title>A</title><meta name="description" content="A."><!--live:head--><!--/live:head--><!--live:data-->null<!--/live:data-->', '/404.html': 'off piste' };
+  const assets = { ASSETS: { fetch: async (r) => { const f = files[new URL(r.url || r).pathname]; return new Response(f || null, { status: f ? 200 : 404 }); } } };
+  let up = false;
+  globalThis.fetch = async (r) => { asked.push(new URL(r.url || r).pathname); if (!up) throw new Error('connection lost'); await new Promise((f) => setTimeout(f, 20)); return Response.json(live); };
+  globalThis.caches = { default: { match: async (k) => store.get(k)?.clone(), put: async (k, r) => { store.set(k, r.clone()); } } };
+  try {
+    const get = async (path) => { const r = await worker.fetch(new Request(`https://pistioapp.com${path}`), assets, { waitUntil() {} }); return [r.status, await r.text()]; };
+    // With the Pi off nothing of the page is kept: the next one may have what's live.
+    assert.match((await get('/resorts/a/'))[1], /-->null<!--/);
+    assert.deepEqual([...store.keys()].filter((k) => k.includes('/page/')), []);
+    store.clear(); asked.length = 0; up = true;
+    const pages = [await get('/resorts/a/')]; pages.push(...await Promise.all(Array.from({ length: 500 }, () => get('/resorts/a/')))); const polls = await Promise.all(Array.from({ length: 500 }, () => get('/resorts/a/live.json')));
+    assert.ok(pages.every(([status, html]) => status === 200 && html.includes('"checkedAt"')) && polls.every(([status, text]) => status === 200 && JSON.parse(text).area === 'ska-1'));
+    assert.deepEqual(asked, ['/api/resorts/ska-1/live']);
+    assert.deepEqual((await get('/resorts/a/?utm=1'))[1], pages[0][1]);
+    assert.equal(asked.length, 1);
+  } finally { delete globalThis.caches; }
+});

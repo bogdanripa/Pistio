@@ -6,16 +6,18 @@ import { land, searchBox } from './search.js';
 import { cardHtml, headHtml, listsHtml, otherHtml, resortLine, resortsHtml, sentence, weatherHtml, webcamsHtml } from './render.js';
 
 const root = document.querySelector('.rz'), mapBox = root.querySelector('.rz-map'), here = root.dataset.slug, part = (name) => root.querySelector(`[data-part="${name}"]`);
-const nowS = () => Math.floor(Date.now() / 1000), EVERY = 60_000, READ_AGAIN = 1800;
+const nowS = () => Math.floor(Date.now() / 1000), EVERY = 5 * 60_000, READ_AGAIN = 1800;
 const given = () => { try { return JSON.parse(document.getElementById('rz-live').textContent.replace(/<!--.*?-->/g, '')); } catch { return null; } };
 const json = async (url, init) => { const r = await fetch(url, init); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); };
 function fill(name, html) { const at = part(name); if (at && at.innerHTML !== html) at.innerHTML = html; }
 
 /** The newest answer: through Cloudflare, which also has a copy when our server is off. */
 function keepAsking(url, use) {
-  const ask = async () => { if (!document.hidden) try { use(await json(url)); } catch { use(null); } };
-  setInterval(ask, EVERY);
-  document.addEventListener('visibilitychange', ask);
+  let asked = Date.now();
+  const ask = async () => { asked = Date.now(); try { use(await json(url)); } catch { use(null); } };
+  // A board is read every 15 minutes at most: asking more often would only cost.
+  setInterval(() => { if (!document.hidden) ask(); }, EVERY);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - asked > 60_000) ask(); });
   return ask;
 }
 /** Calls [use] once a person does something on the page: robots only read it. */
@@ -79,13 +81,20 @@ async function resortPage() {
   }
   const ask = keepAsking(`/resorts/${here}/live.json`, (a) => { if (a && a.now >= (live?.now ?? 0)) live = a; else if (!a && live) live = { ...live, copy: true }; render(); });
   if (!live) ask();
+  setInterval(() => { if (!document.hidden) render(); }, 60_000);
 
   // Bogdan, 2026-12-30: "refreshing for visitors - only for humans please, not robots". The server has the same rules, and more.
   person(async () => {
     const now = nowS();
     // A resort we've just begun to monitor has no status yet: its first visitor gets the first one.
     if (now - looked < READ_AGAIN || !live || (live.status && now - live.status.checkedAt < READ_AGAIN)) return;
+    // Outside these hours nobody reads boards (the server's LOOK).
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: meta.tz }).format(new Date()));
+    if (hour < 7 || hour >= 18) return;
     looked = now; root.classList.add('asking');
+    // Someone else may have asked since this page was opened: then Cloudflare has it already, and our server isn't needed.
+    await ask();
+    if (live?.status && nowS() - live.status.checkedAt < READ_AGAIN) { root.classList.remove('asking'); render(); return; }
     try { const a = await json(`/api/resorts/${root.dataset.id}/look`, { method: 'POST' }); if (a.now >= (live?.now ?? 0)) live = a; } catch { /* the last status stays, with its time */ }
     root.classList.remove('asking'); render();
   });
