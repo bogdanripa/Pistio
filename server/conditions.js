@@ -112,7 +112,7 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < WEATHER_TTL_MS) return hit.value;
     try {
-      const value = await weatherAt(p);
+      const value = { ...await weatherAt(p), at: now() };
       if (cache.size > 2000) cache.clear();
       cache.set(key, { at: Date.now(), value });
       return value;
@@ -178,6 +178,20 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     waiting: async () => (await q(`SELECT count(*)::int AS n FROM webcams w WHERE status = 'pending' OR EXISTS (SELECT 1 FROM webcam_reports r WHERE r.webcam_id = w.id)`)).rows[0].n,
   };
 
+  const brief = (w) => (w ? { alt: w.alt, tempC: w.tempC, code: w.code, windKmh: w.windKmh, snowCm: w.days?.[0]?.snowCm ?? null } : null);
+
+  /** Weather and webcams of the catalog area [id] in [box], for its web page (resortpages.js). The weather's age is that of its oldest point. */
+  async function forPage(id, [s, w, n, e]) {
+    const center = { lat: (s + n) / 2, lon: (w + e) / 2 }, near = Math.max(1000, Math.min(20000, distanceM(center, { lat: n, lon: e })));
+    const known = await areaPoints({ id, center, r: near }).catch(() => null);
+    const [top, mid, base] = await Promise.all([weather(known?.top || center), known ? weather(known.mid) : null, known && known.top.alt - known.base.alt >= 150 ? weather(known.base) : null]);
+    const main = mid || top;
+    return {
+      weather: main ? { at: Math.min(...[top, mid, base].filter(Boolean).map((x) => x.at)), top: brief(top), mid: brief(mid), base: brief(base), days: main.days || [] } : null,
+      webcams: (await webcams(center, null, Math.max(near, CAMS_NEAR_M))).map(({ name, alt, pageUrl, imageUrl, source }) => ({ name, alt, url: pageUrl || imageUrl, source: source === 'user' ? undefined : source })),
+    };
+  }
+
   const routes = {
     /**
      * GET /api/conditions?lat=&lon=&top=lat,lon,alt&base=lat,lon,alt&area=id -> { mid?, top, base, forecast, reports, webcams, skiersToday }.
@@ -201,7 +215,6 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
       const baseP = known ? (known.top.alt - known.base.alt >= 150 ? known.base : null) : parse(s.get('base'));
       const [top, base, mid] = await Promise.all([weather(topP), baseP ? weather(baseP) : null, known ? weather(known.mid) : null]);
       const main = mid || top;
-      const brief = (w) => (w ? { alt: w.alt, tempC: w.tempC, code: w.code, windKmh: w.windKmh, snowCm: w.days?.[0]?.snowCm ?? null } : null);
       return {
         mid: id && mid ? brief(mid) : undefined, top: brief(top), base: brief(base), forecast: (id ? main : top)?.days || [],
         // Today's skiing hours next to yesterday's, where the 7 AM briefing takes them (this is it in full).
@@ -294,5 +307,5 @@ export function conditionsRoutes({ q, HttpError, readJson, str, now, weatherAt =
     await q('DELETE FROM condition_reports WHERE at < $1', [t - 7 * 86400]);
   }
 
-  return { routes, staff, seed, retire, purge, weather };
+  return { routes, staff, seed, retire, purge, weather, forPage };
 }

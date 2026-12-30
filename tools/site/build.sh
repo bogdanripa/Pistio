@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 commit=${1:?which commit}
 node tools/articles/build.mjs
+node tools/resorts/build.mjs $([ -n "${DRAW_GROUND:-}" ] && echo --draw)
 python3 tools/changelog/build.py
 
 rm -rf build/site build/site.zip; mkdir -p build/site

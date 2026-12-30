@@ -46,3 +46,35 @@ test('a form that is sent goes to the Pi with its body', async () => {
   const r = await ask('/partners/', async (q) => new Response(await q.text()), { method: 'POST', body: 'hello' });
   assert.deepEqual([r.status, r.body], [200, 'hello']);
 });
+
+// ---------- /resorts/ ----------
+const META = { id: 'ska-1', slug: 'poiana', name: 'Poiana', country: 'RO', tz: 'Europe/Bucharest', features: [{ s: 'sulinar', n: 'Sulinar', k: 'slope', c: 'red', m: 1600, d: 300, ids: ['osm-way-1'] }, { s: 'ruia', n: 'Ruia', k: 'lift', t: 'Chairlift', m: 900, ids: ['osm-way-2'] }] };
+const PAGE = `<title>Poiana · Pistio</title><meta name="description" content="d"><meta property="og:title" content="t"><p><!--live:head-->nothing<!--/live:head--></p><!--live:lists-->map's list<!--/live:lists--><!--live:card--><!--/live:card--><script id="rz-live"><!--live:data-->null<!--/live:data--></script>`;
+Object.assign(FILES, { '/resorts/poiana/index.html': PAGE, '/resorts/poiana/list.json': JSON.stringify(META), '/resorts/index.html': '<!--live:resorts-->list<!--/live:resorts--><!--live:data-->null<!--/live:data-->', '/resorts/list.json': JSON.stringify({ resorts: [{ id: 'ska-1', slug: 'poiana', name: 'Poiana', countryName: 'Romania' }] }) });
+const nowS = () => Math.floor(Date.now() / 1000);
+const status = (age) => { const t = nowS() - age, i = (id, kind, name, st, way) => ({ id, kind, name, status: st, was: st, ways: [way] }); return { area: 'ska-1', now: t, weather: null, webcams: [], status: { source: 'https://example.com/', thirdParty: null, tz: 'Europe/Bucharest', checkedAt: t, updatedAt: null, stale: false, hours: null, items: [i('a', 'slope', '</script><b>Sulinar', 'open', 'osm-way-1'), i('b', 'lift', 'Ruia', 'closed', 'osm-way-2')] } }; };
+
+test('a resort: what is live is in the HTML, and nothing in it can break out', async () => {
+  const r = await ask('/resorts/poiana/', async (q) => { assert.equal(q.url, 'https://pistioapp.com/api/resorts/ska-1/live'); assert.equal(q.method, 'GET'); return Response.json(status(0)); });
+  assert.equal(r.status, 200); assert.match(r.body, /Live</); assert.match(r.body, /rz-state open/); assert.doesNotMatch(r.body, /<\/script><b>/);
+});
+
+test('a resort with the Pi off: the last copy with its time, or the page as it is', async () => {
+  const off = async (q) => (q.url.startsWith('https://maps.pistioapp.com/live/ska-1.json') ? Response.json(status(26 * 3600)) : down());
+  const r = await ask('/resorts/poiana/', off);
+  assert.match(r.body, /Last known: /); assert.match(r.body, /Was open/); assert.doesNotMatch(r.body, /rz-state open/);
+  assert.equal(JSON.parse((await ask('/resorts/poiana/live.json', off)).body).copy, true);
+  const n = await ask('/resorts/poiana/', down);
+  assert.equal(n.status, 200); assert.match(n.body, /No live status/); assert.match(n.body, /\/resorts\/poiana\/ruia\//);
+  assert.equal((await ask('/resorts/poiana/live.json', down)).status, 503);
+});
+
+test('addresses under /resorts', async () => {
+  const pi = async (q) => Response.json(q.url.endsWith('/live') ? status(0) : { now: nowS(), resorts: {} });
+  for (const [path, code, to] of [['/resorts', 301, '/resorts/'], ['/resorts/poiana', 301, '/resorts/poiana/'], ['/resorts/poiana/sulinar?x=1', 301, '/resorts/poiana/sulinar/?x=1'], ['/resorts/poiana/gone/', 302, '/resorts/poiana/'], ['/resorts/nowhere/', 404, null], ['/resorts/poiana/ruia/x', 404, null], ['/resorts/%3Cb%3E/', 404, null]]) {
+    const r = await ask(path, pi); assert.deepEqual([r.status, r.to], [code, to], path);
+  }
+  const way = await ask('/resorts/poiana/sulinar/', pi);
+  assert.match(way.body, /<title>Sulinar, Poiana · Pistio<\/title>/); assert.match(way.body, /rz-card/);
+  assert.match((await ask('/resorts/', pi)).body, /href="\/resorts\/poiana\/"/);
+});

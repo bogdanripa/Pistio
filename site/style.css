@@ -302,7 +302,8 @@ a.dl-tile{text-decoration:none;color:#fff}
   .doc table{font-size:14px;table-layout:fixed;overflow-wrap:break-word}
 }
 @media (max-width:359px){.stat-row{grid-template-columns:1fr}.dl-tile{padding:22px 14px 16px}.dl-tile .display{font-size:27px}}
-@media (max-width:359px){.nav nav a.hide-xxs{display:none}}
+@media (max-width:420px){.nav nav a.hide-s{display:none}}
+@media (max-width:359px){.brand{font-size:0;gap:0}}
 
 /* The question about ad cookies (pixel.js): both answers weigh the same, and the page stays usable behind it. */
 .ads-ask{position:fixed;z-index:40;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;display:flex;align-items:center;gap:14px 22px;

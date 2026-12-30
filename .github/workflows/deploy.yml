@@ -193,11 +193,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The articles, the changelog page, and what may be public: see the script.
+      # The ground of the resort pages' maps and the maps themselves: each made or fetched once, then kept (tools/resorts/ground.mjs).
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/ground
+            build/maps
+          key: resorts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: resorts-
+      # The articles, the changelog page, the resort pages, and what may be public: see the script.
       - name: Build the site
+        env:
+          DRAW_GROUND: '1'
+          GROUND_TRIES: '2'
+          GROUND_MINUTES: '6'
         run: |
           sudo apt-get install -y -qq librsvg2-bin > /dev/null
+          npm install --no-save --no-package-lock --ignore-scripts --silent playwright-core@1.66.1
           tools/site/build.sh "$GITHUB_SHA"
+      - uses: actions/cache/save@v4
+        if: ${{ always() }}
+        with:
+          path: |
+            build/ground
+            build/maps
+          key: resorts-${{ github.run_id }}-${{ github.run_attempt }}
 
       # pistioapp.com itself: Cloudflare has the files, so the pages don't need the Pi (cloudflare/).
       # The token may only change Workers. Without it this step does nothing, and the Pi's copy below still goes out.

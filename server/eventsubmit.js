@@ -23,7 +23,7 @@ export const SUBMISSION_KEPT_S = 180 * 86400;
 export const IN_KM = 25;
 
 /** Towns people type that the list of ski areas has under another name (Campiglio Dolomiti di Brenta), or on the wrong side of a border. */
-const TOWNS = [
+export const TOWNS = [
   ['Madonna di Campiglio', 'IT', 46.2297, 10.8267], ['Cervinia', 'IT', 45.9336, 7.6292], ['Canazei', 'IT', 46.4768, 11.7705],
   ['Corvara', 'IT', 46.5504, 11.8737], ['Selva di Val Gardena', 'IT', 46.5550, 11.7570], ['Ortisei', 'IT', 46.5744, 11.6722],
   ['Chamonix', 'FR', 45.9237, 6.8694], ['Val d’Isère', 'FR', 45.4480, 6.9802], ['Tignes', 'FR', 45.4683, 6.9056],

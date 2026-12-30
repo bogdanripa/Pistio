@@ -37,3 +37,7 @@ node_modules/
 site/articles/
 site/sitemap.xml
 site/llms.txt
+
+# Made from live-status/resorts and our maps at deploy (tools/resorts/build.mjs)
+site/resorts/
+site/resorts.js

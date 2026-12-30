@@ -245,7 +245,7 @@ export function createRoutine(env, fetchImpl = fetch) {
 }
 
 export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connectors = new Map(), boxes = new Map(), maps = null, resorts, weather = async () => null,
-  notifyAdmin = async () => {}, get = createLiveFetch(), routine = createRoutine(env), limit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }) }) {
+  notifyAdmin = async () => {}, onRead = () => {}, get = createLiveFetch(), routine = createRoutine(env), limit = createRateLimiter({ max: 120, windowMs: 3600 * 1000 }) }) {
   const record = (event, data) => console.log(JSON.stringify({ category: 'live', event, ...data }));
   const api = env.LIVE_API || 'https://pistioapp.com/api/live/job';
   const middle = (area) => { const [a, b, c, d] = boxes.get(area); return { lat: Number(((a + c) / 2).toFixed(4)), lon: Number(((b + d) / 2).toFixed(4)) }; };
@@ -386,6 +386,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await noteDoubts(area, snapshot, row.snapshot, spec.timeZone);
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
+      onRead(area);
       record('refreshed', { area, version, ms: Date.now() - started, stale, carried: !!snapshot.carried, lifts: snapshot.lifts, slopes: snapshot.slopes, wrongMatches: errors.length, doubtfulMatches: doubts.length });
       if (errors.length) {
         const why = `Wrong matches: ${errors.map((x) => `${x.name}: ${x.why}`).join('; ')}`.slice(0, 500);
@@ -406,13 +407,14 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
   }
 
   const looks = new Map();
-  /** Someone ([me]) looks at [area] from elsewhere: reads its board if the last read is old. Everyone who looks meanwhile waits for the same read. */
-  async function look(area, me, t) {
+  /** Someone ([me]; [visitor]: a person on the resort's web page, without an account) looks at [area] from elsewhere: reads its board if the last
+   *  read is old. Everyone who looks meanwhile waits for the same read. */
+  async function look(area, me, t, visitor = false) {
     const connector = connectors.get(area), at = connector && minutesOf(contextAt(t, connector.spec.timeZone).localTime);
     if (!connector || at < LOOK.from || at >= LOOK.to) return;
     if (!looks.has(area)) {
       looks.set(area, (async () => {
-        const row = (await q(`INSERT INTO live_areas (area, tz, last_try) SELECT $1, $3, $4 FROM (SELECT $2::text AS user_id) me WHERE ${SKIER}
+        const row = (await q(`INSERT INTO live_areas (area, tz, last_try) SELECT $1, $3, $4 FROM (SELECT $2::text AS user_id) me WHERE ${visitor ? 'true' : SKIER}
           ON CONFLICT (area) DO UPDATE SET tz = EXCLUDED.tz, last_try = EXCLUDED.last_try
           WHERE coalesce(live_areas.last_try, 0) <= $5 AND coalesce(live_areas.retry_after, 0) <= $4 RETURNING *`, [area, me, connector.spec.timeZone, t, t - DAY_S + 30])).rows[0];
         if (row) await refresh(area, connector, row, { mountain: 0, town: 0 }, t);
@@ -512,6 +514,22 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     return { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items };
   }
 
+  /** The areas we can read, for the web pages (resortpages.js). */
+  const known = () => [...connectors.keys()].filter((area) => boxes.has(area));
+  /** statusOf, plus how each slope and lift `was` at the last read: a page says so when nothing is known about now. */
+  async function forPage(area, t) {
+    const s = await statusOf(area, t);
+    if (!s) return null;
+    const was = new Map((await q('SELECT snapshot FROM live_areas WHERE area = $1', [area])).rows[0].snapshot.items.map((i) => [i.id, i.status]));
+    const { failing: _, ...rest } = s;
+    return { ...rest, items: s.items.map((i) => ({ ...i, was: was.get(i.id) ?? 'unknown' })) };
+  }
+  /** A person opened the page of [area]. Whether its board was read just now. */
+  async function visit(area, t) {
+    await look(area, null, t, true);
+    return ((await q('SELECT last_ok FROM live_areas WHERE area = $1', [area])).rows[0]?.last_ok ?? 0) >= t;
+  }
+
   const routes = {
     /** For the routine: its job. Bearer the job's secret. */
     'GET /api/live/job': async (req) => {
@@ -556,5 +574,5 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     },
   };
 
-  return { routes, tick, ridden, dayStarted, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
+  return { routes, tick, ridden, dayStarted, known, forPage, visit, open: new Set(['GET /api/live/job', 'POST /api/live/job']) };
 }
