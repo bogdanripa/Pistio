@@ -645,7 +645,9 @@ class AppContainer(app: Application) {
         Diag.init(app, server, settings.deviceId, scope)
         Diag.area = { mapState.value?.first?.id }
         tracker.currentMap = { mapState.value?.first }
-        tracker.resumeRestored()
+        // Posted, not run now: resuming starts the day's clock, whose first check (GpsSaver) reads the app's container, and that
+        // isn't set until this constructor returns. On Main.immediate it ran inline and crashed the start (builds 61, 62).
+        scope.launch(Dispatchers.Main) { tracker.resumeRestored() }
         // Days that were finished but never reached the Logbook (the process died, or the disk was full): filed now.
         scope.launch {
             for ((file, points) in withContext(Dispatchers.IO) { tracker.unfiledDays() }) {
