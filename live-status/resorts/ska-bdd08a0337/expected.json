@@ -1,0 +1,191 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "lift-cabin",
+   "name": "Cabin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-mosta",
+   "name": "Mosta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-kolarski",
+   "name": "Kolarski",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-banderitsa-1",
+   "name": "Banderitsa 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-banderitsa-2",
+   "name": "Banderitsa 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-shiligarnik",
+   "name": "Shiligarnik",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-chalin-valog",
+   "name": "Chalin Valog",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-todorka",
+   "name": "Todorka",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-plato",
+   "name": "Plato",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-stara-kotva",
+   "name": "Stara kotva",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-detska-kotva",
+   "name": "Detska kotva",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-panitsa-b",
+   "name": "Panitsa B",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-vlek-chalin",
+   "name": "Vlek Chalin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-tsarna-mogila",
+   "name": "Tsarna Mogila",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "slope-kolarski",
+   "name": "1 Kolarski",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-banderitsa",
+   "name": "2 Banderitsa",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-plato-1",
+   "name": "3 Plato 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-balkaniada",
+   "name": "4 Balkaniada",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-shiligarnik-1",
+   "name": "5 Shiligarnik 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-todorka",
+   "name": "6 Todorka",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-stara-pista",
+   "name": "7 Stara pista",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-ulen",
+   "name": "8 Ulen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-tomba",
+   "name": "9 Tomba",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-shiligarnik-2",
+   "name": "10 Shiligarnik 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-plato-2",
+   "name": "11 Plato 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-strazhite",
+   "name": "12 Strazhite",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-tsarna-mogila",
+   "name": "14 Tsarna Mogila",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-chalin-valog-2",
+   "name": "15 Chalin Valog 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-chalin-valog-1",
+   "name": "16 Chalin Valog 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-ski-road-1",
+   "name": "Ski road 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-ski-road-2",
+   "name": "Ski road 2",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
