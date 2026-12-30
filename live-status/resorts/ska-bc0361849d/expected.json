@@ -17,7 +17,7 @@
    "id": "57",
    "name": "3K K-onnection",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "4",
@@ -29,25 +29,25 @@
    "id": "2",
    "name": "Langwiedbahn",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "5",
    "name": "Gletscherjet 3",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "18",
    "name": "Gletscherjet 4",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "9",
    "name": "Gipfelbahn",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "21",
@@ -77,37 +77,37 @@
    "id": "6",
    "name": "Gletschershuttle",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "12",
    "name": "Magnetköpfllift",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "16",
    "name": "Kitzlift 1",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "17",
    "name": "Kitzlift 2",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "19",
    "name": "Maurerlift",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "13",
    "name": "Schneehasenlift",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "30",
@@ -281,13 +281,13 @@
    "id": "74",
    "name": "Almbahn Kaprun",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "73",
    "name": "Maisilifte",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "78",
@@ -323,7 +323,7 @@
    "id": "76",
    "name": "Lechnerberglifte",
    "kind": "lift",
-   "status": "unknown"
+   "status": "open"
   },
   {
    "id": "50",

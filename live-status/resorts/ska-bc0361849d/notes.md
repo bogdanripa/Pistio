@@ -24,6 +24,9 @@ one tab per mountain, with tables for lifts, slopes and freeride routes. Each ro
 **Hours:** from the same rows. `until` is 4 April 2027, the planned last day at the Maiskogel; the Kitzsteinhorn plans to ski until 17 May. The page says that hours follow the weather, snow and operation of the day: if a lift's
 hours in its row change, `hours` needs an update.
 
+**Compared on 2026-12-30 at 8:45**, just before opening: all 56 rows (the 3K K-onnection twice) with the page in a browser, mark by mark: the same. The hours before opening and after closing were tried
+with the saved page and another time. The page during the ski day wasn't seen.
+
 **Terms:** **Non-commercial use only.** The imprint says "Die Informationen sind nur für die persönliche Verwendung bestimmt" and wants permission for further use, storing in databases and commercial use included. Nothing in it is about
 automated reading. We have no agreement. We take only the statuses, and name and link the source.
 
