@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /play/
+
+Sitemap: https://pistioapp.com/sitemap.xml
