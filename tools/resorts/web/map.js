@@ -140,6 +140,14 @@ function towns(ctx, v, places, free, from) {
     text(ctx, p.n, x, y, { size, weight: 700, colour: from || '#42506F', halo: 4 });
   }
 }
+/** The towns of an area that goes across several, as in the app (shared PisteMapStyle): fewer from far away, with air around them. */
+const TOWNS_UNTIL = 13.5;
+function across(ctx, v, list, zoom, free) {
+  for (const t of list) {
+    const [x, y] = v.at(...t.at);
+    if (zoom >= t.z && x > 0 && y > 0 && x < v.W && y < v.H && free(x, y, 7.5 * t.n.length + 26, 30, 0)) text(ctx, t.n, x, y, { size: 13, weight: 700, colour: '#051840', halo: 4 });
+  }
+}
 
 /** The slopes that are dotted: closed today, and pieces the resort's list doesn't have that lead nowhere without those (shared LoosePieces.kt). */
 export function dotted(features, live, now, places = []) {
@@ -210,11 +218,13 @@ export function resortMap(root, map, picture, onPick) {
     const free = room(), off = (f) => f.g.every((g) => shut.has(g.i));
     free(v.W - 28, v.H - 80, 56, 160); // the buttons
     if (picked && picked.n) mark(ctx, v, picked, free, off(picked), true);
-    towns(ctx, v, ground.places.filter((p) => p.k < 3), free);
+    // Which valley is which, until one fills the screen; from there on the villages of the ground.
+    const zoom = ground.towns ? Math.log2(v.s * ground.w) : 99, near = zoom >= TOWNS_UNTIL;
+    if (near) towns(ctx, v, ground.places.filter((p) => p.k < 3), free); else across(ctx, v, ground.towns, zoom, free);
     const inOrder = [...show].filter((f) => f !== picked && f.n).sort((a, b) => off(a) - off(b) || b.m - a.m);
     for (const f of inOrder) if (f.k === 'slope' && f.number) mark(ctx, v, f, free, off(f));
     for (const f of inOrder) if (!f.number) mark(ctx, v, f, free, off(f));
-    towns(ctx, v, ground.places.filter((p) => p.k > 2), free);
+    if (near) towns(ctx, v, ground.places.filter((p) => p.k > 2), free);
     for (const p of ground.peaks) {
       const [x, y] = v.at(...p.at), words = `${p.n ? `${p.n} ` : ''}${p.m}`, w = wide(ctx, words, 11, 700);
       if ((v.s < 0.55 && !p.n) || !free(x, y + 6, w, 26)) continue;

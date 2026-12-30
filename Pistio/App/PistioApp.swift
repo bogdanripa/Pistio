@@ -116,7 +116,7 @@ struct PistioApp: App {
             .onOpenURL { url in
                 // Google sign-in redirect first, then invite links; anything else is a shared track file.
                 if model.account.handle(url) { return }
-                let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : url.isFileURL ? "file" : "other"
+                let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : model.openResort(url) ? "resort" : url.isFileURL ? "file" : "other"
                 // What kind of link it was, never the link: an invite or a sign-in may be in it.
                 Diag.log("ui", "link_opened", ["kind": kind, "signed_in": model.account.account != nil,
                                                "scheme": url.scheme.map { $0.hasPrefix("com.googleusercontent") ? "google" : $0 } ?? ""])
@@ -125,7 +125,7 @@ struct PistioApp: App {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 // Universal link https://pistioapp.com/i/… (or the old pistio-coolify.bogdanripa.com host) (needs apple-app-site-association on the domain).
                 if let url = activity.webpageURL {
-                    let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : "other"
+                    let kind = model.openInvite(url) ? "invite" : model.openEvent(url) ? "event" : model.openResort(url) ? "resort" : "other"
                     Diag.log("ui", "link_opened", ["kind": kind, "signed_in": model.account.account != nil])
                 }
             }

@@ -294,6 +294,7 @@ class MainActivity : ComponentActivity() {
         if (link != null) {
             // pistioapp.com/events/… or pistio://events/…: that event. It waits for the sign-in, like an invite.
             app.pistio.core.events.EventLinks.slug(link.toString())?.let { linkOpened("event"); vm.showEvent(it); return }
+            if (vm.openResort(link.toString())) { linkOpened("resort"); return }
             linkOpened(if (vm.openInvite(link.toString())) "invite" else "other"); return
         }
         val uris: List<Uri> = when (intent?.action) {
