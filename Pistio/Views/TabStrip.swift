@@ -9,8 +9,8 @@ struct TabStrip: View {
     @Environment(AppModel.self) private var model
     /// Under 700 pt high: an iPhone SE (667), or a bigger phone zoomed to that size.
     static let used = max(UIScreen.main.bounds.height, UIScreen.main.bounds.width) < 700
-    /// The tab under the finger: it lights up at once, before its page is drawn.
-    @State private var picked: AppModel.Tab?
+    /// The tab under the finger: it lights up at once, before the finger lifts and its page is drawn.
+    @State private var pressed: AppModel.Tab?
     /// The strip the phone keeps for its home indicator, 0 on an iPhone SE.
     let homeIndicator: CGFloat
 
@@ -34,21 +34,14 @@ struct TabStrip: View {
         .accessibilityIdentifier("tabs")
         .padding(.bottom, homeIndicator > Self.reach ? -Self.reach : 0)
         .background(Color.brandCard, ignoresSafeAreaEdges: .bottom)
-        .sensoryFeedback(.selection, trigger: picked ?? model.selectedTab)
+        .sensoryFeedback(.selection, trigger: model.selectedTab)
     }
 
     private func item(_ tab: AppModel.Tab, _ place: Int, _ name: String, _ icon: String, new: Int = 0) -> some View {
-        let on = (picked ?? model.selectedTab) == tab
+        let on = (pressed ?? model.selectedTab) == tab
         return Button {
             Analytics.tap("tab", ["tab": "\(tab)"])
-            if model.selectedTab == tab { Self.backToFirstPage(); return }
-            picked = tab
-            // The page after the light: drawing a tab for the first time held both back.
-            Task {
-                try? await Task.sleep(for: .milliseconds(20))
-                if let picked { model.selectedTab = picked }
-                picked = nil
-            }
+            if model.selectedTab == tab { Self.backToFirstPage() } else { model.selectedTab = tab }
         } label: {
             Image(systemName: icon).font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(on ? Color.brandInk : Color.brandInk.opacity(0.65))
@@ -60,7 +53,9 @@ struct TabStrip: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(TilePress())
+        .buttonStyle(TabPress { down in
+            if down { pressed = tab } else if pressed == tab { pressed = nil }
+        })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(new > 0 ? (tab == .friends ? GroupChat.shared.unread(n: Int32(new), sp: model.speech) : "\(new)") : "")
@@ -78,6 +73,14 @@ struct TabStrip: View {
             c.children.forEach(close)
         }
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.forEach(close)
+    }
+}
+
+/// Says when the finger comes down and lifts.
+private struct TabPress: ButtonStyle {
+    let changed: (Bool) -> Void
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { _, down in changed(down) }
     }
 }
 
