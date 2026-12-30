@@ -52,6 +52,8 @@
                 <data android:scheme="https" android:host="pistioapp.com" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="www.pistioapp.com" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="pistioapp.com" android:pathPrefix="/events/" />
+                <!-- One resort, slope or lift; the page of all resorts stays in the browser. -->
+                <data android:scheme="https" android:host="pistioapp.com" android:pathPattern="/resorts/..*" />
                 <data android:scheme="https" android:host="pistio-coolify.bogdanripa.com" android:pathPrefix="/i/" />
             </intent-filter>
             <intent-filter>

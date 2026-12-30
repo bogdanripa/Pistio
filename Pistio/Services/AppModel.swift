@@ -833,6 +833,25 @@ final class AppModel {
         return true
     }
 
+    /// A pistioapp.com/resorts/… link: that resort's page, or that slope or lift on its map. Without an answer, Explore. False if it isn't one.
+    func openResort(_ url: URL) -> Bool {
+        guard let link = ResortLinks.shared.parse(link: url.absoluteString), let address = URL(string: ResortLinks.shared.address(link: link)) else { return false }
+        Task {
+            let started = Date()
+            var req = URLRequest(url: address, timeoutInterval: 8)
+            req.setValue(ResortStore.userAgent, forHTTPHeaderField: "User-Agent")
+            var place: ResortLinks.Place?
+            if let (data, response) = try? await URLSession.shared.data(for: req), (response as? HTTPURLResponse)?.statusCode == 200,
+               let text = String(data: data, encoding: .utf8) { place = ResortLinks.shared.place(link: link, text: text) }
+            let info = place.flatMap { ResortLinks.shared.area(id: $0.area, catalog: SkiAreas.catalog) }
+            Diag.log("explore", "resort_link", ["resort": link.resort, "way": place?.way ?? "", "result": place == nil ? "no_answer" : info == nil ? "unknown_area" : "opened",
+                                                "wait_ms": Int(Date().timeIntervalSince(started) * 1000)], level: info == nil ? "warn" : "info")
+            guard let info else { showExplore = true; return }
+            if let way = place?.way { show(.way(way), in: info) } else { resortPage = info }
+        }
+        return true
+    }
+
     /// The event [slug] (nil: the list). Before signing in it waits: the tab opens on it after.
     func openEvent(slug: String?) {
         events.toOpen = slug

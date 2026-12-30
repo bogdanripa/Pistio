@@ -137,6 +137,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         wantedOnMap.value = WantedOnMap(info.id, way, lifts)
     }
 
+    /** A pistioapp.com/resorts/… link: that resort's page, or that slope or lift on its map. Without an answer, Explore. False if it isn't one. */
+    fun openResort(link: String): Boolean {
+        val l = app.pistio.core.map.ResortLinks.parse(link) ?: return false
+        viewModelScope.launch {
+            val started = Time.now()
+            val place = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL(app.pistio.core.map.ResortLinks.address(l)).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 5_000; conn.readTimeout = 8_000
+                    conn.setRequestProperty("User-Agent", app.pistio.android.data.ResortRepository.USER_AGENT)
+                    if (conn.responseCode == 200) app.pistio.core.map.ResortLinks.place(l, conn.inputStream.bufferedReader().use { it.readText() }) else null
+                }.getOrNull()
+            }
+            val info = place?.let { app.pistio.core.map.ResortLinks.area(it.area, app.pistio.android.data.SkiAreas.catalog(getApplication())) }
+            Diag.log("explore", "resort_link", mapOf("resort" to l.resort, "way" to (place?.way ?: ""), "result" to if (place == null) "no_answer" else if (info == null) "unknown_area" else "opened",
+                "wait_ms" to ((Time.now() - started) * 1000).toInt()), if (info == null) "warn" else "info")
+            val way = place?.way
+            if (info == null) showExplore.value = true else if (way != null) show(info, way) else resortPage.value = info
+        }
+        return true
+    }
+
     /** The slope, lift or hut whose details are open on the Ski tab. */
     val selectedWay = MutableStateFlow<MapWay?>(null)
     val selectedPoi = MutableStateFlow<app.pistio.core.map.PointOfInterest?>(null)
