@@ -287,3 +287,5 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A page can put the opening hours on top of its feed: after closing it draws "closed" while the feed still says open. Read the page's script for that, compare the two within
   the hours, and give the server the feed's word with `hours`: it does the same.
 - A status code that the legend leaves out: the site's style sheet shows which of the others it's drawn like (same icon, same colour).
+- A piste map drawn as SVG inside the page can name its groups after the slopes and lifts and colour their markers with today's status. Where each group lies says
+  which line belongs to which number, and a marker that never takes a status colour is a part the board says nothing about.
