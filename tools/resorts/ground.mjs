@@ -20,10 +20,6 @@ export const pictureOf = (id) => new URL(`${id}.jpg`, dir);
 /** Pixels of the longer side, before the double density. */
 const LONG = 1300;
 
-/** Drawn before heights() knew about holes in the relief: once more. */
-const HOLED = ['ska-35a6ed0e1f', 'ska-a82f34f376', 'ska-1164f5d49e', 'ska-94cb050e1e', 'ska-0476a1aa89'];
-const holed = (id) => HOLED.includes(id) && !groundOf(id)?.whole;
-
 async function shoot(chrome, id, v, land, relief, more = {}) {
   const page = await chrome.newPage({ viewport: { width: v.w, height: v.h }, deviceScaleFactor: 2 });
   await page.setContent('<style>body{margin:0}</style>');
@@ -31,7 +27,7 @@ async function shoot(chrome, id, v, land, relief, more = {}) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(pictureOf(id), await page.screenshot({ type: 'jpeg', quality: 70 }));
   await page.close();
-  writeFileSync(new URL(`${id}.json`, dir), `${JSON.stringify({ ...placeOf(v), ...more, ...(HOLED.includes(id) ? { whole: true } : {}) })}\n`);
+  writeFileSync(new URL(`${id}.json`, dir), `${JSON.stringify({ ...placeOf(v), ...more })}\n`);
 }
 const round = (n) => Number(n.toFixed(9));
 /** A view as the pages keep it: its corner and size on the world map (0 to 1), and in pixels. */
@@ -107,7 +103,7 @@ async function europe(chrome, all) {
 /** Makes what's missing; answers what couldn't be made. A resort whose ground can't be drawn now goes without: its page still works.
  *  After [GROUND_MINUTES] the rest only gets its relief, and OpenStreetMap is asked at the next deploy. */
 export async function fill(only = [], again = false) {
-  const all = resorts(), todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain || holed(r.id))), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || holed(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
+  const all = resorts(), todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain)), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
   if (!todo.length && !more.length && !far && !rest.length) return [];
   const chrome = await browser(), failed = [], until = Date.now() + (Number(process.env.GROUND_MINUTES) || 60) * 60e3;
   try {
