@@ -154,20 +154,19 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            TabView(selection: $model.selectedTab) {
-                // Down to our own strip from the first moment: iOS's bar still takes its room as the app starts.
-                SkiView().ignoresSafeArea(.container, edges: .bottom).withoutSystemBar().tag(AppModel.Tab.ski)
-                FriendsView().withoutSystemBar().tag(AppModel.Tab.friends)
-                LogbookView().withoutSystemBar().tag(AppModel.Tab.logbook)
-                EventsView().withoutSystemBar().tag(AppModel.Tab.events)
-                MoreView().withoutSystemBar().tag(AppModel.Tab.more)
+        Group {
+            if TabStrip.used {
+                VStack(spacing: 0) {
+                    tabs
+                    if model.wholeScreenPages[model.selectedTab, default: 0] == 0 { TabStrip(homeIndicator: homeIndicator) }
+                }
+                // The keyboard covers the strip instead of pushing it up; each tab makes its own room for it.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeIndicator = $0 }
+            } else {
+                tabs
             }
-            if model.wholeScreenPages[model.selectedTab, default: 0] == 0 { TabStrip(homeIndicator: homeIndicator) }
         }
-        // The keyboard covers the strip instead of pushing it up; each tab makes its own room for it.
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeIndicator = $0 }
         .onChange(of: model.waiting, initial: true) { _, n in UNUserNotificationCenter.current().setBadgeCount(n) }
         // A newer build: a banner at the top, over any tab.
         .overlay(alignment: .top) { UpdateBanner().animation(.spring, value: model.update.available) }
@@ -185,9 +184,47 @@ struct RootView: View {
             AfterDayFriendsSheet().presentationDetents([.large])
         }
     }
+
+    private var tabs: some View {
+        let t = model.speech.texts
+        return TabView(selection: Binding(get: { model.selectedTab }, set: { Analytics.tap("tab", ["tab": "\($0)"]); model.selectedTab = $0 })) {
+            // Down to our own strip from the first moment: iOS's bar still takes its room as the app starts.
+            SkiView().ignoresSafeArea(.container, edges: TabStrip.used ? .bottom : [])
+                .tabBarLook()
+                .tabItem { Label(t.ski, systemImage: "figure.skiing.downhill") }
+                .tag(AppModel.Tab.ski)
+            FriendsView()
+                .tabBarLook()
+                .tabItem { Label(t.friends, systemImage: "person.2") }
+                .badge(model.waiting)
+                .tag(AppModel.Tab.friends)
+            LogbookView()
+                .tabBarLook()
+                .tabItem { Label(t.logbook, systemImage: "book.closed") }
+                .tag(AppModel.Tab.logbook)
+            EventsView()
+                .tabBarLook()
+                .tabItem { Label(t.eventsTab, systemImage: "calendar") }
+                .badge(model.events.newOnes)
+                .tag(AppModel.Tab.events)
+            MoreView()
+                .tabBarLook()
+                .tabItem { Label(t.moreTab, systemImage: "ellipsis.circle") }
+                .tag(AppModel.Tab.more)
+        }
+    }
+}
+
+/// iOS's own tab bar, unless `TabStrip` is the tab bar. It follows the phone's look: left alone, its glass takes the
+/// light look over the light map and keeps it on the dark tabs too, where the picked one was dark blue on Night.
+private struct TabBarLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        if TabStrip.used { content.toolbar(.hidden, for: .tabBar) }
+        else { content.toolbarColorScheme(scheme == .dark ? .dark : nil, for: .tabBar) }
+    }
 }
 
 private extension View {
-    /// `TabStrip` is the tab bar.
-    func withoutSystemBar() -> some View { toolbar(.hidden, for: .tabBar) }
+    func tabBarLook() -> some View { modifier(TabBarLook()) }
 }

@@ -288,7 +288,7 @@ struct MapVeil: ViewModifier {
                     Color.brandPowder
                     Image(systemName: "mountain.2.fill").font(.system(size: 96)).foregroundStyle(Color.brandBlue.opacity(0.12))
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea() // under iOS's glass tab bar too, as the map is
                 .opacity(on ? 1 : 0)
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
