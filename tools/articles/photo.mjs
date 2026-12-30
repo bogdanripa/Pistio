@@ -1,6 +1,7 @@
 // Gets a photo from Wikimedia Commons for an article, with its author and licence, so nobody has to type them.
 //   node tools/articles/photo.mjs "File:Name on Commons.jpg" <name> "<what the picture shows, for people who can't see it>"
 //   node tools/articles/photo.mjs --find "Poiana Brasov ski"       wide photos we may use
+//   node tools/articles/photo.mjs --category "Poiana Brașov"       the same from a category, and what's below it: search is often too busy
 // Writes articles/photos/<name>.jpg and .json. In the article: "photo: <name>" at the top, or ![caption](<name>) on its own line.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ async function ask(params, width) {
   for (let n = 1; ; n++) {
     const r = await get(u), j = r.ok ? await r.json() : { error: { info: `Commons answered ${r.status}` } };
     if (!j.error) return j.query?.pages || [];
-    if (n === 5) throw new Error(j.error.info);
+    if (n === 3) throw new Error(j.error.info);
     await new Promise((f) => setTimeout(f, n * 5000));
   }
 }
@@ -23,8 +24,11 @@ const text = (h) => (h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').rep
 const licence = (m) => { const l = text(m?.LicenseShortName?.value).replace(/^CC-/, 'CC ').replace(/^CC0.*/, 'CC0').replace(/^public domain$/i, 'Public domain'); return LICENCES[l] ? l : null; };
 
 const [first, second, third] = process.argv.slice(2);
-if (first === '--find') {
-  for (const p of await ask({ generator: 'search', gsrsearch: `${second} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '40' }, 960)) {
+if (first === '--find' || first === '--category') {
+  const from = first === '--find' ? { generator: 'search', gsrsearch: `${second} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '40' }
+    : { generator: 'categorymembers', gcmtitle: `Category:${second}`, gcmtype: 'file|subcat', gcmlimit: '100' };
+  for (const p of await ask(from, 960)) {
+    if (p.title.startsWith('Category:')) { console.log(p.title); continue; }
     const i = p.imageinfo?.[0], l = licence(i?.extmetadata);
     if (i?.mime === 'image/jpeg' && l && i.width >= 1200 && i.width > i.height * 1.2) console.log(`${p.title}\n   ${l}, ${text(i.extmetadata.DateTimeOriginal?.value).slice(0, 10)}, ${text(i.extmetadata.ImageDescription?.value).slice(0, 160)}\n   ${i.thumburl}`);
   }
