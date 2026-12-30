@@ -103,8 +103,22 @@ const GROUPS = {
     'ska-ab79617040', 'ska-a848fe66f4', 'ska-3768b8c925', 'ska-748fee00e4', 'ska-6cec3bb376', 'ska-11b4273361', 'ska-6ff57b9fc9', 'ska-525c3d6dae', 'ska-26affab63c', 'ska-4984dcad2a', 'ska-00e3880c19'] },
 };
 const groupOf = (id) => (Object.hasOwn(GROUPS, id) ? GROUPS[id] : null);
+/**
+ * The other way round: ski areas of our catalog that lie inside a bigger one whose board has them all. They have no connector. Their
+ * status is the bigger one's, only what is on their own map (onMapOf), and whoever is there has the bigger one's board read.
+ * Les 3 Vallées: Courchevel, Méribel, Val Thorens, Val Thorens - Orelle and Orelle.
+ */
+const INSIDE = Object.fromEntries(['ska-23365b5cea', 'ska-e13d9d82f7', 'ska-b66cd0bd82', 'ska-3ab7375c47', 'ska-13ba869607'].map((id) => [id, 'ska-68b126bc31']));
+const wholeOf = (id) => (Object.hasOwn(INSIDE, id) ? INSIDE[id] : null);
 /** The areas with a status of their own that [id] stands for. */
-export const partsOf = (id) => groupOf(id)?.parts ?? [liveArea(id)];
+export const partsOf = (id) => groupOf(id)?.parts ?? [wholeOf(id) ?? liveArea(id)];
+
+/** Of a bigger area's [status], what is on the map with [ways] (way id -> tags); null when that is nothing. */
+export function onMapOf(status, ways) {
+  const items = status.items.filter((i) => i.ways.some((w) => ways.has(Number(w.replace('osm-way-', '')))));
+  const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.length }; };
+  return items.length ? { ...status, items, lifts: count('lift'), slopes: count('slope') } : null;
+}
 /** A ski day whose start we hear of up to this much later is most likely still going on: phones send their logs once they have signal. */
 const DAY_LATE_S = 4 * 3600;
 /** As old as an answer may be for the apps to go by it (LiveBoard.GOOD_FOR in shared/). */
@@ -570,7 +584,10 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
       else await Promise.all(parts.map((p) => look(p, me, t)));
       const told = (await Promise.all(parts.map(async (p) => ({ area: p, status: await statusOf(p, t) })))).filter((p) => p.status);
       // read: we know how to read its board, so an answer without a fresh status is worth asking for again soon.
-      return { area: id, now: t, read: parts.some((p) => connectors.has(p)), status: !told.length ? null : groupOf(area) ? together(told, t) : told[0].status };
+      let status = !told.length ? null : groupOf(area) ? together(told, t) : told[0].status;
+      const ways = status && wholeOf(area) && await maps?.ways(area).catch(() => null);
+      if (ways) status = onMapOf(status, ways);
+      return { area: id, now: t, read: parts.some((p) => connectors.has(p)), status };
     },
   };
 
