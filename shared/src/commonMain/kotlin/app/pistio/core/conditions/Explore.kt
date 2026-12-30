@@ -9,12 +9,14 @@ import kotlin.math.roundToInt
 
 /**
  * Explore: any ski area in the world, offline (the bundled catalog). Sections: Your ski areas (from the Logbook),
- * Nearby (within 150 km), Popular. A search matches names, accents and case ignored.
+ * Nearby (within 150 km), Popular. A search matches names and the villages next to an area, accents
+ * and case ignored.
  */
 object Explore {
-    data class Row(val area: ResortInfo, val country: String?, val km: Int?, val skiedDays: Int) {
-        /** "Romania · 38 km · skied 4 days". */
+    data class Row(val area: ResortInfo, val country: String?, val km: Int?, val skiedDays: Int, val village: String? = null) {
+        /** "Romania · 38 km · skied 4 days"; found by a village: "Itter · Austria · 38 km". */
         fun subtitle(s: Speech): String = listOfNotNull(
+            village,
             country?.let { countryName(it, s) },
             km?.let { "$it km" },
             skiedDays.takeIf { it > 0 }?.let { if (it == 1) s.texts.skied1Day else s.texts.skiedDays(it) },
@@ -68,14 +70,21 @@ object Explore {
         val all = every.map(::shown).distinctBy { it.id }
         val days = HashMap<String, Int>()
         for ((id, n) in visited) (every.firstOrNull { it.id == id } ?: sameAs(id, every))?.let { a -> shown(a).id.let { days[it] = (days[it] ?: 0) + n } }
-        fun row(a: ResortInfo) = Row(a, catalog.entryOf(a)?.let { catalog.country(it.id) }, here?.let { (catalog.distance(a, it) / 1000).roundToInt() },
-            days[a.id] ?: 0)
+        fun row(a: ResortInfo, village: String? = null) = Row(a, catalog.entryOf(a)?.let { catalog.country(it.id) }, here?.let { (catalog.distance(a, it) / 1000).roundToInt() },
+            days[a.id] ?: 0, village)
         val q = fold(query.trim())
         if (q.isNotEmpty()) {
             // By any of its names: Madonna di Campiglio is "Campiglio Dolomiti di Brenta" in the catalog.
-            val hits = every.filter { fold(it.name).contains(q) }.map(::shown).distinctBy { it.id }
-                .sortedWith(compareBy({ !fold(it.name).startsWith(q) }, { a -> here?.let { catalog.distance(a, it) } ?: 0.0 }, { it.name }))
-                .take(40).map(::row)
+            val named = every.filter { fold(it.name).contains(q) }.map(::shown).distinctBy { it.id }
+            val names = named.map { it.id }.toSet()
+            // And by the villages next to it: nobody in Itter looks for "SkiWelt Wilder Kaiser - Brixental".
+            val near = if (q.length < 3) emptyList() else catalog.areas.mapNotNull { a -> catalog.village(a.id, q)?.let { shown(a) to it } }
+                .distinctBy { it.first.id }.filter { it.first.id !in names }
+            // A village that's exactly what was typed comes before names that only have it somewhere inside.
+            val hits = (named.map { Triple(it, null, if (fold(it.name).startsWith(q)) 0 else 2) } +
+                near.map { (a, v) -> Triple(a, v, if (fold(v) == q) 1 else 3) })
+                .sortedWith(compareBy({ it.third }, { (a) -> here?.let { catalog.distance(a, it) } ?: 0.0 }, { it.first.name }))
+                .take(40).map { (a, v) -> row(a, v) }
             return listOf(Section(s.texts.results, hits))
         }
         val out = ArrayList<Section>()

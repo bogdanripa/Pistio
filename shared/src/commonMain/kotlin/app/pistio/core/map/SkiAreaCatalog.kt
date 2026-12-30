@@ -2,15 +2,29 @@ package app.pistio.core.map
 
 import app.pistio.core.BoundingBox
 import app.pistio.core.Coordinate
+import app.pistio.core.conditions.Explore
 
 /**
  * Every operating downhill ski area in the world (OpenSkiMap / OpenStreetMap), about 4,300, from a small TSV
  * (`shared/catalog/skiareas.tsv`) that the phone downloads and keeps ([SkiAreaList]). It lets the phone recognise a ski
  * area offline, the first time you're there, without having opened it in Pistio: the arrival reminder works anywhere.
  */
-class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<String, String> = emptyMap()) {
+class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<String, String> = emptyMap(),
+                     private val villages: Map<String, String> = emptyMap()) {
     /** The ISO country code of a catalog area ("RO"), if known. */
     fun country(id: String): String? = countries[id]
+
+    /** Every area's villages as they're searched, "|soll|itter", folded once: a search runs at every letter typed. */
+    private val villagesFolded by lazy { villages.mapValues { Explore.fold("|" + it.value) } }
+
+    /** The village next to a catalog area ([id]) that somebody typing [folded] means: one of its words starts with it. */
+    fun village(id: String, folded: String): String? {
+        val text = villagesFolded[id] ?: return null
+        if (WORD_STARTS.none { text.contains(it + folded) }) return null
+        return villages.getValue(id).split('|').map { it to Explore.fold(it) }
+            .filter { (_, f) -> f.startsWith(folded) || WORD_STARTS.any { f.contains(it + folded) } }
+            .minByOrNull { (_, f) -> if (f == folded) 0 else if (f.startsWith(folded)) 1 else 2 }?.first
+    }
 
     private val byId by lazy { areas.associateBy { it.id } }
     private val byName by lazy { areas.groupBy { Places.fold(it.name) } }
@@ -48,20 +62,24 @@ class SkiAreaCatalog(val areas: List<ResortInfo>, private val countries: Map<Str
         /** Lifts and slopes often stick out of the ski area's outline: boxes are widened by this (m). */
         const val PAD = 1_000.0
 
+        private val WORD_STARTS = listOf("|", " ", "-")
+
         val EMPTY = SkiAreaCatalog(emptyList())
 
-        /** Lines of `id, name, country, minLat, minLon, maxLat, maxLon`, tab-separated, after a header. */
+        /** Lines of `id, name, country, minLat, minLon, maxLat, maxLon, villages`, tab-separated, after a header. */
         fun parse(tsv: String): SkiAreaCatalog {
             val countries = HashMap<String, String>()
+            val villages = HashMap<String, String>()
             val areas = tsv.lineSequence().drop(1).mapNotNull { line ->
                 val f = line.split('\t')
                 if (f.size < 7) return@mapNotNull null
                 val box = BoundingBox(f[3].toDoubleOrNull() ?: return@mapNotNull null, f[4].toDoubleOrNull() ?: return@mapNotNull null,
                     f[5].toDoubleOrNull() ?: return@mapNotNull null, f[6].toDoubleOrNull() ?: return@mapNotNull null)
                 if (f[2].isNotEmpty()) countries["ska-" + f[0]] = f[2]
+                f.getOrNull(7)?.takeIf { it.isNotEmpty() }?.let { villages["ska-" + f[0]] = it }
                 ResortInfo("ska-" + f[0], f[1], box.expanded(PAD))
             }.toList()
-            return SkiAreaCatalog(areas, countries)
+            return SkiAreaCatalog(areas, countries, villages)
         }
     }
 

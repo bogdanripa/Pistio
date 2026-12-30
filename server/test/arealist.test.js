@@ -28,9 +28,10 @@ test("areas too big for a map of ours are last, so phones open the one inside th
 
 test("a row the phones can't read, an id twice or an empty list isn't published", () => {
   const row = 'a\tSinaia\tRO\t45\t25\t45.1\t25.1';
-  for (const rows of [['a\tSinaia\tRO\t45\t25\t45.1'], ['a\tSinaia\tRO\t45\t25\t45.1\tx'], ['a\t\tRO\t45\t25\t45.1\t25.1'], [row, row], []]) {
+  for (const rows of [['a\tSinaia\tRO\t45\t25\t45.1'], ['a\tSinaia\tRO\t45\t25\t45.1\tx'], ['a\tSinaia\tRO\t45\t25\t45.1\t25.1\tSinaia\tx'], ['a\t\tRO\t45\t25\t45.1\t25.1'], [row, row], []]) {
     assert.throws(() => listFile(['h', ...rows].join('\n')));
   }
+  assert.ok(listFile(`h\n${row}\tSinaia|Bușteni`).includes('Bușteni')); // the villages next to it
 });
 
 test('it goes to the bucket gzipped, and again only when it changed', async () => {
