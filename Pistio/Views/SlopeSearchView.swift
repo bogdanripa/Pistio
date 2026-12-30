@@ -5,6 +5,7 @@ import Shared
 struct SlopeSearchView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filter: Filter = .all
     @State private var found: [MapWay] = []
     @State private var adding = false
@@ -67,8 +68,9 @@ struct SlopeSearchView: View {
                         ForEach(Filter.allCases) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    // How many are open and that it all works offline: here, not over the map.
-                    if let m = model.map {
+                    // How many are open and that it all works offline: here, not over the map. At the largest text sizes
+                    // it steps aside while typing, so that the results above the keyboard still have room (iPhone SE).
+                    if let m = model.map, query.isEmpty || !typeSize.isAccessibilitySize {
                         let counts = Text(AreaCounts.companion.of(map: m, board: model.boards.of(m.id), now: Date().epoch).label(s: model.speech))
                             .font(.caption).foregroundStyle(.secondary)
                         ViewThatFits(in: .horizontal) {
