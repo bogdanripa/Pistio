@@ -128,7 +128,7 @@ export function viewer(root, { ground, picture, box, paint, tap, max = 7, start 
   new ResizeObserver(size).observe(root); size();
   document.fonts?.ready.then(draw);
   return {
-    draw, zoom, full, on: (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2],
+    draw, zoom, full, s: () => view.s, on: (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2],
     /** Brings [b] into view, above whatever covers the bottom [below] px. */
     show(b, below = 0, most = 2.6) { touched = true; const s = clamp(Math.min(W / Math.max(1, b[2] - b[0]), (H - below) / Math.max(1, b[3] - b[1])) * 0.62, Math.max(min, view.s), Math.max(most, view.s)); go({ s, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 + below / 2 / s }, 480); },
     whole() { go(whole()); },
@@ -191,6 +191,19 @@ export function dotted(features, live, now, places = []) {
   }
   return out;
 }
+/** The apps' badges for places (PisteMapStyle.kt, LiftIcons.SKIS): a hut, a B, a pair of skis, or WC, green where no stairs lead to it. */
+const PLACE = { food: '#8A4B16', bar: '#7A3E9D', rent: '#006B7D', wc: '#4A5560', flat: '#13915F' };
+const SKIS = 'M8.6 4 L9.4 1.7 L10.6 0.4 L11.8 1.6 L11.6 3.9 L11 5.8 L5.1 23.8 L2.5 23 Z M5.4 9.7 L10.5 11.4 L9 16.2 L3.9 14.5 Z M17.6 4 L18.4 1.7 L19.6 0.4 L20.8 1.6 L20.6 3.9 L20 5.8 L14.1 23.8 L11.5 23 Z M14.4 9.7 L19.5 11.4 L18 16.2 L12.9 14.5 Z';
+let skis = null;
+function placeBadge(ctx, p, x, y, picked) {
+  const [w, h, r] = p.k === 'wc' ? [22, 15, 2.5] : [20, 20, 3.5], box = (more, colour) => { ctx.beginPath(); ctx.roundRect(x - w / 2 - more, y - h / 2 - more, w + more * 2, h + more * 2, r + more * 0.7); ctx.fillStyle = colour; ctx.fill(); };
+  if (picked) { box(7, '#fff'); box(5, '#00D8CC'); }
+  box(1.5, '#fff'); box(0, PLACE[p.k === 'wc' && p.w === 'flat' ? 'flat' : p.k]);
+  ctx.fillStyle = '#fff';
+  if (p.k === 'food') { ctx.beginPath(); ctx.moveTo(x - 6, y - 0.5); ctx.lineTo(x, y - 6.5); ctx.lineTo(x + 6, y - 0.5); ctx.closePath(); ctx.fill(); ctx.fillRect(x - 4, y - 1, 8, 7); }
+  else if (p.k === 'rent') { ctx.save(); ctx.translate(x - 7, y - 7); ctx.scale(14 / 24, 14 / 24); ctx.fill(skis ||= new Path2D(SKIS)); ctx.restore(); }
+  else text(ctx, p.k === 'bar' ? 'B' : 'WC', x, y + 0.5, { size: p.k === 'bar' ? 12 : 10, colour: '#fff', halo: 0 });
+}
 /** From a point to a piece of line. */
 function away(x, y, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, k = clamp(((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - x1 - k * dx, y - y1 - k * dy); }
 
@@ -201,9 +214,9 @@ export function boxOf(features) {
   return b;
 }
 
-/** A resort's map. [onPick](feature or null) after a tap. */
+/** A resort's map. [onPick](feature, place or null) after a tap. */
 export function resortMap(root, map, picture, onPick, onOut) {
-  const { features, ground } = map; let shut = new Set(), picked = null;
+  const { features, ground, places = [] } = map; let shut = new Set(), picked = null, shown = [];
   for (const f of features) { f.box = boxOf([f]); f.line = f.g.reduce((a, b) => (b.p.length > a.p.length ? b : a)); f.number = f.n.match(/^(\d{1,3}[a-z]?)\b/i)?.[1] || null; }
   const slopes = features.filter((f) => f.k === 'slope'), lifts = features.filter((f) => f.k === 'lift');
   function trace(ctx, v, p) { ctx.beginPath(); for (let i = 0; i < p.length; i += 2) { const [x, y] = v.at(p[i] / 10, p[i + 1] / 10); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } }
@@ -220,7 +233,7 @@ export function resortMap(root, map, picture, onPick, onOut) {
     const each = (list, off, use) => { for (const f of list) if (show.includes(f)) for (const g of f.g) if (shut.has(g.i) === off) use(f, g); };
     const stroke = (g, colour, w, dash) => { trace(ctx, v, g.p); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
     for (const f of slopes) if (show.includes(f)) for (const g of f.g) if (g.a) { trace(ctx, v, g.p); ctx.globalAlpha = shut.has(g.i) ? 0.12 : 0.3; ctx.fillStyle = TONES[f.c]; ctx.fill(); ctx.globalAlpha = 1; }
-    if (picked) for (const g of picked.g) { stroke(g, '#fff', width + 13); stroke(g, '#00D8CC', width + 9); }
+    if (picked?.g) for (const g of picked.g) { stroke(g, '#fff', width + 13); stroke(g, '#00D8CC', width + 9); }
     ctx.globalAlpha = 0.55;
     each(slopes, true, (f, g) => { if (!g.a) stroke(g, TONES[f.c], width * 0.6, [0.01, width * 1.35]); });
     each(lifts, true, (_, g) => stroke(g, INK, width * 0.6, [0.01, width * 1.35]));
@@ -234,13 +247,20 @@ export function resortMap(root, map, picture, onPick, onOut) {
 
     const free = room(), off = (f) => f.g.every((g) => shut.has(g.i));
     free(v.W - 28, v.H - 80, 56, 160); // the buttons
-    if (picked && picked.n) mark(ctx, v, picked, free, off(picked), true);
+    if (picked?.g && picked.n) mark(ctx, v, picked, free, off(picked), true);
     // Which valley is which, until one fills the screen; from there on the villages of the ground.
-    const zoom = ground.towns ? Math.log2(v.s * ground.w) : 99, near = zoom >= TOWNS_UNTIL;
+    const level = Math.log2(v.s * ground.w), zoom = ground.towns ? level : 99, near = zoom >= TOWNS_UNTIL;
+    // Badges where they fit, from the app's zooms on, before the slopes' numbers, which find another spot on their line. Plain toilets come last.
+    const badges = [], put = (list) => { for (const p of list) { const [x, y] = v.at(...p.at); if ((level >= p.z || p === picked) && x > -12 && y > -12 && x < v.W + 12 && y < v.H + 12 && !badges.includes(p) && (free(x, y, 26, 26, 0) || p === picked)) badges.push(p); } };
+    if (picked && !picked.g) put([picked]);
     if (near) towns(ctx, v, ground.places.filter((p) => p.k < 3), free); else across(ctx, v, ground.towns, zoom, free);
+    put(places.filter((p) => p.k !== 'wc' || p.w === 'flat'));
     const inOrder = [...show].filter((f) => f !== picked && f.n).sort((a, b) => off(a) - off(b) || b.m - a.m);
     for (const f of inOrder) if (f.k === 'slope' && f.number) mark(ctx, v, f, free, off(f));
     for (const f of inOrder) if (!f.number) mark(ctx, v, f, free, off(f));
+    put(places);
+    for (const p of badges) placeBadge(ctx, p, ...v.at(...p.at), p === picked);
+    shown = badges;
     if (near) towns(ctx, v, ground.places.filter((p) => p.k > 2), free);
     for (const p of ground.peaks) {
       const [x, y] = v.at(...p.at), words = `${p.n ? `${p.n} ` : ''}${p.m}`, w = wide(ctx, words, 11, 700);
@@ -272,8 +292,12 @@ export function resortMap(root, map, picture, onPick, onOut) {
     }
   }
 
-  const v = viewer(root, { ground, picture, box: boxOf(features), beyond: { out: onOut }, paint, tap(x, y, reach, only) {
-    let best = null, least = reach;
+  // Close enough for the app's last badges (zoom 15), also in the biggest areas.
+  const v = viewer(root, { ground, picture, box: boxOf(features), max: Math.max(7, 2 ** 15.2 / ground.w), beyond: { out: onOut }, paint, tap(x, y, reach, only) {
+    let best = null, least = reach * 1.1;
+    for (const p of shown) { const d = Math.hypot(x - p.at[0], y - p.at[1]) - 4 / v.s(); if (d < least) { least = d; best = p; } }
+    if (best) { if (!only) onPick(best); return best; }
+    least = reach;
     for (const f of features) {
       if (x < f.box[0] - reach || y < f.box[1] - reach || x > f.box[2] + reach || y > f.box[3] + reach) continue;
       for (const { p } of f.g) for (let i = 0; i + 3 < p.length; i += 2) { const d = away(x, y, p[i] / 10, p[i + 1] / 10, p[i + 2] / 10, p[i + 3] / 10); if (d < least) { least = d; best = f; } }
@@ -283,7 +307,7 @@ export function resortMap(root, map, picture, onPick, onOut) {
   } });
   return {
     live(live, now) { shut = dotted(features, live, now, ground.places); v.draw(); },
-    pick(f, move) { picked = f; if (f && move) v.show(f.box, 90); v.draw(); },
+    pick(f, move) { picked = f; if (f?.g && move) v.show(f.box, 90); v.draw(); },
     full: v.full,
   };
 }
