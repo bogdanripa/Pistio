@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { browser } from '../articles/browser.mjs';
 import { drawn } from '../articles/map.mjs';
 import { around, heights, paint, sorted, x01 } from '../articles/picture.mjs';
-import { resorts } from './list.mjs';
+import { TOWNS } from '../../server/eventsubmit.js';
+import { others, resorts } from './list.mjs';
 import { mapOf } from './maps.mjs';
 
 const dir = new URL('../../build/ground/', import.meta.url);
@@ -43,6 +44,12 @@ const viewOf = (ski) => frame([...ski.slopes, ...ski.lifts].flatMap((s) => s.lin
 /** Where the map is when there's no picture of its ground. */
 export const bareGround = (ski) => ({ ...placeOf(viewOf(ski)), places: [], peaks: [], blank: true });
 
+/** A resort without live status: only its relief, and the towns we know. No question to OpenStreetMap's servers, there will be many. */
+async function plain(chrome, r) {
+  const v = viewOf(drawn(await mapOf(r.id, true), r.area)), at = ([lon, lat]) => [Math.round((x01(lon) - v.x) * v.z * 10) / 10, Math.round((y01(lat) - v.y) * v.z * 10) / 10];
+  const places = TOWNS.map(([n, , lat, lon]) => ({ n, k: 2, at: at([lon, lat]) })).filter((p) => p.at[0] > 0 && p.at[1] > 0 && p.at[0] < v.w && p.at[1] < v.h);
+  await shoot(chrome, r.id, v, NOTHING, await heights(edges(v), v.z * 2), { places, peaks: [], plain: true });
+}
 async function resort(chrome, r, quick) {
   const v = viewOf(drawn(await mapOf(r.id), r.area)), km = (v.w / v.z) * 40075 * Math.cos((r.area.box[0] * Math.PI) / 180);
   // Relief alone is better than nothing; the next deploy tries again (poor).
@@ -96,13 +103,16 @@ async function europe(chrome, all) {
 /** Makes what's missing; answers what couldn't be made. A resort whose ground can't be drawn now goes without: its page still works.
  *  After [GROUND_MINUTES] the rest only gets its relief, and OpenStreetMap is asked at the next deploy. */
 export async function fill(only = [], again = false) {
-  const all = resorts(), todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || groundOf(r.id).poor)), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
-  if (!todo.length && !far && !rest.length) return [];
+  const all = resorts(), todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain)), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
+  if (!todo.length && !more.length && !far && !rest.length) return [];
   const chrome = await browser(), failed = [], until = Date.now() + (Number(process.env.GROUND_MINUTES) || 60) * 60e3;
   try {
     if (far) await europe(chrome, all).catch((e) => failed.push(`${EUROPE}: ${e.message}`));
     for (const id of rest) await part(chrome, id).catch((e) => failed.push(`${id}: ${e.message}`));
     for (const r of todo) { console.log(`ground of ${r.id} ${r.name}`); const late = Date.now() > until; if (late && groundOf(r.id)) continue; await resort(chrome, r, late).catch((e) => failed.push(`${r.id} ${r.name}: ${e.message}`)); }
+    // The rest of these at the next deploy: until then their page has its map without a ground.
+    const next = async () => { for (let r; (r = Date.now() < until && more.shift());) { console.log(`relief of ${r.id} ${r.name}`); await plain(chrome, r).catch((e) => failed.push(`${r.id} ${r.name}: ${e.message}`)); } };
+    await Promise.all([next(), next(), next()]);
   } finally { await chrome.close(); }
   return failed;
 }

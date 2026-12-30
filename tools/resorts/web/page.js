@@ -36,7 +36,8 @@ async function resortPage() {
 
   function render() {
     const now = nowS(), opened = [...root.querySelectorAll('details[data-more][open]')].map((d) => d.dataset.more), said = sentence(live, now, meta.name);
-    fill('head', headHtml(live, now)); fill('weather', weatherHtml(live, now, meta.tz)); fill('webcams', webcamsHtml(live)); fill('say', said ? `<p>${esc(said)}</p>` : '');
+    if (!meta.quiet) fill('head', headHtml(live, now));
+    fill('weather', weatherHtml(live, now, meta.tz)); fill('webcams', webcamsHtml(live)); fill('say', said ? `<p>${esc(said)}</p>` : '');
     // Not while someone goes through it with the keyboard: their place would be lost.
     if (!part('lists').contains(document.activeElement)) fill('lists', listsHtml(meta, live, now, opened));
     fill('card', picked ? cardHtml(meta, picked, live, now) : '');
@@ -66,6 +67,11 @@ async function resortPage() {
   });
   const first = wayAt(location.pathname);
   if (first) pick(first, { move: true, address: false }); else render();
+  // No live status here: only the weather and the webcams, once, straight from our server. Without it the page goes without.
+  if (meta.quiet) {
+    if (!navigator.webdriver) try { live = { ...(await json(`/api/resorts/${root.dataset.id}/around`)), status: null }; render(); } catch { /* no weather, then */ }
+    return;
+  }
   const ask = keepAsking(`/resorts/${here}/live.json`, (a) => { if (a && a.now >= (live?.now ?? 0)) live = a; else if (!a && live) live = { ...live, copy: true }; render(); });
   if (!live) ask();
 
@@ -92,7 +98,8 @@ async function allPage() {
     map.others([...others.values()]);
     return x;
   }).catch(() => { loading = null; return null; }));
-  function other(p, move) { map.pick(p, move); fill('card', p ? otherHtml(p.name, land(p.country)) : ''); if (p && move) mapBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  const quiet = new Map((meta.quiet || []).map((r) => [r.id, r]));
+  function other(p, move) { map.pick(p, move); const own = quiet.get(p?.id); fill('card', p ? otherHtml(own?.name || p.name, land(p.country), own?.slug) : ''); if (p && move) mapBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   mapBox.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) other(null); });
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
   function render() {

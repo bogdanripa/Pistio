@@ -26,7 +26,7 @@ function app() {
   class HttpError extends Error { constructor(status, m) { super(m); this.status = status; } }
   const pages = resortPageRoutes({ q: async (sql, p) => { counted.push(p[0]); return { rows: [] }; }, now: () => T, store: { put: async (k) => puts.push(k) },
     live: { known: () => ['a'], forPage: async () => live([item('1', 'lift', 'open')]).status, visit: async (id) => { visits.push(id); return true; } },
-    conditions: { forPage: async () => { throw new Error('no weather'); } }, boxes: new Map([['a', []], ['b', []]]), log: { error() {} } });
+    conditions: { forPage: async (id) => { if (id === 'a') throw new Error('no weather'); return { weather: null, webcams: [`cam ${id}`] }; } }, boxes: new Map([['a', []], ['b', []]]), log: { error() {} } });
   return { routes: pages.routes(HttpError), visits, puts, counted };
 }
 const from = (agent, more = {}) => ({ headers: { 'user-agent': agent, 'x-forwarded-for': '5.6.7.8', ...more }, socket: {} });
@@ -47,6 +47,9 @@ test('a resort we don\'t monitor: nothing is read, whoever asks; a search only c
   await assert.rejects(routes['GET /api/resorts/:id/live'](from(PHONE), null, { id }), { status: 404 });
   await routes['POST /api/resorts/:id/searched'](from(PHONE), null, { id }); await routes['POST /api/resorts/:id/searched'](from('GPTBot/1.2'), null, { id });
   await assert.rejects(routes['POST /api/resorts/:id/searched'](from(PHONE), null, { id: 'free text' }), { status: 404 });
+  assert.deepEqual((await routes['GET /api/resorts/:id/around'](from(PHONE), null, { id })).webcams, ['cam b']);
+  await assert.rejects(routes['GET /api/resorts/:id/around'](from('GPTBot/1.2'), null, { id }), { status: 403 });
+  await assert.rejects(routes['GET /api/resorts/:id/around'](from(PHONE), null, { id: 'nowhere' }), { status: 404 });
   assert.deepEqual([visits, counted], [[], ['b']]);
 });
 

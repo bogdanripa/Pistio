@@ -25,7 +25,7 @@ const KEEP_MS = 30_000;
 /** A copy at Cloudflare is made anew at most this often, besides after each read of the resort's board. */
 const COPY_S = 600;
 
-export function resortPageRoutes({ q, live, conditions, boxes, store = null, now, limit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }), log = console }) {
+export function resortPageRoutes({ q, live, conditions, boxes, store = null, now, limit = createRateLimiter({ max: 30, windowMs: 3600 * 1000 }), weatherLimit = createRateLimiter({ max: 60, windowMs: 3600 * 1000 }), log = console }) {
   const kept = new Map(), copied = new Map();
 
   async function put(id, answer) {
@@ -71,9 +71,9 @@ export function resortPageRoutes({ q, live, conditions, boxes, store = null, now
 
   const known = (id, HttpError) => { if (!live.known().includes(id)) throw new HttpError(404, 'no_such_resort'); return id; };
   /** A person on one of our own pages, as far as a request can tell. */
-  function person(req) {
+  function person(req, count = limit) {
     const ip = clientIp(req), site = req.headers['sec-fetch-site'];
-    return !robot(ip, String(req.headers['user-agent'] || '')) && (!site || site === 'same-origin') && limit(ip);
+    return !robot(ip, String(req.headers['user-agent'] || '')) && (!site || site === 'same-origin') && count(ip);
   }
   const routes = (HttpError) => ({
     /** For /resorts/: { now, resorts: { id: { mode, lifts, slopes, opens, checkedAt, tempC, ... } } }. */
@@ -85,6 +85,13 @@ export function resortPageRoutes({ q, live, conditions, boxes, store = null, now
       known(id, HttpError);
       if (!person(req)) return answerFor(id);
       return answerFor(id, { fresh: await live.visit(id, now()) });
+    },
+    /** Weather and webcams of any ski area, for the pages without live status (tools/resorts/more.tsv): it asks nothing at the resort and
+     *  starts nothing. Not for robots: there are thousands of areas, and each asks Open-Meteo. */
+    'GET /api/resorts/:id/around': async (req, _me, { id }) => {
+      if (!boxes.has(id)) throw new HttpError(404, 'no_such_resort');
+      if (!person(req, weatherLimit)) throw new HttpError(403, 'not_for_robots');
+      return { now: now(), weather: null, webcams: [], ...(await conditions.forPage(id, boxes.get(id))) };
     },
     /** Someone picked this ski area in the search, with or without a page. */
     'POST /api/resorts/:id/searched': async (req, _me, { id }) => {
@@ -98,5 +105,5 @@ export function resortPageRoutes({ q, live, conditions, boxes, store = null, now
   const wasRead = async (id) => { if (live.known().includes(id)) await put(id, await answerFor(id, { fresh: true })); };
   /** Once an hour: the copies stay good to show, also of a resort nobody looked at. */
   const copy = async () => { all = null; await overview(); };
-  return { routes, wasRead, copy, open: new Set(['GET /api/resorts', 'GET /api/resorts/:id/live', 'POST /api/resorts/:id/look', 'POST /api/resorts/:id/searched']) };
+  return { routes, wasRead, copy, open: new Set(['GET /api/resorts', 'GET /api/resorts/:id/live', 'POST /api/resorts/:id/look', 'POST /api/resorts/:id/searched', 'GET /api/resorts/:id/around']) };
 }

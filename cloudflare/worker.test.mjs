@@ -1,6 +1,7 @@
 // node --test cloudflare/worker.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { latin, latinTags } from '../tools/resorts/latin.mjs';
 import worker from './worker.mjs';
 
 const FILES = { '/index.html': 'home', '/articles/index.html': 'articles', '/404.html': 'off piste', '/503.html': 'back soon' };
@@ -69,6 +70,14 @@ test('a resort with the Pi off: the last copy with its time, or the page as it i
   assert.equal((await ask('/resorts/poiana/live.json', down)).status, 503);
 });
 
+test('a resort without live status: nobody is asked, and it says so', async () => {
+  const quiet = { ...META, id: 'ska-2', slug: 'quiet', name: 'Quiet', quiet: true, site: 'https://www.example.com/', lifts: 1, slopes: 1 };
+  Object.assign(FILES, { '/resorts/quiet/index.html': PAGE, '/resorts/quiet/list.json': JSON.stringify(quiet) });
+  const r = await ask('/resorts/quiet/sulinar/', down);
+  assert.deepEqual([r.status, r.asked.length], [200, 0]); assert.match(r.body, /No live status here yet/); assert.match(r.body, /href="https:\/\/www\.example\.com\/"/); assert.doesNotMatch(r.body, /live piste map/);
+  assert.equal((await ask('/resorts/quiet/live.json', json404)).status, 404);
+});
+
 test('addresses under /resorts', async () => {
   const pi = async (q) => Response.json(q.url.endsWith('/live') ? status(0) : { now: nowS(), resorts: {} });
   for (const [path, code, to] of [['/resorts', 301, '/resorts/'], ['/resorts/poiana', 301, '/resorts/poiana/'], ['/resorts/poiana/sulinar?x=1', 301, '/resorts/poiana/sulinar/?x=1'], ['/resorts/poiana/gone/', 302, '/resorts/poiana/'], ['/resorts/nowhere/', 404, null], ['/resorts/poiana/ruia/x', 404, null], ['/resorts/%3Cb%3E/', 404, null]]) {
@@ -77,4 +86,10 @@ test('addresses under /resorts', async () => {
   const way = await ask('/resorts/poiana/sulinar/', pi);
   assert.match(way.body, /<title>Sulinar, Poiana · Pistio<\/title>/); assert.match(way.body, /rz-card/);
   assert.match((await ask('/resorts/', pi)).body, /href="\/resorts\/poiana\/"/);
+});
+
+test('names in Cyrillic are shown in Latin letters', () => {
+  assert.deepEqual(['Бъндеришка поляна', '9а', 'Щъркелово'].map((n) => latin(n, 'BG')), ['Banderishka polyana', '9a', 'Shtarkelovo']);
+  assert.equal(latin('Ястребец', 'RU'), 'Yastrebets'); assert.equal(latin('Drumul Roșu', 'RO'), 'Drumul Roșu');
+  assert.equal(latinTags({ name: 'Ски път', 'name:en': 'Ski Road 2' }, 'BG').name, 'Ski Road 2'); assert.equal(latinTags({ name: 'Brenta', 'name:en': 'Other' }, 'IT').name, 'Brenta');
 });

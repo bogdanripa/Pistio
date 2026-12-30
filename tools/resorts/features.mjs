@@ -4,6 +4,7 @@
 import { LIFTS, colours, height, label, lengthOf, longestWay, offPiste } from '../articles/map.mjs';
 import { x01 } from '../articles/picture.mjs';
 import { y01 } from './ground.mjs';
+import { latinTags } from './latin.mjs';
 import { slugOf } from './list.mjs';
 
 const KIND = { cable_car: 'Cable car', gondola: 'Gondola', mixed_lift: 'Gondola and chairs', chair_lift: 'Chairlift', drag_lift: 'Drag lift', 't-bar': 'T-bar', 'j-bar': 'Drag lift', platter: 'Drag lift', rope_tow: 'Rope tow', magic_carpet: 'Magic carpet', funicular: 'Funicular' };
@@ -22,7 +23,7 @@ export function features(elements, area, ground, listed = new Set()) {
   const groups = new Map();
   for (const w of elements) {
     if (w.type !== 'way' || w.tags?.disused === 'yes' || w.tags?.abandoned === 'yes') continue;
-    const id = `osm-way-${w.id}`, t = { ...(w.tags?.aerialway ? {} : routes.get(w.id)), ...w.tags }, pts = (w.nodes || []).map((n) => nodes.get(n)).filter(Boolean);
+    const id = `osm-way-${w.id}`, t = latinTags({ ...(w.tags?.aerialway ? {} : routes.get(w.id)), ...w.tags }, area.country), pts = (w.nodes || []).map((n) => nodes.get(n)).filter(Boolean);
     if (pts.length < 2 || !(pts.some(own) || listed.has(id))) continue;
     const type = LIFTS[t.aerialway] ? t.aerialway : t.railway === 'funicular' ? 'funicular' : null, slope = !type && t['piste:type'] === 'downhill';
     if (!type && !slope) continue;
