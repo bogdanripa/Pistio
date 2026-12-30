@@ -289,3 +289,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A status code that the legend leaves out: the site's style sheet shows which of the others it's drawn like (same icon, same colour).
 - A piste map drawn as SVG inside the page can name its groups after the slopes and lifts and colour their markers with today's status. Where each group lies says
   which line belongs to which number, and a marker that never takes a status colour is a part the board says nothing about.
+- When the tourist office embeds a board that's closed to robots, look at the lift company's own ski pass shop: its "openings" page can have the same data, on a site
+  that's open. Rows can carry each day's hours: use those in `read()` instead of a fixed `hours` when they change during the season.
+- To compare a drawn board with `read()`, open it in a phone's width too: name and status are then often in one block, while a wide table keeps them in separate columns.
