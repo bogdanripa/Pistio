@@ -177,10 +177,10 @@ fun FriendsEmptyState(vm: AppViewModel, sp: Speech, onShake: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AfterDayFriendsSheet(vm: AppViewModel) {
-    TrackScreen("after_day_friends")
     val nudge = vm.container.friendNudge
     val open by nudge.afterDay.collectAsStateWithLifecycle()
     if (!open) return
+    TrackScreen("after_day_friends")
     val sp = vm.container.speech()
     val copy = nudge.copy(FriendNudgePlace.AFTER_DAY, 0, sp)
     var answered by remember { mutableStateOf(false) }

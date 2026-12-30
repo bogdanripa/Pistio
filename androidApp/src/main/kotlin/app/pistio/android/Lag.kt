@@ -59,12 +59,17 @@ object Lag {
     /** Android times every frame of [activity] itself and tells us on a thread of our own; one that took too long is a freeze. */
     fun watch(activity: Activity) {
         runCatching {
+            // Frames wait behind a slow one, and that wait is in their own time too: only what comes after the frame before counts.
+            var over = 0L
             activity.window.addOnFrameMetricsAvailableListener({ _, m, _ ->
-                val ms = (m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000).toInt()
+                val start = m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000
+                val end = start + m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000
+                val from = maxOf(start, over)
+                over = maxOf(over, end)
+                val ms = (end - from).toInt()
                 // A window's first frame is the app starting.
                 if (ms >= LagMeter.FREEZE && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 1L && Diag.foreground) {
-                    val since = SystemClock.uptimeMillis() - ms - usedAt
-                    Usage.froze(ms, control, if (control == null) null else since.toInt().coerceAtLeast(0))
+                    Usage.froze(ms, control, if (control == null) null else (from - usedAt).toInt().coerceAtLeast(0))
                 }
             }, frames)
         }
