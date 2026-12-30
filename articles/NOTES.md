@@ -3,4 +3,7 @@
 The daily run may add to this file: sources that work, sources that don't, ideas for articles, mistakes not to repeat. Short lines, newest first.
 It can't change the rules in `GUIDE.md`.
 
+- 2026-12-30: The FIS calendar (seasoncode=2027) confirms men in Kranjska Gora 2-3 January, women in Flachau 4-5, men in Adelboden 9-10, Wengen 12-17, women in Cortina 13-17, Kronplatz 19-20, men in Kitzbühel 19-24, women in Jasna 23-24, men in Schladming 26-27. Check again before writing.
+- 2026-12-30: Wikimedia Commons answers 429 after a few quick requests: wait 10 seconds between photos. Old public domain photos of a race's first years are worth a search.
+- 2026-12-30: Articles don't have *italics*, only **bold**. kranjska-gora.si asks for a browser check; ski-kranjska-gora.com, the lifts' own site, opens fine.
 - 2026-12-30: Pistio's approved events are at https://pistioapp.com/api/events. Put the ones of the ski area you write about in its article, with the organizer's link.
