@@ -67,7 +67,7 @@ struct SplashView: View {
             NightSky()
             VStack(spacing: 0) {
                 Spacer()
-                Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 60).foregroundStyle(.white)
+                Image("Logo").resizable().scaledToFit().frame(height: 60)
                     .scaleEffect(shown ? 1 : 0.85).opacity(shown ? 1 : 0)
                 Text(texts.yourCrewYourRuns).font(.display(22)).foregroundStyle(Brand.glow).obliqueLikeTheSite().padding(.top, 18)
                     .opacity(shown ? 1 : 0)
@@ -121,7 +121,7 @@ struct SignInView: View {
     private func content(headline: CGFloat, about: Bool = true) -> some View {
         let account = model.account
         return VStack(alignment: .leading, spacing: 0) {
-            Image("Logo").renderingMode(.template).resizable().scaledToFit().frame(height: 40).foregroundStyle(.white)
+            Image("Logo").resizable().scaledToFit().frame(height: 40)
                 .accessibilityLabel("Pistio")
             Spacer(minLength: 24)
             Text(texts.skiSnowboardCompanion).font(.body(13, .bold)).tracking(2).foregroundStyle(Color.brandTeal)

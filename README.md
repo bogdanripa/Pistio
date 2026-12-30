@@ -427,8 +427,9 @@ map; the team gets a problem report and changes everyone's.
 
 `docs/brand/` holds the logo, banner and a 512 px icon (store listings). Colours: blue `#0045FB`,
 teal `#00D8CC`, navy `#051840` — `Brand` in the Android UI, `Color.brand…` and the accent colour on iOS.
-Active routes are drawn in teal so they don't read as a blue slope. App icons are generated from the mark
-in `docs/brand/logo.png` (Android adaptive + themed icon, iOS 1024 px icon).
+Active routes are drawn in teal so they don't read as a blue slope. The logo is
+`docs/brand/logo-mark.svg` (white and `#62D3CB` on `#1C46F0`); `docs/brand/make_logo.py` makes every size of it: app icons
+(iOS, Android adaptive + themed, both watches), the logo in the apps, the website's icons and the store pictures.
 
 Look: night-sky hero headers (night `#020B22` → navy → deep blue, with a stylised ridge line), a
 blue-to-teal "glow" for the Start button and friend alerts, Signal `#FF4D2E` for warnings and Finish,

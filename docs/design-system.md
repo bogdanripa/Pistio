@@ -70,6 +70,12 @@ Tokens live in `Pistio/Views/Shared.swift` and `androidApp/src/main/res/values/c
 - Light: shadow y 6, blur 20, Navy 10%. Dark: 1 px white-8% hairline.
 - 8 pt grid, 20 pt screen padding, 12 pt between tiles.
 
+### Logo
+
+- The mark (Bogdan, 30 Dec 2026): a white mountain with two runs down it, one white, one teal, on its own blue tile. File: `docs/brand/logo-mark.svg`. Its colours (#1C46F0, #62D3CB) belong to the logo only; buttons and links keep Blue and Teal.
+- Always on the blue tile, on light and on dark. Next to it "pistio" is navy on light, white on dark. Never one flat colour, except where the phone asks for it (Android's themed icon and status bar, the iPhone's tinted icon).
+- Never edit a picture of it by hand: change the SVG, then run `docs/brand/make_logo.py` and `docs/brand/make_splash.py`.
+
 ### Icons and imagery
 
 - SF Symbols (iOS) / Material Symbols Rounded (Android), filled, 24–32 pt in tiles; matching glyphs on both.
