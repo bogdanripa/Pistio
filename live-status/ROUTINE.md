@@ -289,3 +289,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - A status code that the legend leaves out: the site's style sheet shows which of the others it's drawn like (same icon, same colour).
 - A piste map drawn as SVG inside the page can name its groups after the slopes and lifts and colour their markers with today's status. Where each group lies says
   which line belongs to which number, and a marker that never takes a status colour is a part the board says nothing about.
+- Our map can hold slopes of one name from different valleys as one entry. In a big linked area, match way by way: give each way the valley of its nearest lift,
+  then compare name and colour inside that valley. An alliance's page can have all the valleys in one request, so look there before the single resorts.
+- When the board has a slope in parts ("upper", "lower") and our map has one line without a clear seam, let `read()` join the parts: `unknown` while they differ.
