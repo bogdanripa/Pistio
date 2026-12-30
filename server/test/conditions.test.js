@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
+import { conditionsRoutes } from '../conditions.js';
 import { WEBCAM_RETIRED, WEBCAM_SEEDS } from '../webcams-seed.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -263,4 +264,22 @@ test('a ski area phones know under two ids: one list of reports and one of lift 
   assert.equal((await waits(ids[0])).lifts.length, 0);
   await call('POST', '/api/queues', people[1], { area: ids[1], samples: [{ liftId: 'w-ruia', wait: 120, measuredAt: t - 60, ride: 400 }] });
   for (const id of ids) { const w = await waits(id); assert.equal(w.area, id); assert.equal(w.lifts.length, 1); }
+});
+
+test('the weather service is asked a few points at a time, once per point, and gets a minute of rest after a refusal', async () => {
+  let running = 0, most = 0, calls = 0, refuse = false;
+  const { weather } = conditionsRoutes({ q: null, HttpError: Error, readJson: null, str: null, now: () => 1, log: { error() {} }, weatherAt: async () => {
+    calls++; most = Math.max(most, ++running);
+    await new Promise((r) => { setTimeout(r, 2); }); running--;
+    if (refuse) throw new Error('open-meteo 429');
+    return { tempC: 1, days: [] };
+  } });
+  const at = (i) => ({ lat: 45 + i / 10, lon: 6 });
+  const twice = [...Array(20).keys(), ...Array(20).keys()];
+  assert.ok((await Promise.all(twice.map((i) => weather(at(i))))).every((w) => w.tempC === 1));
+  assert.equal(calls, 20); assert.ok(most <= 3, `${most} at once`);
+  refuse = true;
+  await weather(at(50)); const before = calls;
+  assert.equal(await weather(at(51)), null); assert.equal(calls, before);
+  assert.equal((await weather(at(1))).tempC, 1); // what we know still shows
 });
