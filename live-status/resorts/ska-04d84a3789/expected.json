@@ -1,0 +1,1115 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "1 Falzarego - Lagazuoi",
+   "name": "1 Falzarego - Lagazuoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "30 Dantercepies I",
+   "name": "30 Dantercepies I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Dantercepies II",
+   "name": "40 Dantercepies II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Costabella",
+   "name": "31 Costabella",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Cir",
+   "name": "41 Cir",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "42 Val Setus",
+   "name": "42 Val Setus",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "43 Panorama",
+   "name": "43 Panorama",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "33 Fungeia",
+   "name": "33 Fungeia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "45 Piz Seteur 1",
+   "name": "45 Piz Seteur 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "47 Plan de Gralba",
+   "name": "47 Plan de Gralba",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "48 Piz Seteur/Sole",
+   "name": "48 Piz Seteur/Sole",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "49 Città dei Sassi",
+   "name": "49 Città dei Sassi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "55 Sasso Levante",
+   "name": "55 Sasso Levante",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Ciampinoi",
+   "name": "29 Ciampinoi",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "105 Pian Frataces - Gherdecia",
+   "name": "105 Pian Frataces - Gherdecia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "107 Sass Becé",
+   "name": "107 Sass Becé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "154 Ciavazes - Grohmann",
+   "name": "154 Ciavazes - Grohmann",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "155 Pradel - Salei",
+   "name": "155 Pradel - Salei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "1 Col Alto",
+   "name": "1 Col Alto",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2 Braia Fraida",
+   "name": "2 Braia Fraida",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "13 Capanna Nera",
+   "name": "13 Capanna Nera",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "15 Pralongiá",
+   "name": "15 Pralongiá",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "14 Pralongiá I",
+   "name": "14 Pralongiá I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "16 Pralongiá II",
+   "name": "16 Pralongiá II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "17 Crep de Mont",
+   "name": "17 Crep de Mont",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "19 Boé",
+   "name": "19 Boé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "20 Vallon",
+   "name": "20 Vallon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "23 Costoratta",
+   "name": "23 Costoratta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "29 Costes da l'Ega",
+   "name": "29 Costes da l'Ega",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "21 Arlara",
+   "name": "21 Arlara",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "32 Pre Ciablun",
+   "name": "32 Pre Ciablun",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "27 Incisa",
+   "name": "27 Incisa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "18 Abrusé",
+   "name": "18 Abrusé",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "34 Borest",
+   "name": "34 Borest",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "36 Sodlisia",
+   "name": "36 Sodlisia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "37 Pezzei",
+   "name": "37 Pezzei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "39 Plans",
+   "name": "39 Plans",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "40 Frara",
+   "name": "40 Frara",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "45 Col Pradat",
+   "name": "45 Col Pradat",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "46 Colfosco",
+   "name": "46 Colfosco",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "50 Forcelles",
+   "name": "50 Forcelles",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "49 Stella Alpina",
+   "name": "49 Stella Alpina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Piz La Ila",
+   "name": "5 Piz La Ila",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "55 Ferata Gran Risa",
+   "name": "55 Ferata Gran Risa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "4 Pre dai Corf",
+   "name": "4 Pre dai Corf",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Bamby",
+   "name": "6 Bamby",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Roby",
+   "name": "3 Roby",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "57 La Rüa",
+   "name": "57 La Rüa",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "54 Colz",
+   "name": "54 Colz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "58 Doninz",
+   "name": "58 Doninz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "56 Gardenaccia",
+   "name": "56 Gardenaccia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "59 Col d'Altin",
+   "name": "59 Col d'Altin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Piz Sorega",
+   "name": "11 Piz Sorega",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "10 Codes",
+   "name": "10 Codes",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 La Brancia",
+   "name": "7 La Brancia",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Biok",
+   "name": "8 Biok",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Ciampai",
+   "name": "9 Ciampai",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "22 La Para",
+   "name": "22 La Para",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "30 La Fraina",
+   "name": "30 La Fraina",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Armentarola",
+   "name": "12 Armentarola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "60 Baby La Crusc",
+   "name": "60 Baby La Crusc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "61 La Crusc 1",
+   "name": "61 La Crusc 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "62 La Crusc 2",
+   "name": "62 La Crusc 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "63 Pradüc",
+   "name": "63 Pradüc",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "64 Sponata",
+   "name": "64 Sponata",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "3 Portados",
+   "name": "3 Portados",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "9 Carpazza",
+   "name": "9 Carpazza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "10 Sass de la Vegla",
+   "name": "10 Sass de la Vegla",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "11 Mesola",
+   "name": "11 Mesola",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "124 Lezuo",
+   "name": "124 Lezuo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "126 Fodom",
+   "name": "126 Fodom",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "127 Alpenrose",
+   "name": "127 Alpenrose",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "5 Burz",
+   "name": "5 Burz",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "6 Le Pale",
+   "name": "6 Le Pale",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "7 Campolongo",
+   "name": "7 Campolongo",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "8 Arabba Fly",
+   "name": "8 Arabba Fly",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "24 Cherz 1",
+   "name": "24 Cherz 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "31 Cherz 2",
+   "name": "31 Cherz 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "25 La Vizza",
+   "name": "25 La Vizza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "28 Masarei",
+   "name": "28 Masarei",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "41 Malga - Serauta",
+   "name": "41 Malga - Serauta",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "43 Serauta- P.Rocca",
+   "name": "43 Serauta- P.Rocca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "13 Padon",
+   "name": "13 Padon",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "12 Antercrëp",
+   "name": "12 Antercrëp",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "Armentarola (medio)",
+   "name": "1 Armentarola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Lagazuoi (medio)",
+   "name": "2 Lagazuoi",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Abrusé (facile)",
+   "name": "35 Abrusé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Arlara (facile)",
+   "name": "5 Arlara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Arlara - Pralongiá II (facile)",
+   "name": "6A Arlara - Pralongiá II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Biok - Pralongiá II (facile)",
+   "name": "7 Biok - Pralongiá II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Boé (medio)",
+   "name": "1 Boé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Boé - Costoratta (medio)",
+   "name": "Boé - Costoratta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Boé - Crep de Mont (medio)",
+   "name": "2 Boé - Crep de Mont",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Braia Fraida (facile)",
+   "name": "5B Braia Fraida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Braia Fraida - Arlara (facile)",
+   "name": "5 Braia Fraida - Arlara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Capanna Nera (facile)",
+   "name": "8 Capanna Nera",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Costes da l'Ega (facile)",
+   "name": "8 Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Alt 4 1/2 (facile)",
+   "name": "Col Alt 4 1/2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Alt - Braia Fraida (facile)",
+   "name": "Col Alt - Braia Fraida",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Alt 4 (medio)",
+   "name": "Col Alt 4",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Crep De Mont (facile)",
+   "name": "2 Crep De Mont",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Costoratta (medio)",
+   "name": "22A Costoratta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Baita - Pralongiá valle (facile)",
+   "name": "8 La Baita - Pralongiá valle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Brancia - Pralongiá II (facile)",
+   "name": "6 La Brancia - Pralongiá II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pralongiá I (facile)",
+   "name": "31 Pralongiá I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pralongiá I - Arlara (medio)",
+   "name": "5A Pralongiá I - Arlara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pralongiá II (facile)",
+   "name": "8 Pralongiá II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pralongiá - Punta Trieste (facile)",
+   "name": "21B Pralongiá - Punta Trieste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Seggiovia Pralongiá (Rif. Punta Trieste - Rif. La Marmotta) (facile)",
+   "name": "21B Seggiovia Pralongiá (Rif. Punta Trieste - Rif. La Marmotta)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Seggiovia Pralongiá - Pralongiá II (facile)",
+   "name": "8B Seggiovia Pralongiá - Pralongiá II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Vallon (difficile)",
+   "name": "1 Vallon",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Boé - Campolongo (medio)",
+   "name": "22 Boé - Campolongo",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Brancia 14 (facile)",
+   "name": "La Brancia 14",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Punta Trieste - La Baita (facile)",
+   "name": "8A Punta Trieste - La Baita",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Boé variante (facile)",
+   "name": "1A Boé variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Alt 5 (facile)",
+   "name": "Col Alt 5",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Seggiovia Pralongiá (medio)",
+   "name": "21A Seggiovia Pralongiá",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "P.ta Trieste - Rif. Marmotta (medio)",
+   "name": "21B P.ta Trieste - Rif. Marmotta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Borest - Costes da l'Ega (facile)",
+   "name": "35 Borest - Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Capanna Nera (facile)",
+   "name": "35 Collegamento Capanna Nera",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Crep de Munt - Boé (facile)",
+   "name": "35 Crep de Munt - Boé",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Boé - Costes da l'Ega (facile)",
+   "name": "25 Boé - Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Collegamento Piz Arlara - Costes da l'Ega (facile)",
+   "name": "Collegamento Piz Arlara - Costes da l'Ega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Altin (medio)",
+   "name": "17 Altin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Bamby (medio)",
+   "name": "16A Bamby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Bamby 2 (medio)",
+   "name": "16B Bamby 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Braia Fraida - Roby (facile)",
+   "name": "20 Braia Fraida - Roby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col d'Altin 1 (facile)",
+   "name": "Col d'Altin 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col d'Altin 2 (facile)",
+   "name": "Col d'Altin 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Doninz - Colz (facile)",
+   "name": "25 Doninz - Colz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Colz - Doninz (facile)",
+   "name": "Colz - Doninz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Doninz (facile)",
+   "name": "26 Doninz",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gardenaccia B (facile)",
+   "name": "25 Gardenaccia B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gardenaccia A (medio)",
+   "name": "26 Gardenaccia A",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gran Risa (difficile)",
+   "name": "17 Gran Risa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Brancia - n.15 (facile)",
+   "name": "15A La Brancia - n.15",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Fraina (medio)",
+   "name": "23 La Fraina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pre Dai Corf (facile)",
+   "name": "18 Pre Dai Corf",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Roby (facile)",
+   "name": "19 Roby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pista di collegamento Bamby - Altin (facile)",
+   "name": "24 Pista di collegamento Bamby - Altin",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sponata (medio)",
+   "name": "27 Sponata",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Braia Fraida intermedia - Roby (facile)",
+   "name": "20 Braia Fraida intermedia - Roby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Biok (facile)",
+   "name": "13 Biok",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Biok - Saraghes (facile)",
+   "name": "10 Biok - Saraghes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Ciampai (facile)",
+   "name": "28 Ciampai",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampai - La Fraina (facile)",
+   "name": "Ciampai - La Fraina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Ciampai - n. 10 A (facile)",
+   "name": "10A Ciampai - n. 10 A",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "La Para (facile)",
+   "name": "29 La Para",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Bordercross La Para (facile)",
+   "name": "Bordercross La Para",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Pralongiá - San Cassiano (facile)",
+   "name": "9 Pralongiá - San Cassiano",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sorega A (medio)",
+   "name": "12 Piz Sorega A",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sorega B (facile)",
+   "name": "11 Piz Sorega B",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Roby - Bamby (facile)",
+   "name": "15 Roby - Bamby",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Codes (facile)",
+   "name": "30 Codes",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Piz Sorega B - Armentarola (facile)",
+   "name": "9 Piz Sorega B - Armentarola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Armentarola - Piz Sorega (facile)",
+   "name": "9 Armentarola - Piz Sorega",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Baby La Crusc (facile)",
+   "name": "51 Baby La Crusc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Baby La Crusc - La Crusc 1 (facile)",
+   "name": "51 Baby La Crusc - La Crusc 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Crusc 1 (facile)",
+   "name": "52 La Crusc 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Crusc 1 variante (medio)",
+   "name": "52A La Crusc 1 variante",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Crusc 1 - Baby La Crusc (facile)",
+   "name": "52 La Crusc 1 - Baby La Crusc",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Crusc 2 (facile)",
+   "name": "53 La Crusc 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Col Pradat (difficile)",
+   "name": "45 Col Pradat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Colfosco 1 (medio)",
+   "name": "46 Colfosco 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Colfosco 2 (facile)",
+   "name": "46 Colfosco 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Sodlisia - Frara (facile)",
+   "name": "36A Sodlisia - Frara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Forcelles (medio)",
+   "name": "50 Forcelles",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara (facile)",
+   "name": "40 Frara",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara - Sodlisia (facile)",
+   "name": "40 Frara - Sodlisia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara - Val Setus (medio)",
+   "name": "41 Frara - Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pezzei (facile)",
+   "name": "37 Pezzei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Frara variante dx (facile)",
+   "name": "40A Frara variante dx",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Sodlisia (facile)",
+   "name": "36 Sodlisia",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Stella Alpina (facile)",
+   "name": "49 Stella Alpina",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Gardena (medio)",
+   "name": "41 Gardena",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Col Pradat (facile)",
+   "name": "45A Variante Col Pradat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Stella Alpina variante (facile)",
+   "name": "49A Stella Alpina variante",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "Val Setus (medio)",
+   "name": "Val Setus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Val Setus - Cir (facile)",
+   "name": "Val Setus - Cir",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cherz 1 (facile)",
+   "name": "30 Cherz 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Cherz 2 (medio)",
+   "name": "31 Cherz 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Incisa (facile)",
+   "name": "33 Incisa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Variante Sole (facile)",
+   "name": "35 Variante Sole",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "Pista del Sole (facile)",
+   "name": "34 Pista del Sole",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "La Vizza (medio)",
+   "name": "32 La Vizza",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}

@@ -1,0 +1,665 @@
+{
+  "area": "ska-04d84a3789",
+  "name": "Alta Badia",
+  "source": "https://www.altabadia.org/it/mappa-piste-alta-badia/impianti-alta-badia",
+  "hosts": [
+    "www.altabadia.org",
+    "www.valgardena.it"
+  ],
+  "timeZone": "Europe/Rome",
+  "closes": "16:30",
+  "hours": {
+    "area": "08:30-16:30",
+    "lifts": {
+      "41 Cir": "09:00-16:30",
+      "43 Panorama": "09:00-16:30",
+      "33 Fungeia": "08:45-16:30",
+      "55 Sasso Levante": "09:00-16:30",
+      "105 Pian Frataces - Gherdecia": "08:45-16:30",
+      "107 Sass Becé": "09:00-16:40",
+      "154 Ciavazes - Grohmann": "08:45-16:40",
+      "1 Col Alto": "08:30-16:15",
+      "2 Braia Fraida": "08:45-16:15",
+      "13 Capanna Nera": "08:45-16:15",
+      "15 Pralongiá": "08:30-16:15",
+      "14 Pralongiá I": "09:00-16:15",
+      "16 Pralongiá II": "08:45-16:15",
+      "17 Crep de Mont": "09:00-16:15",
+      "19 Boé": "08:30-16:15",
+      "20 Vallon": "08:45-16:15",
+      "23 Costoratta": "08:30-16:15",
+      "29 Costes da l'Ega": "08:30-16:15",
+      "21 Arlara": "08:45-16:15",
+      "32 Pre Ciablun": "09:00-16:15",
+      "27 Incisa": "09:00-16:15",
+      "34 Borest": "08:30-16:25",
+      "39 Plans": "08:30-16:15",
+      "40 Frara": "08:30-16:15",
+      "45 Col Pradat": "08:35-16:15",
+      "50 Forcelles": "08:35-16:15",
+      "49 Stella Alpina": "08:35-16:15",
+      "5 Piz La Ila": "08:30-16:15",
+      "55 Ferata Gran Risa": "08:30-16:15",
+      "4 Pre dai Corf": "08:45-16:15",
+      "6 Bamby": "08:45-16:15",
+      "3 Roby": "08:45-16:15",
+      "57 La Rüa": "08:30-16:15",
+      "54 Colz": "08:30-16:15",
+      "58 Doninz": "08:30-16:15",
+      "56 Gardenaccia": "08:30-16:15",
+      "59 Col d'Altin": "08:30-16:15",
+      "11 Piz Sorega": "08:30-16:15",
+      "7 La Brancia": "08:45-16:15",
+      "8 Biok": "08:45-16:15",
+      "9 Ciampai": "08:45-16:15",
+      "22 La Para": "08:45-16:15",
+      "30 La Fraina": "08:45-16:15",
+      "12 Armentarola": "08:30-16:15",
+      "60 Baby La Crusc": "08:30-16:15",
+      "61 La Crusc 1": "08:30-16:15",
+      "62 La Crusc 2": "08:30-16:15",
+      "63 Pradüc": "08:30-16:15",
+      "64 Sponata": "08:30-16:15",
+      "3 Portados": "09:00-16:00",
+      "9 Carpazza": "08:50-16:15",
+      "10 Sass de la Vegla": "09:00-16:15",
+      "11 Mesola": "09:00-16:15",
+      "124 Lezuo": "09:00-16:30",
+      "6 Le Pale": "08:45-16:30",
+      "8 Arabba Fly": "08:45-16:30",
+      "25 La Vizza": "08:40-16:30",
+      "28 Masarei": "08:50-16:30",
+      "13 Padon": "08:45-16:00",
+      "12 Antercrëp": "09:00-16:30",
+      "47 Plan de Gralba": "08:15-17:00",
+      "155 Pradel - Salei": "08:45-16:30",
+      "126 Fodom": "09:00-16:30",
+      "127 Alpenrose": "08:45-16:30",
+      "7 Campolongo": "08:45-16:30",
+      "24 Cherz 1": "08:45-16:10",
+      "31 Cherz 2": "08:45-16:10",
+      "41 Malga - Serauta": "08:40-15:30",
+      "43 Serauta- P.Rocca": "08:50-15:40",
+      "1 Falzarego - Lagazuoi": "09:00-16:40"
+    },
+    "until": "2027-02-28"
+  },
+  "expect": {
+    "lifts": 84,
+    "slopes": 101
+  },
+  "items": {
+    "1 Falzarego - Lagazuoi": [
+      "osm-way-32126810"
+    ],
+    "30 Dantercepies I": [
+      "osm-way-428982792"
+    ],
+    "31 Costabella": [
+      "osm-way-30425559"
+    ],
+    "41 Cir": [
+      "osm-way-24310616"
+    ],
+    "42 Val Setus": [
+      "osm-way-24310614"
+    ],
+    "43 Panorama": [
+      "osm-way-32196966"
+    ],
+    "33 Fungeia": [
+      "osm-way-32558544"
+    ],
+    "45 Piz Seteur 1": [
+      "osm-way-24310102"
+    ],
+    "49 Città dei Sassi": [
+      "osm-way-24310104"
+    ],
+    "55 Sasso Levante": [
+      "osm-way-28461144"
+    ],
+    "29 Ciampinoi": [
+      "osm-way-41990867"
+    ],
+    "105 Pian Frataces - Gherdecia": [
+      "osm-way-24310196"
+    ],
+    "107 Sass Becé": [
+      "osm-way-24310198"
+    ],
+    "154 Ciavazes - Grohmann": [
+      "osm-way-49068270"
+    ],
+    "1 Col Alto": [
+      "osm-way-20853456"
+    ],
+    "2 Braia Fraida": [
+      "osm-way-20812152"
+    ],
+    "13 Capanna Nera": [
+      "osm-way-20922806"
+    ],
+    "15 Pralongiá": [
+      "osm-way-20851186"
+    ],
+    "14 Pralongiá I": [
+      "osm-way-20815946"
+    ],
+    "16 Pralongiá II": [
+      "osm-way-30067736"
+    ],
+    "17 Crep de Mont": [
+      "osm-way-32230289"
+    ],
+    "19 Boé": [
+      "osm-way-20851786"
+    ],
+    "20 Vallon": [
+      "osm-way-30074419"
+    ],
+    "23 Costoratta": [
+      "osm-way-24310356"
+    ],
+    "29 Costes da l'Ega": [
+      "osm-way-20853458"
+    ],
+    "21 Arlara": [
+      "osm-way-20812154"
+    ],
+    "32 Pre Ciablun": [
+      "osm-way-95083107"
+    ],
+    "27 Incisa": [
+      "osm-way-30067735"
+    ],
+    "18 Abrusé": [
+      "osm-way-42161116"
+    ],
+    "34 Borest": [
+      "osm-way-321146973"
+    ],
+    "36 Sodlisia": [
+      "osm-way-24310433"
+    ],
+    "37 Pezzei": [
+      "osm-way-326296846"
+    ],
+    "39 Plans": [
+      "osm-way-24310435"
+    ],
+    "40 Frara": [
+      "osm-way-688644462"
+    ],
+    "45 Col Pradat": [
+      "osm-way-20853461"
+    ],
+    "46 Colfosco": [
+      "osm-way-30067734"
+    ],
+    "50 Forcelles": [
+      "osm-way-20853463"
+    ],
+    "49 Stella Alpina": [
+      "osm-way-20853465"
+    ],
+    "5 Piz La Ila": [
+      "osm-way-20923545"
+    ],
+    "55 Ferata Gran Risa": [
+      "osm-way-30074441"
+    ],
+    "4 Pre dai Corf": [
+      "osm-way-30074463"
+    ],
+    "6 Bamby": [
+      "osm-way-20923544"
+    ],
+    "3 Roby": [
+      "osm-way-29030266"
+    ],
+    "57 La Rüa": [
+      "osm-way-42276067"
+    ],
+    "54 Colz": [
+      "osm-way-30074442"
+    ],
+    "58 Doninz": [
+      "osm-way-20852469"
+    ],
+    "56 Gardenaccia": [
+      "osm-way-20852467"
+    ],
+    "59 Col d'Altin": [
+      "osm-way-32151002"
+    ],
+    "11 Piz Sorega": [
+      "osm-way-20811380"
+    ],
+    "7 La Brancia": [
+      "osm-way-20812151"
+    ],
+    "8 Biok": [
+      "osm-way-20923169"
+    ],
+    "9 Ciampai": [
+      "osm-way-20923167"
+    ],
+    "22 La Para": [
+      "osm-way-20923171"
+    ],
+    "30 La Fraina": [
+      "osm-way-20812150"
+    ],
+    "12 Armentarola": [
+      "osm-way-48857426"
+    ],
+    "60 Baby La Crusc": [
+      "osm-way-20924065"
+    ],
+    "61 La Crusc 1": [
+      "osm-way-1342952100"
+    ],
+    "62 La Crusc 2": [
+      "osm-way-771056886"
+    ],
+    "63 Pradüc": [
+      "osm-way-20853825"
+    ],
+    "64 Sponata": [
+      "osm-way-20922149"
+    ],
+    "3 Portados": [
+      "osm-way-465145724"
+    ],
+    "9 Carpazza": [
+      "osm-way-199488366"
+    ],
+    "10 Sass de la Vegla": [
+      "osm-way-25029207"
+    ],
+    "11 Mesola": [
+      "osm-way-24310343"
+    ],
+    "124 Lezuo": [
+      "osm-way-28461152"
+    ],
+    "6 Le Pale": [
+      "osm-way-24310347"
+    ],
+    "8 Arabba Fly": [
+      "osm-way-388035231"
+    ],
+    "25 La Vizza": [
+      "osm-way-20812391"
+    ],
+    "28 Masarei": [
+      "osm-way-20812389"
+    ],
+    "13 Padon": [
+      "osm-way-24310341"
+    ],
+    "12 Antercrëp": [
+      "osm-way-24310339"
+    ],
+    "Armentarola (medio)": [
+      "osm-way-42690956"
+    ],
+    "Lagazuoi (medio)": [
+      "osm-way-49436054"
+    ],
+    "Abrusé (facile)": [
+      "osm-way-444527348",
+      "osm-way-474419905"
+    ],
+    "Arlara - Pralongiá II (facile)": [
+      "osm-way-444527928"
+    ],
+    "Biok - Pralongiá II (facile)": [
+      "osm-way-30074455"
+    ],
+    "Boé - Costoratta (medio)": [
+      "osm-way-105855720"
+    ],
+    "Boé - Crep de Mont (medio)": [
+      "osm-way-32230287"
+    ],
+    "Braia Fraida (facile)": [
+      "osm-way-688726812"
+    ],
+    "Braia Fraida - Arlara (facile)": [
+      "osm-way-30074474"
+    ],
+    "Capanna Nera (facile)": [
+      "osm-way-95453637",
+      "osm-way-1125477310"
+    ],
+    "Costes da l'Ega (facile)": [
+      "osm-way-32151011",
+      "osm-way-32151012",
+      "osm-way-208580620",
+      "osm-way-923054914",
+      "osm-way-32230518"
+    ],
+    "Col Alt - Braia Fraida (facile)": [
+      "osm-way-299682092",
+      "osm-way-923054911"
+    ],
+    "Col Alt 4 (medio)": [
+      "osm-way-30074469",
+      "osm-way-923054913"
+    ],
+    "Crep De Mont (facile)": [
+      "osm-way-32230293"
+    ],
+    "Costoratta (medio)": [
+      "osm-way-135176798",
+      "osm-way-1221501985",
+      "osm-way-1221501992"
+    ],
+    "La Baita - Pralongiá valle (facile)": [
+      "osm-way-32151007"
+    ],
+    "La Brancia - Pralongiá II (facile)": [
+      "osm-way-32151005"
+    ],
+    "Pralongiá I (facile)": [
+      "osm-way-262473677"
+    ],
+    "Pralongiá I - Arlara (medio)": [
+      "osm-way-32151008"
+    ],
+    "Pralongiá II (facile)": [
+      "osm-way-30074451"
+    ],
+    "Pralongiá - Punta Trieste (facile)": [
+      "osm-way-95453638"
+    ],
+    "Seggiovia Pralongiá - Pralongiá II (facile)": [
+      "osm-way-30074453"
+    ],
+    "Vallon (difficile)": [
+      "osm-way-30074420",
+      "osm-way-332014023"
+    ],
+    "Boé - Campolongo (medio)": [
+      "osm-way-208264695",
+      "osm-way-1221501987"
+    ],
+    "La Brancia 14 (facile)": [
+      "osm-way-30074457"
+    ],
+    "Punta Trieste - La Baita (facile)": [
+      "osm-way-30074449"
+    ],
+    "Seggiovia Pralongiá (medio)": [
+      "osm-way-32151006"
+    ],
+    "Collegamento Piz Arlara - Costes da l'Ega (facile)": [
+      "osm-way-208580616",
+      "osm-way-209187048",
+      "osm-way-402966408",
+      "osm-way-919755857"
+    ],
+    "Altin (medio)": [
+      "osm-way-30074464",
+      "osm-way-771063292"
+    ],
+    "Bamby 2 (medio)": [
+      "osm-way-30074476"
+    ],
+    "Braia Fraida - Roby (facile)": [
+      "osm-way-30074461"
+    ],
+    "Col d'Altin 1 (facile)": [
+      "osm-way-32151003"
+    ],
+    "Col d'Altin 2 (facile)": [
+      "osm-way-32151004"
+    ],
+    "Doninz (facile)": [
+      "osm-way-673609557"
+    ],
+    "Gardenaccia B (facile)": [
+      "osm-way-30074444"
+    ],
+    "Gardenaccia A (medio)": [
+      "osm-way-30074443"
+    ],
+    "Gran Risa (difficile)": [
+      "osm-way-30074439",
+      "osm-way-771063291"
+    ],
+    "La Fraina (medio)": [
+      "osm-way-30074437"
+    ],
+    "Pre Dai Corf (facile)": [
+      "osm-way-149396303"
+    ],
+    "Roby (facile)": [
+      "osm-way-30074436"
+    ],
+    "Sponata (medio)": [
+      "osm-way-25549528",
+      "osm-way-42324841",
+      "osm-way-25549537",
+      "osm-way-20925989",
+      "osm-way-919815036",
+      "osm-way-331117758"
+    ],
+    "Biok (facile)": [
+      "osm-way-30074456"
+    ],
+    "Biok - Saraghes (facile)": [
+      "osm-way-30075940"
+    ],
+    "Ciampai (facile)": [
+      "osm-way-30074458",
+      "osm-way-920996112"
+    ],
+    "Ciampai - La Fraina (facile)": [
+      "osm-way-51996434"
+    ],
+    "Ciampai - n. 10 A (facile)": [
+      "osm-way-570501501"
+    ],
+    "La Para (facile)": [
+      "osm-way-32150679"
+    ],
+    "Piz Sorega A (medio)": [
+      "osm-way-32150677"
+    ],
+    "Piz Sorega B (facile)": [
+      "osm-way-32150678",
+      "osm-way-262473688",
+      "osm-way-923006229"
+    ],
+    "Roby - Bamby (facile)": [
+      "osm-way-30074459"
+    ],
+    "La Crusc 2 (facile)": [
+      "osm-way-30075938",
+      "osm-way-32146115",
+      "osm-way-402501558"
+    ],
+    "Col Pradat (difficile)": [
+      "osm-way-32126700",
+      "osm-way-568761479",
+      "osm-way-568761477"
+    ],
+    "Colfosco 1 (medio)": [
+      "osm-way-569106403",
+      "osm-way-688741725",
+      "osm-way-331962052"
+    ],
+    "Forcelles (medio)": [
+      "osm-way-30074427",
+      "osm-way-569106404"
+    ],
+    "Pezzei (facile)": [
+      "osm-way-1107322381",
+      "osm-way-444543395"
+    ],
+    "Sodlisia (facile)": [
+      "osm-way-30074429",
+      "osm-way-1107322382"
+    ],
+    "Stella Alpina (facile)": [
+      "osm-way-30074432",
+      "osm-way-771060554"
+    ],
+    "Gardena (medio)": [
+      "osm-way-135176793",
+      "osm-way-331962048",
+      "osm-way-331962053"
+    ],
+    "Variante Col Pradat (facile)": [
+      "osm-way-30074424",
+      "osm-way-1596818937"
+    ],
+    "Stella Alpina variante (facile)": [
+      "osm-way-1104926011"
+    ],
+    "Val Setus (medio)": [
+      "osm-way-24310613",
+      "osm-way-32548148"
+    ],
+    "Cherz 1 (facile)": [
+      "osm-way-32126593",
+      "osm-way-208719724",
+      "osm-way-1125704653"
+    ],
+    "Cherz 2 (medio)": [
+      "osm-way-30074447",
+      "osm-way-1126471506"
+    ],
+    "Variante Sole (facile)": [
+      "osm-way-1221357378"
+    ],
+    "Pista del Sole (facile)": [
+      "osm-way-32150682"
+    ],
+    "40 Dantercepies II": [
+      "osm-way-688623161"
+    ],
+    "47 Plan de Gralba": [
+      "osm-way-32558472"
+    ],
+    "48 Piz Seteur/Sole": [
+      "osm-way-44283168"
+    ],
+    "155 Pradel - Salei": [
+      "osm-way-28461142"
+    ],
+    "126 Fodom": [
+      "osm-way-28461153"
+    ],
+    "127 Alpenrose": [
+      "osm-way-255213779"
+    ],
+    "5 Burz": [
+      "osm-way-24310345"
+    ],
+    "7 Campolongo": [
+      "osm-way-28461157"
+    ],
+    "24 Cherz 1": [
+      "osm-way-20812392"
+    ],
+    "31 Cherz 2": [
+      "osm-way-20812393"
+    ],
+    "41 Malga - Serauta": [
+      "osm-way-28461156",
+      "osm-way-32548266"
+    ],
+    "43 Serauta- P.Rocca": [
+      "osm-way-32548267"
+    ],
+    "Arlara (facile)": [
+      "osm-way-919755856",
+      "osm-way-919755858",
+      "osm-way-919755859",
+      "osm-way-923006221"
+    ],
+    "Boé (medio)": [
+      "osm-way-24310390"
+    ],
+    "Col Alt 4 1/2 (facile)": [
+      "osm-way-570500540"
+    ],
+    "Seggiovia Pralongiá (Rif. Punta Trieste - Rif. La Marmotta) (facile)": [
+      "osm-way-30074452"
+    ],
+    "Boé variante (facile)": [
+      "osm-way-51998108"
+    ],
+    "Bamby (medio)": [
+      "osm-way-32150676"
+    ],
+    "Pista di collegamento Bamby - Altin (facile)": [
+      "osm-way-30074438"
+    ],
+    "Doninz - Colz (facile)": [
+      "osm-way-30075928"
+    ],
+    "Colz - Doninz (facile)": [
+      "osm-way-30075930"
+    ],
+    "La Brancia - n.15 (facile)": [
+      "osm-way-1453542304"
+    ],
+    "Braia Fraida intermedia - Roby (facile)": [
+      "osm-way-95083109"
+    ],
+    "Pralongiá - San Cassiano (facile)": [
+      "osm-way-48800393"
+    ],
+    "Piz Sorega B - Armentarola (facile)": [
+      "osm-way-923054907"
+    ],
+    "Armentarola - Piz Sorega (facile)": [
+      "osm-way-923006230"
+    ],
+    "Baby La Crusc (facile)": [
+      "osm-way-20925570"
+    ],
+    "La Crusc 1 (facile)": [
+      "osm-way-30075934"
+    ],
+    "La Crusc 1 variante (medio)": [
+      "osm-way-673429277"
+    ],
+    "Colfosco 2 (facile)": [
+      "osm-way-30074434",
+      "osm-way-30074445",
+      "osm-way-30074446",
+      "osm-way-145024396",
+      "osm-way-569108642",
+      "osm-way-799067932",
+      "osm-way-569108017"
+    ],
+    "Sodlisia - Frara (facile)": [
+      "osm-way-24310434"
+    ],
+    "Frara (facile)": [
+      "osm-way-32200060",
+      "osm-way-331962046",
+      "osm-way-331962056"
+    ],
+    "Frara - Sodlisia (facile)": [
+      "osm-way-1107322387",
+      "osm-way-1107322388"
+    ],
+    "Frara variante dx (facile)": [
+      "osm-way-32200059"
+    ],
+    "Frara - Val Setus (medio)": [
+      "osm-way-24310615"
+    ],
+    "La Vizza (medio)": [
+      "osm-way-30075936",
+      "osm-way-653585312"
+    ]
+  }
+}
