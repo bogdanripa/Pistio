@@ -118,8 +118,8 @@ async function europe(chrome, all) {
  *  After [GROUND_MINUTES] the rest only gets its relief, and OpenStreetMap is asked at the next deploy. */
 export async function fill(only = [], again = false) {
   const all = resorts(), small = new Set();
-  for (const r of all) if (groundOf(r.id) && !(await mapOf(r.id).then((m) => holds(groundOf(r.id), pointsOf(m, r)), () => true))) small.add(r.id);
-  const todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || small.has(r.id) || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain || holed(r.id))), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || !groundOf(r.id) || holed(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
+  for (const r of [...all, ...others()]) if (groundOf(r.id) && !(await mapOf(r.id, r.quiet).then((m) => holds(groundOf(r.id), pointsOf(m, r)), () => true))) small.add(r.id);
+  const todo = all.filter((r) => (only.length ? only.includes(r.id) : true) && (again || small.has(r.id) || !groundOf(r.id) || groundOf(r.id).poor || groundOf(r.id).plain || holed(r.id))), more = others().filter((r) => (only.length ? only.includes(r.id) : true) && (again || small.has(r.id) || !groundOf(r.id) || holed(r.id))), g = groundOf(EUROPE), far = !g || !covers(g, all) || (again && only.includes(EUROPE)), rest = Object.keys(WORLD).filter((id) => (!only.length && !groundOf(id)) || (only.includes(id) && (again || !groundOf(id))));
   if (!todo.length && !more.length && !far && !rest.length) return [];
   const chrome = await browser(), failed = [], until = Date.now() + (Number(process.env.GROUND_MINUTES) || 60) * 60e3;
   try {
