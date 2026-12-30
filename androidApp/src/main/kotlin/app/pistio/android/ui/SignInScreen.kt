@@ -101,8 +101,7 @@ fun SplashScreen() {
         NightSky()
         Column(Modifier.fillMaxSize().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
-            Image(painterResource(R.drawable.pistio_logo), "Pistio", Modifier.height(60.dp).graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = scaleX },
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+            Image(painterResource(R.drawable.pistio_logo_on_dark), "Pistio", Modifier.height(60.dp).graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = scaleX })
             Spacer(Modifier.height(18.dp))
             Text(texts.yourCrewYourRuns, fontFamily = PistioType.Display, fontSize = 22.sp,
                 style = androidx.compose.ui.text.TextStyle(brush = Brand.glow), modifier = Modifier.graphicsLayer { alpha = a }.obliqueLikeTheSite())
@@ -134,8 +133,7 @@ fun SignInScreen(vm: AppViewModel) {
         val invite = link?.let { app.pistio.core.social.Invites.waiting(it, vm.container.speech().lang) }
         Column(Modifier.fillMaxSize().systemBarsPadding().then(if (short) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
             .padding(horizontal = 28.dp, vertical = 16.dp)) {
-            Image(painterResource(R.drawable.pistio_logo), contentDescription = "Pistio", Modifier.height(40.dp),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
+            Image(painterResource(R.drawable.pistio_logo_on_dark), contentDescription = "Pistio", Modifier.height(40.dp))
             Spacer(if (short) Modifier.height(24.dp) else Modifier.weight(1f))
             Text(texts.skiSnowboardCompanion, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp, color = Brand.Teal)
