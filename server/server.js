@@ -52,6 +52,7 @@ import { foundSlopeRoutes } from './foundslopes.js';
 import { foundPlaceRoutes } from './foundplaces.js';
 import { LIVE_SCHEMA, liveRoutes } from './live.js';
 import { loadConnectors } from './liveparse.js';
+import { RESORT_PAGES_SCHEMA, resortPageRoutes } from './resortpages.js';
 import { PACE_SCHEMA, paceRoutes } from './pace.js';
 import { PROBLEM_SCHEMA, problemRoutes } from './problems.js';
 import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.js';
@@ -220,7 +221,7 @@ export function createApp({
   versionTiming = {},
   reengageTiming = {},
   conditionsOptions = {},
-  resortBoxes = new Map(Object.entries(PRESETS)),
+  resortBoxes = new Map(Object.entries(PRESETS)), mapStore = null,
   briefingTiming = {},
   liveOptions = {},
   eventLimit = createRateLimiter({ max: 10, windowMs: 3600 * 1000 }),
@@ -319,7 +320,10 @@ export function createApp({
   const foundSlopes = foundSlopeRoutes({ q, HttpError, readJson, str, now, limit: foundLimit, maps, resorts, notifyAdmin });
 
   // What the resorts themselves say is open.
-  const live = liveRoutes({ q, HttpError, readJson, str, now, env, boxes: resortBoxes, maps, resorts, weather: conditions.weather, notifyAdmin, ...liveOptions });
+  const live = liveRoutes({ q, HttpError, readJson, str, now, env, boxes: resortBoxes, maps, resorts, weather: conditions.weather, notifyAdmin,
+    onRead: (area) => { resortPages.wasRead(area).catch((e) => console.error('resort pages:', area, e.message)); }, ...liveOptions });
+  // And that, with weather and webcams, for the resorts' pages on the web.
+  const resortPages = resortPageRoutes({ q, live, conditions, boxes: resortBoxes, store: mapStore, now });
 
   // The pages under /admin: one part each, and how many things wait on each for a decision (the numbers on the tabs).
   const found = {
@@ -392,6 +396,7 @@ export function createApp({
     ...communityRoutes({ q, readJson, HttpError, now, env, notifyAdmin, admins }),
     ...closedWays.routes,
     ...live.routes,
+    ...resortPages.routes(HttpError),
     ...foundSlopes.routes,
     'GET /api/health': async () => ({ ok: true, commit: process.env.GIT_SHA || 'unknown' }),
 
@@ -415,7 +420,7 @@ export function createApp({
     const [method, path] = key.split(' ');
     const names = [];
     const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '$');
-    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) || campaigns.open.has(key) };
+    return { method, re, names, handler, open: OPEN.has(key) || events.open.has(key) || live.open.has(key) || resortPages.open.has(key) || eventPages.open.has(key) || eventForm.open.has(key) || campaigns.open.has(key) };
   });
 
   // Sweeps (phones don't poll). [sweepMs] 0 in the tests: none.
@@ -438,6 +443,7 @@ export function createApp({
   sweep(briefingTiming, MINUTE, 'briefing sweep', () => briefing.flush());
   // Resorts' live boards, while skiers are there.
   sweep(liveOptions, MINUTE, 'live sweep', () => live.tick());
+  if (mapStore) sweep(liveOptions, 60 * MINUTE, 'resort pages copy', () => resortPages.copy());
   // Events: what's new, changed or about to start.
   sweep(eventOptions, 5 * MINUTE, 'event sweep', () => events.flush());
   // Update pushes (phones ask once when opened).
@@ -499,7 +505,7 @@ export async function migrate(pool) {
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
-  await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA); await pool.query(LIVE_SCHEMA);
+  await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA); await pool.query(LIVE_SCHEMA); await pool.query(RESORT_PAGES_SCHEMA);
   await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
@@ -517,10 +523,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     await migrate(pool);
     const overpass = createOverpass({ pool });
     // Every catalog ski area as a file in the public maps bucket: published once, then kept fresh (checked daily).
-    let maps = null;
+    let maps = null, mapStore = null;
     const resortBoxes = new Map(Object.entries(PRESETS));
     try {
-      const store = createMapStore(process.env);
+      const store = mapStore = createMapStore(process.env);
       const list = readFileSync(new URL('./skiareas.tsv', import.meta.url), 'utf8');
       const areas = mapAreas(list);
       for (const area of areas) resortBoxes.set(area.id, area.box);
@@ -532,7 +538,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     } catch (e) { console.error('maps:', e.message); }
     // In the image next to this file, in the repo next to server/.
     const connectors = loadConnectors([new URL('./live-status/resorts', import.meta.url), new URL('../live-status/resorts', import.meta.url)].map((u) => fileURLToPath(u)).find((d) => existsSync(d)));
-    handle = createApp({ pool, overpass, maps, resortBoxes, liveOptions: { connectors } });
+    handle = createApp({ pool, overpass, maps, mapStore, resortBoxes, liveOptions: { connectors } });
     const query = (text, params) => pool.query(text, params);
     // Keep the areas outside the catalog that people open warm (and the presets, without the bucket).
     daily('overpass', () => overpass.warm({ presets: !maps }).then(() => overpass.prune()));

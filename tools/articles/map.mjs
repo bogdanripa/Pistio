@@ -4,11 +4,11 @@
 import { readFileSync } from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
-const LIFTS = { cable_car: 'cable cars', gondola: 'gondolas', mixed_lift: 'gondola and chair mixes', chair_lift: 'chairlifts', drag_lift: 'drag lifts', 't-bar': 'drag lifts', 'j-bar': 'drag lifts', platter: 'drag lifts', rope_tow: 'drag lifts', magic_carpet: 'magic carpets' };
+export const LIFTS = { cable_car: 'cable cars', gondola: 'gondolas', mixed_lift: 'gondola and chair mixes', chair_lift: 'chairlifts', drag_lift: 'drag lifts', 't-bar': 'drag lifts', 'j-bar': 'drag lifts', platter: 'drag lifts', rope_tow: 'drag lifts', magic_carpet: 'magic carpets' };
 const EUROPE = { novice: 'green', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black' };
 const AMERICA = { novice: 'green', easy: 'green', intermediate: 'blue', advanced: 'black', expert: 'black' };
 const JAPAN = { novice: 'green', easy: 'green', intermediate: 'red', advanced: 'black', expert: 'black' };
-const colours = (country) => (['US', 'CA', 'AU', 'NZ', 'CL', 'AR'].includes(country) ? AMERICA : country === 'JP' ? JAPAN : EUROPE);
+export const colours = (country) => (['US', 'CA', 'AU', 'NZ', 'CL', 'AR'].includes(country) ? AMERICA : country === 'JP' ? JAPAN : EUROPE);
 const PRESETS = { 'madonna-di-campiglio': 'ska-fd830ae87b', 'poiana-brasov': 'ska-e057dafbfd' };
 
 /** Every ski area we have a map of: { id, name, country, box }. */
@@ -28,8 +28,8 @@ const metres = (a, b) => {
   const r = Math.PI / 180;
   return Math.hypot((b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r), (b.lat - a.lat) * r) * 6371000;
 };
-const height = (n) => (Number.isFinite(n?.h) ? n.h : null);
-const lengthOf = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(metres(pts[i - 1], p), (height(p) ?? 0) - (height(pts[i - 1]) ?? 0)) : 0), 0);
+export const height = (n) => (Number.isFinite(n?.h) ? n.h : null);
+export const lengthOf = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(metres(pts[i - 1], p), (height(p) ?? 0) - (height(pts[i - 1]) ?? 0)) : 0), 0);
 
 /** The slopes and lifts of the area itself, without the margin its map is fetched with. */
 function ways(elements, area) {
@@ -55,7 +55,7 @@ function ways(elements, area) {
 }
 
 /** The longest way down one slope's pieces, each piece turned downhill. */
-function longestWay(pieces) {
+export function longestWay(pieces) {
   const from = new Map();
   for (const p of pieces) {
     const h0 = height(p.pts[0]), h1 = height(p.pts.at(-1));
@@ -80,8 +80,8 @@ function longestWay(pieces) {
   return out;
 }
 
-const label = (t) => [t.ref || t['piste:ref'], t['piste:name'] || t.name].filter(Boolean).filter((v, i, l) => l.indexOf(v) === i).join(' ').trim();
-const offPiste = (t) => t['piste:difficulty'] === 'freeride' || t['piste:grooming'] === 'backcountry';
+export const label = (t) => [t.ref || t['piste:ref'], t['piste:name'] || t.name].filter(Boolean).filter((v, i, l) => l.indexOf(v) === i).join(' ').trim();
+export const offPiste = (t) => t['piste:difficulty'] === 'freeride' || t['piste:grooming'] === 'backcountry';
 
 /** The slopes with a name or a number, longest first: { name, colour, km, drop, top, bottom }. */
 export function longest(elements, area, n = 5) {

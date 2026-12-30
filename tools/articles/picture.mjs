@@ -15,7 +15,7 @@ const AGENT = { 'user-agent': 'Pistio-Articles/1.0 (support@pistioapp.com)' };
 export const SIZES = { wide: [760, 440], tall: [375, 440] };
 
 // ---------- where to look ----------
-const x01 = (lon) => (lon + 180) / 360, y01 = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+export const x01 = (lon) => (lon + 180) / 360, y01 = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 const lonOf = (x) => x * 360 - 180, latOf = (y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 const boxOf = (lines) => { const b = [1, 1, 0, 0]; for (const [x, y] of lines.flat()) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
 const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
@@ -49,9 +49,10 @@ export function view(box, [w, h]) {
 }
 
 // ---------- what's around ----------
-async function around([x0, y0, x1, y1]) {
+/** [houses]: not for a big area, where they'd be specks and most of the download. */
+export async function around([x0, y0, x1, y1], houses = true, tries = 6) {
   const b = [latOf(y1), lonOf(x0), latOf(y0), lonOf(x1)].map((v) => v.toFixed(5)).join(',');
-  const q = `[out:json][timeout:60];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)(_link)?$"](${b});way["railway"="rail"](${b});way["building"](${b});way["waterway"~"^(river|stream|canal)$"](${b});wr["natural"~"^(water|wood)$"](${b});wr["landuse"="forest"](${b}););out geom;(node["place"~"^(city|town|village|hamlet|suburb)$"]["name"](${b});node["natural"="peak"]["name"]["ele"](${b}););out;`;
+  const q = `[out:json][timeout:60];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian)(_link)?$"](${b});way["railway"="rail"](${b});${houses ? `way["building"](${b});` : ''}way["waterway"~"^(river|stream|canal)$"](${b});wr["natural"~"^(water|wood)$"](${b});wr["landuse"="forest"](${b}););out geom;(node["place"~"^(city|town|village|hamlet|suburb)$"]["name"](${b});node["natural"="peak"]["name"]["ele"](${b}););out;`;
   for (let n = 0; ; n++) {
     try {
       const r = await fetch(MIRRORS[n % MIRRORS.length], { method: 'POST', headers: AGENT, body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(90000) });
@@ -59,11 +60,11 @@ async function around([x0, y0, x1, y1]) {
       const got = await r.json();
       if (!got.elements?.length) throw new Error('nothing');
       return got.elements;
-    } catch (e) { if (n === 5) throw new Error(`the map around it: ${e.message}. Try again in a few minutes.`); await new Promise((f) => setTimeout(f, 5000 * (n + 1))); }
+    } catch (e) { if (n + 1 >= tries) throw new Error(`the map around it: ${e.message}. Try again in a few minutes.`); await new Promise((f) => setTimeout(f, 5000 * (n + 1))); }
   }
 }
-async function heights(box, z01) {
-  const z = Math.min(14, Math.max(8, Math.round(Math.log2(z01 / 256)))), n = 2 ** z, out = [];
+export async function heights(box, z01) {
+  const z = Math.min(14, Math.max(2, Math.round(Math.log2(z01 / 256)))), n = 2 ** z, out = [];
   for (let x = Math.floor(box[0] * n); x <= Math.floor(box[2] * n); x++) for (let y = Math.floor(box[1] * n); y <= Math.floor(box[3] * n); y++) out.push({ x, y });
   await Promise.all(out.map(async (t) => {
     const r = await fetch(`${HEIGHTS}/${z}/${t.x}/${t.y}.png`, { headers: AGENT, signal: AbortSignal.timeout(30000) });
@@ -109,7 +110,8 @@ export function sorted(elements) {
 
 // ---------- the drawing, inside the browser ----------
 /* global document, Image, Path2D */
-async function paint({ v, ski, land, relief }) {
+/** [bare]: only the ground, for a map that draws the rest itself (tools/resorts). [v].raise: how much steeper than it is, so mountains show from far. */
+export async function paint({ v, ski, land, relief, bare = false }) {
   const COLOUR = { green: '#1E9E4A', blue: '#1450e0', red: '#e0281c', black: '#10131c', unrated: '#7A56C2' };
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const px = ([lon, lat]) => { const s = Math.sin((lat * Math.PI) / 180); return [((lon + 180) / 360 - v.x) * v.z, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) - v.y) * v.z]; };
@@ -125,13 +127,15 @@ async function paint({ v, ski, land, relief }) {
   for (const t of relief.tiles) { const i = new Image(); i.src = t.png; await i.decode(); g.drawImage(i, (t.x - tx) * 256, (t.y - ty) * 256); }
   const raw = g.getImageData(0, 0, sheet.width, sheet.height).data, sw = sheet.width, sh = sheet.height;
   const at = (x, y) => { const i = (Math.max(0, Math.min(sh - 1, y)) * sw + Math.max(0, Math.min(sw - 1, x))) * 4; return raw[i] * 256 + raw[i + 1] + raw[i + 2] / 256 - 32768; };
+  const raise = v.raise || 1;
   const h = (x, y) => { const a = Math.floor(x), b = Math.floor(y), p = x - a, q = y - b; return (at(a, b) * (1 - p) + at(a + 1, b) * p) * (1 - q) + (at(a, b + 1) * (1 - p) + at(a + 1, b + 1) * p) * q; };
   const shade = document.createElement('canvas'); shade.width = W; shade.height = H;
   const s = shade.getContext('2d'), img = s.createImageData(W, H), lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (v.y + v.h / 2 / v.z)))), metre = (40075017 * Math.cos(lat)) / (256 * n);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = ((v.x + x / k / v.z) * n - tx) * 256 - 0.5, w = ((v.y + y / k / v.z) * n - ty) * 256 - 0.5;
-    const o = 2.2, dx = (h(u + o, w) - h(u - o, w)) / (2 * o * metre), dy = (h(u, w + o) - h(u, w - o)) / (2 * o * metre), len = Math.hypot(dx, dy, 1);
+    const o = 2.2, dx = (h(u + o, w) - h(u - o, w)) / (2 * o * metre) * raise, dy = (h(u, w + o) - h(u, w - o)) / (2 * o * metre) * raise, len = Math.hypot(dx, dy, 1);
     const light = (dx * 0.5 + dy * 0.5 + 0.7071) / len, i = (y * W + x) * 4, steep = 1 - 1 / len, d = 0.7071 - light;
+    if (v.sea && h(u, w) <= 0) { img.data[i] = 156; img.data[i + 1] = 199; img.data[i + 2] = 238; img.data[i + 3] = 255; continue; }
     // Shadows in blue; steep ground is a little darker on the sunny side too, so every mountain shows.
     img.data[i] = 30; img.data[i + 1] = 52; img.data[i + 2] = 104; img.data[i + 3] = Math.min(150, Math.max(0, d) * 170 + steep * 230);
   }
@@ -148,11 +152,17 @@ ${wooded ? `<path d="${land.woods.map(area).join('')}" fill="#D3E4DA" fill-rule=
 <image href="${shade.toDataURL()}" width="${v.w}" height="${v.h}"/>
 <path d="${land.water.map(area).join('')}" fill="#9CC7EE" fill-rule="evenodd"/>
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(land.streams.filter((x) => !x.big).map((x) => x.line), 'stroke="#9CC7EE" stroke-width="1"')}${lines(land.streams.filter((x) => x.big).map((x) => x.line), 'stroke="#8DBCE8" stroke-width="2.4"')}
-${lines(small, 'stroke="#B4BDCE" stroke-width="2.6"')}${lines(small, 'stroke="#fff" stroke-width="1.6"')}${lines(big, 'stroke="#B99A55" stroke-width="4.4"')}${lines(big, 'stroke="#FFE7AE" stroke-width="3"')}${lines(land.rails, 'stroke="#6B7489" stroke-width="1.4" stroke-dasharray="5 3"')}</g>
+${lines(small, 'stroke="#B4BDCE" stroke-width="2.6"')}${lines(small, 'stroke="#fff" stroke-width="1.6"')}${lines(big, 'stroke="#B99A55" stroke-width="4.4"')}${lines(big, 'stroke="#FFE7AE" stroke-width="3"')}${lines(land.borders || [], 'stroke="#fff" stroke-width="2.4" stroke-opacity=".7"')}${lines(land.borders || [], 'stroke="#8391B3" stroke-width="1"')}${lines(land.rails, 'stroke="#6B7489" stroke-width="1.4" stroke-dasharray="5 3"')}</g>
 <path d="${land.houses.map((x) => path(x, true)).join('')}" fill="#A9B1C4"/>
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(ski.slopes.map((x) => x.line), 'stroke="#fff" stroke-width="6.4"')}${order.map((c) => lines(of(c), `stroke="${COLOUR[c]}" stroke-width="3.4"`)).join('')}
 ${lines(ski.lifts.map((x) => x.line), 'stroke="#fff" stroke-width="3.6"')}${lines(ski.lifts.map((x) => x.line), 'stroke="#051840" stroke-width="1.6"')}</g>
 ${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y] = px(p); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#fff" stroke="#051840" stroke-width="1.6"/>`; }).join('')}`;
+
+  const show = async () => {
+    document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="0 0 ${v.w} ${v.h}" font-family="Manrope, sans-serif" style="display:block">${svg}</svg>`;
+    await document.querySelector('image')?.decode?.();
+  };
+  if (bare) { await show(); return []; }
 
   // ---------- names: the important ones first, and only where there's room ----------
   const pen = document.createElement('canvas').getContext('2d'), taken = [], shown = [];
@@ -187,8 +197,7 @@ ${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y]
   // How far is that?
   const per = (40075017 * Math.cos(lat)) / v.z, step = [100, 200, 500, 1000, 2000, 5000].findLast((m) => m / per < v.w * 0.22) || 100, bar = step / per;
   svg += `<g transform="translate(14 ${v.h - 14})"><path d="M0 -6V0H${bar.toFixed(1)}V-6" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M0 -6V0H${bar.toFixed(1)}V-6" fill="none" stroke="#051840" stroke-width="1.8"/><text x="${(bar / 2).toFixed(1)}" y="-6" text-anchor="middle" font-size="11" font-weight="700" fill="#051840" stroke="#fff" stroke-width="3" paint-order="stroke">${step < 1000 ? `${step} m` : `${step / 1000} km`}</text></g>`;
-  document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="0 0 ${v.w} ${v.h}" font-family="Manrope, sans-serif" style="display:block">${svg}</svg>`;
-  await document.querySelector('image')?.decode?.();
+  await show();
   return shown;
 }
 

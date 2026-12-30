@@ -10,7 +10,8 @@ import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KINDS, LICENCES, SCREENS, maps, photo, pictures, problems, readPosts, section } from './posts.mjs';
 
-const site = new URL('../../site/', import.meta.url), HOST = 'https://pistioapp.com';
+const site = new URL('../../site/', import.meta.url);
+export const HOST = 'https://pistioapp.com';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nice = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const country = (code) => new Intl.DisplayNames(['en'], { type: 'region' }).of(code);
@@ -78,17 +79,18 @@ function bitmap(svg, png) {
 const NAV = `<header class="nav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/assets/icon.png" alt="">pistio</a>
-    <nav><a class="hide-xs" href="/">Home</a><a href="/articles/">Articles</a><a class="nav-get" href="/#download">Get the app</a></nav>
+    <nav><a class="hide-xs" href="/">Home</a><a href="/resorts/">Resorts</a><a class="hide-s" href="/articles/">Articles</a><a class="nav-get" href="/#download">Get the app</a></nav>
   </div>
 </header>`;
 const FOOT = `<footer>
   <div class="wrap">
     <span>© 2026 Pistio. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</span>
-    <span><a href="/articles/">Articles</a><a href="/articles/feed.xml">RSS</a><a href="/partners/">Partners</a><a href="/changelog.html">What's new</a><a href="/support.html">Support</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></span>
+    <span><a href="/resorts/">Resorts</a><a href="/articles/">Articles</a><a href="/articles/feed.xml">RSS</a><a href="/partners/">Partners</a><a href="/changelog.html">What's new</a><a href="/support.html">Support</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></span>
   </div>
 </footer>
 <script src="/visit.js" defer></script>`;
-const page = ({ title, description, at, image, ld, type = 'website', body }) => `<!doctype html>
+/** [head]: more for the page's head. */
+export const page = ({ title, description, at, image, ld, type = 'website', body, head = '' }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -105,7 +107,7 @@ const page = ({ title, description, at, image, ld, type = 'website', body }) => 
 <meta property="og:image" content="${HOST}${image}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css">${head && `\n${head}`}
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body>

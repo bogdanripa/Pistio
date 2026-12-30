@@ -1,9 +1,12 @@
 // pistioapp.com at Cloudflare. The site's files are uploaded there (tools/site/build.sh) and Cloudflare answers with them
 // by itself; only an address that isn't a file comes here: a folder (its index.html), or something the server on the Pi
-// answers (/c-…, /events/…, /download/…). /api and /.well-known don't come here at all: their routes
+// answers (/c-…, /events/…, /download/…), or a page with live parts
+// (/resorts/…: resorts.mjs). /api and /.well-known don't come here at all: their routes
 // (site/README.md) send them straight to the Pi.
 //
 // So the pages stay up when the Pi is down, and its own addresses then show a page that says so.
+
+import { resorts } from './resorts.mjs';
 
 const DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530]);
 const WAIT_MS = 15_000;
@@ -15,9 +18,10 @@ async function pageAs(env, url, file, status, more = {}) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname;
     const reads = req.method === 'GET' || req.method === 'HEAD';
+    if (reads && /^\/resorts(\/|$)/.test(path)) return (await resorts(req, env, ctx, url)) || pageAs(env, url, '/404.html', 404);
     if (reads && path.endsWith('/')) {
       const page = await env.ASSETS.fetch(new Request(new URL(`${path}index.html`, url), req));
       if (page.status !== 404) return page;
