@@ -20,12 +20,13 @@ const settle = () => new Promise((r) => setTimeout(r, 200));
 const nowS = () => Date.now() / 1000;
 let nextId = 0;
 const start = (ts = nowS(), area = 'ska-728ca28d6c') => ({ id: `e${nextId++}`, ts, category: 'recording', event: 'start', area });
+const end = (ts = nowS(), area = 'ska-728ca28d6c') => ({ ...start(ts, area), event: 'day_finished' });
 
 async function withApp(fn, env = ENV) {
   const sent = [];
   const fetchImpl = async (_url, o) => { const b = JSON.parse(o.body); sent.push({ to: b.to, text: b.text.body }); return new Response('', { status: 200 }); };
   const server = http.createServer(createApp({ pool, env, overpass: {}, resortBoxes: new Map([['ska-728ca28d6c', [45.3, 25.4, 45.5, 25.6]]]), latestApk: async () => null, verify: async (t) => ({ id: `google:${t}`, name: `Ana ${t}` }),
-    signupOptions: { fetchImpl: async () => new Response('') }, skiDayOptions: { fetchImpl, retryMs: [] } }));
+    signupOptions: { fetchImpl: async () => new Response('') }, skiDayOptions: { fetchImpl, retryMs: [], endWaitMs: 100 } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const post = async (path, body, token) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })).json();
@@ -63,10 +64,28 @@ test('yesterday does not hide today, and a late one says when', async () => {
   });
 });
 
+test('the end of a day, at the ski area where it started', async () => {
+  await withApp(async ({ logs, sent, signIn }) => {
+    const ina = await signIn('6'), last = end(nowS(), null), texts = () => sent.map((s) => s.text);
+    await logs(ina, start(nowS() - 600), last);
+    assert.deepEqual(texts(), ['⛷️ Ana 6 started their ski day at Pârtia Kalinderu.', '🏁 Ana 6 ended their ski day at Pârtia Kalinderu.']);
+    await logs(ina, last); // the phone sends it again
+    await logs(ina, { ...start(), event: 'discard' }, { ...start(), event: 'stop' });
+    assert.equal(sent.length, 2);
+    // Finished by mistake and started again at once: only the real end counts.
+    const oana = await signIn('7'), t = nowS();
+    await logs(oana, start(t - 7200), end(t - 3600), start(t - 3599.95), end(t));
+    assert.deepEqual(texts().slice(2).map((t) => t.replace(/, at \d\d:\d\d Romanian time/, '')), ['⛷️ Ana 7 started their ski day at Pârtia Kalinderu.', '🏁 Ana 7 ended their ski day at Pârtia Kalinderu.']);
+    // Sent hours later by a phone that was offline.
+    await logs(await signIn('8'), end(nowS() - 7200));
+    assert.match(sent.at(-1).text, /^🏁 Ana 8 ended their ski day at Pârtia Kalinderu, at \d\d:\d\d Romanian time\.$/);
+  });
+});
+
 test('nothing for test accounts, phones without an account, or with it switched off', async () => {
   await withApp(async ({ post, logs, sent }) => {
-    await logs((await post('/api/auth/test', { key: KEY, slot: 'a' })).token, start());
-    await logs(null, start());
+    await logs((await post('/api/auth/test', { key: KEY, slot: 'a' })).token, start(), end());
+    await logs(null, start(), end());
     assert.deepEqual(sent, []);
   });
   await withApp(async ({ logs, sent, signIn }) => {
