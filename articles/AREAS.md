@@ -8,7 +8,7 @@ within the next 10 days. When the list is done, add more: every continent, big a
 From a list we haven't checked with FIS. **Check the date on fis-ski.com before you write it anywhere.**
 
 - `ska-66d7172b6f` Kranjska Gora (SI), about 2027-01-02
-- `ska-71c073dc36` Flachau (AT), about 2027-01-04
+- `ska-ebc3833ff7` Snow Space Salzburg, with Flachau (AT), about 2027-01-04
 - `ska-42e7619de4` Adelboden - Lenk (CH), about 2027-01-09
 - `ska-1d111e0379` Grindelwald - Wengen (Kleine Scheidegg - Männlichen) (CH), about 2027-01-15
 - `ska-56ced770e4` Cortina d'Ampezzo (IT), about 2027-01-15
