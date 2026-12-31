@@ -4,6 +4,12 @@ What's new in every version, for skiers. The website's https://pistioapp.com/cha
 
 Every version bump adds its entry on top, in the same pull request; the checks fail without it. Same format as below: `## version - date`, one bold line that sums it up, then a short list. Write what a skier notices, most important first. Leave out server, staff and build work.
 
+## 1.0.20 - 31 December 2026
+**Find a ski area by its village.**
+- Search for a village, like Itter, and find its ski area.
+- iPhone: at the largest text size, slope search keeps its results above the keyboard on small phones.
+- Android: fixed a rare crash when Pistio restarts in the background during a ski day.
+
 ## 1.0.19 - 30 December 2026
 **A new logo, and ski rentals on the map.**
 - Pistio has a new logo.

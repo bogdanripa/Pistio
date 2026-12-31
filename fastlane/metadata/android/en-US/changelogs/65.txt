@@ -1,0 +1,1 @@
+Search for a village, like Itter, and find its ski area. Fixed a rare crash when Pistio restarts in the background during a ski day.
