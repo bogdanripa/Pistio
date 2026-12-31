@@ -9,7 +9,7 @@ KEYS=${KEYS:-/etc/pistio-backup}   # pi.crt, pi.key and mac.crt
 exec 9>/run/lock/pistio-db-backup; flock -n 9 || { echo 'already running'; exit 1; }
 trap 'echo "$(date -Is) FAILED (line $LINENO)"' ERR
 
-APP=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /\/pistio:/ {print $1; exit}')
+APP=$(docker ps --format '{{.Names}} {{.Image}}' | awk '!n && $2 ~ /\/pistio:/ {print $1; n = 1}')
 [ -n "$APP" ] || { echo "$(date -Is) FAILED: Pistio's server isn't running"; exit 1; }
 of() { docker exec "$APP" printenv "$1"; }
 R2_ENDPOINT=$(of R2_ENDPOINT) R2_BUCKET=$(of R2_BUCKET) R2_ACCESS_KEY_ID=$(of R2_ACCESS_KEY_ID) R2_SECRET_ACCESS_KEY=$(of R2_SECRET_ACCESS_KEY)
@@ -22,7 +22,9 @@ NAME=db/$(date -u +%Y-%m-%dT%H%MZ).dump.cms
 
 # Live positions stay out: the privacy page promises there is never a history of them. The other one is a cache.
 docker exec "$DB" pg_dump -U postgres -Fc --exclude-table-data=locations --exclude-table-data=overpass_cache pistio > "$TMP/dump"
-docker exec -i "$DB" pg_restore --list < "$TMP/dump" | grep -q 'TABLE DATA public users'
+# To a file: a reader that stops early (grep -q, awk's exit) breaks the pipe, and pipefail then calls a good copy a failure.
+docker exec -i "$DB" pg_restore --list < "$TMP/dump" > "$TMP/list"
+grep -q 'TABLE DATA public users' "$TMP/list"
 
 # Either key opens it: the Pi's, or the one on Bogdan's Mac when the Pi is gone.
 openssl cms -encrypt -binary -stream -outform DER -aes-256-cbc -in "$TMP/dump" -out "$TMP/sealed" "$KEYS/pi.crt" "$KEYS/mac.crt"
