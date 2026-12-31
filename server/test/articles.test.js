@@ -1,6 +1,7 @@
 // The website's articles (articles/, tools/articles): what's published passes its own checks, and what mustn't be is refused.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { label } from '../../tools/articles/map.mjs';
 import { unchecked } from '../../tools/articles/checked.mjs';
 import { leftovers, problems, readPosts, repeats, wrongDays } from '../../tools/articles/posts.mjs';
 
@@ -57,4 +58,12 @@ test('every source needs a line that says what its page says', () => {
   const p = { body: 'A pass is [50 euros](https://a.example/prices).\n\n## Useful links\n\n- [Home](https://a.example/)\n' };
   assert.deepEqual(unchecked(p, ''), ['https://a.example/prices']);
   assert.deepEqual(unchecked(p, '- a pass is 50 euros | https://a.example/prices | Daily skipass, adults: 50,00'), []);
+});
+
+test('a slope\'s name says nothing twice', () => {
+  assert.equal(label({ ref: '12', name: '12 Abfahrt "Rote 8er"' }), '12 Abfahrt "Rote 8er"');
+  assert.equal(label({ name: 'Family Run Absolut - Family' }), 'Family Run Absolut');
+  assert.equal(label({ ref: '4', name: 'achterjet' }), '4 Achterjet');
+  assert.equal(label({ ref: '1', name: '10 Foo' }), '1 10 Foo');
+  assert.equal(label({ ref: '7' }), '7');
 });
