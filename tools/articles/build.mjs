@@ -53,11 +53,11 @@ function tablesOf(p) {
     const km = Object.entries(d.slopeKm).sort((x, y) => Object.keys(COLOUR).indexOf(x[0]) - Object.keys(COLOUR).indexOf(y[0])), all = km.reduce((s, [, v]) => s + v, 0);
     // The totals are the resort's own (the article's fields); our map only says how the colours share them.
     const rows = [['Slopes', `<b>${esc(p.km)} km</b>`], ...km.filter(([c, v]) => c !== 'unrated' && v / all >= 0.01).map(([c, v]) => [`${dot(c)}${cap(c)}`, `${Math.round((v / all) * 100)}%`]),
-      ['Lifts', `<b>${esc(p.lifts)}</b>`], ['Lowest and highest point', `${esc(p.heights)} m`]];
+      ['Lifts', `<b>${esc(p.lifts)}</b>`], ['Lowest and highest point', `${esc(p.heights)}&nbsp;m`]];
     return { '{{facts}}': `${table(['In numbers', ''], rows)}\n  <p class="updated">From ${inline(p.numbers)} and Pistio’s map. ${OSM}.</p>`,
-      '{{longest}}': table(['Longest slopes', 'Length', 'Drop'], d.longest.map((s) => [`${dot(s.colour)}${esc(s.name)}`, `${s.km} km`, s.drop > 0 ? `${s.drop} m` : ''])) };
+      '{{longest}}': table(['Longest slopes', 'Length', 'Drop'], d.longest.map((s) => [`${dot(s.colour)}${esc(s.name)}`, `${s.km}&nbsp;km`, s.drop > 0 ? `${s.drop}&nbsp;m` : ''])) };
   }
-  if (p.kind === 'longest') return { '{{longest}}': `${table(['', 'Slope', 'Length', 'Drop'], d.slopes.map((s, i) => [i + 1, `${dot(s.colour)}<b>${esc(s.name)}</b><br>${esc(s.area)}, ${country(s.country)}`, `${s.km} km`, s.drop > 0 ? `${s.drop} m` : '']))}\n  ${note(d)}` };
+  if (p.kind === 'longest') return { '{{longest}}': `${table(['', 'Slope', 'Length', 'Drop'], d.slopes.map((s, i) => [i + 1, `${dot(s.colour)}<b>${esc(s.name)}</b><br>${esc(s.area)}, ${country(s.country)}`, `${s.km}&nbsp;km`, s.drop > 0 ? `${s.drop}&nbsp;m` : '']))}\n  ${note(d)}` };
   if (p.kind === 'weekend') {
     const short = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
     const of = (x) => [`<b>${x.sunH} h sun</b>`, `${x.minC === x.maxC ? '' : `${x.minC} to `}${x.maxC} °C`, x.snowCm && `${x.snowCm} cm snow`, x.rainMm && !x.snowCm && 'rain', x.gustKmh > 45 && `gusts ${x.gustKmh} km/h`].filter(Boolean).join('<br>');

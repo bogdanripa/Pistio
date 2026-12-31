@@ -80,7 +80,12 @@ export function longestWay(pieces) {
   return out;
 }
 
-export const label = (t) => [t.ref || t['piste:ref'], t['piste:name'] || t.name].filter(Boolean).filter((v, i, l) => l.indexOf(v) === i).join(' ').trim();
+/** "12" + "12 Abfahrt" says 12 once, "Family Run - Family" loses its echo, and "achterjet" gets its capital. */
+export const label = (t) => {
+  const [ref, name] = [t.ref || t['piste:ref'] || '', t['piste:name'] || t.name || ''].map((v) => v.trim()), echo = name.match(/^(.+?) - (.+)$/);
+  const said = (echo && echo[1].toLowerCase().includes(echo[2].toLowerCase()) ? echo[1] : name).replace(/^(\d+\w? )?(\p{Ll}\p{L})/u, (_, n = '', c) => n + c[0].toUpperCase() + c[1]);
+  return !ref || said === ref || said.startsWith(`${ref} `) ? said || ref : `${ref} ${said}`.trim();
+};
 export const offPiste = (t) => t['piste:difficulty'] === 'freeride' || t['piste:grooming'] === 'backcountry';
 
 /** The slopes with a name or a number, longest first: { name, colour, km, drop, top, bottom }. */
@@ -113,7 +118,7 @@ export function drawn(elements, area) {
   const w = ways(elements, area), of = colours(area.country), line = (pts) => pts.map((p) => [p.lon, p.lat]);
   return {
     slopes: (w.slopes.length ? w.slopes : w.outlines).filter((s) => !offPiste(s.tags)).map((s) => ({ name: label(s.tags), colour: of[s.tags['piste:difficulty']] || 'unrated', m: lengthOf(s.pts), line: line(s.pts) })),
-    lifts: w.lifts.map((l) => ({ name: (l.tags.name || l.tags.ref || '').trim(), m: lengthOf(l.pts), line: line(l.pts) })),
+    lifts: w.lifts.map((l) => ({ name: (l.tags.name || l.tags.ref || '').trim().replace(/^\p{Ll}/u, (c) => c.toUpperCase()), m: lengthOf(l.pts), line: line(l.pts) })),
   };
 }
 

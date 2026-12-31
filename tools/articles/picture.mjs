@@ -149,6 +149,8 @@ export async function paint({ v, ski, land, relief, bare = false }) {
   }
   s.putImageData(img, 0, 0);
 
+  // A big ski area in a small picture: thinner slopes, fewer names, and those beside the slopes instead of on them.
+  const far = (40075017 * Math.cos(lat)) / v.z > 14, wide = far ? [5, 2.6, 2.6, 1.2, 1.7] : [6.4, 3.4, 3.6, 1.6, 2.8];
   const lines = (list, style) => `<path d="${list.map((l) => path(l)).join('')}" ${style}/>`;
   const big = land.roads.filter((r) => r.big).map((r) => r.line), small = land.roads.filter((r) => !r.big).map((r) => r.line);
   const order = ['unrated', 'green', 'blue', 'red', 'black'], of = (c) => ski.slopes.filter((x) => x.colour === c).map((x) => x.line);
@@ -162,9 +164,9 @@ ${wooded ? `<path d="${land.woods.map(area).join('')}" fill="#D3E4DA" fill-rule=
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(land.streams.filter((x) => !x.big).map((x) => x.line), 'stroke="#9CC7EE" stroke-width="1"')}${lines(land.streams.filter((x) => x.big).map((x) => x.line), 'stroke="#8DBCE8" stroke-width="2.4"')}
 ${lines(small, 'stroke="#B4BDCE" stroke-width="2.6"')}${lines(small, 'stroke="#fff" stroke-width="1.6"')}${lines(big, 'stroke="#B99A55" stroke-width="4.4"')}${lines(big, 'stroke="#FFE7AE" stroke-width="3"')}${lines(land.borders || [], 'stroke="#fff" stroke-width="2.4" stroke-opacity=".7"')}${lines(land.borders || [], 'stroke="#8391B3" stroke-width="1"')}${lines(land.rails, 'stroke="#6B7489" stroke-width="1.4" stroke-dasharray="5 3"')}</g>
 <path d="${land.houses.map((x) => path(x, true)).join('')}" fill="#A9B1C4"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(ski.slopes.map((x) => x.line), 'stroke="#fff" stroke-width="6.4"')}${order.map((c) => lines(of(c), `stroke="${COLOUR[c]}" stroke-width="3.4"`)).join('')}
-${lines(ski.lifts.map((x) => x.line), 'stroke="#fff" stroke-width="3.6"')}${lines(ski.lifts.map((x) => x.line), 'stroke="#051840" stroke-width="1.6"')}</g>
-${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y] = px(p); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#fff" stroke="#051840" stroke-width="1.6"/>`; }).join('')}`;
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(ski.slopes.map((x) => x.line), `stroke="#fff" stroke-width="${wide[0]}"`)}${order.map((c) => lines(of(c), `stroke="${COLOUR[c]}" stroke-width="${wide[1]}"`)).join('')}
+${lines(ski.lifts.map((x) => x.line), `stroke="#fff" stroke-width="${wide[2]}"`)}${lines(ski.lifts.map((x) => x.line), `stroke="#051840" stroke-width="${wide[3]}"`)}</g>
+${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y] = px(p); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${wide[4]}" fill="#fff" stroke="#051840" stroke-width="${wide[3]}"/>`; }).join('')}`;
 
   const show = async () => {
     document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="0 0 ${v.w} ${v.h}" font-family="Manrope, sans-serif" style="display:block">${svg}</svg>`;
@@ -173,13 +175,14 @@ ${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y]
   if (bare) { await show(); return []; }
 
   // ---------- names: the important ones first, and only where there's room ----------
-  const pen = document.createElement('canvas').getContext('2d'), taken = [], shown = [];
+  const pen = document.createElement('canvas').getContext('2d'), taken = [[0, v.h - 38, v.w * 0.24 + 20, v.h]], shown = []; // the scale's corner is taken
   const free = (b) => b[0] >= 6 && b[1] >= 6 && b[2] <= v.w - 6 && b[3] <= v.h - 6 && taken.every((o) => b[2] + 3 < o[0] || b[0] - 3 > o[2] || b[3] + 2 < o[1] || b[1] - 2 > o[3]);
   const skiing = [...ski.slopes, ...ski.lifts].flatMap((x) => { const p = x.line.map(px); return p.flatMap((q, i) => { if (!i) return [q]; const o = p[i - 1], n = Math.ceil(Math.hypot(q[0] - o[0], q[1] - o[1]) / 6); return Array.from({ length: n }, (_, k) => [o[0] + ((q[0] - o[0]) * (k + 1)) / n, o[1] + ((q[1] - o[1]) * (k + 1)) / n]); }); });
+  const dots = ([x, y, a, b]) => (a === undefined ? [] : Array.from({ length: 25 }, (_, i) => [x + ((a - x) * i) / 24, y + ((b - y) * i) / 24]));
   const put = (text, font, spots, draw, pad = [0, 0], off = false) => {
     pen.font = font;
     const w = pen.measureText(text).width + pad[0] * 2, hh = parseInt(font.match(/(\d+)px/)[1], 10) + pad[1] * 2;
-    for (const [x, y] of spots) { const b = [x - w / 2, y - hh / 2, x + w / 2, y + hh / 2]; if (!free(b) || (off && skiing.some(([p, q]) => p > b[0] - 2 && p < b[2] + 2 && q > b[1] - 2 && q < b[3] + 2))) continue; taken.push(b); shown.push(text); svg += draw(x, y, w, hh); return true; }
+    for (const spot of spots) { const [x, y] = spot, own = dots(spot), b = [x - w / 2, y - hh / 2, x + w / 2, y + hh / 2]; if (!free(b) || (off && skiing.some(([p, q]) => p > b[0] - 2 && p < b[2] + 2 && q > b[1] - 2 && q < b[3] + 2)) || own.some(([p, q]) => taken.some((o) => p > o[0] - 2 && p < o[2] + 2 && q > o[1] - 2 && q < o[3] + 2))) continue; taken.push(b); skiing.push(...own); shown.push(text); svg += draw(x, y, w, hh); return true; }
     return false;
   };
   const along = (line, parts) => {
@@ -187,8 +190,9 @@ ${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y]
     return parts.map((f) => { let left = all * f; for (let i = 1; i < p.length; i++) { if (left <= d[i] && d[i]) { const t = left / d[i]; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; } left -= d[i]; } return p.at(-1); });
   };
   const halo = (size, weight, fill) => (text) => (x, y) => `<text x="${x.toFixed(1)}" y="${(y + size * 0.36).toFixed(1)}" text-anchor="middle" font-size="${size}" font-weight="${weight}" fill="${fill}" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke">${esc(text)}</text>`;
+  const beside = (p) => { const [x, y] = px(p.at); return skiing.some(([a, b]) => Math.hypot(a - x, b - y) < 60); };
   const rank = { city: 0, town: 1, village: 2, suburb: 3, hamlet: 4 };
-  const places = land.places.sort((a, b) => rank[a.kind] - rank[b.kind]), main = places.filter((p) => rank[p.kind] < 3);
+  const places = land.places.sort((a, b) => rank[a.kind] - rank[b.kind]), main = places.filter((p) => rank[p.kind] < 3 && (!far || beside(p)));
   const town = (p, size) => { const [x, y] = px(p.at), wide = p.name.length * size * 0.31 + 10, c = Math.max(wide, Math.min(v.w - wide, x)); put(p.name, `800 ${size}px Manrope`, [[x, y], [x, y - 16], [x, y + 16], [x - 30, y], [x + 30, y], [x - 45, y - 14], [x + 45, y - 14], [x - 45, y + 14], [x + 45, y + 14], [c, y - 24], [c, y + 24], [c, y - 40], [c, y + 40]], halo(size, 800, '#051840')(p.name), [0, 0], true); };
   for (const p of main) town(p, rank[p.kind] < 2 ? 15 : 14);
   const pill = (text, size, fill, ink, edge) => (x, y, w, hh) => `<rect x="${(x - w / 2).toFixed(1)}" y="${(y - hh / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${hh}" rx="${hh / 2}" fill="${fill}" stroke="${edge}" stroke-width="1.2"/><text x="${x.toFixed(1)}" y="${(y + size * 0.36).toFixed(1)}" text-anchor="middle" font-size="${size}" font-weight="700" fill="${ink}">${esc(text)}</text>`;
@@ -197,10 +201,21 @@ ${ski.lifts.flatMap((l) => [l.line[0], l.line.at(-1)]).map((p) => { const [x, y]
   const once = (list) => { const m = new Map(); for (const x of list) if (x.name) { const o = m.get(x.name); if (!o) m.set(x.name, { ...x, all: x.m }); else { o.all += x.m; if (x.m > o.m) Object.assign(o, x, { all: o.all }); } } return [...m.values()].sort((a, b) => b.all - a.all); };
   const parts = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8], most = v.w > 500 ? 14 : 8;
   const near = (list) => list.flatMap(([x, y]) => [[x, y], [x, y - 14], [x, y + 14]]);
-  once(ski.slopes).slice(0, most).forEach((x) => { const t = short(x.name); put(t, '700 11px Manrope', near(along(x.line, parts)), pill(t, 11, COLOUR[x.colour], '#fff', '#fff'), [6, 3]); });
-  once(ski.lifts).slice(0, most).forEach((x) => { const t = short(x.name); put(t, '700 10px Manrope', near(along(x.line, parts)), pill(t, 10, '#fff', '#051840', '#051840'), [6, 3]); });
+  // Beside the slopes, with a line to the one it names.
+  const pointed = (x, size, fill, ink, edge, line) => {
+    const t = short(x.name), spots = along(x.line, parts).flatMap(([a, b]) => [24, 36, 50, 66].flatMap((d) => [[0, -d], [0, d], [-d - 30, 0], [d + 30, 0], [-d - 20, -d * 0.7], [d + 20, -d * 0.7], [-d - 20, d * 0.7], [d + 20, d * 0.7]].map(([p, q]) => [a + p, b + q, a, b])));
+    const from = new Map(spots.map(([p, q, a, b]) => [`${p} ${q}`, [a, b]])), draw = pill(t, size, fill, ink, edge);
+    put(t, `700 ${size}px Manrope`, spots.sort((p, q) => Math.hypot(p[0] - p[2], p[1] - p[3]) - Math.hypot(q[0] - q[2], q[1] - q[3])), (p, q, w, hh) => { const [a, b] = from.get(`${p} ${q}`); return `<path d="M${a.toFixed(1)} ${b.toFixed(1)}L${p.toFixed(1)} ${q.toFixed(1)}" stroke="#fff" stroke-width="3"/><path d="M${a.toFixed(1)} ${b.toFixed(1)}L${p.toFixed(1)} ${q.toFixed(1)}" stroke="${line}" stroke-width="1.3"/>${draw(p, q, w, hh)}`; }, [6, 3], true);
+  };
+  if (far) {
+    once(ski.slopes).slice(0, v.w > 500 ? 7 : 4).forEach((x) => pointed(x, 11, COLOUR[x.colour], '#fff', '#fff', COLOUR[x.colour]));
+    once(ski.lifts).slice(0, v.w > 500 ? 5 : 2).forEach((x) => pointed(x, 10, '#fff', '#051840', '#051840', '#051840'));
+  } else {
+    once(ski.slopes).slice(0, most).forEach((x) => { const t = short(x.name); put(t, '700 11px Manrope', near(along(x.line, parts)), pill(t, 11, COLOUR[x.colour], '#fff', '#fff'), [6, 3]); });
+    once(ski.lifts).slice(0, most).forEach((x) => { const t = short(x.name); put(t, '700 10px Manrope', near(along(x.line, parts)), pill(t, 10, '#fff', '#051840', '#051840'), [6, 3]); });
+  }
   for (const p of land.peaks.filter((x) => x.m).sort((a, b) => b.m - a.m).slice(0, v.w > 500 ? 8 : 4)) { const [x, y] = px(p.at), t = `▲ ${p.name} ${p.m} m`; put(t, '700 11px Manrope', [[x, y], [x, y - 12], [x, y + 12], [x + 50, y], [x - 50, y]], halo(11, 700, '#5A4632')(t), [0, 0], true); }
-  for (const p of places.filter((x) => !main.includes(x))) town(p, 11);
+  if (!far) for (const p of places.filter((x) => !main.includes(x))) town(p, 11);
 
   // How far is that?
   const per = (40075017 * Math.cos(lat)) / v.z, step = [100, 200, 500, 1000, 2000, 5000].findLast((m) => m / per < v.w * 0.22) || 100, bar = step / per;
