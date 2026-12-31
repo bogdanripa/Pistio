@@ -82,6 +82,20 @@ test('the end of a day, at the ski area where it started', async () => {
   });
 });
 
+test('the end says how many runs they had that day', async () => {
+  await withApp(async ({ logs, sent, signIn }) => {
+    const t = nowS(), done = (ts, runs) => ({ ...end(ts), data: { runs } });
+    const say = async (who, ...events) => { await logs(await signIn(who), ...events); return sent.at(-1).text.replace(/, at \d\d:\d\d Romanian time/, ''); };
+    const at = (n) => `🏁 Ana ${n} ended their ski day at Pârtia Kalinderu`;
+    assert.equal(await say('10', done(t, 7)), `${at(10)}, with 7 runs.`);
+    assert.equal(await say('11', done(t, 1)), `${at(11)}, with 1 run.`);
+    assert.equal(await say('12', done(t, 0)), `${at(12)}, with no runs.`);
+    assert.equal(await say('13', done(t, 'many')), `${at(13)}.`);
+    // Finished by mistake, then skied on: both parts count, yesterday doesn't.
+    assert.equal(await say('14', done(t - 86400 - 60, 5), done(t - 0.3, 2), start(t - 0.25), done(t, 7)), `${at(14)}, with 9 runs.`);
+  });
+});
+
 test('nothing for test accounts, phones without an account, or with it switched off', async () => {
   await withApp(async ({ post, logs, sent }) => {
     await logs((await post('/api/auth/test', { key: KEY, slot: 'a' })).token, start(), end());
