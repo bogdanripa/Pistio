@@ -1,0 +1,1877 @@
+{
+ "updatedAt": 1798701404,
+ "items": [
+  {
+   "id": "lift-1",
+   "name": "1 6er Gondelbahn Hochbrixen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-4",
+   "name": "2 Kälbersalvenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-2",
+   "name": "3 Zinsbergbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-8",
+   "name": "4 Poldangerlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-3",
+   "name": "6 Jochbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-5",
+   "name": "7 Filzbodenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-9",
+   "name": "8 Würstlexpress",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-10",
+   "name": "9 Übungslift Hochbrixen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-6",
+   "name": "10 Skischullift Hochbrixen",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-186",
+   "name": "11 8er- SkiWeltbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-203",
+   "name": "12 Sonnenlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-7",
+   "name": "17 Schusterbühellift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-239",
+   "name": "18 Sonnenband",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-25",
+   "name": "20 8er Gondelbahn Salvenbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-182",
+   "name": "22 8er Gondelbahn Salvenbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-26",
+   "name": "30 10er Gondelbahn Salvistabahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-30",
+   "name": "21 Hohe Salve I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-31",
+   "name": "23 Rigibahn",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-27",
+   "name": "24 Schernthannbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-38",
+   "name": "25 Foischingbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-205",
+   "name": "27b Zauberteppich Bodenschmied",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-37",
+   "name": "27a Zauberteppich Högerfeld",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-28",
+   "name": "31 Kasbichlbahn",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-36",
+   "name": "33 Tellerschlepplift Salvista",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-610",
+   "name": "39 Pfaringlift",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "lift-977",
+   "name": "36 Förderband Kelchsau",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-45",
+   "name": "40 10er Gondelbahn Hexenwasser",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-46",
+   "name": "42 8er Gondelbahn Hohe Salve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-49",
+   "name": "43 4er Sesselbahn Keat",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-51",
+   "name": "44 Stöckl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-52",
+   "name": "45 Hexen6er",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-50",
+   "name": "46 Rinner",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-47",
+   "name": "47 Hans im Glück",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-48",
+   "name": "51 Siller-Keat",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-53",
+   "name": "57 Knolln",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-54",
+   "name": "58 Hexenteppich 1",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-459",
+   "name": "59 Hexenteppich 2",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-1091",
+   "name": "Mühlbichl (Übungsbereich im Dorf)",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-65",
+   "name": "80 10er Gondelbahn Hartkaiserbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-76",
+   "name": "81 Marcher",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-77",
+   "name": "82 Vetterstätt Zauberteppich",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-79",
+   "name": "84 Vetterstätt",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "lift-81",
+   "name": "86 Kirchbichl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-83",
+   "name": "88 Schmiedalm",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-84",
+   "name": "89a Ellmi's Zauberteppich I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-555",
+   "name": "89b Ellmi's Zauberteppich II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-66",
+   "name": "90 Hausberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-275",
+   "name": "91 Ellmi's 6er",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-69",
+   "name": "96 Kaiserexpress",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-70",
+   "name": "97 Köglbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-71",
+   "name": "98 Almbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-72",
+   "name": "99 Tanzbodenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-67",
+   "name": "100 Astbergbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-68",
+   "name": "102 Sonnenlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-73",
+   "name": "107 Maxilift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-74",
+   "name": "108 Zauberteppich Astberg",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-1059",
+   "name": "89c Ellmi´s Zauberteppich III",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-116",
+   "name": "60 4EUB Brandstadl",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-117",
+   "name": "61 8er Gondelbahn Brandstadl I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-118",
+   "name": "62 8er Gondelbahn Brandstadl II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-122",
+   "name": "64 Osthang",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-127",
+   "name": "65 Ostlift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-124",
+   "name": "66 Südhang",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-120",
+   "name": "67 Eiberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-123",
+   "name": "69 Kummereralm-Lift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-121",
+   "name": "70 Muldenbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-119",
+   "name": "71 Aualm",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-401",
+   "name": "73 Hochfeldlift-Schwoich",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-402",
+   "name": "74 Babylift Schwoich",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-125",
+   "name": "77 Babylift",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-128",
+   "name": "78 Übungslift - Berg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-129",
+   "name": "79 Übungslift - Dorf",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-149",
+   "name": "110 6er Gondelbahn Alpenrosenbahn I",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-150",
+   "name": "111 6er Gondelbahn Alpenrosenbahn II",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-152",
+   "name": "112 8er Gondelbahn Choralmbahn",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-151",
+   "name": "120 8er Gondelbahn KiWest",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-154",
+   "name": "114 Talkaser",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-158",
+   "name": "115 Laubkogel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-153",
+   "name": "117 Fleiding",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-155",
+   "name": "118 Windauberg",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-156",
+   "name": "119 Gampenkogel",
+   "kind": "lift",
+   "status": "scheduled"
+  },
+  {
+   "id": "lift-159",
+   "name": "125 Sammer",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "lift-157",
+   "name": "126 Schneeberg",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "slope-23",
+   "name": "1 Kaslach Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-443",
+   "name": "7 Umfahrung",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-413",
+   "name": "1a Streif",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-19",
+   "name": "1b Brixen Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-12",
+   "name": "1c Tanzer Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-20",
+   "name": "2 Kälberalm Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-13",
+   "name": "2a Hochbrixen Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-21",
+   "name": "2b Kälberalm Südabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-445",
+   "name": "2 Rennstrecke Brixen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-24",
+   "name": "2c Südabfahrt-Hohe Salve",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-14",
+   "name": "3 Zinsbergabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-15",
+   "name": "4 Poldanger Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-16",
+   "name": "6a Holzalm Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-22",
+   "name": "6 Joch Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-407",
+   "name": "6b Joch Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-472",
+   "name": "7a Filzboden Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-235",
+   "name": "7 Filzboden Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-234",
+   "name": "7 Geschwindigkeitsmessstrecke Brixen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-444",
+   "name": "7a Filzboden Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-458",
+   "name": "9 Übungslift Hochbrixen Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-448",
+   "name": "10 Skischullift Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-17",
+   "name": "11 Kandleralm Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-447",
+   "name": "11 Umfahrung Marast",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-18",
+   "name": "16a Götschen Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-11",
+   "name": "17 Schusterbühel Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-236",
+   "name": "18 Direttissima - Jochbahn",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-1002",
+   "name": "6a Umfahrung Otten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1066",
+   "name": "36 Förderband Kelchsau Piste",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1067",
+   "name": "39 Pfaringlift Piste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-41",
+   "name": "20a Talabfahrt Hopfgarten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-249",
+   "name": "20b Talabfahrt Hopfgarten Umfahrung Skiroute",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-297",
+   "name": "21c Rigi-Mittelstation Hopfgarten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-250",
+   "name": "21a Rigi-Mittelstation Hopfgarten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-251",
+   "name": "21b Rigi-Mittelstation Hopfgarten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-237",
+   "name": "22 Hohe Salve - Rigi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-42",
+   "name": "24a Schernthannabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-256",
+   "name": "24b Schernthannabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-477",
+   "name": "24,25 Skiweg Schernthann Wildbichl - Foisching",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-243",
+   "name": "25a Foischingabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-252",
+   "name": "25b Foischingabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-299",
+   "name": "25c Foischingabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-253",
+   "name": "26 Skiroute Klaus",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-303",
+   "name": "27b Zauberteppich Bodenschmied",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-302",
+   "name": "27a Zauberteppich Högerfeld",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-254",
+   "name": "30,31 Rigi-Kraftalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-43",
+   "name": "30 Talabfahrt Itter",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-255",
+   "name": "31a Kraftalm - Kasbichl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-298",
+   "name": "31b Kraftalm - Kasbichl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-44",
+   "name": "30,31 Rigi - Kraftalm Skiweg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-39",
+   "name": "33 Tellerschlepplift-Salvista Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-584",
+   "name": "30a Piste Kleine Salve",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-777",
+   "name": "31c Skiroute Hexen6er-Kasbichl",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-849",
+   "name": "31a Kraftalm - Kasbichl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-55",
+   "name": "40 Familienabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-57",
+   "name": "40 Hohe Salve - Kraftalmabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-58",
+   "name": "40a Talabfahrt Söll",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-64",
+   "name": "42 Black Eagle (Gipfelabfahrt)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-63",
+   "name": "42a Gipfel - Hangbrücke",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-482",
+   "name": "42b Black Pipe",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-59",
+   "name": "43 Keatabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-442",
+   "name": "43 Trainingsstrecke Keat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-56",
+   "name": "43a Skiweg Keat Siller - Hochsöll",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-213",
+   "name": "44 Stöcklabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-212",
+   "name": "45 Hexen6er-Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-211",
+   "name": "46 Rinnerabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-441",
+   "name": "Hexenwelle",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-483",
+   "name": "Boardercross - Red Viper",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-210",
+   "name": "47 Hans im Glück Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-439",
+   "name": "Hans im Glück Skiparcours",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-60",
+   "name": "51 Siller-Keat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-276",
+   "name": "51a Siller-Keat",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-61",
+   "name": "51b Skiweg (Silleralmschiweg)",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-209",
+   "name": "57 Knollnabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-208",
+   "name": "58 Hexenteppich Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-492",
+   "name": "Trainingsstrecke Stöckl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-468",
+   "name": "80 Talabfahrt bis Mittelstation",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-469",
+   "name": "80c 80c nach Ellmau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-1004",
+   "name": "89c Ellmi´s Zauberteppich Abfahrt III",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-88",
+   "name": "80 Talabfahrt Hartkaiserbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-99",
+   "name": "80a Harmstätt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-109",
+   "name": "80b Hartkaiserbahn Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-111",
+   "name": "80c Talabfahrt Fraunwalden",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-112",
+   "name": "80e Schmiedalm zur Rübezahlalm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-1007",
+   "name": "96c Verbindung Tanzboden - Kaiserexpress",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-113",
+   "name": "87 Ranhart",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-102",
+   "name": "88 Schmiedalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-406",
+   "name": "91 Ellmis 6er",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-457",
+   "name": "91a Ellmis 6er",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-89",
+   "name": "96 Kaiserexpress",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-512",
+   "name": "97-99 Verbindung Eiberg - Ellmau/Going",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-104",
+   "name": "96a Kaiserexpress",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-105",
+   "name": "96b Kaiserexpress",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-513",
+   "name": "78 Verbindung Übungslift Berg - Ellmau/Going",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-514",
+   "name": "99c Verbinung Ostlift - Tanzboden",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-106",
+   "name": "97 Köglbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-107",
+   "name": "97b Köglbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-90",
+   "name": "97c Köglbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-238",
+   "name": "97d Köglbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-92",
+   "name": "98 Almbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-108",
+   "name": "98a Almbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-115",
+   "name": "98b zur Almbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-221",
+   "name": "99 Tanzbodenbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-515",
+   "name": "99a Tanzboden Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-93",
+   "name": "99b Tanzbodenbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-516",
+   "name": "97e Freeride Strecke",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-518",
+   "name": "Trainingsstrecke Ellmau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-519",
+   "name": "80f Jägerhütte Umfahrung",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-521",
+   "name": "97a Asten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-395",
+   "name": "81 Marcherlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-397",
+   "name": "82 Zauberteppich Vetterstätt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-398",
+   "name": "84 Vetterstättlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-86",
+   "name": "84 Vetterstättlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-100",
+   "name": "84a nach Ellmau Zentrum",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-399",
+   "name": "85 Bärenlift / Metzger Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-400",
+   "name": "86 Kirchbichllift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-103",
+   "name": "90 Hausberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-220",
+   "name": "89a Ellmi's Zauberteppich Abfahrt I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-556",
+   "name": "89b Ellmi's Zauberteppich Abfahrt II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-85",
+   "name": "100 Astbergbahn Talabfahrt Viehap",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-95",
+   "name": "100a Astbergbahn Talabfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-94",
+   "name": "100b Astbergbahn Talabfahrt Hollenau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-452",
+   "name": "100c Umfahrung Steilhang",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-96",
+   "name": "100d Verbindung Ellmau - Going",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-87",
+   "name": "102a Sonnenlift",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-97",
+   "name": "102 Sonnenlift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-511",
+   "name": "102b Sonnenliftpiste",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-217",
+   "name": "107 Maxilift",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-218",
+   "name": "108 Zauberteppich Astberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-506",
+   "name": "Verbindung Köglbahn-Almbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-559",
+   "name": "64a Verbindung Tanzboden - Osthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-561",
+   "name": "Wellenbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-851",
+   "name": "99 Abfahrt Funpark Kaiserpark",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-1009",
+   "name": "80d 80d Skiroute Jägerhütte bis Einmündung 80c",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-1010",
+   "name": "80a Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1011",
+   "name": "80a Speicherteich Hartkaiser rot",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1012",
+   "name": "Funslope",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-98",
+   "name": "62 nach Scheffau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1008",
+   "name": "60 Verbindung Tanzboden - Scheffau Mittelstation",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-292",
+   "name": "Verbindung Dorf",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-136",
+   "name": "60 Abfahrt Hochlechen",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-284",
+   "name": "60 Brandstadl Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-286",
+   "name": "60 Brandstadl Talabfahrt Abfahrt S",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-287",
+   "name": "60 Brandstadl Skiroute",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-283",
+   "name": "61 Brandstadl Talabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-288",
+   "name": "78 Verbindung Ostlift - Übungslift Berg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-296",
+   "name": "62 Verbindung Tanzboden - Scheffau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-143",
+   "name": "63 Moderer Skiroute",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-132",
+   "name": "64 Osthang Abfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-133",
+   "name": "65 Ostlift - Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-134",
+   "name": "65a Verbindung Aualm - Osthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-451",
+   "name": "66 Skimovie Strecke",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-137",
+   "name": "66 Südhang Abfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-227",
+   "name": "66a Verbindung Osthang-Südhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-485",
+   "name": "Verbindung Osthang Berg - Südhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-138",
+   "name": "67 Eiberg I Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-135",
+   "name": "67 Eiberg II - Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-279",
+   "name": "67a Verbindung Südhang Osthang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-139",
+   "name": "69 Kummereralmbahn Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-228",
+   "name": "69 Verbindung Muldenlift-Kummereralmbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-214",
+   "name": "69a Kummereralmbahn Abfahrt II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-277",
+   "name": "70 Mulden - Abfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-140",
+   "name": "70 Mulden - Abfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-291",
+   "name": "70a Verbindung Eiberg Mulden",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-141",
+   "name": "71 Aualm - Abfahrten",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-289",
+   "name": "71a Verbindung Eiberg - Aualm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-142",
+   "name": "72 Skiroute Hochalm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-290",
+   "name": "72 Verbindung Filzboden - Aualm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-223",
+   "name": "77 Babylift - Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-207",
+   "name": "78 Übungslift Berg Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-281",
+   "name": "79 Übungslift Dorf - Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-450",
+   "name": "Kinderkaiserland",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-486",
+   "name": "Skiweg Kummereralm",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-487",
+   "name": "Überfahrt Südhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-489",
+   "name": "Verbindung Parkplatz 4 - 4 EUB",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-490",
+   "name": "99 Verbindung Brandstadl Tanzboden",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-278",
+   "name": "Verbindung Südhang Aualm",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-403",
+   "name": "73 Hochfeld I-Schwoich",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-404",
+   "name": "73 Hochfeld II-Schwoich",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-405",
+   "name": "74 Übungspiste Hochfeld-Schwoich",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-1092",
+   "name": "74 Übungspiste Hochfeld-Schwoich",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-168",
+   "name": "110 Alpenrosenabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-493",
+   "name": "110 Umfahrung Alpe Seite",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-161",
+   "name": "110a Hollernabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-169",
+   "name": "110b Ellmererabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-170",
+   "name": "111 Skiabfahrt Windau",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-179",
+   "name": "112 Alpe Seite",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-162",
+   "name": "113 Steindlabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-171",
+   "name": "114 Talkaserabfahrt I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-194",
+   "name": "119d Fun Park - Big Playground ©",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-494",
+   "name": "114 Trainingsstrecke Talkaser",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-314",
+   "name": "115 Laubkogel Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-172",
+   "name": "117 Neuhögen Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-173",
+   "name": "117a Fleidingabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-174",
+   "name": "117b Höhninger Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-163",
+   "name": "117b Skiweg Fleiding Nord",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-175",
+   "name": "118a Windaubergabfahrt I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-176",
+   "name": "118 Windaubergabfahrt II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-177",
+   "name": "119 Gampenkogelabfahrt I",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-164",
+   "name": "119a Gampenkogelabfahrt II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-165",
+   "name": "120 Ki-West Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-216",
+   "name": "125 Übungswiese Samerfeld",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-496",
+   "name": "126 Schneeberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-166",
+   "name": "126 Übungswiese Schneeberg",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-498",
+   "name": "Alte Mittelstation bis Kälberpoint",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-315",
+   "name": "Bichling Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-167",
+   "name": "110c Familienabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-499",
+   "name": "119a Gampenkogel Abfahrt II Umfahrung",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-500",
+   "name": "Kasbühelweg",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-501",
+   "name": "Skiweg Fleiding",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-502",
+   "name": "Verbindung Neuhögen - Fleiding",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-503",
+   "name": "Skiweg Mayerhof",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-181",
+   "name": "Skiroute Schrandl",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-180",
+   "name": "Skiroute Hampfer",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-411",
+   "name": "Skiweg Chor - Talkaser",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-504",
+   "name": "Verbindung Fleidingabfahrt zur 111er Abfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-505",
+   "name": "Trapberg Abfahrt",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-507",
+   "name": "Verbindung Chor Mittel/Hollernabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-508",
+   "name": "Verbindung Samerfeld",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-509",
+   "name": "Verbindung Übungswiese zur Alpenrosenbahn",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-510",
+   "name": "Zufahrt Funpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-522",
+   "name": "Mini Playground ©",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-557",
+   "name": "119b Fun Park - Jump-Line",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-558",
+   "name": "119c Fun Park - Jib-Line",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-575",
+   "name": "117a Neuhögen Steilhang",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-583",
+   "name": "110 d Verbindung Familienabfahrt - 110a Hollernabfahrt",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-585",
+   "name": "120 Ki-West Abfahrt Steilhang Haas Höhe",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-609",
+   "name": "114 Talkaserabfahrt II",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "slope-845",
+   "name": "110 Umfahrung Dorferwald",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "slope-846",
+   "name": "126 Skiweg Schneeberg Berg",
+   "kind": "slope",
+   "status": "open"
+  }
+ ]
+}
