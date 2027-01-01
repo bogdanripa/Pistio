@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import Shared
 
@@ -248,5 +249,54 @@ struct RideShareOfferCard: View {
         }
         .padding(12)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// Guided, the map keeps me in what's left of it above the cards: on a short phone its middle is under them, and neither
+/// my dot nor the way could be seen. Only while nobody moves the map, and only when I'm about to leave that part, so it
+/// costs next to nothing. The location button, the next route or closing the list of steps brings it back.
+struct KeepMeInView: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var camera: MapCameraPosition
+    /// The map's frame on the screen, what the search bar covers of it, and where the cards begin.
+    let map: CGRect
+    let top: CGFloat
+    let cardsTop: CGFloat
+    let stepsOpen: Bool
+    @State private var mine: MapCameraPosition?
+
+    private static let metresPerPoint = 7.0
+
+    private var guiding: Bool {
+        let nav = model.navigator
+        return nav.route != nil && !nav.awaitingStart && nav.previewArea == nil && !model.autoResort.browsing && !model.previews.active
+    }
+
+    private var covered: CGFloat { guiding && cardsTop < map.maxY ? min(map.maxY - cardsTop, max(0, map.height - top - 90)) : 0 }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.bottom, covered)
+            .onChange(of: guiding, initial: true) { _, on in
+                mine = nil
+                // Once the cards have taken their place.
+                if on { Task { try? await Task.sleep(for: .milliseconds(400)); if guiding { show() } } }
+            }
+            .onChange(of: stepsOpen) { _, open in if !open, guiding { show() } }
+            .onChange(of: covered) { _, _ in if guiding, mine != nil, camera == mine { show() } }
+            .onChange(of: model.recorder.lastPoint?.time) { _, _ in
+                guard guiding, let mine, camera == mine, let r = mine.region, let me = model.recorder.lastPoint?.coordinate else { return }
+                if abs(me.latitude - r.center.latitude) > r.span.latitudeDelta * 0.35
+                    || abs(me.longitude - r.center.longitude) > r.span.longitudeDelta * 0.35 { show() }
+            }
+    }
+
+    private func show() {
+        guard let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true else { return }
+        let room = CGSize(width: map.width, height: max(90, map.height - top - covered))
+        let r = MapCameraPosition.region(MKCoordinateRegion(center: me.cl, latitudinalMeters: room.height * Self.metresPerPoint,
+                                                            longitudinalMeters: room.width * Self.metresPerPoint))
+        mine = r
+        withAnimation { camera = r }
     }
 }
