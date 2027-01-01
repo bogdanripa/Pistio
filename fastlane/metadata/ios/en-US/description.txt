@@ -1,29 +1,30 @@
-Pistio is your ski-day companion. Record your ski day, find your way around the mountain, and meet your friends at the bottom of the run.
+Pistio shows you where your friends are on the slopes, gets you to them on a route that fits how you ride, and brings the whole group back together.
 
-RECORD YOUR DAY
-• Start a ski day and put your phone in your pocket. Pistio tells runs from lifts and breaks by itself.
-• Runs, vertical, distance, top speed and time on snow, for the day, the season and all time.
-• Your day on the Lock Screen while you ski.
-• Import your history from Ski Tracks (.skiz) and GPX files, with duplicates detected for you.
+1. SEE YOUR FRIENDS ON THE SLOPES
+Open the map and there they are: who's skiing, who's on a lift, who stopped. Tap a friend to see how far they are, send a message, or go to them.
+• You see each other live when you're at the same ski area. Pause it at any time.
+• Add a friend in seconds: shake your phones together, scan a code, or send a link.
 
-NAVIGATE THE MOUNTAIN
-• Piste map with slopes, lifts, huts and toilets, from OpenStreetMap.
-• Routes that match your level: say "take me to slope 32" and get turn-by-turn voice guidance.
-• Voice stays quiet until a fork or a lift is coming up, then tells you which lift and on which side.
-• Works in English and Romanian, with speech recognition on your phone.
+2. GET FROM A TO B, YOUR WAY
+Say "take me to slope 32", or pick a lift, a hut or a friend. Pistio works out which slopes and lifts to take, and tells you each turn out loud.
+• New to skiing? Pistio keeps you off black slopes, and asks first if there's no other way.
+• On a snowboard? Turn off flat green slopes and it goes around them.
+• At resorts that share it, Pistio knows which lifts and slopes are open today and avoids the closed ones.
 
-SKI WITH FRIENDS
-• "Where is everyone?" shows who is already here, who is a few minutes away and who took another way.
-• Smart Meet Up picks the place where your whole group gets together soonest.
-• Of other skiers, only the crew you choose sees where you are. Pause it at any time.
+3. MEET UP, WITHOUT THE PHONE CALLS
+Make a group for your trip. When you've split up, Pistio finds the spot where everyone can be soonest.
+• Each person gets a separate way there, at their own level, with an arrival time.
+• First one down? Tap "Wait for group" and see who's close and who took a wrong turn.
 
-IMPROVE THE MAP TOGETHER
-• Report a closed slope, an icy patch or a lift that is down. Reports expire on their own.
-• Add landmarks ("the lift with the blue bubble") so the voice guidance gets better for everyone.
-
-WATCH
+ALSO IN YOUR POCKET
+• Your ski day, recorded: runs, vertical, top speed and distance, live on your Lock Screen.
+• The nearest toilets and food, and which toilets have no stairs.
+• Map and routes that work without signal.
+• Weather and webcams.
 • Your stats and directions on Apple Watch.
+• Your old seasons, from Ski Tracks (.skiz) and GPX files.
+• In English, German, French, Italian, Polish and Romanian.
 
-Pistio is powered by La Monitori.
+Pistio is powered by La Monitori. Map data from OpenStreetMap.
 
 Pistio uses your location while you record a ski day or follow a route, including when the screen is off, so it can keep recording and guiding you. It never sells your location.
