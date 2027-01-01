@@ -285,17 +285,19 @@ struct KeepMeInView: ViewModifier {
             .onChange(of: stepsOpen) { _, open in if !open, guiding { show() } }
             .onChange(of: covered) { _, _ in if guiding, mine != nil, camera == mine { show() } }
             .onChange(of: model.recorder.lastPoint?.time) { _, _ in
-                guard guiding, let mine, camera == mine, let r = mine.region, let me = model.recorder.lastPoint?.coordinate else { return }
-                if abs(me.latitude - r.center.latitude) > r.span.latitudeDelta * 0.35
-                    || abs(me.longitude - r.center.longitude) > r.span.longitudeDelta * 0.35 { show() }
+                guard guiding, let mine, camera == mine, let c = mine.camera?.centerCoordinate, let me = model.recorder.lastPoint?.coordinate else { return }
+                let away = MKMapPoint(c), here = MKMapPoint(me.cl), points = MKMapPointsPerMeterAtLatitude(c.latitude) * Self.metresPerPoint
+                if abs(here.x - away.x) > room.width * 0.35 * points || abs(here.y - away.y) > room.height * 0.35 * points { show() }
             }
     }
 
+    private var room: CGSize { CGSize(width: map.width, height: max(90, map.height - top - covered)) }
+
     private func show() {
         guard let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true else { return }
-        let room = CGSize(width: map.width, height: max(90, map.height - top - covered))
-        let r = MapCameraPosition.region(MKCoordinateRegion(center: me.cl, latitudinalMeters: room.height * Self.metresPerPoint,
-                                                            longitudinalMeters: room.width * Self.metresPerPoint))
+        // A distance, not a region: a region is fitted into what's free at that instant, so cards still growing made the map zoom out.
+        // The camera sees 30 degrees from the top of the map to its bottom.
+        let r = MapCameraPosition.camera(MapCamera(centerCoordinate: me.cl, distance: map.height * Self.metresPerPoint / (2 * tan(.pi / 12))))
         mine = r
         withAnimation { camera = r }
     }
