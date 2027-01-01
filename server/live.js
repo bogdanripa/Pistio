@@ -23,7 +23,7 @@ import { reliable } from './briefing.js';
 import { closedIn, wayName } from './closedways.js';
 import { TEST_PREFIX, worldSql } from './testaccounts.js';
 import { createRateLimiter } from './testflight.js';
-import { ConnectorError, contextAt, readBoard, span } from './liveparse.js';
+import { ConnectorError, contextAt, hoursOn, readBoard, span } from './liveparse.js';
 import { createLiveFetch } from './livefetch.js';
 import { auditMatches, knownClosed } from './livematch.js';
 import { doubtedLifts } from './livereach.js';
@@ -206,8 +206,8 @@ export function carriedOver(before, items, t, tz, settled) {
 }
 
 /** Minutes after midnight from when a list without a time counts as today's: an hour and a half after the lifts open. */
-export function settledAt(spec) {
-  const day = spec.hours && span(spec.hours.area);
+export function settledAt(spec, date) {
+  const hours = hoursOn(spec, date), day = hours && span(hours.area);
   return minutesOf(day?.opens ?? '08:30') + 90;
 }
 
@@ -447,7 +447,7 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
           const row = rows.get(area) || {}, tz = await zoneOf(area, row, who);
           if (!tz) return;
           const local = contextAt(t, tz), connector = connectors.get(area);
-          const why = dueNow({ t, local, ...who, closes: connector?.spec.closes, settled: connector ? settledAt(connector.spec) : null, row });
+          const why = dueNow({ t, local, ...who, closes: connector?.spec.closes, settled: connector ? settledAt(connector.spec, local.localDate) : null, row });
           if (!why) return;
           if (who.group && !connector) {
             if (why === 'closing' || busy.has(who.group) || row.wait_until > t) return;
@@ -516,9 +516,9 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
   async function statusOf(area, t) {
     const row = (await q('SELECT tz, snapshot, closures, ridden, last_error FROM live_areas WHERE area = $1', [area])).rows[0], spec = connectors.get(area)?.spec;
     if (!row?.snapshot) return null;
-    const tz = spec?.timeZone || row.tz || 'UTC', items = shownNow({ ...row, hours: spec?.hours, tz, t });
+    const tz = spec?.timeZone || row.tz || 'UTC', hours = hoursOn(spec, contextAt(t, tz).localDate), items = shownNow({ ...row, hours, tz, t });
     const count = (kind, was) => ({ ...was, open: items.filter((i) => i.kind === kind && i.status === 'open').length });
-    return { ...row.snapshot, tz, hours: spec?.hours ?? null, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items };
+    return { ...row.snapshot, tz, hours, lifts: count('lift', row.snapshot.lifts), slopes: count('slope', row.snapshot.slopes), failing: row.last_error !== null, items };
   }
 
   /** What of the bigger area's [status] is [area]'s own; all of it when [area] isn't inside another. */

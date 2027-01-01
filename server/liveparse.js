@@ -1,7 +1,7 @@
 // Resorts' live status connectors: loading them, running them, and checking what they say before anyone sees it.
 //
 // A connector is a folder live-status/resorts/<area id>/ with
-// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
+// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours? (one, or a list by part of the season), expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
 // - connector.js: two plain functions. requests(responses, ctx) says what to fetch next ([] when it has everything) and
 //   read(responses, ctx) turns the answers into { updatedAt?, listDay?, items: [{ id, name, kind, status }] }. listDay ("2026-12-30"): the
 //   day on a list that has no time. The connector says itself how old a list it still believes; skiers see the day, or its age.
@@ -28,6 +28,8 @@ const bad = (why) => { throw new ConnectorError('bad_connector', why); };
 const time = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 /** "08:30-16:30" -> { opens, closes }, or null. */
 export const span = (s) => { const [opens, closes, more] = String(s).split('-'); return time(opens) && time(closes) && !more && opens < closes ? { opens, closes } : null; };
+/** The hours of [spec] on [date]: its only ones, or of several parts of the season, in order, the first that hasn't ended (else the last). Null without any. */
+export const hoursOn = (spec, date) => { const all = [spec?.hours ?? []].flat(); return all.find((h) => date <= h.until) ?? all.at(-1) ?? null; };
 const zone = (tz) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 
 /** Throws unless [spec], a connector.json, is one for [area]. */
@@ -42,8 +44,12 @@ export function checkSpec(spec, area) {
   if (typeof spec.timeZone !== 'string' || !zone(spec.timeZone)) bad('timeZone');
   if (spec.closes !== undefined && !time(spec.closes)) bad('closes');
   if (spec.hours !== undefined) {
-    const { area: usual, lifts = {}, until } = spec.hours || {};
-    if (!span(usual) || typeof lifts !== 'object' || !Object.values(lifts).every(span) || !/^20\d\d-\d\d-\d\d$/.test(until)) bad('hours');
+    const all = [spec.hours].flat();
+    if (!all.length || all.length > 12) bad('hours');
+    all.forEach((h, i) => {
+      const { area: usual, lifts = {}, until } = h || {};
+      if (!span(usual) || !lifts || typeof lifts !== 'object' || !Object.values(lifts).every(span) || !/^20\d\d-\d\d-\d\d$/.test(until) || (i && until <= all[i - 1].until)) bad('hours');
+    });
   }
   if (!KINDS.every((k) => Number.isInteger(spec.expect?.[`${k}s`]) && spec.expect[`${k}s`] >= 0) || spec.expect.lifts + spec.expect.slopes < 1) bad('expect');
   const items = spec.items && typeof spec.items === 'object' && !Array.isArray(spec.items) ? Object.entries(spec.items) : bad('items');

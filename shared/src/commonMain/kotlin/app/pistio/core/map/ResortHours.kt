@@ -42,6 +42,8 @@ internal object ResortHours {
         area("ska-4c87ad2b81", hours = "2026 Nov 28-2027 May 02 08:30-16:30")
         // les3vallees.com, "Slopes and skilifts", read 2026-12-23: what most lifts of each valley do.
         area("ska-68b126bc31", "ska-23365b5cea", "ska-e13d9d82f7", hours = "2026 Dec 05-2027 Apr 18 09:00-16:30")
+        // serrechevalier-pass.com, timetable 2026-2027, read 2027-01-01: what most lifts do. Each lift's own are in live-status.
+        area("ska-94cb050e1e", hours = "2026 Dec 05-2027 Jan 29 09:00-16:15; 2027 Jan 30-2027 Mar 26 09:00-16:45; 2027 Mar 27-2027 Apr 18 09:00-16:30")
         area("ska-3ab7375c47", "ska-b66cd0bd82", hours = "2026 Nov 21-2027 May 02 09:15-16:30")
     }
 

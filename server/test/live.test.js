@@ -9,7 +9,7 @@ import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow, together } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
-import { checkAnswer, checkSpec, contextAt, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { checkAnswer, checkSpec, contextAt, hoursOn, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { doubtedLifts } from '../livereach.js';
 import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
@@ -407,6 +407,11 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.equal(all(8, 31, {}, { checkedAt: rome(8, 29) }), 'open,open,open'); assert.equal(all(8, 31, {}, { checkedAt: rome(8, 10) }), 'open,unknown,unknown');
   assert.equal(all(8, 29, {}, { checkedAt: rome(8, 28) }), 'open,closed,unknown');
   assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
+  // A timetable that changes during the season: a list, in order.
+  const jan = { area: '09:00-16:15', until: '2027-01-29' }, feb = { area: '09:00-16:45', until: '2027-03-26' }, season = checkSpec({ ...SPEC, hours: [jan, feb] }, 'ska-x');
+  assert.deepEqual(['2027-01-02', '2027-01-29', '2027-01-30', '2027-05-01'].map((d) => hoursOn(season, d)), [jan, jan, feb, feb]);
+  assert.equal(hoursOn(SPEC, '2027-01-02'), null); assert.equal(hoursOn(undefined, '2027-01-02'), null); assert.equal(hoursOn({ hours: jan }, '2027-01-02'), jan);
+  for (const hours of [[feb, jan], [], [jan, null]]) assert.throws(() => checkSpec({ ...SPEC, hours }, 'ska-x'), /hours/);
 });
 
 test('a board read before opening with nothing open says it is early, not that all is closed today', () => {

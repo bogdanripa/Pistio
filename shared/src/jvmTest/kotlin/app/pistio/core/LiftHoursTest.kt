@@ -55,7 +55,7 @@ class LiftHoursTest {
     @Test fun everySeededScheduleReads() {
         // Christmas week and February: each resort's own hours, on every day of the week.
         for (id in listOf("madonna-di-campiglio", "ska-0e7ba1fd10", "ska-249b71bbd0", "poiana-brasov", "ska-752b2fef10",
-            "ska-4c87ad2b81", "ska-68b126bc31", "ska-3ab7375c47")) for (day in 1..28) {
+            "ska-4c87ad2b81", "ska-68b126bc31", "ska-3ab7375c47", "ska-94cb050e1e")) for (day in 1..28) {
             val h = LiftHours.today(id, null, at("2027-02-${day.toString().padStart(2, '0')}", 12, 0), zone).resort
             assertEquals(HoursSource.RESORT, h.source, id); assertNotNull(h.hours, id)
         }
