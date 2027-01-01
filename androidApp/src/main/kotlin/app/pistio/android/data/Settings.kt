@@ -6,6 +6,7 @@ import app.pistio.core.account.SignOut
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.SkierProfile
 import app.pistio.core.routing.SlopeChoice
+import app.pistio.core.routing.Sport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,8 @@ enum class Ability(val profile: SkierProfile, val prefs: RoutePreferences) {
 data class SettingsState(
     val displayName: String = "Me",
     val ability: Ability = Ability.INTERMEDIATE,
+    /** Skis or snowboard; null until they say. */
+    val sport: Sport? = null,
     /** On by default: the point is finding your friends. Shared only while recording. */
     val shareLiveLocation: Boolean = true,
     /** "Count my pace in the median": off until the skier turns it on. */
@@ -67,7 +70,10 @@ data class SettingsState(
     val profile: SkierProfile get() = routePrefs.applyTo(ability.profile)
 
     /** A level comes with sensible colours (a beginner avoids blacks); they can be changed after. */
-    fun withLevel(a: Ability) = copy(ability = a, routePrefs = a.prefs)
+    fun withLevel(a: Ability) = copy(ability = a, routePrefs = a.prefs.on(sport))
+
+    /** Skis or snowboard decides the greens, unless they chose those themselves. */
+    fun withSport(to: Sport) = copy(sport = to, routePrefs = routePrefs.changed(ability.prefs, sport, to))
 
     /** Language tag for speech: the chosen one, or the phone's. */
     fun languageTag(): String = if (language == "system") java.util.Locale.getDefault().toLanguageTag() else language
@@ -91,6 +97,7 @@ class Settings(context: Context) {
         SettingsState(
             displayName = prefs.getString("displayName", "Me") ?: "Me",
             ability = runCatching { Ability.valueOf(prefs.getString("ability", "")!!) }.getOrDefault(Ability.INTERMEDIATE),
+            sport = runCatching { Sport.valueOf(prefs.getString("sport", "")!!) }.getOrNull(),
             shareLiveLocation = prefs.getBoolean("shareLiveLocation", true),
             sharePace = prefs.getBoolean("sharePace", false),
             contributeTraces = prefs.getBoolean("contributeTraces", true),
@@ -107,7 +114,7 @@ class Settings(context: Context) {
             notifyFriendDays = prefs.getBoolean("notifyFriendDays", true),
         ).let { st ->
             fun choice(k: String, d: SlopeChoice) = runCatching { SlopeChoice.valueOf(prefs.getString(k, "")!!) }.getOrDefault(d)
-            val base = st.ability.prefs
+            val base = st.ability.prefs.on(st.sport)
             st.copy(
                 routePrefs = RoutePreferences(choice("prefGreen", base.green), choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
                 askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
@@ -130,7 +137,7 @@ class Settings(context: Context) {
 
     /** Every setting changed, by hand or not, except the name (its text is theirs). */
     private fun logChanges(old: SettingsState, new: SettingsState) {
-        fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
+        fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "sport" to (s.sport?.name?.lowercase() ?: "none"), "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
             "contributeTraces" to s.contributeTraces, "shareNewSlopes" to s.shareNewSlopes, "newSlopesTold" to s.newSlopesTold, "staffAccessTold" to s.staffAccessTold, "voiceGuidance" to s.voiceGuidance,
             "language" to s.language, "skiDayReminders" to s.skiDayReminders, "autoStartDay" to s.autoStartDay, "notifyFriendDays" to s.notifyFriendDays,
             "prefGreen" to s.routePrefs.green.name, "prefBlue" to s.routePrefs.blue.name, "prefRed" to s.routePrefs.red.name, "prefBlack" to s.routePrefs.black.name,
@@ -146,6 +153,7 @@ class Settings(context: Context) {
         prefs.edit()
             .putString("displayName", s.displayName)
             .putString("ability", s.ability.name)
+            .putString("sport", s.sport?.name)
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
             .putBoolean("sharePace", s.sharePace)
             .putBoolean("contributeTraces", s.contributeTraces)

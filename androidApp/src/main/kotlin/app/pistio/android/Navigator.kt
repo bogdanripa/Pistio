@@ -135,7 +135,7 @@ class Navigator(
         override val doing get() = tracker.state.value.mode.activity
         override val sayingIn get() = speech()
         override val skier get() = PaceBook.profile(settings.current.profile, paceBook(), recentDays().take(10))
-        override val skierLevel get() = settings.current.ability.name.lowercase()
+        override val skierLevel get() = settings.current.let { s -> s.ability.name.lowercase() + (s.sport?.let { " " + it.name.lowercase() } ?: "") }
         override val routingNow get() = conditionsNow()
         override val friendFixes get() = this@Navigator.friendFixes()
         override val recordingDay get() = tracker.state.value.isRecording

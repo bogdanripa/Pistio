@@ -5,6 +5,7 @@ import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.SkierProfile
 import app.pistio.core.routing.SlopeChoice
+import app.pistio.core.routing.Sport
 import app.pistio.core.voice.VoiceCommands
 import app.pistio.core.voice.VoiceIntent
 import kotlin.test.Test
@@ -56,6 +57,32 @@ class RoutePrefsVoiceTest {
         val p = RoutePreferences.INTERMEDIATE.with(choices("prefer not green slopes")).applyTo(SkierProfile.INTERMEDIATE)
         assertEquals(setOf(PisteDifficulty.NOVICE, PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT), p.preferAvoid)
         assertEquals(setOf(PisteDifficulty.EASY), RoutePreferences(blue = SlopeChoice.AVOID).applyTo(SkierProfile.INTERMEDIATE).avoid)
+    }
+
+    /** Skis: greens are fine. Snowboard, or not asked yet: as the level has them (Bogdan, 2027-01-01). */
+    @Test
+    fun skisOrSnowboard() {
+        val fine = SlopeChoice.ALLOW; val rather = SlopeChoice.PREFER_AVOID
+        for (level in listOf(RoutePreferences.INTERMEDIATE, RoutePreferences.ADVANCED)) {
+            assertEquals(listOf(fine, rather, rather), listOf(Sport.SKI, Sport.SNOWBOARD, null).map { level.on(it).green })
+            assertEquals(level.copy(green = fine), level.on(Sport.SKI), "only the greens change")
+            assertEquals(level.on(Sport.SKI), level.changed(level, null, Sport.SKI))
+            assertEquals(level, level.on(Sport.SKI).changed(level, Sport.SKI, Sport.SNOWBOARD))
+        }
+        // Beginners learn on greens, whatever is on their feet.
+        for (s in Sport.entries) assertEquals(RoutePreferences.BEGINNER, RoutePreferences.BEGINNER.on(s))
+    }
+
+    /** What someone chose for greens by hand, and for the other colours, is theirs. */
+    @Test
+    fun theirOwnColoursStay() {
+        val level = RoutePreferences.ADVANCED
+        val never = level.copy(green = SlopeChoice.AVOID, black = SlopeChoice.AVOID)
+        for (s in Sport.entries) assertEquals(never, never.changed(level, null, s))
+        val greensOnABoard = level.copy(green = SlopeChoice.ALLOW)
+        assertEquals(greensOnABoard, greensOnABoard.changed(level, null, Sport.SNOWBOARD))
+        val noBlacks = level.copy(black = SlopeChoice.AVOID)
+        assertEquals(noBlacks.copy(green = SlopeChoice.ALLOW), noBlacks.changed(level, null, Sport.SKI))
     }
 
     @Test

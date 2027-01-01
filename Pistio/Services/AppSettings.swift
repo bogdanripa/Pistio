@@ -26,6 +26,14 @@ final class AppSettings {
             case .advanced: return SkierProfile.companion.ADVANCED
             }
         }
+        /// The level's own colours, before skis or snowboard.
+        var prefs: RoutePreferences {
+            switch self {
+            case .beginner: return RoutePreferences.companion.BEGINNER
+            case .intermediate: return RoutePreferences.companion.INTERMEDIATE
+            case .advanced: return RoutePreferences.companion.ADVANCED
+            }
+        }
     }
 
     var ability: Ability {
@@ -49,14 +57,21 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(askedLevel, forKey: "askedLevel"); if askedLevel != oldValue { Analytics.setting("askedLevel", askedLevel) } }
     }
 
+    /// Skis or snowboard; nil until they say.
+    private(set) var sport: Sport? {
+        didSet { UserDefaults.standard.set(sport?.name, forKey: "sport"); if sport != oldValue { Analytics.setting("sport", sport?.name.lowercased() ?? "none") } }
+    }
+
     /// A level comes with sensible colours (a beginner avoids blacks); the skier can change them after.
     func setLevel(_ a: Ability) {
         ability = a
-        switch a {
-        case .beginner: routePrefs = RoutePreferences.companion.BEGINNER
-        case .intermediate: routePrefs = RoutePreferences.companion.INTERMEDIATE
-        case .advanced: routePrefs = RoutePreferences.companion.ADVANCED
-        }
+        routePrefs = a.prefs.on(sport: sport)
+    }
+
+    /// Skis or snowboard decides the greens, unless they chose those themselves.
+    func setSport(_ to: Sport) {
+        routePrefs = routePrefs.changed(level: ability.prefs, from: sport, to: to)
+        sport = to
     }
     /// The name was confirmed (onboarding, or once for people who signed up before build 29).
     var nameConfirmed: Bool {
@@ -154,7 +169,9 @@ final class AppSettings {
             d.string(forKey: k).flatMap { n in SlopeChoice.entries.first { $0.name == n } } ?? fallback
         }
         let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
-        let base: RoutePreferences = lvl == .beginner ? .companion.BEGINNER : lvl == .intermediate ? .companion.INTERMEDIATE : .companion.ADVANCED
+        let rides = d.string(forKey: "sport").flatMap { n in Sport.entries.first { $0.name == n } }
+        sport = rides
+        let base = lvl.prefs.on(sport: rides)
         routePrefs = RoutePreferences(green: choice("prefGreen", base.green), blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
         let asked = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil
         askedLevel = asked

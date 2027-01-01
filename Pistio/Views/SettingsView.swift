@@ -36,6 +36,12 @@ struct SettingsView: View {
                 Section(SettingsWords.shared.you(sp: sp)) {
                     MyPhotoRow()
                     TextField(SettingsWords.shared.displayName(sp: sp), text: $settings.displayName)
+                    Picker(texts.sportQuestion, selection: Binding(get: { settings.sport }, set: { if let to = $0 { settings.setSport(to) } })) {
+                        ForEach(Sport.entries, id: \.self) { Text($0.label(texts: sp.texts)).tag(Optional($0)) }
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large) // gloves
+                    .labelsHidden()
                     Picker(SettingsWords.shared.ability(sp: sp), selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }

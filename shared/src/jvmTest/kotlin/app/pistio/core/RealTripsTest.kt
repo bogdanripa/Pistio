@@ -2,6 +2,7 @@ package app.pistio.core
 
 import app.pistio.core.guidance.ManeuverBuilder
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
 import app.pistio.core.routing.Itinerary
@@ -11,6 +12,7 @@ import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.routing.Sport
 import app.pistio.core.voice.VoiceCommands
 import kotlin.math.abs
 import kotlin.test.Test
@@ -63,6 +65,18 @@ class RealTripsTest {
             listOf("Boyes", "Bruyères", "Venturon", "Bouvreuil", "Mures Rouges", "Ours", "Truite", "Pas du Lac", "Combe de la Saulire", "Renards", "Petit Lac", "Biollay")
                 .filter { n -> titles.any { n.lowercase() in it.lowercase() } }, titles.toString())
         assertTrue(route.duration in 55 * 60.0..70 * 60.0, "${route.duration / 60} min")
+    }
+
+    /** The same trip for the same level: a snowboarder is kept off greens a skier takes, and it costs the boarder little. */
+    @Test
+    fun skisAndSnowboardGoTheirOwnWay() {
+        val to = valleys.nearestNode(Coordinate(45.4088637, 6.629398))!!
+        fun route(s: Sport) = Router(valleys).options(Coordinate(45.3142, 6.544), null, to,
+            RoutePreferences.INTERMEDIATE.on(s).applyTo(SkierProfile.INTERMEDIATE), open).first()
+        fun greens(r: Route) = r.steps.filter { valleys.ways[it.wayId]?.difficulty == PisteDifficulty.NOVICE }.sumOf { it.distance }
+        val ski = route(Sport.SKI); val board = route(Sport.SNOWBOARD)
+        assertTrue(greens(board) < greens(ski))
+        assertTrue(ski.duration <= board.duration && board.duration < ski.duration + 10 * 60)
     }
 
     /**

@@ -110,6 +110,7 @@ class OnboardingTest {
         rule.waitText("Friends see this name")
 
         rule.tapText("Advanced", substring = true)
+        rule.tapText("Skis")
         rule.tapText("Done")
         onSkiScreen()
         val s = T.c.settings.current
@@ -117,6 +118,8 @@ class OnboardingTest {
         assertTrue(s.nameConfirmed)
         assertTrue(s.askedLevel)
         assertEquals("ADVANCED", s.ability.name)
+        assertEquals("SKI", s.sport?.name)
+        assertEquals("ALLOW", s.routePrefs.green.name)
     }
 
     @Test fun nameStep_skipKeepsSuggestion() {
