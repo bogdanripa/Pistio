@@ -38,7 +38,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
     /**
      * Recommends meeting points nobody has to walk to where there are any, minimising the latest arrival, then total travel (near-ties within a
      * minute go to the option with less total travel, avoiding detours for everyone to save one
-     * person a few seconds). Returns up to [limit] options at least [minSeparation] m apart.
+     * person a few seconds). Returns up to [limit] options at least [minSeparation] m apart, each with its own name.
      */
     fun recommend(
         group: List<Participant>,
@@ -65,10 +65,13 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
         val picked = mutableListOf<PointOfInterest>()
         for (s in scored) {
             if (picked.size >= limit) break
-            if (picked.all { it.coordinate.distanceTo(s.poi.coordinate) >= minSeparation }) picked += s.poi
+            // Two places can share a name (a hut mapped twice, or its bar): only the better one, or nobody could tell them apart.
+            if (picked.all { it.coordinate.distanceTo(s.poi.coordinate) >= minSeparation && !name(it).equals(name(s.poi), ignoreCase = true) }) picked += s.poi
         }
-        return picked.map { makePlan(ways, it.nodeId, router.speech.poiName(it, router.map)) }
+        return picked.map { makePlan(ways, it.nodeId, name(it)) }
     }
+
+    private fun name(poi: PointOfInterest): String = router.speech.poiName(poi, router.map).trim()
 
     fun staleParticipants(group: List<Participant>): List<Participant> =
         group.filter { conditions.now - it.updatedAt > staleAfter }

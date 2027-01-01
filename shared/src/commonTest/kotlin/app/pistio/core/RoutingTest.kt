@@ -11,6 +11,7 @@ import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Provenance
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.LiftHours
+import app.pistio.core.map.PointOfInterest
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
 import app.pistio.core.routing.RouteAdvice
@@ -187,6 +188,16 @@ class RoutingTest {
         assertTrue(options.isNotEmpty())
         assertTrue(options.first().latestArrival <= plan.latestArrival + 60)
         assertTrue(options.all { it.unreachable.isEmpty() })
+    }
+
+    /** Seen in Campiglio: "Nube d'Argento" twice in the list, at two places 250 m apart. */
+    @Test
+    fun aMeetingPointIsSuggestedOnce() {
+        val group = listOf(Participant("a", "A", SampleResort.top, SkierProfile.ADVANCED, now))
+        fun hut(id: String, name: String, at: Coordinate) = PointOfInterest(id, PointOfInterest.Kind.RESTAURANT, name, at, node(at))
+        val options = MeetUpPlanner(router, cond).recommend(group, listOf(
+            hut("1", "Nube d'Argento", SampleResort.top), hut("2", "Nube d'argento ", SampleResort.bottom), hut("3", "Ober1", SampleResort.ursulBottom)))
+        assertEquals(listOf("Nube d'Argento", "Ober1"), options.map { it.meetingName })
     }
 
     @Test
