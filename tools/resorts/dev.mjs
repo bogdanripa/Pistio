@@ -23,7 +23,7 @@ function made(id) {
   });
   const day = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10), at = (tempC, alt, code) => ({ tempC, alt, code, windKmh: alt > 1500 ? 38 : 6 });
   return { area: id, now: t, status: { source: spec.source, thirdParty: spec.thirdParty || null, tz: r.tz, checkedAt, updatedAt: n0(id) ? checkedAt - 900 : null, stale: mode === 'old', hours: null, items: list },
-    weather: { at: t - 900, top: at(-9.4, 1799, 71), mid: at(-5, 1400, 2), base: at(-0.4, 1020, 0), days: [0, 1, 2, 3, 4, 5, 6].map((n) => ({ day: day(n), hiC: 1 - n, loC: -9 + n, code: [71, 0, 2, 3, 61, 45, 95][n], snowCm: n ? 0 : 12, sunH: n === 1 ? 6 : 0.4 })) },
+    weather: { at: t - 900, top: at(-9.4, 1799, 71), mid: at(-5, 1400, 2), base: at(-0.4, 1020, 0), days: [0, 1, 2, 3, 4, 5, 6].map((n) => ({ day: day(n), hiC: 1 - n, loC: -9 + n, code: [71, 0, 2, 3, 61, 45, 95][n], snowCm: n ? 0 : 12, sunH: [0.4, 6, 3, 0.4, 0.4, 4, 7][n] })) },
     webcams: [{ name: 'Postăvaru peak', alt: 1799, url: 'https://example.com/a', source: 'example.com' }, { name: 'Bottom of the gondola', alt: null, url: 'https://example.com/b', source: 'example.com' }] };
 }
 const n0 = (id) => id !== 'ska-e057dafbfd';
