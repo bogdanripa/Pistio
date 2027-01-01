@@ -826,29 +826,29 @@ struct SkiView: View {
     }
 }
 
-/// "George is nearby": a crew friend just came within a few hundred metres after a while away.
+/// "George is nearby": a crew friend just came within a few hundred metres after a while away. One small line, and not
+/// for long: it stands over the map, where the friend is. The notification says it too.
 struct NearbyBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let a = model.nearby.last {
-            HStack(spacing: 12) {
-                Text(String(a.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(Color.brandBlue)
-                    .frame(width: 38, height: 38).background(Circle().fill(.white))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(a.title).font(.body(16, .heavy)).foregroundStyle(.white)
-                    Text(a.text).font(.body(13)).foregroundStyle(.white.opacity(0.9)).lineLimit(2)
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Text(String(a.name.prefix(1)).uppercased()).font(.display(13)).foregroundStyle(Color.brandBlue)
+                    .frame(width: 24, height: 24).background(Circle().fill(.white))
+                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.leading, 6).padding(.trailing, 14).padding(.vertical, 6)
+            .background(Brand.glow, in: RoundedRectangle(cornerRadius: 18))
             .compositingGroup() // the shadow of the shape only, not of the words on it
-            .shadow(radius: 6, y: 3)
+            .shadow(radius: 4, y: 2)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("nearbyBanner")
             .onTapGesture { Analytics.tap("nearby_banner_close"); model.nearby.last = nil }
             .task(id: a.title) {
-                try? await Task.sleep(for: .seconds(20))
-                model.nearby.last = nil
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { model.nearby.last = nil } // a second friend has their own 8 seconds
             }
         }
     }

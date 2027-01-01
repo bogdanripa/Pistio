@@ -664,23 +664,23 @@ private fun TogetherSheet(ids: List<String>, friends: List<app.pistio.android.da
     }
 }
 
-/** "George is nearby": a friend from my crew just came within a few hundred metres after a while away. */
+/**
+ * "George is nearby": a friend from my crew just came within a few hundred metres after a while away. One small line, and
+ * not for long: it stands over the map, where the friend is. The notification says it too.
+ */
 @Composable
 private fun NearbyBanner(vm: AppViewModel) {
     val alert by vm.container.nearby.last.collectAsStateWithLifecycle()
     val a = alert ?: return
-    LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(20_000); vm.container.nearby.dismiss() }
-    Surface(Modifier.fillMaxWidth().clickable { Usage.tap("nearby_banner_close"); vm.container.nearby.dismiss() }, shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+    LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(8_000); vm.container.nearby.dismiss() }
+    Surface(Modifier.testTag("nearby_banner").clickable { Usage.tap("nearby_banner_close"); vm.container.nearby.dismiss() }, shape = RoundedCornerShape(18.dp), shadowElevation = 4.dp,
         color = Color.Transparent) {
-        Row(Modifier.background(Brand.glow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Brand.Blue)
+        Row(Modifier.background(Brand.glow).padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(24.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 13.sp, color = Brand.Blue)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(a.title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
-                Text(a.text, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            Spacer(Modifier.width(8.dp))
+            Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
