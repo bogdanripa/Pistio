@@ -1008,6 +1008,7 @@ final class ScreenTourUITests: XCTestCase {
         launch(["-onboarding", "YES"])
         sleep(2)
         shot("first-questions")
+        if tap(id: "sportSki") { shot("first-questions-skis") }
         pageDown()
         shot("first-questions-below")
         if tap(id: "slopeColours") { pageDown(); shot("first-questions-colours") }
@@ -1022,16 +1023,6 @@ final class ScreenTourUITests: XCTestCase {
         launch(["-onboarding", "YES"] + Self.largest)
         sleep(2)
         shot("first-questions-largest-text")
-        // Who had Pistio before the question: once, one tap.
-        launch(["-askSport", "YES"] + Self.largest)
-        XCTAssertTrue(app.buttons["sportSnowboard"].waitForExistence(timeout: 15))
-        shot("skis-or-snowboard-largest-text")
-        launch(["-askSport", "YES"])
-        let board = app.buttons["sportSnowboard"]
-        XCTAssertTrue(board.waitForExistence(timeout: 15))
-        shot("skis-or-snowboard")
-        board.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["mapLocate"].waitForExistence(timeout: 15), "one answer and it's gone")
     }
 
     func test12_my_messages() {

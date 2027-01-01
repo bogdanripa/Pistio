@@ -945,7 +945,7 @@ enum class SlopeChoice {
     }
 }
 
-/** What they ride. Asked with the level, and once of whoever had Pistio before the question. */
+/** What they ride. Asked with the level when getting started, then only in Settings. */
 enum class Sport {
     SKI, SNOWBOARD;
 

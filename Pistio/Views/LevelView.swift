@@ -36,7 +36,6 @@ struct RoutePrefsRows: View {
 struct SportTiles: View {
     @Environment(\.dynamicTypeSize) private var size
     let chosen: Sport?
-    var tall = false
     let pick: (Sport) -> Void
 
     var body: some View {
@@ -55,36 +54,12 @@ struct SportTiles: View {
             }
             .foregroundStyle(Color.brandInk)
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: tall ? 96 : 64)
+            .frame(maxWidth: .infinity, minHeight: 64)
             .background(chosen == s ? Color.brandPick : Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(TilePress())
         .accessibilityAddTraits(chosen == s ? .isSelected : [])
         .accessibilityIdentifier(s == .ski ? "sportSki" : "sportSnowboard")
-    }
-}
-
-/// Once, for whoever had Pistio before the question: one tap and it's gone.
-struct SportView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View { trackedBody.tracked("SportView") }
-
-    @ViewBuilder private var trackedBody: some View {
-        let settings = model.settings
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(texts.sportQuestion).font(.title.bold()).foregroundStyle(Color.brandInk)
-                Text(texts.sportWhy).foregroundStyle(Color(uiColor: .secondaryLabel))
-                SportTiles(chosen: nil, tall: true) { Analytics.tap("sport", ["sport": $0.name.lowercased()]); settings.setSport($0); settings.askedSport = true }
-                Button { Analytics.tap("sport_skip"); settings.askedSport = true } label: {
-                    Text(texts.skip).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-                }
-                .foregroundStyle(Color(uiColor: .secondaryLabel))
-            }
-            .padding(24)
-        }
-        .background(Color.brandPaper.ignoresSafeArea())
     }
 }
 
@@ -159,7 +134,7 @@ struct LevelView: View {
                 .accessibilityHint(texts.showMoreOrLess)
                 .accessibilityIdentifier("slopeColours")
                 if colours { RoutePrefsRows() }
-                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedSport = true; settings.askedLevel = true }
+                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                     .disabled(model.checkingName)
@@ -180,7 +155,6 @@ struct LevelView: View {
             if !name.isEmpty, DisplayName.shared.problem(raw: name) != nil { withAnimation { page.scrollTo("name", anchor: .center) }; return }
             model.confirmName(name)
             if let country { model.events.live(in: country, from: "onboarding") }
-            model.settings.askedSport = true
             model.settings.askedLevel = true
         } label: {
             Text(texts.done).font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility3).frame(maxWidth: .infinity, minHeight: 50)

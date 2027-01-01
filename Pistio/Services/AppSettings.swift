@@ -61,10 +61,6 @@ final class AppSettings {
     private(set) var sport: Sport? {
         didSet { UserDefaults.standard.set(sport?.name, forKey: "sport"); if sport != oldValue { Analytics.setting("sport", sport?.name.lowercased() ?? "none") } }
     }
-    /// "Skis or snowboard?" answered (or skipped): with the level, or once on its own for whoever had Pistio before it.
-    var askedSport: Bool {
-        didSet { UserDefaults.standard.set(askedSport, forKey: "askedSport"); if askedSport != oldValue { Analytics.setting("askedSport", askedSport) } }
-    }
 
     /// A level comes with sensible colours (a beginner avoids blacks); the skier can change them after.
     func setLevel(_ a: Ability) {
@@ -175,7 +171,6 @@ final class AppSettings {
         let lvl = Ability(rawValue: d.string(forKey: "ability") ?? "") ?? .intermediate
         let rides = d.string(forKey: "sport").flatMap { n in Sport.entries.first { $0.name == n } }
         sport = rides
-        askedSport = d.bool(forKey: "askedSport")
         let base = lvl.prefs.on(sport: rides)
         routePrefs = RoutePreferences(green: choice("prefGreen", base.green), blue: choice("prefBlue", base.blue), red: choice("prefRed", base.red), black: choice("prefBlack", base.black))
         let asked = d.bool(forKey: "askedLevel") || d.string(forKey: "ability") != nil

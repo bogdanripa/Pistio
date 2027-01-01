@@ -61,8 +61,6 @@ data class SettingsState(
     val routePrefs: RoutePreferences = RoutePreferences.INTERMEDIATE,
     /** Onboarding's "How do you ski?" answered (or skipped). */
     val askedLevel: Boolean = false,
-    /** "Skis or snowboard?" answered (or skipped): with the level, or once on its own for whoever had Pistio before it. */
-    val askedSport: Boolean = false,
     /** The name friends see was confirmed (onboarding, or once on the first open after build 29). */
     val nameConfirmed: Boolean = false,
     /** Agreed to the rules for typed messages (asked once, before the first one). */
@@ -120,7 +118,6 @@ class Settings(context: Context) {
             st.copy(
                 routePrefs = RoutePreferences(choice("prefGreen", base.green), choice("prefBlue", base.blue), choice("prefRed", base.red), choice("prefBlack", base.black)),
                 askedLevel = prefs.getBoolean("askedLevel", prefs.contains("ability")),
-                askedSport = prefs.getBoolean("askedSport", false),
                 nameConfirmed = prefs.getBoolean("nameConfirmed", false),
                 messageRulesAgreed = prefs.getBoolean("messageRulesAgreed", false),
             )
@@ -140,7 +137,7 @@ class Settings(context: Context) {
 
     /** Every setting changed, by hand or not, except the name (its text is theirs). */
     private fun logChanges(old: SettingsState, new: SettingsState) {
-        fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "sport" to (s.sport?.name?.lowercase() ?: "none"), "askedSport" to s.askedSport, "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
+        fun values(s: SettingsState) = listOf("ability" to s.ability.name.lowercase(), "sport" to (s.sport?.name?.lowercase() ?: "none"), "shareLiveLocation" to s.shareLiveLocation, "sharePace" to s.sharePace,
             "contributeTraces" to s.contributeTraces, "shareNewSlopes" to s.shareNewSlopes, "newSlopesTold" to s.newSlopesTold, "staffAccessTold" to s.staffAccessTold, "voiceGuidance" to s.voiceGuidance,
             "language" to s.language, "skiDayReminders" to s.skiDayReminders, "autoStartDay" to s.autoStartDay, "notifyFriendDays" to s.notifyFriendDays,
             "prefGreen" to s.routePrefs.green.name, "prefBlue" to s.routePrefs.blue.name, "prefRed" to s.routePrefs.red.name, "prefBlack" to s.routePrefs.black.name,
@@ -157,7 +154,6 @@ class Settings(context: Context) {
             .putString("displayName", s.displayName)
             .putString("ability", s.ability.name)
             .putString("sport", s.sport?.name)
-            .putBoolean("askedSport", s.askedSport)
             .putBoolean("shareLiveLocation", s.shareLiveLocation)
             .putBoolean("sharePace", s.sharePace)
             .putBoolean("contributeTraces", s.contributeTraces)
