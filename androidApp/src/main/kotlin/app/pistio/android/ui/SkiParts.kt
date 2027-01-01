@@ -335,11 +335,6 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.you(sp))
         MyPhotoRow(vm)
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
-        // Skis or snowboard, then the level: both set the colours below.
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            // usage: logged as ui/setting
-            app.pistio.core.routing.Sport.entries.forEach { r -> FilterChip(s.sport == r, { vm.settings.update { it.withSport(r) } }, { Text(r.label(sp.texts)) }) }
-        }
         // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             // usage: logged as ui/setting
@@ -395,6 +390,12 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
         ToggleRow(SettingsWords.newSlopes(sp), s.shareNewSlopes) { v -> vm.container.newSlopes.turn(v) }
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
+        // Nobody changes this often: down here, not with the level (Bogdan, 1 Jan 2027).
+        SectionTitle(sp.texts.sportQuestion)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // usage: logged as ui/setting
+            app.pistio.core.routing.Sport.entries.forEach { r -> FilterChip(s.sport == r, { vm.settings.update { it.withSport(r) } }, { Text(r.label(sp.texts)) }) }
+        }
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }
