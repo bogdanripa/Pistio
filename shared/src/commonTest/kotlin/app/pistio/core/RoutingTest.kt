@@ -210,6 +210,7 @@ class RoutingTest {
         assertEquals(lines.sortedByDescending { it.width }, lines, "the widest is drawn first")
         assertEquals(setOf(0, 1, 2), lines.map { it.person }.toSet())
         assertEquals(setOf(5.0), lines.filter { it.person == 0 }.map { it.width }.toSet(), "I'm on top")
+        assertTrue(lines.takeLastWhile { it.person == 0 }.size == lines.count { it.person == 0 }, "nothing is drawn over mine")
         // No two share a stretch at the same width.
         val seen = lines.flatMap { l -> l.points.zipWithNext { a, b -> Triple(a, b, l.width) } }
         assertEquals(seen.size, seen.toSet().size)

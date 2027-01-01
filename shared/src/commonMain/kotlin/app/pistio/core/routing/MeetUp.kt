@@ -49,7 +49,8 @@ data class MeetUpPlan(
                 from = at
             }
         }
-        return out.sortedByDescending { it.width }
+        // Mine last: a friend's line of the same width, joining or crossing, doesn't cover it.
+        return out.sortedWith(compareByDescending<MeetUpLine> { it.width }.thenByDescending { it.person })
     }
 
     private companion object {
