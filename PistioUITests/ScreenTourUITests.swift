@@ -611,6 +611,9 @@ final class ScreenTourUITests: XCTestCase {
         launch(Self.everyday, env: ["TZ": Self.lateMorning])
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
+        el("startButton").tap() // friends meet up during a ski day: theirs is running, with a morning behind it
+        XCTAssertTrue(el("startButton").waitForNonExistence(timeout: 10), "the day didn't start")
+        sleep(4)
         Self.turn("meetup")
         guard here(el("meetUpOffer"), 10) else { return XCTFail("the friend's meet-up has no card") }
         sleep(1)
