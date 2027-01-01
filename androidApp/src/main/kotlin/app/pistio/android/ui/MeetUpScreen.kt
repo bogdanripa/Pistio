@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
@@ -60,6 +62,10 @@ import app.pistio.core.routing.MeetUpPlan
 import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Participant
 import app.pistio.core.routing.RouteProgress
+import app.pistio.core.social.MeetUpPerson
+import app.pistio.core.social.MeetUps
+import app.pistio.core.social.SkiGroup
+import app.pistio.core.social.SkiMode
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -68,16 +74,25 @@ private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), C
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
- * ordered slopes/lifts and ETA. [crew]: the group it was opened from (null: Friends), already picked when it opens. The plan refreshes live; the agreed point never moves silently.
+ * ordered slopes/lifts and ETA, and once I tap "Guide everyone there" each phone guides its own skier. Opened during a
+ * meet-up, it shows that one: who's where and who can't make it. [group]: the one it was opened from (null: Friends), already picked when it opens; its chat gets the place too. The plan refreshes live; the agreed point never moves silently.
  */
 @Composable
-fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Unit)? = null) {
+fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)? = null) {
     TrackScreen("meet_up")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
     val live by vm.friends.friends.collectAsStateWithLifecycle()
-    // Sharing turned off: no place to route from.
+    // Sharing turned off: no place to route from here, but their own phone can still guide them.
     val friends = remember(live) { live.filter { !it.sharingPaused } }
+    val hidden = remember(live) { live.filter { it.sharingPaused } }
+    val crew = remember(group) { group?.memberIds?.toSet() }
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val mode by vm.social.mode.collectAsStateWithLifecycle()
+    val meetUps = vm.container.meetUps
+    val meeting by meetUps.view.collectAsStateWithLifecycle()
+    val active = meeting.active?.takeIf { it.isLive(Time.now()) }
+    val guided by vm.navigator.active.collectAsStateWithLifecycle()
     val rec by vm.tracker.state.collectAsStateWithLifecycle()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val selected = remember { mutableStateListOf<String>() }
@@ -85,11 +100,13 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     var options by remember { mutableStateOf<List<MeetUpPlan>>(emptyList()) }
     var plan by remember { mutableStateOf<MeetUpPlan?>(null) }
     var alerts by remember { mutableStateOf<List<String>>(emptyList()) }
+    /** The plan on screen is the meet-up everyone has; null: one I'm still choosing. */
+    var shownId by remember { mutableStateOf<String?>(null) }
     val map = mapState?.first
     // Whoever is out here with me is picked already; tap someone to leave them out.
     var picked by remember { mutableStateOf(false) }
     LaunchedEffect(friends.isNotEmpty()) {
-        if (picked || friends.isEmpty()) return@LaunchedEffect
+        if (picked || friends.isEmpty() || active != null) return@LaunchedEffect
         picked = true
         selected.addAll(friends.filter { (crew == null || it.id in crew) && !it.isStale() && it.id !in selected }.map { it.id })
     }
@@ -101,6 +118,17 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
     fun nameOf(id: String) = if (id == ME) texts.you else friends.firstOrNull { it.id == id }?.name ?: id
     fun colorOf(id: String) = palette[(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)) % palette.size]
+
+    // The meet-up that's on: its place and its people. Over, or called off: back to planning.
+    LaunchedEffect(active?.id, map, plan == null, options.isEmpty()) {
+        if (active == null) { if (shownId != null) { shownId = null; plan = null }; return@LaunchedEffect }
+        if (plan != null || options.isNotEmpty()) return@LaunchedEffect
+        val node = map?.nearestNode(active.destination.coordinate) ?: return@LaunchedEffect
+        picked = true
+        selected.clear(); selected.addAll(active.people.filter { it.status != MeetUps.DECLINED }.map { it.id })
+        plan = planner()?.plan(participants(), node, meetUps.place(active))
+        shownId = active.id
+    }
 
     // Live updates: re-plan to the same point, flag material ETA changes and stale positions.
     LaunchedEffect(plan?.meetingNode) {
@@ -134,7 +162,10 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
             EmptyPage(texts.noSkiAreaLoaded, texts.opensWhenYoureAtA, Modifier.fillMaxSize())
             return
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        // A plan picked from the end of the list starts at its top: the place first, then the button that sends it.
+        val scroll = rememberScrollState()
+        LaunchedEffect(plan?.meetingNode) { scroll.scrollTo(0) }
+        Column(Modifier.verticalScroll(scroll).padding(horizontal = 16.dp)) {
             val current = plan
             if (current == null) {
                 SectionTitle(texts.whosMeeting)
@@ -151,6 +182,17 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                                 style = MaterialTheme.typography.bodySmall, color = if (f.isStale()) Color(0xFFEF6C00) else Look.grey)
                         }
                         Text(f.ability.label, color = Look.grey)
+                    }
+                }
+                hidden.forEach { f ->
+                    Row(Modifier.fillMaxWidth().clickable { Usage.tap("meet_up_friend", mapOf("on" to (f.id !in selected), "hidden" to true)); if (f.id in selected) selected.remove(f.id) else selected.add(f.id) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (f.id in selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(f.name)
+                            Text(texts.locationOffStillGuided, style = MaterialTheme.typography.bodySmall, color = Look.grey)
+                        }
                     }
                 }
                 if (vm.friends.isDemo) Text(texts.demoFriendsLiveSharingNeeds, style = MaterialTheme.typography.bodySmall)
@@ -193,7 +235,7 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 if (options.isNotEmpty()) {
                     SectionTitle(texts.suggestedMeetingPoints)
                     options.forEach { o ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { Usage.tap("meet_up_option"); plan = o; options = emptyList() }) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("meet_up_option").clickable { Usage.tap("meet_up_option"); plan = o; options = emptyList() }) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(o.meetingName, style = MaterialTheme.typography.titleSmall)
                                 Text(texts.everyoneThereIn + " ${Format.duration(o.latestArrival)}", style = MaterialTheme.typography.bodySmall)
@@ -204,10 +246,26 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
             } else {
                 Text(current.meetingName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
                 Text(texts.everyoneThereBy + " ${Format.time(Time.now() + current.latestArrival)}", color = Look.grey)
+                val sent = active?.takeIf { it.id == shownId }
+                val mine = current.routes[ME]
+                // What this screen is for, above everything you'd scroll to.
+                if (sent == null) Button(onClick = {
+                    Usage.tap("meet_up_guide_everyone", mapOf("friends" to selected.size))
+                    meetUps.guideEveryone(current, live.filter { it.id in selected }.map { MeetUpPerson(it.id, it.name) },
+                        (group ?: SkiMode.group(graph, mode, Time.now()))?.id)
+                    if (mine != null) vm.follow(mine, current.meetingName)
+                    plan = null // from here on, the one everyone has
+                    vm.tab.value = Tab.SKI
+                }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), colors = Look.blueButton()) { Text(texts.guideEveryoneThere) }
+                else if (mine != null && sent.status == MeetUps.GOING && guided?.title != current.meetingName) Button(
+                    onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI },
+                    Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), colors = Look.blueButton()) { Text(texts.takeMeThere) }
+                if (sent != null && meeting.waiting) Text(texts.sendsWhenTheresSignal, color = Look.grey, style = MaterialTheme.typography.bodySmall)
                 val dest = map.nodes[current.meetingNode]
                 SkiMap(map,
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
-                    BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest),
+                    // Room above for the flag: it stands on its point, often the highest one.
+                    BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest)?.let { it.copy(maxLatitude = it.maxLatitude + (it.maxLatitude - it.minLatitude) * 0.25) },
                     Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),
                     closed = remember(map) { map.closedToday(vm.contributions.forResort(map.id), Time.now(), vm.container.boards.of(map.id)) })
                 alerts.forEach { a ->
@@ -216,6 +274,8 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                         Spacer(Modifier.width(6.dp)); Text(a, color = Color(0xFFEF6C00))
                     }
                 }
+                var ending by remember { mutableStateOf(false) }
+                if (ending && sent != null) EndMeetUpQuestion(vm, sent) { ending = false }
                 SectionTitle(texts.routes)
                 var expandedId by remember { mutableStateOf<String?>(null) }
                 participants().forEach { p ->
@@ -228,7 +288,8 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                                 Text(p.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
-                            Text(r.summary.ifEmpty { texts.alreadyThere }, style = MaterialTheme.typography.bodySmall, color = Look.grey)
+                            sent?.people?.firstOrNull { it.id == p.id }?.let { Text(MeetUps.statusWord(it.status, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.ink) }
+                            Text(MeetUps.routeLine(r, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.grey)
                             if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty(), sp = vm.container.speech()) }
                         }
                     }
@@ -236,22 +297,25 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 current.unreachable.forEach {
                     Text(texts.cantReachThisPointWith(nameOf(it)), color = Look.failed)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
-                    current.routes[ME]?.let { mine ->
-                        Button(onClick = { Usage.tap("meet_up_go"); vm.follow(mine, current.meetingName); vm.tab.value = Tab.SKI }, Modifier.fillMaxWidth(), colors = Look.blueButton()) {
-                            Text(texts.takeMeThere)
-                        }
+                // No position of theirs here (location off, or they said no): what they answered.
+                sent?.people?.filter { it.id !in current.routes }?.forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 12.dp)) {
+                        Text(p.name, Modifier.weight(1f)); Text(MeetUps.statusWord(p.status, vm.container.speech()), color = Look.grey)
                     }
-                    OutlinedButton(onClick = {
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+                    if (sent?.mine != false) OutlinedButton(onClick = {
                         Usage.tap("meet_up_other_place")
                         val p = planner() ?: return@OutlinedButton
                         val better = p.recommend(participants()).firstOrNull { it.meetingNode != current.meetingNode }
                         if (better != null && better.latestArrival + 120 < current.latestArrival) {
-                            options = listOf(better); plan = null; alerts = emptyList()
+                            options = listOf(better); plan = null; shownId = null; alerts = emptyList()
                         } else alerts = listOf(texts.itIsStillTheQuickestPlace(current.meetingName)) + alerts
                     }, Modifier.fillMaxWidth()) { Text(texts.suggestADifferentMeetingPoint) }
-                    TextButton(onClick = { Usage.tap("meet_up_end"); plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) {
-                        Text(texts.endMeetUp, color = Look.failed)
+                    when {
+                        sent == null -> TextButton(onClick = { Usage.tap("meet_up_cancel"); plan = null; alerts = emptyList() }, Modifier.fillMaxWidth()) { Text(texts.cancel) }
+                        sent.mine -> TextButton(onClick = { Usage.tap("meet_up_end"); ending = true }, Modifier.fillMaxWidth()) { Text(texts.endMeetUp, color = Look.failed) }
+                        else -> TextButton(onClick = { Usage.tap("meet_up_leave"); meetUps.cantMakeIt(sent) }, Modifier.fillMaxWidth()) { Text(texts.cantMakeIt, color = Look.failed) }
                     }
                 }
             }

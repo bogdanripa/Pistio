@@ -1714,5 +1714,20 @@
   "invitePasteText": "Lipește linkul primit. Sunteți prieteni imediat ce intri în cont.",
   "inviteWaiting": "{name} te-a invitat. Intră în cont și sunteți prieteni.",
   "inviteWaitingGroup": "Intră în cont și ești în „{g}”.",
-  "invitePasteWrong": "Nu e o invitație Pistio. Deschide din nou linkul primit."
+  "invitePasteWrong": "Nu e o invitație Pistio. Deschide din nou linkul primit.",
+  "guideEveryoneThere": "Du-ne pe toți acolo",
+  "setAMeetingPoint": "{name} a pus un loc de întâlnire",
+  "setAMeetingPointAt": "{name} a pus un loc de întâlnire: {place}.",
+  "cantMakeIt": "Nu pot ajunge",
+  "onTheWay": "Pe drum",
+  "noAnswerYet": "Încă n-a răspuns",
+  "meetUpThere": "Acolo deja: {names}",
+  "meetUpOnTheWay": "Pe drum: {names}",
+  "meetUpNoAnswer": "Fără răspuns încă: {names}",
+  "meetUpNotComing": "Nu vin: {names}",
+  "meetingPointIs": "Loc de întâlnire: {place}",
+  "calledOffTheMeetUp": "{name} a anulat întâlnirea",
+  "meetUpNotSent": "Locul de întâlnire n-a ajuns la prieteni. Mai încearcă.",
+  "endMeetUpForEveryone": "Închei întâlnirea pentru toți?",
+  "locationOffStillGuided": "Locație oprită. Telefonul tot ghidează până acolo."
 }

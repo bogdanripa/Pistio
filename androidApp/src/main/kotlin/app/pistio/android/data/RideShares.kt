@@ -21,10 +21,12 @@ import app.pistio.core.social.RideSharesReply
 import app.pistio.core.social.ShareDestination
 import app.pistio.core.social.SharePerson
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Share a ride: while navigating, "Share ride" tells friends live at this ski area where I'm heading;
@@ -55,6 +57,9 @@ class RideShareController(
     /** Server down or restarting: skip polls for a while and log once per streak. */
     private val backoff = Backoff(baseS = 15.0, maxS = 600.0)
 
+    /** Meet-ups come in the same answer ([MeetUpController]). */
+    var onMeetUps: ((List<app.pistio.core.social.MeetUp>) -> Unit)? = null
+
     /** Signed in with a server session (guests and the demo have nothing to share with), or the debug fake. */
     val canShare: Boolean get() = (!isGuest() && server.hasSession) || DebugShare.on(context)
 
@@ -72,16 +77,17 @@ class RideShareController(
 
     /** Called right after friends' locations are fetched. */
     suspend fun poll() {
-        val reply = if (!isGuest() && server.hasSession) {
-            if (!backoff.ready(Time.now())) return
-            runCatching { server.shares() }.getOrElse { e ->
-                val status = PistioServer.status(e)
-                if (!Backoff.isSignedOut(status) && backoff.failed(Time.now())) {
-                    Diag.error("share", "poll_failed", e, mapOf("status" to status, "retryInS" to backoff.waitS(Time.now()).toInt()))
-                }
-                return
-            }.also { backoff.succeeded().takeIf { n -> n > 0 }?.let { n -> Diag.log("share", "poll_recovered", mapOf("failures" to n)) } }
-        } else RideSharesReply()
+        if (isGuest() || !server.hasSession) { apply(RideSharesReply()); return }
+        if (!backoff.ready(Time.now())) return
+        val reply = runCatching { server.shares() }.getOrElse { e ->
+            val status = PistioServer.status(e)
+            if (!Backoff.isSignedOut(status) && backoff.failed(Time.now())) {
+                Diag.error("share", "poll_failed", e, mapOf("status" to status, "retryInS" to backoff.waitS(Time.now()).toInt()))
+            }
+            return
+        }
+        backoff.succeeded().takeIf { n -> n > 0 }?.let { n -> Diag.log("share", "poll_recovered", mapOf("failures" to n)) }
+        withContext(Dispatchers.Main.immediate) { onMeetUps?.invoke(reply.meetUps) }
         apply(reply)
     }
 

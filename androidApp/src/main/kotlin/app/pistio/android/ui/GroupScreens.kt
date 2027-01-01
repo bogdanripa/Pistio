@@ -60,6 +60,7 @@ import app.pistio.core.social.ChatKey
 import app.pistio.core.social.FriendCard
 import app.pistio.core.social.GroupChat
 import app.pistio.core.social.GroupMember
+import app.pistio.core.social.MeetUps
 import app.pistio.core.social.QuickMeNow
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.SkiGroup
@@ -111,6 +112,7 @@ fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
     val thread = remember(version, groupId) { store.groupThread(groupId) }
     val me = QuickMeNow(position = rec.lastPoint?.coordinate, activity = if (rec.isRecording) rec.state else null, stillForS = null, route = null,
         navigatingToFriend = false, etaToFriendS = null, heading = vm.container.headingTo())
+    val meetUps by vm.container.meetUps.view.collectAsStateWithLifecycle()
     var writing by rememberSaveable(groupId) { mutableStateOf(false) }
     var askRules by remember { mutableStateOf(false) }
     val time = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
@@ -119,7 +121,8 @@ fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
             GroupChat.lines(thread, vm.userId, newFrom, fresh, group.members + graph.friends.map { GroupMember(it.id, it.name, it.picture) }, sp),
             QuickMessages.suggestGroup(vm.map, me, thread, vm.userId, now, sp),
             elsewhere = remember(version) { store.unread().filterKeys { it != ChatKey.group(groupId) }.values.sum() },
-            canShow = current?.id != g.id),
+            canShow = current?.id != g.id,
+            goNow = thread.filter { MeetUps.fromChat(meetUps, it, now) != null }.map { it.id }.toSet()),
         sp, { time.format(java.util.Date((it * 1000).toLong())) }, personPhoto(vm),
         writing = writing, setWriting = { writing = it },
         canWrite = { settings.messageRulesAgreed.also { if (!it) askRules = true } },
@@ -127,7 +130,9 @@ fun GroupChatScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
         onSendText = { app.pistio.android.Usage.tap("group_typed_message"); store.sendGroupText(it, groupId) },
         onPin = { m, pin ->
             vm.tab.value = Tab.SKI
-            vm.navigator.navigateTo(pin, m.place ?: g.name, overview = true)
+            // A meet-up that's on: I'm coming, and my phone guides me there.
+            MeetUps.fromChat(meetUps, m, Time.now())?.let { vm.container.meetUps.go(it) }
+                ?: vm.navigator.navigateTo(pin, m.place ?: g.name, overview = true)
         },
         onPerson = { card = it }, onMembers = { page = true },
         onShow = { vm.social.choose(g.id) }, onBack = onBack,
@@ -169,7 +174,7 @@ private fun GroupMembersScreen(vm: AppViewModel, g: SkiGroup, onPerson: (String)
     var leaving by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<GroupMember?>(null) }
     var meeting by remember { mutableStateOf(false) }
-    if (meeting) { MeetUpScreen(vm, crew = g.memberIds.toSet(), onBack = { meeting = false }); return }
+    if (meeting) { MeetUpScreen(vm, group = g, onBack = { meeting = false }); return }
     fun share(reset: Boolean) {
         scope.launch {
             val text = vm.social.groupLinkMessage(g, reset, sp.lang) ?: return@launch

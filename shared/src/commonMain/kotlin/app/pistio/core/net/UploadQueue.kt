@@ -161,6 +161,8 @@ class UploadQueue(
         /** "How is it?" from where I stood ([ServerApi.reportCondition]). The server shows none older than this. */
         const val KIND_HOW_IS_IT = "conditions/reports"
         private const val KEEP_HOW_IS_IT_S = 3 * 3600.0
+        /** A new meet-up ([ServerApi.createMeetUp]). */
+        const val KIND_MEET_UP = "meetups"
         /** One notification switch ([ServerApi.setNotificationPref]). */
         const val KIND_SWITCH = "notifications"
         /** How long the skier's own actions wait for a signal. */

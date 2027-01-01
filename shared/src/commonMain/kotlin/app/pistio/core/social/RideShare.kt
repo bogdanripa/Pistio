@@ -50,9 +50,9 @@ data class RideShare(
     fun isLive(now: Double): Boolean = !ended && now < endsAt
 }
 
-/** GET /api/shares: friends' shares I can follow (and the one I follow), and my own live share. */
+/** GET /api/shares: friends' shares I can follow (and the one I follow), and my own live share; meet-ups come with them ([MeetUps]). */
 @Serializable
-data class RideSharesReply(val shares: List<RideShare> = emptyList(), val mine: RideShare? = null)
+data class RideSharesReply(val shares: List<RideShare> = emptyList(), val mine: RideShare? = null, val meetUps: List<MeetUp> = emptyList())
 
 /** POST /api/shares, POST /api/shares/:id/follow. */
 @Serializable

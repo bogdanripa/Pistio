@@ -758,6 +758,12 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
                 Task { await self.model.refreshFriends() }
                 return
             }
+            // "Meeting point: Rifugio Graffer": the Ski screen, where its card has "Take me there".
+            if kind == "meet_up" {
+                self.model.selectedTab = .ski
+                Task { await self.model.rideShares.poll(); if info["groupId"] != nil { await self.model.refreshFriends() } }
+                return
+            }
             // Fresh snow or a season opening: that resort's page (conditions, forecast, webcams).
             // The 7 AM briefing too: that page starts with today next to yesterday.
             if kind == "snow" || kind == "season" || kind == "briefing" {
@@ -809,6 +815,13 @@ extension PresenceMonitor: UNUserNotificationCenterDelegate {
         if kind == "group" {
             await MainActor.run { Task { await self.model.refreshFriends() } }
             return [.banner, .list]
+        }
+        if kind == "meet_up" {
+            // For a group: its chat has it too.
+            let group = info["groupId"] != nil
+            await MainActor.run { Task { await self.model.rideShares.poll(); if group { await self.model.refreshFriends() } } }
+            // The server left the sound out if they're on a run; then the list is enough too.
+            return notification.request.content.sound == nil ? [.list] : [.banner, .list, .sound]
         }
         if kind.hasPrefix("friend_") {
             await MainActor.run { Task { await self.model.connectServer() } }

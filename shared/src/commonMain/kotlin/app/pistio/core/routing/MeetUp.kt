@@ -33,7 +33,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
 
     /** Routes everyone to a chosen meeting point. */
     fun plan(group: List<Participant>, node: Int, name: String): MeetUpPlan =
-        makePlan(group, trees(group), node, name)
+        makePlan(group.map { ways(it) { t -> t.costTo(node).isFinite() } }, node, name)
 
     /**
      * Recommends meeting points minimising the latest arrival, then total travel (near-ties within a
@@ -47,13 +47,13 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
         minSeparation: Double = 250.0,
     ): List<MeetUpPlan> {
         if (group.isEmpty() || candidates.isEmpty()) return emptyList()
-        val trees = trees(group)
+        val ways = group.map { ways(it) { t -> candidates.any { c -> t.costTo(c.nodeId).isFinite() } } }
         data class Score(val poi: PointOfInterest, val worst: Double, val sum: Double)
         val scored = candidates.mapNotNull { poi ->
             var worst = 0.0
             var sum = 0.0
-            for (t in trees) {
-                val c = t.costTo(poi.nodeId)
+            for (w in ways) {
+                val c = w.tree.costTo(poi.nodeId)
                 if (!c.isFinite()) return@mapNotNull null
                 worst = max(worst, c)
                 sum += c
@@ -67,20 +67,32 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             if (picked.size >= limit) break
             if (picked.all { it.coordinate.distanceTo(s.poi.coordinate) >= minSeparation }) picked += s.poi
         }
-        return picked.map { makePlan(group, trees, it.nodeId, router.speech.poiName(it, router.map)) }
+        return picked.map { makePlan(ways, it.nodeId, router.speech.poiName(it, router.map)) }
     }
 
     fun staleParticipants(group: List<Participant>): List<Participant> =
         group.filter { conditions.now - it.updatedAt > staleAfter }
 
-    private fun trees(group: List<Participant>) = group.map { router.tree(it.position, it.profile, conditions) }
+    private class Ways(val person: Participant, val profile: SkierProfile, val tree: ShortestPathTree)
 
-    private fun makePlan(group: List<Participant>, trees: List<ShortestPathTree>, node: Int, name: String): MeetUpPlan {
+    /**
+     * Everywhere [p] can get to. Standing on a slope above their level (a red skier on a black), nowhere is: then the
+     * way off it counts too, as their own phone guides them ([Router.routeRespecting]). One friend there left the whole
+     * group without a meeting point.
+     */
+    private fun ways(p: Participant, enough: (ShortestPathTree) -> Boolean): Ways {
+        val own = Ways(p, p.profile, router.tree(p.position, p.profile, conditions))
+        if (enough(own.tree)) return own
+        val relaxed = p.profile.relaxed()
+        return Ways(p, relaxed, router.tree(p.position, relaxed, conditions)).takeIf { enough(it.tree) } ?: own
+    }
+
+    private fun makePlan(ways: List<Ways>, node: Int, name: String): MeetUpPlan {
         val routes = LinkedHashMap<String, Route>()
         val unreachable = mutableListOf<String>()
-        group.zip(trees).forEach { (p, t) ->
-            val r = router.route(node, t, p.profile, conditions)
-            if (r != null) routes[p.id] = r else unreachable += p.id
+        ways.forEach { w ->
+            val r = router.route(node, w.tree, w.profile, conditions, 0.0, w.person.position)
+            if (r != null) routes[w.person.id] = r else unreachable += w.person.id
         }
         val durations = routes.values.map { it.duration }
         return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0)

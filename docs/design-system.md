@@ -198,6 +198,7 @@ The tour takes pictures of the screens a change touches, not the whole app (Bogd
 - The whole tour (`only: all`) only when asked for, or when something shared by every screen changes (fonts, colours, the tab bar, the language switch). On GitHub two machines then share each iPhone's walk (artifacts end in `-part1` and `-part2`: look at both).
 - The tour fails by itself on cut-off text, on buttons side by side with different heights, and on a screen it can't reach. The rest takes eyes: uneven lines and edges, wrapped labels with room to spare, things on top of each other, the wrong language, empty areas, and what is missing: compare each page with the same page on the other platform and in the build before.
 - On iPhone, a question (a dialog) keeps the language it was asked in: photograph it with `question(…)`, everything else with `shot(…)`. Stops started with the same switches share one start of the app.
+- Pictures of something that happens during a ski day show a day that's running, not START (Bogdan, 1 Jan 2027: "when taking screenshots during a ski day, assume the user started the day").
 - A new screen, sheet or empty state joins the tour in the pull request that adds it (`ScreenTourUITests.swift`, `ScreenTourTest.kt`).
 
 ### Before a release: every touched screen, one by one

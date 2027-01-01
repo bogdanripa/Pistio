@@ -106,6 +106,9 @@ data class QuickMessage(
     val isFailed: Boolean get() = state == FAILED || state == REFUSED
     val isTyped: Boolean get() = code == QuickCode.TEXT.wire
 
+    /** The meet-up this line stands for, in its group's chat ([MeetUps.chatMessage]). */
+    val meetUpId: String? get() = id.takeIf { groupId != null && it.startsWith(MeetUps.MESSAGE_PREFIX) }?.removePrefix(MeetUps.MESSAGE_PREFIX)
+
     /** Its checkmarks, when it's mine; null while it waits for signal or when it wasn't sent. */
     val receipt: Receipt? get() = when (state) {
         PENDING, FAILED, REFUSED -> null
@@ -291,6 +294,8 @@ object QuickMessages {
     fun text(m: QuickMessage, sp: Speech): String = when {
         // An event says what and when; its link is behind the tap.
         m.isTyped -> m.text?.let(EventLinks::inMessage)?.words?.ifEmpty { null } ?: m.text.orEmpty()
+        // Not a question: everyone is being guided there. (Apps from before this show "Meet at Rifugio Graffer?".)
+        m.meetUpId != null && m.place != null -> sp.texts.meetingPointIs(m.place)
         m.groupId != null -> m.quickCode?.let { groupText(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
         else -> m.quickCode?.let { text(it, m.place, m.placeKind, m.etaMin, sp) } ?: ""
     }

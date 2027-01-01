@@ -698,6 +698,77 @@ class ScreenTourTest {
         } finally { T.inst.runOnMainSync { T.c.settings.update { it.copy(routePrefs = before) } } }
     }
 
+    /** A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way. */
+    @Test fun t20_meetUp() {
+        // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
+        val zone = java.util.TimeZone.getDefault()
+        val ahead = 11 - java.time.LocalTime.now(java.time.ZoneOffset.UTC).hour
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(java.time.ZoneOffset.ofHours(ahead)))
+        try { meetUpStop() } finally { java.util.TimeZone.setDefault(zone) }
+    }
+
+    private fun meetUpStop() {
+        // On red 49, a few hundred metres from each friend: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        val slope = Coordinate(47.1653765, 11.8045527)
+        start(slope, "demogroup")
+        step("a friend's meet-up") {
+            rule.waitFor(hasTestTag("start_panel"), 120_000)
+            // Friends meet up during a ski day: theirs is running, with a morning behind it.
+            rule.tapText(texts.start)
+            rule.waitFor(hasTestTag("recording_panel"))
+            val map = T.c.mapState.value?.first ?: error("no map open")
+            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, slope, app.pistio.core.Time.now()), isDemo = false) }
+            friends() // fills the demo group's chat
+            vm { it.tab.value = Tab.SKI }
+            Thread.sleep(4_000)
+            T.inst.runOnMainSync { T.c.meetUps.demoOffer() }
+            rule.waitFor(hasTestTag("meet_up_offer"), 10_000)
+            shot("20-meet-up-offer")
+            // The same in the group's chat, one tap from being guided there.
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("meet_up_in_chat"), 5_000)
+            shot("20-meet-up-chat")
+            vm { it.groupChat.value = null; it.tab.value = Tab.SKI }
+            rule.waitFor(hasTestTag("meet_up_offer"), 10_000)
+            rule.tapText(texts.takeMeThere)
+            rule.waitFor(hasTestTag("meet_up_menu"), 15_000)
+            check(!rule.exists(hasTestTag("meet_up_offer"))) { "the card stayed after the answer" }
+            Thread.sleep(3_000)
+            shot("20-meet-up-guided")
+            vm { it.navigator.stop() }
+            Thread.sleep(2_000)
+            shot("20-meet-up-not-guided")
+            tapTag("meet_up_menu")
+            rule.tapText(texts.cantMakeIt)
+            rule.waitUntil(5_000) { T.c.meetUps.view.value.active == null }
+        }
+        step("my meet-up") {
+            vm { it.tab.value = Tab.FRIENDS }
+            rule.tapText(app.pistio.core.social.GroupChat.meetUp(T.c.speech()))
+            Thread.sleep(2_000)
+            rule.tapText(texts.planMeetUp)
+            rule.waitFor(hasTestTag("meet_up_option"), 15_000)
+            rule.onAllNodes(hasTestTag("meet_up_option"), useUnmergedTree = true)[0].performScrollTo()
+            tapTag("meet_up_option")
+            Thread.sleep(3_000)
+            shot("20-meet-up-plan")
+            rule.tapText(texts.guideEveryoneThere)
+            rule.waitFor(hasTestTag("meet_up_menu"), 15_000)
+            Thread.sleep(3_000)
+            shot("20-meet-up-mine")
+            vm { it.tab.value = Tab.FRIENDS }
+            Thread.sleep(1_000)
+            if (!rule.has(texts.suggestADifferentMeetingPoint)) rule.tapText(app.pistio.core.social.GroupChat.meetUp(T.c.speech()))
+            Thread.sleep(3_000)
+            shot("20-meet-up-who"); down(); shot("20-meet-up-who-below")
+            rule.tapText(texts.endMeetUp)
+            Thread.sleep(1_000)
+            shot("20-meet-up-end")
+            T.device.pressBack()
+        }
+    }
+
     /** Settings > Your pace with a season behind it. */
     private fun samplePace() = T.inst.runOnMainSync { T.c.setPace(app.pistio.core.routing.PaceBook.sample()) }
 

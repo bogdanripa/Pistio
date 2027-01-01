@@ -59,6 +59,7 @@ import { MODERATION_SCHEMA, NOT_BLOCKED, moderationRoutes } from './moderation.j
 import { MESSAGE_SCHEMA, MESSAGE_RATE, MESSAGE_RETENTION_S, messageRoutes } from './messages.js';
 import { GROUP_CHAT_SCHEMA, groupChatRoutes } from './groupchat.js';
 import { RECEIPT_SCHEMA, receiptRoutes } from './receipts.js';
+import { MEETUP_SCHEMA, meetUpRoutes } from './meetups.js';
 import { TELEMETRY_SCHEMA, purgeTelemetry } from './telemetry.js';
 import { HttpError, RAW, clientIp, now, readJson, send, sha256, str } from './http.js';
 import { GOOGLE_WEB_CLIENT, appleRefreshToken, appleRevoke, verifyAny } from './idtokens.js';
@@ -310,6 +311,7 @@ export function createApp({
 
   const messages = messageRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
   const groupChat = groupChatRoutes({ q, HttpError, readJson, now, push, limit: messageLimit });
+  const meetUps = meetUpRoutes({ q, HttpError, readJson, str, now, push, limit: messageLimit });
   const receipts = receiptRoutes({ q, HttpError, readJson, now });
   const versions = versionRoutes({ q, HttpError, readJson, str, now, push, releaseKey: env.RELEASE_KEY, notifyAdmin, ...versionTiming });
 
@@ -371,7 +373,7 @@ export function createApp({
     ...areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget,
       onLog: [skiDayNotice({ q, env, resorts, now, ...skiDayOptions }), (me, e) => live.dayStarted(me, e).catch((err) => console.error('live:', err.message))] }).routes,
     ...locationRoutes({ q, places, dayStarts, reengage }).routes,
-    ...shareRoutes({ q, places }).routes,
+    ...shareRoutes({ q, places, meetUps }).routes,
     ...siteRoutes({ q, latestApk, notifyTestflight, visits, visitLimit, testflightLimit }).routes,
     ...campaigns.routes,
     ...requests.routes,
@@ -379,6 +381,7 @@ export function createApp({
     ...groups.routes,
     ...messages.routes,
     ...groupChat.routes,
+    ...meetUps.routes,
     ...receipts.routes,
     ...moderation.routes,
     ...pace.routes,
@@ -492,6 +495,7 @@ export function createApp({
   handle.groups = groups;
   handle.groupChat = groupChat;
   handle.receipts = receipts;
+  handle.meetUps = meetUps;
   handle.reengage = reengage;
   handle.conditions = conditions;
   handle.briefing = briefing;
@@ -513,7 +517,7 @@ export async function migrate(pool) {
   await pool.query(FRIEND_REQUEST_SCHEMA); await pool.query(PUSH_SCHEMA); await pool.query(DAY_START_SCHEMA);
   await pool.query(MESSAGE_SCHEMA); await pool.query(VERSION_SCHEMA); await pool.query(GROUP_SCHEMA);
   await pool.query(REENGAGE_SCHEMA); await pool.query(CONDITIONS_SCHEMA); await pool.query(BRIEFING_SCHEMA); await pool.query(LIVE_SCHEMA); await pool.query(RESORT_PAGES_SCHEMA);
-  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA);
+  await pool.query(MODERATION_SCHEMA); await pool.query(PROBLEM_SCHEMA); await pool.query(PACE_SCHEMA); await pool.query(GROUP_CHAT_SCHEMA); await pool.query(RECEIPT_SCHEMA); await pool.query(MEETUP_SCHEMA);
   await pool.query(BACKUP_SCHEMA); await pool.query(MAPS_SCHEMA); await pool.query(POINTS_SCHEMA);
   await pool.query(EVENTS_SCHEMA); await pool.query(SUBMISSIONS_SCHEMA);
   await pool.query(VISITS_SCHEMA); await pool.query(CAMPAIGNS_SCHEMA); await pool.query(OVERVIEW_SCHEMA); // last: its view reads the other tables
@@ -581,7 +585,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     daily('votes cleanup', () => query('DELETE FROM way_votes WHERE expires <= $1', [now()]));
     // Sign-ins nobody used for over a year; pieces of tracks skied off the map and places nobody decided about, a year;
     // backed-up days of deleted accounts that R2 didn't delete at the time; skier weather reports, 7 days.
-    for (const what of ['groupChat', 'receipts', 'sessions', 'foundSlopes', 'foundPlaces', 'backup', 'conditions', 'briefing',
+    for (const what of ['groupChat', 'receipts', 'meetUps', 'sessions', 'foundSlopes', 'foundPlaces', 'backup', 'conditions', 'briefing',
       'moderation', 'problems', 'events', 'eventForm', 'pace']) daily(`${what} cleanup`, () => handle[what].purge());
     // The database's nightly copies: made, and none too old.
     every(untilCheck, 'database copies', () => handle.checkCopies());

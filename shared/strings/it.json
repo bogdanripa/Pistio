@@ -1691,5 +1691,20 @@
   "invitePasteText": "Incolla il suo link. Siete amici appena accedi.",
   "inviteWaiting": "{name} ti ha invitato. Accedi e siete amici.",
   "inviteWaitingGroup": "Accedi e sei in \"{g}\".",
-  "invitePasteWrong": "Non è un invito Pistio. Apri di nuovo il link del tuo amico."
+  "invitePasteWrong": "Non è un invito Pistio. Apri di nuovo il link del tuo amico.",
+  "guideEveryoneThere": "Porta tutti lì",
+  "setAMeetingPoint": "{name} ha scelto un punto d'incontro",
+  "setAMeetingPointAt": "{name} ha scelto un punto d'incontro: {place}.",
+  "cantMakeIt": "Non ce la faccio",
+  "onTheWay": "In arrivo",
+  "noAnswerYet": "Non ha ancora risposto",
+  "meetUpThere": "Già lì: {names}",
+  "meetUpOnTheWay": "In arrivo: {names}",
+  "meetUpNoAnswer": "Ancora nessuna risposta: {names}",
+  "meetUpNotComing": "Non viene: {names}",
+  "meetingPointIs": "Punto d'incontro: {place}",
+  "calledOffTheMeetUp": "{name} ha annullato l'incontro",
+  "meetUpNotSent": "Il punto d'incontro non è arrivato agli amici. Riprova.",
+  "endMeetUpForEveryone": "Chiudere l'incontro per tutti?",
+  "locationOffStillGuided": "Posizione spenta. Il telefono guida comunque fin lì."
 }

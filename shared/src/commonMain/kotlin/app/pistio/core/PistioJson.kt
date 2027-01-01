@@ -10,6 +10,8 @@ import app.pistio.core.watch.WatchState
 import kotlinx.datetime.Clock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One storage format for both apps (and the future backend). Non-generic functions so they are
@@ -170,6 +172,15 @@ object PistioJson {
 
     fun decodeRideShareMemory(s: String): app.pistio.core.social.RideShareMemory =
         runCatching { json.decodeFromString(app.pistio.core.social.RideShareMemory.serializer(), s) }.getOrDefault(app.pistio.core.social.RideShareMemory())
+
+    fun encodeMeetUpMemory(m: app.pistio.core.social.MeetUpMemory): String =
+        json.encodeToString(app.pistio.core.social.MeetUpMemory.serializer(), m)
+
+    fun decodeMeetUpMemory(s: String): app.pistio.core.social.MeetUpMemory =
+        runCatching { json.decodeFromString(app.pistio.core.social.MeetUpMemory.serializer(), s) }.getOrDefault(app.pistio.core.social.MeetUpMemory())
+
+    /** The id of a [ServerApi.createMeetUp] that waited in the queue. */
+    fun meetUpId(body: String): String? = runCatching { json.parseToJsonElement(body).jsonObject["id"]?.jsonPrimitive?.content }.getOrNull()
 }
 
 /** Current time as epoch seconds (shared clock helper). */

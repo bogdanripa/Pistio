@@ -51,6 +51,7 @@ final class RideShareStore {
             let reply = try await model.server.shares()
             let ended = backoff.succeeded()
             if ended > 0 { Diag.log("share", "poll_recovered", ["failures": Int(ended)]) }
+            model.meetUps.took(reply.meetUps)
             apply(reply)
         } catch {
             let status = PistioServer.status(of: error)

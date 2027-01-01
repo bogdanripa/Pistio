@@ -1691,5 +1691,20 @@
   "invitePasteText": "Colle son lien. Vous êtes amis dès que tu te connectes.",
   "inviteWaiting": "{name} t'a invité. Connecte-toi et vous êtes amis.",
   "inviteWaitingGroup": "Connecte-toi et tu es dans « {g} ».",
-  "invitePasteWrong": "Ce n'est pas une invitation Pistio. Rouvre le lien de ton ami."
+  "invitePasteWrong": "Ce n'est pas une invitation Pistio. Rouvre le lien de ton ami.",
+  "guideEveryoneThere": "Guider tout le monde",
+  "setAMeetingPoint": "{name} propose un point de rendez-vous",
+  "setAMeetingPointAt": "{name} propose un point de rendez-vous : {place}.",
+  "cantMakeIt": "Je ne peux pas",
+  "onTheWay": "En route",
+  "noAnswerYet": "Pas encore de réponse",
+  "meetUpThere": "Déjà là : {names}",
+  "meetUpOnTheWay": "En route : {names}",
+  "meetUpNoAnswer": "Pas encore de réponse : {names}",
+  "meetUpNotComing": "Ne vient pas : {names}",
+  "meetingPointIs": "Point de rendez-vous : {place}",
+  "calledOffTheMeetUp": "{name} a annulé le rendez-vous",
+  "meetUpNotSent": "Tes amis n'ont pas reçu le point de rendez-vous. Réessaie.",
+  "endMeetUpForEveryone": "Finir le rendez-vous pour tous ?",
+  "locationOffStillGuided": "Position désactivée. Son téléphone montre quand même le chemin."
 }

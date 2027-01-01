@@ -70,9 +70,11 @@ struct GuidanceBanner: View {
             } else {
             Button { Analytics.tap("route_steps"); showSteps = true } label: {
                 HStack {
-                    Text(sentence(nav.title ?? texts.route)).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
+                    // One text: a long name wraps over the whole width, not in a column beside the time.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text("\(Text(sentence(nav.title ?? texts.route)).fontWeight(.bold)) · \(nav.arrivalLine)").font(.caption).multilineTextAlignment(.leading)
+                    }
                     Spacer()
                     Image(systemName: "list.bullet").font(.caption)
                 }
@@ -87,7 +89,10 @@ struct GuidanceBanner: View {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
             }
-            RideShareRow()
+            // Going to a meet-up: who's coming. It takes the place of "Share ride", which would say the same thing twice.
+            let meeting = model.meetUps.view.active
+            let there = meeting.map { model.meetUps.place($0) == nav.title } ?? false
+            if let meeting, there || !meeting.ended { MeetUpRow(goingThere: there) } else { RideShareRow() }
         }
         .padding(12)
         .overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))

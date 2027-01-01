@@ -216,9 +216,10 @@ data class Route(
     /** With [liftsClosed]: only going by the usual closing time, as nobody knows the hours here. */
     val liftsClosedAssumed: Boolean = false,
 ) {
-    /** "Red 53 → Chairlift Fortini → Blue 12". */
+    /** "Red 53 → Chairlift Fortini → Blue 12", each once when it comes in several pieces. */
     val summary: String
-        get() = steps.filter { it.type != WayType.CONNECTOR }.joinToString(" → ") { it.title }
+        get() = steps.filter { it.type != WayType.CONNECTOR }.map { it.title }
+            .let { t -> t.filterIndexed { i, x -> i == 0 || t[i - 1] != x } }.joinToString(" → ")
 }
 
 /** Shortest-time tree from one start; reuse it to route to many destinations. */
@@ -575,8 +576,11 @@ class Router(val map: ResortMap) {
     fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(to, tree, profile, conditions, 0.0)
 
-    /** [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right. */
-    private fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double,
+    /**
+     * [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right.
+     * [from]: where the skier stands, for the walk to where the network starts; without it that walk is left out.
+     */
+    internal fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double,
                       from: Coordinate? = null): Route? {
         if (!tree.isReachable(to)) return null
         val edgeIds = mutableListOf<Int>()

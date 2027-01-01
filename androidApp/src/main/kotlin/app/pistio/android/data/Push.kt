@@ -41,6 +41,9 @@ class PushRegistrar(
     private val userId: () -> String,
     /** A push arrived: fetch requests now (the in-app prompt shows them). */
     private val onFriendPush: () -> Unit,
+    /** A friend's meet-up arrived: fetch it now. */
+    /** A friend set a meeting point; true: for a group, so its chat has it too. */
+    private val onMeetUp: (Boolean) -> Unit = {},
     /** A quick message arrived: into its thread (returns it, or null when the push isn't one). */
     private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
     /** Where this phone was last seen (fresh-snow pushes show only within their radius). */
@@ -275,6 +278,26 @@ class PushRegistrar(
             .build())
     }
 
+    /** A friend set a meeting point: the server's words. Tap: the Ski screen, where its card has "Take me there". */
+    private fun meetUp(data: Map<String, String>) {
+        val title = data["title"] ?: return
+        val body = data["body"].orEmpty()
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(Channels.offIcon(Channels.MEET_UPS, speech().texts.meetUp, NotificationManager.IMPORTANCE_HIGH))
+        val open = PendingIntent.getActivity(context, 34,
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_MEET_UP, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify("meet-up".hashCode(), NotificationCompat.Builder(context, Channels.MEET_UPS)
+            .setSmallIcon(R.drawable.ic_stat_ski)
+            .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(open).setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setTimeoutAfter((app.pistio.core.social.MeetUps.LASTS_S * 1000).toLong())
+            .setSilent(data["quiet"] == "1")
+            .build())
+    }
+
     fun received(data: Map<String, String>) {
         val kind = data["kind"] ?: return
         if (kind == "update") {
@@ -306,6 +329,13 @@ class PushRegistrar(
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
             event(data); return
+        }
+        if (kind == "meet_up") {
+            Diag.log("push", "received", mapOf("kind" to kind))
+            onMeetUp(data["groupId"] != null)
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return
+            meetUp(data); return
         }
         if (kind == "group") {
             Diag.log("push", "received", mapOf("kind" to kind))
@@ -365,6 +395,8 @@ class PushRegistrar(
         const val EXTRA_EVENT = "app.pistio.EVENT"
         const val EXTRA_BRIEFING = "app.pistio.BRIEFING"
         const val EXTRA_FRIENDS = "app.pistio.FRIENDS"
+        /** The Ski screen, for a friend's meet-up. */
+        const val EXTRA_MEET_UP = "app.pistio.MEET_UP"
         const val MESSAGE_CHANNEL = "chat-messages"
         /** Until build 44: sound, but no banner. */
         const val OLD_MESSAGE_CHANNEL = "friend-messages"

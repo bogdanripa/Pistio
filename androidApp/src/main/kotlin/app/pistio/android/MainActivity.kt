@@ -231,6 +231,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         // A friend-request notification: Friends, where the prompt and the requests are.
+        // "Meeting point: Rifugio Graffer": the Ski screen, where its card is.
+        if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_MEET_UP, false) == true) {
+            intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_MEET_UP)
+            Diag.log("ui", "notification_opened", mapOf("type" to "meet_up"))
+            vm.tab.value = Tab.SKI
+            vm.container.scope.launch { vm.container.rideShares.poll() }
+            return
+        }
         if (intent?.getBooleanExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS, false) == true) {
             intent.removeExtra(app.pistio.android.data.PushRegistrar.EXTRA_FRIENDS)
             Diag.log("ui", "notification_opened", mapOf("type" to "friend_request"))

@@ -6,7 +6,7 @@ import { HttpError, now, readJson, str } from './http.js';
 import { LOCATION_MAX_AGE_S, SAME_AREA_M } from './locations.js';
 import { ENDED_GRACE_S, SHARE_TTL_S, cleanDestination, isLive, sameWorld, shareJson, visibleShare } from './rideshare.js';
 
-export function shareRoutes({ q, places }) {
+export function shareRoutes({ q, places, meetUps }) {
   async function person(id) {
     const u = (await q(`SELECT id, name, ${PIC('users')} AS picture FROM users WHERE id = $1`, [id])).rows[0];
     return { id: u.id, name: u.name, picture: u.picture || undefined };
@@ -50,7 +50,8 @@ export function shareRoutes({ q, places }) {
     /**
      * Shares from my friends that I can follow now (live at my ski area, under the live-location
      * rules), plus the ones I follow (as `ended: true` for a while after they end), and my own live
-     * share with its followers. -> { shares: [...], mine: share | null }
+     * share with its followers. Meet-ups I'm in come along (meetups.js), so the apps need no second call.
+     * -> { shares: [...], mine: share | null, meetUps: [...] }
      */
     'GET /api/shares': async (_req, me) => {
       const t = now();
@@ -77,7 +78,7 @@ export function shareRoutes({ q, places }) {
         owner: { id: s.owner_id, name: s.owner_name, picture: s.owner_picture || undefined },
         following: s.following, followerCount: s.follower_count, t,
       }));
-      return { shares, mine: await myShare(me, t) };
+      return { shares, mine: await myShare(me, t), meetUps: await meetUps.mine(me, t) };
     },
 
     /** I follow a friend's live share (and stop following any other). -> { share } */

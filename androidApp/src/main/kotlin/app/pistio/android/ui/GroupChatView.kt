@@ -122,6 +122,8 @@ data class GroupChatState(
     val elsewhere: Int = 0,
     /** The map isn't showing this group: "Show group on map". */
     val canShow: Boolean = false,
+    /** The messages that are a meet-up still going: "Take me there" on them. */
+    val goNow: Set<String> = emptySet(),
 )
 
 /** A person's photo: who, how big, and the ring round it. */
@@ -143,7 +145,7 @@ fun GroupChatView(
         // are one row that scrolls sideways, so there's always a conversation to read. Big text would cut that row's
         // words: then the two likeliest answers, whole, and the others behind "More replies".
         val big = LocalDensity.current.fontScale > BIG_TEXT
-        val tight = big || maxHeight < 600.dp
+        val tight = big || maxHeight < 640.dp // a 640 dp phone, whichever way it goes back (gestures leave 616)
         val most = maxHeight * 0.5f
         var more by rememberSaveable { mutableStateOf(false) }
         val scroll = rememberScrollState()
@@ -161,7 +163,7 @@ fun GroupChatView(
             }) { if (!tight) top() }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
                 if (tight) Column(Modifier.padding(12.dp).clip(RoundedCornerShape(20.dp)).background(Brand.Night).padding(end = 8.dp, bottom = 12.dp), content = top)
-                Lines(s.lines, sp, time, photo, onPerson, onPin)
+                Lines(s.lines, s.goNow, sp, time, photo, onPerson, onPin)
             }
             Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val side = Modifier.padding(horizontal = 16.dp)
@@ -250,7 +252,7 @@ private fun People(people: List<GroupPerson>, photo: PersonPhoto, onPerson: (Str
 }
 
 @Composable
-private fun Lines(lines: List<GroupLine>, sp: Speech, time: (Double) -> String, photo: PersonPhoto, onPerson: (String) -> Unit,
+private fun Lines(lines: List<GroupLine>, goNow: Set<String>, sp: Speech, time: (Double) -> String, photo: PersonPhoto, onPerson: (String) -> Unit,
                   onPin: (QuickMessage, Coordinate) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
     // Everything new is always there, however much it is.
@@ -266,14 +268,14 @@ private fun Lines(lines: List<GroupLine>, sp: Speech, time: (Double) -> String, 
                 Column(Modifier.padding(top = if (i == 0 || l.freshAbove != null) 0.dp else if (l.showName) 14.dp else if (l.mine) 6.dp else 3.dp)) {
                     if (l.showName) Text(l.name, color = Soft, fontFamily = PistioType.Body, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, lineHeight = 17.sp,
                         modifier = Modifier.padding(start = 42.dp, bottom = 3.dp))
-                    if (l.mine) Bubble(l.message, true, sp, time(l.message.at), onPin)
+                    if (l.mine) Bubble(l.message, true, sp, time(l.message.at), onPin, go = l.message.id in goNow)
                     else Row(verticalAlignment = Alignment.Bottom) {
                         // The last of their messages in a row has their photo; the target is bigger than it looks.
                         if (l.showPhoto) Box(Modifier.width(40.dp).heightIn(min = 40.dp)
                             .clickable(role = Role.Button, onClickLabel = l.name) { Usage.tap("message_photo"); onPerson(l.message.fromId) }.testTag("message_photo"), contentAlignment = Alignment.BottomStart) {
                             photo(l.person, 32, null)
                         } else Spacer(Modifier.width(40.dp))
-                        Box(Modifier.weight(1f)) { Bubble(l.message, false, sp, time(l.message.at), onPin) }
+                        Box(Modifier.weight(1f)) { Bubble(l.message, false, sp, time(l.message.at), onPin, go = l.message.id in goNow) }
                     }
                 }
             }
