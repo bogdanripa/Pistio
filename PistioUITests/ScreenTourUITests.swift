@@ -605,7 +605,10 @@ final class ScreenTourUITests: XCTestCase {
 
     /// A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way.
     func test20_meet_up() {
-        launch(Self.everyday)
+        // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
+        Self.running = nil
+        defer { Self.running = nil }
+        launch(Self.everyday, env: ["TZ": Self.lateMorning])
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
         Self.turn("meetup")
@@ -1111,8 +1114,16 @@ final class ScreenTourUITests: XCTestCase {
 
     // MARK: getting around
 
+    /// The time zone where it's eleven-something now.
+    private static var lateMorning: String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let ahead = 11 - utc.component(.hour, from: Date())
+        return "Etc/GMT" + (ahead > 0 ? "-\(ahead)" : "+\(-ahead)") // these names count the other way round
+    }
+
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester",
-                        lang: String = ScreenTourUITests.lang) {
+                        lang: String = ScreenTourUITests.lang, env: [String: String] = [:]) {
         app = XCUIApplication()
         if let r = Self.running, r.switches == extra, r.place == place, signedIn, app.state == .runningForeground, home(start: extra.contains("-demoDay")) { return }
         Self.running = signedIn && lang == Self.lang && (extra.isEmpty || extra.contains("-demoDay")) ? (extra, place) : nil
@@ -1121,6 +1132,7 @@ final class ScreenTourUITests: XCTestCase {
         let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(lang))"]
         app.launchArguments = me + ["-splashSeconds", "0.1", "-discardDay", "YES", "-messageRulesAgreed", "YES",
                                     "-truncationProbe", "YES", "-tourLang", lang] + extra
+        app.launchEnvironment = env
         app.launch()
         if extra.contains("-demoGroup") { tab(0) } // the made-up group opens on Friends
         if signedIn { LocationForTests.allow(app) }

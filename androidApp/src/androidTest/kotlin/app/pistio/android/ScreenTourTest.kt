@@ -698,6 +698,14 @@ class ScreenTourTest {
 
     /** A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way. */
     @Test fun t20_meetUp() {
+        // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
+        val zone = java.util.TimeZone.getDefault()
+        val ahead = 11 - java.time.LocalTime.now(java.time.ZoneOffset.UTC).hour
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(java.time.ZoneOffset.ofHours(ahead)))
+        try { meetUpStop() } finally { java.util.TimeZone.setDefault(zone) }
+    }
+
+    private fun meetUpStop() {
         start(mayrhofen, "demogroup")
         step("a friend's meet-up") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
