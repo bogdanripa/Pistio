@@ -59,11 +59,10 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
                 sum += c
             }
             Score(poi, worst, sum)
-        }.sortedWith { a, b ->
-            if (abs(a.worst - b.worst) > 60) a.worst.compareTo(b.worst) else a.sum.compareTo(b.sum)
         }
+        val ranked = ranked(scored, { it.worst }, { it.sum })
         val picked = mutableListOf<PointOfInterest>()
-        for (s in scored) {
+        for (s in ranked) {
             if (picked.size >= limit) break
             // Two places can share a name (a hut mapped twice, or its bar): only the better one, or nobody could tell them apart.
             if (picked.all { it.coordinate.distanceTo(s.poi.coordinate) >= minSeparation && !name(it).equals(name(s.poi), ignoreCase = true) }) picked += s.poi
@@ -100,6 +99,21 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
         val durations = routes.values.map { it.duration }
         return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0)
     }
+}
+
+/**
+ * The earliest [worst] first, and among those within a minute of it the smallest [sum]; then the same for the rest.
+ * Not one comparison "a minute apart, or else by sum": that has no order (A before B before C before A), and sorting a
+ * resort's dozens of huts with it crashed ("Comparison method violates its general contract!").
+ */
+internal fun <T> ranked(all: List<T>, worst: (T) -> Double, sum: (T) -> Double): List<T> {
+    val out = ArrayList<T>(all.size)
+    var tie = ArrayList<T>()
+    for (x in all.sortedBy(worst)) {
+        if (tie.isNotEmpty() && worst(x) - worst(tie[0]) > 60) { out += tie.sortedBy(sum); tie = ArrayList() }
+        tie += x
+    }
+    return out + tie.sortedBy(sum)
 }
 
 /** Follows a skier along their route: detects wrong turns (filtering GPS jitter) and arrival. */
