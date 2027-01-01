@@ -36,7 +36,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
         makePlan(group.map { ways(it) { t -> t.costTo(node).isFinite() } }, node, name)
 
     /**
-     * Recommends meeting points minimising the latest arrival, then total travel (near-ties within a
+     * Recommends meeting points nobody has to walk to where there are any, minimising the latest arrival, then total travel (near-ties within a
      * minute go to the option with less total travel, avoiding detours for everyone to save one
      * person a few seconds). Returns up to [limit] options at least [minSeparation] m apart.
      */
@@ -53,7 +53,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             var worst = 0.0
             var sum = 0.0
             for (w in ways) {
-                val c = w.tree.costTo(poi.nodeId)
+                val c = w.tree.effortTo(poi.nodeId)
                 if (!c.isFinite()) return@mapNotNull null
                 worst = max(worst, c)
                 sum += c

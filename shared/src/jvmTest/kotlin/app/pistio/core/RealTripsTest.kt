@@ -10,6 +10,7 @@ import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.LegKind
 import app.pistio.core.routing.Route
+import app.pistio.core.routing.RouteStep
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
@@ -116,6 +117,44 @@ class RealTripsTest {
         // Ana is up in the woods: her walk to the first lift counts, and her line starts where she stands.
         val ana = best.routes.getValue("a")
         assertTrue(ana.geometry.first().distanceTo(group[0].position) < 20 && ana.duration > 600, "${ana.duration} s")
+    }
+
+    /** The longest stretch on foot (m) after the start: walks and skates in a row. */
+    private fun longestWalk(r: Route): Double {
+        var now = 0.0; var most = 0.0
+        for (s in r.steps) { now = if (s.type == WayType.CONNECTOR && s.wayId != RouteStep.TO_START) now + s.distance else 0.0; most = maxOf(most, now) }
+        return most
+    }
+
+    /**
+     * "We should only guide skiers to walk if there is really no other way. A few metres is obviously fine" (Bogdan,
+     * 2027-01-01). Kaya to Le Chalet de Pierres had walks of 146 and 205 m in it, and back one of 83: none was needed.
+     */
+    @Test
+    fun nobodyWalksWhereSlopesAndLiftsGo() {
+        val kaya = Coordinate(45.3142, 6.544); val pierres = Coordinate(45.4088637, 6.629398)
+        for ((a, b) in listOf(kaya to pierres, pierres to kaya)) for (r in Router(valleys).options(a, null, valleys.nearestNode(b)!!, skier, open))
+            assertTrue(longestWalk(r) < 100, "${longestWalk(r)} m: ${r.summary}")
+        assertTrue(longestWalk(Router(valleys).route(kaya, valleys.nearestNode(pierres)!!, skier, open)!!) <= 60)
+        assertTrue(longestWalk(Router(valleys).route(pierres, valleys.nearestNode(kaya)!!, skier, open)!!) <= 60)
+    }
+
+    /** From every lift's top to every lift's bottom in Ischgl: a walk over 80 m only where the rest takes far longer, or nothing goes. */
+    @Test
+    fun aWalkIsTheLastResort() {
+        val lifts = map.ways.values.filter { it.isLift && !it.closedForGood }
+        var trips = 0; var walks = 0
+        for (a in lifts) {
+            val tree = router.tree(map.nearestNode(a.geometry.last())!!, skier, open)
+            for (b in lifts) {
+                if (a.id == b.id) continue
+                val r = router.route(map.nearestNode(b.geometry.first())!!, tree, skier, open) ?: continue
+                trips++
+                if (longestWalk(r) > 80) walks++
+            }
+        }
+        println("Ischgl: $walks of $trips trips have a walk over 80 m")
+        assertTrue(trips > 500 && walks < trips / 10, "$walks of $trips")
     }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)
