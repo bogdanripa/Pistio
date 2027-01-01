@@ -1,0 +1,1 @@
+Alege un loc de întâlnire și fiecare prieten din meet-up îl primește: fiecare telefon își ghidează schiorul acolo. Spune-i lui Pistio dacă ești pe schiuri sau pe snowboard, iar rutele se potrivesc. Rutele au cât mai puțin mers pe jos, iar harta te ține la vedere când te ghidează. Stare live în SkiWelt.
