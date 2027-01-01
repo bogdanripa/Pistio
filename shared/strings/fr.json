@@ -134,6 +134,7 @@
   "blues": "bleues",
   "bluesAndRedsBlacksOnly": "Bleues et rouges. Noires seulement si on gagne beaucoup de temps.",
   "blueSlopes": "Pistes bleues",
+  "blueSlopesNoBlacksGreens": "Bleues. Pas de noires, vertes et rouges seulement s'il n'y a pas le choix.",
   "blueSlopesNoBlacksReds": "Vertes et bleues. Pas de noires, rouges seulement s'il n'y a pas le choix.",
   "boardClosed": "Fermé",
   "boardClosedOpensAt": "Fermé · ouvre à {time}",

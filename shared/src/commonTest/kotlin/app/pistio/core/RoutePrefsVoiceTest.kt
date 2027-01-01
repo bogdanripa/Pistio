@@ -59,7 +59,7 @@ class RoutePrefsVoiceTest {
         assertEquals(setOf(PisteDifficulty.EASY), RoutePreferences(blue = SlopeChoice.AVOID).applyTo(SkierProfile.INTERMEDIATE).avoid)
     }
 
-    /** Skis: greens are fine. Snowboard, or not asked yet: as the level has them (Bogdan, 2027-01-01). */
+    /** Skis: greens are fine. Snowboard: rather not. Not asked yet: as the level has them (Bogdan, 2027-01-01). */
     @Test
     fun skisOrSnowboard() {
         val fine = SlopeChoice.ALLOW; val rather = SlopeChoice.PREFER_AVOID
@@ -69,8 +69,11 @@ class RoutePrefsVoiceTest {
             assertEquals(level.on(Sport.SKI), level.changed(level, null, Sport.SKI))
             assertEquals(level, level.on(Sport.SKI).changed(level, Sport.SKI, Sport.SNOWBOARD))
         }
-        // Beginners learn on greens, whatever is on their feet.
-        for (s in Sport.entries) assertEquals(RoutePreferences.BEGINNER, RoutePreferences.BEGINNER.on(s))
+        // "Snowboarders should always have rather not for greens. no matter their skill level" (Bogdan, 2027-01-01).
+        val beginner = RoutePreferences.BEGINNER
+        assertEquals(listOf(fine, rather, fine), listOf(Sport.SKI, Sport.SNOWBOARD, null).map { beginner.on(it).green })
+        assertEquals(beginner.copy(green = rather), beginner.changed(beginner, null, Sport.SNOWBOARD))
+        assertEquals(beginner, beginner.on(Sport.SNOWBOARD).changed(beginner, Sport.SNOWBOARD, Sport.SKI))
     }
 
     /** What someone chose for greens by hand, and for the other colours, is theirs. */

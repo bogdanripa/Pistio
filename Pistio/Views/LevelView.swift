@@ -173,7 +173,7 @@ struct LevelView: View {
 
     private func blurb(_ a: AppSettings.Ability) -> String {
         switch a {
-        case .beginner: return texts.blueSlopesNoBlacksReds
+        case .beginner: return model.settings.sport == .snowboard ? texts.blueSlopesNoBlacksGreens : texts.blueSlopesNoBlacksReds
         case .intermediate: return texts.bluesAndRedsBlacksOnly
         case .advanced: return texts.anyColourTheQuickestWay
         }

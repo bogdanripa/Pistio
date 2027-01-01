@@ -22,8 +22,9 @@ enum class Ability(val profile: SkierProfile, val prefs: RoutePreferences) {
         INTERMEDIATE -> texts.intermediate
         ADVANCED -> texts.advanced
     }
-    val blurb: String get() = when (this) {
-        BEGINNER -> texts.blueSlopesNoBlacksReds
+    /** The slopes it means, for what they ride. */
+    fun blurb(sport: Sport?): String = when (this) {
+        BEGINNER -> if (sport == Sport.SNOWBOARD) texts.blueSlopesNoBlacksGreens else texts.blueSlopesNoBlacksReds
         INTERMEDIATE -> texts.bluesAndRedsBlacksOnly
         ADVANCED -> texts.anyColourTheQuickestWay
     }

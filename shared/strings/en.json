@@ -134,6 +134,7 @@
   "blues": "blues",
   "bluesAndRedsBlacksOnly": "Blues and reds. Blacks only when they save a lot of time.",
   "blueSlopes": "Blue slopes",
+  "blueSlopesNoBlacksGreens": "Blue slopes. No blacks, greens and reds only if there's no other way.",
   "blueSlopesNoBlacksReds": "Green and blue slopes. No blacks, reds only if there's no other way.",
   "boardClosed": "Closed",
   "boardClosedOpensAt": "Closed · opens at {time}",

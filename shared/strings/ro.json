@@ -134,6 +134,7 @@
   "blues": "albastre",
   "bluesAndRedsBlacksOnly": "Albastre și roșii. Negre doar dacă ajungi mult mai repede.",
   "blueSlopes": "Pârtii albastre",
+  "blueSlopesNoBlacksGreens": "Pârtii albastre. Fără negre, iar verzi și roșii doar dacă n-ai pe unde altundeva.",
   "blueSlopesNoBlacksReds": "Pârtii verzi și albastre. Fără negre, iar roșii doar dacă n-ai pe unde altundeva.",
   "boardClosed": "Închis",
   "boardClosedOpensAt": "Închis · se deschide la {time}",

@@ -1007,7 +1007,7 @@ enum class Sport {
 
 /** Route preferences per colour, set at onboarding from the skier's level and [Sport], editable in Settings. */
 data class RoutePreferences(
-    /** Flat and slow, the worst on a snowboard: rather not until they say otherwise, except for beginners and on skis ([on]). */
+    /** Flat and slow, the worst on a snowboard: rather not until they say otherwise, except on skis and for beginners who haven't said what they ride ([on]). */
     val green: SlopeChoice = SlopeChoice.PREFER_AVOID,
     val blue: SlopeChoice = SlopeChoice.ALLOW,
     val red: SlopeChoice = SlopeChoice.ALLOW,
@@ -1029,10 +1029,14 @@ data class RoutePreferences(
         green = changes["green"] ?: green, blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
 
     /**
-     * A level's own colours, for what they ride. On skis greens are fine (Bogdan, 2027-01-01); on a snowboard, or while we
-     * don't know, they stay as the level has them: rather not, fine for beginners, who learn on them.
+     * A level's own colours, for what they ride. On skis greens are fine, on a snowboard rather not, "no matter their
+     * skill level" (Bogdan, 2027-01-01). While we don't know, they stay as the level has them.
      */
-    fun on(sport: Sport?): RoutePreferences = if (sport == Sport.SKI) copy(green = SlopeChoice.ALLOW) else this
+    fun on(sport: Sport?): RoutePreferences = when (sport) {
+        Sport.SKI -> copy(green = SlopeChoice.ALLOW)
+        Sport.SNOWBOARD -> copy(green = SlopeChoice.PREFER_AVOID)
+        null -> this
+    }
 
     /** They said they ride [to], not [from]. [level]: their level's colours. Greens they set themselves stay as they are. */
     fun changed(level: RoutePreferences, from: Sport?, to: Sport?): RoutePreferences =

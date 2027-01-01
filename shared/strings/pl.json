@@ -134,6 +134,7 @@
   "blues": "niebieskie",
   "bluesAndRedsBlacksOnly": "Niebieskie i czerwone. Czarne tylko, gdy to dużo szybciej.",
   "blueSlopes": "Niebieskie trasy",
+  "blueSlopesNoBlacksGreens": "Niebieskie. Bez czarnych, zielone i czerwone tylko, gdy nie ma innej drogi.",
   "blueSlopesNoBlacksReds": "Zielone i niebieskie. Bez czarnych, czerwone tylko, gdy nie ma innej drogi.",
   "boardClosed": "Zamknięte",
   "boardClosedOpensAt": "Zamknięte · otwarcie o {time}",
