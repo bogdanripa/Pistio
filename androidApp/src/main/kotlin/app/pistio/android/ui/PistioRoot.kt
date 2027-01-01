@@ -75,6 +75,7 @@ fun PistioRoot(vm: AppViewModel) {
     // Existing users, once after this update: confirm the name friends see (never mid-day).
     val recordingNow by vm.tracker.state.collectAsStateWithLifecycle()
     if (!settingsState.nameConfirmed && !recordingNow.isRecording) { questions[0] = true; ConfirmNameScreen(vm); return }
+    if (!settingsState.askedSport && !recordingNow.isRecording) { questions[0] = true; SportScreen(vm); return }
     val sp = vm.container.speech()
     val requests by vm.social.requests.collectAsStateWithLifecycle()
     // The Friends number: requests to answer and messages I haven't seen.

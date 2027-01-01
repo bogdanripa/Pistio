@@ -729,12 +729,14 @@ final class AppModel {
         if UserDefaults.standard.bool(forKey: "devSignIn") {
             if account.account == nil { account.continueAsDeveloper() }
             settings.askedLevel = !UserDefaults.standard.bool(forKey: "onboarding")
+            // `-askSport YES`: "Skis or snowboard?", as someone who had Pistio before it sees it.
+            settings.askedSport = settings.askedLevel && !UserDefaults.standard.bool(forKey: "askSport")
         }
         #if DEBUG
         // `-testAccount <slot> -testKey <key>`: the build Mac's server test account (server/testaccounts.js).
         if let slot = UserDefaults.standard.string(forKey: "testAccount"), let key = UserDefaults.standard.string(forKey: "testKey"),
            account.account?.id != "pistio-test-\(slot)" {
-            Task { await account.signInTest(key: key, slot: slot); settings.askedLevel = true }
+            Task { await account.signInTest(key: key, slot: slot); settings.askedLevel = true; settings.askedSport = true }
         }
         // `-discardDay YES` (UI tests): drop a day restored from the checkpoint, so tests start clean.
         if UserDefaults.standard.bool(forKey: "discardDay"), recorder.isRecording { recorder.discardRecording() }

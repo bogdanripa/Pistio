@@ -32,6 +32,62 @@ struct RoutePrefsRows: View {
     }
 }
 
+/// Skis or snowboard, as two big tiles: side by side, one under the other at large text.
+struct SportTiles: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let chosen: Sport?
+    var tall = false
+    let pick: (Sport) -> Void
+
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout { ForEach(Sport.entries, id: \.self) { tile($0) } }
+    }
+
+    private func tile(_ s: Sport) -> some View {
+        // usage: logged by the caller
+        Button { pick(s) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: s == .ski ? "figure.skiing.downhill" : "figure.snowboarding").font(.title2).accessibilityHidden(true)
+                Text(s.label(texts: texts)).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                if chosen == s { Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityHidden(true) }
+            }
+            .foregroundStyle(Color.brandInk)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: tall ? 96 : 64)
+            .background(chosen == s ? Color.brandPick : Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(TilePress())
+        .accessibilityAddTraits(chosen == s ? .isSelected : [])
+        .accessibilityIdentifier(s == .ski ? "sportSki" : "sportSnowboard")
+    }
+}
+
+/// Once, for whoever had Pistio before the question: one tap and it's gone.
+struct SportView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { trackedBody.tracked("SportView") }
+
+    @ViewBuilder private var trackedBody: some View {
+        let settings = model.settings
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(texts.sportQuestion).font(.title.bold()).foregroundStyle(Color.brandInk)
+                Text(texts.sportWhy).foregroundStyle(Color(uiColor: .secondaryLabel))
+                SportTiles(chosen: nil, tall: true) { Analytics.tap("sport", ["sport": $0.name.lowercased()]); settings.setSport($0); settings.askedSport = true }
+                Button { Analytics.tap("sport_skip"); settings.askedSport = true } label: {
+                    Text(texts.skip).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                }
+                .foregroundStyle(Color(uiColor: .secondaryLabel))
+            }
+            .padding(24)
+        }
+        .background(Color.brandPaper.ignoresSafeArea())
+    }
+}
+
 /// First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black.
 struct LevelView: View {
     @Environment(AppModel.self) private var model
@@ -53,6 +109,7 @@ struct LevelView: View {
                 Text(texts.pistioPicksRoutesYoullEnjoy)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                SportTiles(chosen: settings.sport) { Analytics.tap("sport", ["sport": $0.name.lowercased()]); settings.setSport($0) }
                 ForEach(AppSettings.Ability.allCases) { a in
                     Button { Analytics.tap("level", ["level": a.rawValue]); settings.setLevel(a) } label: {
                         HStack {
@@ -102,7 +159,7 @@ struct LevelView: View {
                 .accessibilityHint(texts.showMoreOrLess)
                 .accessibilityIdentifier("slopeColours")
                 if colours { RoutePrefsRows() }
-                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
+                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedSport = true; settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                     .disabled(model.checkingName)
@@ -118,11 +175,12 @@ struct LevelView: View {
 
     private func doneBar(_ page: ScrollViewProxy) -> some View {
         Button {
-            Analytics.tap("onboarding_done", ["country": country != nil])
+            Analytics.tap("onboarding_done", ["country": country != nil, "sport": model.settings.sport?.name.lowercased() ?? "none"])
             // Something typed that isn't a name (an email, one letter): the field says why, and may be off the screen.
             if !name.isEmpty, DisplayName.shared.problem(raw: name) != nil { withAnimation { page.scrollTo("name", anchor: .center) }; return }
             model.confirmName(name)
             if let country { model.events.live(in: country, from: "onboarding") }
+            model.settings.askedSport = true
             model.settings.askedLevel = true
         } label: {
             Text(texts.done).font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility3).frame(maxWidth: .infinity, minHeight: 50)

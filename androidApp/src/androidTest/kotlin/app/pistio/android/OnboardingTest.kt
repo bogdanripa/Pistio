@@ -110,6 +110,7 @@ class OnboardingTest {
         rule.waitText("Friends see this name")
 
         rule.tapText("Advanced", substring = true)
+        rule.tapText("Skis")
         rule.tapText("Done")
         onSkiScreen()
         val s = T.c.settings.current
@@ -117,6 +118,8 @@ class OnboardingTest {
         assertTrue(s.nameConfirmed)
         assertTrue(s.askedLevel)
         assertEquals("ADVANCED", s.ability.name)
+        assertEquals("SKI", s.sport?.name)
+        assertEquals("ALLOW", s.routePrefs.green.name)
     }
 
     @Test fun nameStep_skipKeepsSuggestion() {
@@ -131,12 +134,29 @@ class OnboardingTest {
         assertEquals("Developer", T.c.settings.current.displayName)
     }
 
+    @Test fun existingUser_saysSkisOrSnowboardOnce() {
+        T.grantLocation()
+        T.disclosureAnswered()
+        T.inst.runOnMainSync {
+            T.c.account.signInDeveloper()
+            T.c.settings.update { it.copy(askedLevel = true, askedSport = false, nameConfirmed = true, displayName = "Bogdan") }
+        }
+        T.launch()
+        rule.waitText("Skis or snowboard?")
+        rule.tapText("Snowboard")
+        onSkiScreen()
+        val s = T.c.settings.current
+        assertTrue(s.askedSport)
+        assertEquals("SNOWBOARD", s.sport?.name)
+        assertEquals("PREFER_AVOID", s.routePrefs.green.name)
+    }
+
     @Test fun existingUser_confirmsName() {
         T.grantLocation()
         T.disclosureAnswered()
         T.inst.runOnMainSync {
             T.c.account.signInDeveloper()
-            T.c.settings.update { it.copy(askedLevel = true, nameConfirmed = false, displayName = "x") }
+            T.c.settings.update { it.copy(askedLevel = true, askedSport = true, nameConfirmed = false, displayName = "x") }
         }
         T.launch()
         rule.waitText("Is this your name?")

@@ -78,7 +78,7 @@ object T {
     fun signedIn(name: String = "Tester") {
         inst.runOnMainSync {
             c.account.signInDeveloper()
-            c.settings.update { it.copy(askedLevel = true, nameConfirmed = true, displayName = name) }
+            c.settings.update { it.copy(askedLevel = true, askedSport = true, nameConfirmed = true, displayName = name) }
         }
     }
 

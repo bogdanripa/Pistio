@@ -65,6 +65,9 @@ struct PistioApp: App {
                 } else if !model.settings.nameConfirmed, !model.recorder.isRecording {
                     // Signed up before build 29: confirm the name friends see, once (never mid-day).
                     NameConfirmView()
+                } else if !model.settings.askedSport, !model.recorder.isRecording {
+                    // Had Pistio before it asked: once (never mid-day).
+                    SportView()
                 } else {
                     RootView()
                 }
@@ -85,7 +88,7 @@ struct PistioApp: App {
             }
             .environment(model)
             .task { await model.start() }
-            .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed) { _, answered in
+            .onChange(of: model.settings.askedLevel && model.settings.nameConfirmed && model.settings.askedSport) { _, answered in
                 guard answered else { return }
                 ignoreLeftoverTap()
             }

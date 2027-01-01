@@ -335,6 +335,11 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         SectionTitle(SettingsWords.you(sp))
         MyPhotoRow(vm)
         OutlinedTextField(s.displayName, { v -> vm.settings.update { it.copy(displayName = v) } }, Modifier.fillMaxWidth(), label = { Text(SettingsWords.displayName(sp)) })
+        // Skis or snowboard, then the level: both set the colours below.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            // usage: logged as ui/setting
+            app.pistio.core.routing.Sport.entries.forEach { r -> FilterChip(s.sport == r, { vm.settings.update { it.withSport(r) } }, { Text(r.label(sp.texts)) }) }
+        }
         // A level that doesn't fit goes on the next line whole ("Advanced" broke in two on a small phone).
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             // usage: logged as ui/setting

@@ -650,6 +650,11 @@ class ScreenTourTest {
             rule.onNode(hasText(texts.skip)).assertIsDisplayed() // a finger gets to the end
             shot("15-first-questions-colours")
         }
+        step("skis or snowboard, for who had Pistio before") {
+            T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = true, askedSport = false) } }
+            rule.waitFor(hasTestTag("sport_snowboard"))
+            shot("15-skis-or-snowboard")
+        }
     }
 
     /** Dotted: the slopes and lifts that are closed today, and nothing else. A route's lifts and walks are whole lines. */

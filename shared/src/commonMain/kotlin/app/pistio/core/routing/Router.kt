@@ -945,9 +945,16 @@ enum class SlopeChoice {
     }
 }
 
-/** Route preferences per colour, set at onboarding from the skier's level and editable in Settings. */
+/** What they ride. Asked with the level, and once of whoever had Pistio before the question. */
+enum class Sport {
+    SKI, SNOWBOARD;
+
+    fun label(texts: app.pistio.core.i18n.Texts): String = if (this == SKI) texts.sportSkis else texts.sportSnowboard
+}
+
+/** Route preferences per colour, set at onboarding from the skier's level and [Sport], editable in Settings. */
 data class RoutePreferences(
-    /** Flat and slow, the worst on a snowboard: rather not until they say otherwise, except for beginners. */
+    /** Flat and slow, the worst on a snowboard: rather not until they say otherwise, except for beginners and on skis ([on]). */
     val green: SlopeChoice = SlopeChoice.PREFER_AVOID,
     val blue: SlopeChoice = SlopeChoice.ALLOW,
     val red: SlopeChoice = SlopeChoice.ALLOW,
@@ -967,6 +974,16 @@ data class RoutePreferences(
     /** These preferences with a spoken change applied ("avoid black slopes"): keys "green", "blue", "red", "black". */
     fun with(changes: Map<String, SlopeChoice>) = RoutePreferences(
         green = changes["green"] ?: green, blue = changes["blue"] ?: blue, red = changes["red"] ?: red, black = changes["black"] ?: black)
+
+    /**
+     * A level's own colours, for what they ride. On skis greens are fine (Bogdan, 2027-01-01); on a snowboard, or while we
+     * don't know, they stay as the level has them: rather not, fine for beginners, who learn on them.
+     */
+    fun on(sport: Sport?): RoutePreferences = if (sport == Sport.SKI) copy(green = SlopeChoice.ALLOW) else this
+
+    /** They said they ride [to], not [from]. [level]: their level's colours. Greens they set themselves stay as they are. */
+    fun changed(level: RoutePreferences, from: Sport?, to: Sport?): RoutePreferences =
+        if (green == level.on(from).green) copy(green = level.on(to).green) else this
 
     /** "Avoid black · Rather not green, red". Empty when everything is fine. */
     fun summary(s: app.pistio.core.i18n.Speech): String =
