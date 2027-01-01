@@ -46,6 +46,7 @@ import app.pistio.android.data.MeetUpController
 import app.pistio.android.data.RideShareController
 import app.pistio.android.data.DebugShare
 import app.pistio.core.social.RideShares
+import app.pistio.core.social.SharePerson
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.MapWay
 import app.pistio.core.social.AliasScope
@@ -443,7 +444,7 @@ class AppContainer(app: Application) {
         isGuest = { account.isGuest }, recording = { tracker.state.value.isRecording })
     /** Meet-ups everyone gets, mine and friends'. */
     val meetUps = MeetUpController(app, actions, navigator, mapState, tracker, ::speech, isDemo = { friends.isDemo },
-        me = { app.pistio.core.social.SharePerson(userId, settings.current.displayName) })
+        me = { SharePerson(userId, settings.current.displayName) })
         .also { rideShares.onMeetUps = it::took }
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,

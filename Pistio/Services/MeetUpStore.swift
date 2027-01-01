@@ -7,7 +7,7 @@ import Shared
 @MainActor
 @Observable
 final class MeetUpStore {
-    private(set) var view = MeetUpView(offer: nil, active: nil, waiting: false)
+    private(set) var view = MeetUpNow(offer: nil, active: nil, waiting: false)
     @ObservationIgnored private unowned let model: AppModel
     @ObservationIgnored private let phone = Phone()
     @ObservationIgnored private var book: MeetUpBook!
@@ -72,7 +72,7 @@ final class MeetUpStore {
         func send(call: ServerCall) { main { $0.actions.add(call) } }
         func say(text: String) { main { $0.navigator.announce(text, important: true) } }
         func reply(text: String) { main { $0.navigator.reply(text) } }
-        func changed(view: MeetUpView) { MainActor.assumeIsolated { store?.view = view } }
+        func changed(view: MeetUpNow) { MainActor.assumeIsolated { store?.view = view } }
         func log(event: String, about: [String: Any]) { Diag.log("meetup", event, about) }
     }
 }

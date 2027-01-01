@@ -15,7 +15,7 @@ import app.pistio.core.social.MeetUp
 import app.pistio.core.social.MeetUpBook
 import app.pistio.core.social.MeetUpPerson
 import app.pistio.core.social.MeetUpPhone
-import app.pistio.core.social.MeetUpView
+import app.pistio.core.social.MeetUpNow
 import app.pistio.core.social.MeetUps
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.SharePerson
@@ -39,8 +39,8 @@ class MeetUpController(
     private val me: () -> SharePerson,
 ) {
     private val prefs = context.getSharedPreferences("meet-ups", Context.MODE_PRIVATE)
-    private val _view = MutableStateFlow(MeetUpView())
-    val view: StateFlow<MeetUpView> = _view.asStateFlow()
+    private val _view = MutableStateFlow(MeetUpNow())
+    val view: StateFlow<MeetUpNow> = _view.asStateFlow()
 
     private val book = MeetUpBook(prefs.getString("memory", null), object : MeetUpPhone {
         override val now get() = Time.now()
@@ -50,7 +50,7 @@ class MeetUpController(
         override fun send(call: ServerCall) = actions.add(call)
         override fun say(text: String) = navigator.announce(text, important = true)
         override fun reply(text: String) { navigator.reply(text) }
-        override fun changed(view: MeetUpView) { _view.value = view }
+        override fun changed(view: MeetUpNow) { _view.value = view }
         override fun log(event: String, about: Map<String, Any>) = Diag.log("meetup", event, about)
     })
 

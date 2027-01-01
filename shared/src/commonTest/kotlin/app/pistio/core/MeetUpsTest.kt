@@ -11,7 +11,7 @@ import app.pistio.core.social.MeetUpMemory
 import app.pistio.core.social.MeetUpNews.Kind
 import app.pistio.core.social.MeetUpPerson
 import app.pistio.core.social.MeetUpPhone
-import app.pistio.core.social.MeetUpView
+import app.pistio.core.social.MeetUpNow
 import app.pistio.core.social.MeetUps
 import app.pistio.core.social.ShareDestination
 import app.pistio.core.social.SharePerson
@@ -156,7 +156,7 @@ class MeetUpsTest {
         override fun send(call: ServerCall) { sent += call }
         override fun say(text: String) { said += text }
         override fun reply(text: String) { shown += text }
-        override fun changed(view: MeetUpView) {}
+        override fun changed(view: MeetUpNow) {}
         override fun log(event: String, about: Map<String, Any>) { assertTrue(about.values.none { it.toString().contains("Ana") || it.toString().contains("Graffer") }) }
     }
 

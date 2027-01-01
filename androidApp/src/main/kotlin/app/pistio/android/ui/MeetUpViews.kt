@@ -43,7 +43,7 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.Usage
 import app.pistio.core.Time
 import app.pistio.core.social.MeetUp
-import app.pistio.core.social.MeetUpView
+import app.pistio.core.social.MeetUpNow
 import app.pistio.core.social.MeetUps
 
 /** A friend set a meeting point: who, where, and one big button for my own way there. */
@@ -79,7 +79,7 @@ internal fun MeetUpOfferCard(vm: AppViewModel, m: MeetUp) {
  * not being guided, with the button that starts it. Leaving or ending it is in the menu.
  */
 @Composable
-internal fun MeetUpRow(vm: AppViewModel, v: MeetUpView, goingThere: Boolean) {
+internal fun MeetUpRow(vm: AppViewModel, v: MeetUpNow, goingThere: Boolean) {
     val m = v.active ?: return
     val sp = vm.container.speech()
     val meetUps = vm.container.meetUps

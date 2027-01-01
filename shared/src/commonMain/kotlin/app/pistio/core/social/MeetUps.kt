@@ -55,7 +55,7 @@ data class MeetUpMemory(
 )
 
 /** What to show. */
-data class MeetUpView(
+data class MeetUpNow(
     /** A friend's meet-up that waits for my answer: the card. */
     val offer: MeetUp? = null,
     /** The one I'm in; just over (`ended`) for a while too. */
@@ -169,10 +169,10 @@ object MeetUps {
         (listOfNotNull(memory.made) + memory.list.filter { it.id != memory.made?.id })
             .map { m -> memory.said[m.id]?.takeIf { it != ENDED }?.let { m.copy(status = it) } ?: m }
 
-    fun view(memory: MeetUpMemory, now: Double): MeetUpView {
+    fun view(memory: MeetUpMemory, now: Double): MeetUpNow {
         val open = all(memory).filter { memory.said[it.id] != ENDED }.sortedByDescending { it.createdAt }
         val active = open.firstOrNull { it.joined && it.isLive(now) } ?: open.firstOrNull { it.joined && it.ended && it.endsAt > now }
-        return MeetUpView(
+        return MeetUpNow(
             offer = open.firstOrNull { it.status == ASKED && it.isLive(now) && !it.mine },
             active = active,
             waiting = active != null && active.id == memory.made?.id && !isLocal(active.id),
@@ -193,7 +193,7 @@ object MeetUps {
     }
 
     /** The row under the route, or the small card: how it stands. */
-    fun summary(v: MeetUpView, sp: Speech): String {
+    fun summary(v: MeetUpNow, sp: Speech): String {
         val m = v.active ?: return ""
         return when {
             v.waiting -> sp.texts.sendsWhenTheresSignal

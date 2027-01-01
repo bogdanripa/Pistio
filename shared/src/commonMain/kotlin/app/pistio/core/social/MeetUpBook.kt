@@ -20,7 +20,7 @@ interface MeetUpPhone {
     fun say(text: String)
     /** Said, and shown for a few seconds. */
     fun reply(text: String)
-    fun changed(view: MeetUpView)
+    fun changed(view: MeetUpNow)
     /** How many and which answer; never who or where. */
     fun log(event: String, about: Map<String, Any>)
 }
@@ -31,7 +31,7 @@ class MeetUpBook(saved: String?, private val phone: MeetUpPhone) {
     /** News from during a run, for the next stop or lift. */
     private val held = mutableListOf<MeetUpNews>()
 
-    val view: MeetUpView get() = MeetUps.view(memory, phone.now)
+    val view: MeetUpNow get() = MeetUps.view(memory, phone.now)
 
     private fun set(m: MeetUpMemory) {
         if (m != memory) { memory = m; phone.keep(PistioJson.encodeMeetUpMemory(m)) }
