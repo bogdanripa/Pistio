@@ -192,7 +192,7 @@ object PisteMapStyle {
 
         val stations = mutableListOf<Coordinate>()
         for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }) {
-            val text = listOfNotNull(lift.ref, lift.name).joinToString(" ")
+            val text = listOfNotNull(lift.refBesideName, lift.name).joinToString(" ")
             if (text.isNotEmpty() && lift.length > 150) {
                 val mid = pointAlong(lift.geometry, 0.5)
                 val a = pointAlong(lift.geometry, 0.45)

@@ -244,7 +244,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                 }
             } else {
                 Text(current.meetingName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
-                Text(texts.everyoneThereBy + " ${Format.time(Time.now() + current.latestArrival)}", color = Look.grey)
+                Text(texts.everyoneThereBy + " ${Format.time(current.everyoneAt)}", color = Look.grey)
                 val sent = active?.takeIf { it.id == shownId }
                 val mine = current.routes[ME]
                 // What this screen is for, above everything you'd scroll to.
@@ -285,7 +285,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                                 Box(Modifier.size(10.dp).background(colorOf(p.id), CircleShape))
                                 Spacer(Modifier.width(8.dp))
                                 Text(p.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                Text("ETA ${Format.time(Time.now() + r.duration)}")
+                                Text("ETA ${Format.time(current.arrival(r))}")
                             }
                             sent?.people?.firstOrNull { it.id == p.id }?.let { Text(MeetUps.statusWord(it.status, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.ink) }
                             Text(MeetUps.routeLine(r, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.grey)

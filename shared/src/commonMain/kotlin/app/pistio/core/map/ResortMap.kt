@@ -118,12 +118,18 @@ data class MapWay(
     val isNamed: Boolean get() = name != null || ref != null
 
     /**
+     * Its number, for writing next to its name: none when the name already ends with it ("Fontane Vetta (19)"). The name
+     * itself stays as mapped, since opening hours and live status find lifts by it.
+     */
+    val refBesideName: String? get() = ref?.takeIf { r -> name?.trim()?.endsWith("(${r.trim()})", ignoreCase = true) != true }
+
+    /**
      * "Red 53 Lupului", "Chairlift Fortini", "Blue slope". Never "Unnamed …": directions name an unnamed piece by
      * the run it joins instead (see `ManeuverBuilder`); lists just say what it is.
      */
     val displayName: String
         get() {
-            val label = listOfNotNull(ref, name).joinToString(" ")
+            val label = listOfNotNull(refBesideName, name).joinToString(" ")
             return when (type) {
                 WayType.PISTE -> {
                     val colour = signedDifficulty?.colorName ?: "slope"

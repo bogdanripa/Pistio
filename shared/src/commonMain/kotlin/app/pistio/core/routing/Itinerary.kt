@@ -186,7 +186,7 @@ object Itinerary {
     private fun liftLabel(steps: List<RouteStep>, ways: Map<String, MapWay>, sp: Speech): Pair<String, String> {
         val step = steps.first { it.type == WayType.LIFT }
         val way = ways[step.wayId] ?: return sp.liftNoun(null) to step.title
-        val name = label(way.ref, way.name, drop = listOf(way.liftType?.displayName ?: "lift", sp.liftNoun(way.liftType), sp.liftKind(way.liftType)))
+        val name = label(way.refBesideName, way.name, drop = listOf(way.liftType?.displayName ?: "lift", sp.liftNoun(way.liftType), sp.liftKind(way.liftType)))
         val sections = steps.count { it.type == WayType.LIFT } > 1
         return sp.liftNoun(way.liftType) to if (sections) name.replace(LIFT_SECTION, "") else name
     }
@@ -238,7 +238,7 @@ object Itinerary {
         own.mapNotNull { ways[it.wayId]?.signedDifficulty }.forEach { if (colours.lastOrNull() != it) colours += it }
         val main = own.maxBy { it.distance }
         val way = ways[main.wayId]
-        val name = if (d.key != null && way != null) label(way.ref, way.name) else ""
+        val name = if (d.key != null && way != null) label(way.refBesideName, way.name) else ""
         val colourText = colours.map { sp.colour(it) }.distinct().joinToString("/")
         // "Coboară pe roșie 73", but "Coboară pe pârtia 73" when the colour is unknown or is not one ("de freeride").
         val run = if (colours.isEmpty() || colours.first() == PisteDifficulty.FREERIDE) sp.texts.legRunPlain(colourText) else colourText

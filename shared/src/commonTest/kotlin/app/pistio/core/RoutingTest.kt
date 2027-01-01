@@ -85,6 +85,14 @@ class RoutingTest {
         assertEquals(1, map.search("red 53").size)
     }
 
+    /** Seen in Livigno: "Gondola 19 Fontane Vetta (19)". */
+    @Test
+    fun aLiftsNumberIsSaidOnce() {
+        fun nameOf(lift: String) = OsmImporter.build("s", "S", SampleResort.JSON.replace("\"name\":\"Fortini\"", lift)).ways.values.first { it.ref == "19" }.displayName
+        assertEquals("Chairlift Fontane Vetta (19)", nameOf("\"name\":\"Fontane Vetta (19)\",\"ref\":\"19\""))
+        assertEquals("Chairlift 19 Fontane Vetta (9)", nameOf("\"name\":\"Fontane Vetta (9)\",\"ref\":\"19\""))
+    }
+
     @Test
     fun intermediateTakesRedRun() {
         assertEquals("Red 53 Lupului", router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.INTERMEDIATE, cond)?.summary)
@@ -189,6 +197,8 @@ class RoutingTest {
         assertTrue(options.isNotEmpty())
         assertTrue(options.first().latestArrival <= plan.latestArrival + 60)
         assertTrue(options.all { it.unreachable.isEmpty() })
+        // The last person's time of day is the one everyone is there by.
+        assertTrue(options.all { o -> o.routes.values.maxOf { o.arrival(it) } == o.everyoneAt })
     }
 
     /** Seen in Campiglio: "Nube d'Argento" twice in the list, at two places 250 m apart. */

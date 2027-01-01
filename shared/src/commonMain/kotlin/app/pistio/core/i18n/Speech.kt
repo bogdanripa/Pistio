@@ -65,7 +65,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
     fun officialName(way: MapWay): String = when (way.type) {
         WayType.LIFT -> {
             val lift = liftNoun(way.liftType)
-            val ref = way.ref; val name = way.name
+            val ref = way.refBesideName; val name = way.name
             when {
                 ref != null && name != null -> texts.liftWithRefAndName(name = name, lift = lift, ref = ref)
                 name != null -> texts.liftWithName(name = name, lift = lift)
@@ -75,7 +75,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
         }
         WayType.PISTE -> {
             val colour = way.signedDifficulty?.let { colour(it) }
-            val ref = way.ref; val name = way.name
+            val ref = way.refBesideName; val name = way.name
             when {
                 ref != null -> listOfNotNull(if (colour != null) texts.slopeWithColourAndRef(colour = colour, ref = ref) else texts.slopeWithRef(ref), name).joinToString(", ")
                 name != null -> if (colour != null) texts.slopeWithColourAndName(colour = colour, name = name) else texts.slopeWithName(name)
@@ -123,7 +123,7 @@ class Speech(val lang: Lang, val aliases: AliasBook?) {
 
     /** Compact label for a screen or watch: "Red 53 Lupului" / "Roșie 53 Lupului". */
     fun shortName(way: MapWay): String {
-        val label = listOfNotNull(way.ref, way.name).joinToString(" ")
+        val label = listOfNotNull(way.refBesideName, way.name).joinToString(" ")
         return when (way.type) {
             WayType.PISTE -> {
                 val colour = way.signedDifficulty?.let { colour(it) }

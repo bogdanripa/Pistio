@@ -142,7 +142,7 @@ struct MeetUpView: View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.meetingName).font(.body(20, .bold))
-                Text(texts.everyoneThereBy + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
+                Text(texts.everyoneThereBy + " \(Format.time(plan.everyoneAt))")
                     .foregroundStyle(.secondary)
                 if sent != nil, model.meetUps.view.waiting { Text(texts.sendsWhenTheresSignal).font(.body(13)).foregroundStyle(.secondary) }
             }
@@ -199,7 +199,7 @@ struct MeetUpView: View {
                                 Circle().fill(color(for: p.id)).frame(width: 10, height: 10)
                                 Text(p.displayName).font(.body(16, .bold))
                                 Spacer()
-                                Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
+                                Text("ETA \(Format.time(plan.arrival(route: route)))").monospacedDigit()
                             }
                             if let p = sent?.people.first(where: { $0.id == p.id }) {
                                 Text(MeetUps.shared.statusWord(status: p.status, sp: model.speech)).font(.body(13, .bold))

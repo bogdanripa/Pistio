@@ -364,7 +364,7 @@ object QuickMessages {
 
     /** "Fortini" for a lift, "53 Lupului" for a slope: names that read the same in any language. */
     fun placeName(way: MapWay): String =
-        (if (way.isLift) way.name ?: way.ref else listOfNotNull(way.ref, way.name).joinToString(" ").ifEmpty { null }) ?: way.displayName
+        (if (way.isLift) way.name ?: way.ref else listOfNotNull(way.refBesideName, way.name).joinToString(" ").ifEmpty { null }) ?: way.displayName
 
     private fun huts(map: ResortMap): List<PointOfInterest> =
         map.pointsOfInterest.filter { (it.kind == PointOfInterest.Kind.RESTAURANT || it.kind == PointOfInterest.Kind.BAR) && it.name != null }

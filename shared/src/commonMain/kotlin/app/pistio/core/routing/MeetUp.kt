@@ -24,7 +24,12 @@ data class MeetUpPlan(
     val unreachable: List<String>,
     /** Seconds until the last person arrives — what the planner minimises. */
     val latestArrival: Double,
-)
+    /** When this was worked out (epoch seconds). Every time of day on the page counts from it, or the last person could be later than "everyone". */
+    val madeAt: Double,
+) {
+    val everyoneAt: Double get() = madeAt + latestArrival
+    fun arrival(route: Route): Double = madeAt + route.duration
+}
 
 /** Smart Meet Up: individual routes for the whole group to one meeting point. */
 class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
@@ -97,7 +102,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             if (r != null) routes[w.person.id] = r else unreachable += w.person.id
         }
         val durations = routes.values.map { it.duration }
-        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0)
+        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0, conditions.now)
     }
 }
 
