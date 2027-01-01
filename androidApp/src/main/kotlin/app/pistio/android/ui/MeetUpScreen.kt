@@ -162,7 +162,10 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
             EmptyPage(texts.noSkiAreaLoaded, texts.opensWhenYoureAtA, Modifier.fillMaxSize())
             return
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        // A plan picked from the end of the list starts at its top: the place first, then the button that sends it.
+        val scroll = rememberScrollState()
+        LaunchedEffect(plan?.meetingNode) { scroll.scrollTo(0) }
+        Column(Modifier.verticalScroll(scroll).padding(horizontal = 16.dp)) {
             val current = plan
             if (current == null) {
                 SectionTitle(texts.whosMeeting)

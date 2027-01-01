@@ -87,7 +87,7 @@ internal fun MeetUpRow(vm: AppViewModel, v: MeetUpNow, goingThere: Boolean) {
     var ending by remember { mutableStateOf(false) }
     val live = m.isLive(Time.now())
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).testTag("meet_up_row")
-        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+        .padding(start = 12.dp, end = 4.dp, top = if (goingThere) 4.dp else 8.dp, bottom = 4.dp)) {
         Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Groups, null, tint = Look.link, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
@@ -105,7 +105,7 @@ internal fun MeetUpRow(vm: AppViewModel, v: MeetUpNow, goingThere: Boolean) {
             }
         }
         if (live && !goingThere && m.status == MeetUps.GOING) Button(onClick = { Usage.tap("meet_up_go"); meetUps.go(m) },
-            Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 4.dp).heightIn(min = 48.dp), colors = Look.blueButton()) {
+            Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp, bottom = 6.dp).heightIn(min = 48.dp), colors = Look.blueButton()) {
             Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(sp.texts.takeMeThere)
         }
     }

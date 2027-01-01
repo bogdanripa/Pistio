@@ -145,7 +145,7 @@ fun GroupChatView(
         // are one row that scrolls sideways, so there's always a conversation to read. Big text would cut that row's
         // words: then the two likeliest answers, whole, and the others behind "More replies".
         val big = LocalDensity.current.fontScale > BIG_TEXT
-        val tight = big || maxHeight < 600.dp
+        val tight = big || maxHeight < 640.dp // a 640 dp phone, whichever way it goes back (gestures leave 616)
         val most = maxHeight * 0.5f
         var more by rememberSaveable { mutableStateOf(false) }
         val scroll = rememberScrollState()
