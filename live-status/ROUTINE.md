@@ -120,6 +120,8 @@ function read(responses, ctx) {
   const board = JSON.parse(responses[0].body);
   return {
     updatedAt: board.updated, // ISO time with its zone, only if the operator gives one
+    // listDay: '2026-12-30', instead of updatedAt when the list has a day but no time. Older than today, skiers see which day it's from.
+    // The server then doesn't judge its age: make an "open" unknown in read() once the list is too old (ska-e057dafbfd: 3 days).
     items: board.lifts.map((l) => ({ id: String(l.id), name: l.name, kind: 'lift', status: l.open ? 'open' : 'closed' })),
   };
 }

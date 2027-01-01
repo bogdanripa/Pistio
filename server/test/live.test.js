@@ -489,6 +489,24 @@ test('a lift on two maps is told by the part that was read last enough', () => {
   assert.deepEqual(items.map((i) => [i.id, i.status]), [['new:a', 'open']]); assert.deepEqual(lifts, { open: 1, total: 1, mapped: 1 });
 });
 
+test('a list with a day but no time: its day goes along once it is over, and the connector judges its age', async () => {
+  t = rome(10); const today = contextAt(t, SPEC.timeZone).localDate, before = new Date((t - 2 * 86400) * 1000).toISOString().slice(0, 10), items = board().items;
+  const old = checkAnswer({ listDay: before, items }, SPEC, t);
+  assert.equal(old.listDay, before); assert.equal(old.updatedAt, Date.parse(`${before}T12:00:00Z`) / 1000);
+  const fresh = checkAnswer({ listDay: today, items }, SPEC, t);
+  assert.equal(fresh.updatedAt, null); assert.ok(!('listDay' in fresh));
+  assert.throws(() => checkAnswer({ listDay: 'yesterday', items }, SPEC, t), /listDay/);
+});
+
+test("Poiana Brașov's list of 2 days ago still counts and says its day, one of 4 days ago doesn't", async () => {
+  const dir = new URL('../../live-status/resorts/ska-e057dafbfd/', import.meta.url), c = loadConnector(fileURLToPath(dir), 'ska-e057dafbfd');
+  const body = JSON.parse(readFileSync(new URL('fixture.json', dir), 'utf8')).responses[0].body.replace(/\b\d\d-\d\d-20\d\d\b/g, '30-12-2026');
+  const on = (day) => readBoard(c, { t: Date.parse(`${day}T12:16:00Z`) / 1000, get: async () => ({ url: c.spec.source, status: 200, type: 'text/html', body }) });
+  const open = (a, kind) => a.items.filter((i) => i.kind === kind && i.status === 'open').length;
+  const now = await on('2027-01-01'); assert.equal(now.listDay, '2026-12-30'); assert.ok(open(now, 'slope') > 0 && open(now, 'lift') > 0);
+  const late = await on('2027-01-03'); assert.equal(open(late, 'slope') + open(late, 'lift'), 0);
+});
+
 test('Ski amadé is its parts put together: what we read there, and the routine for the others one by one', async () => {
   const AMADE = 'ska-53a8bb068a', [gastein, grossarl, graukogel, snow] = ['ska-8ebbe708c3', 'ska-fc89413ef2', 'ska-44685c4951', 'ska-ebc3833ff7'];
   const parts = [gastein, grossarl, graukogel, snow, 'ska-95848269aa'], hours = { [gastein]: { area: '08:30-16:00', until: '2027-01-31' }, [grossarl]: { area: '08:15-16:30', lifts: { a: '09:00-15:00' }, until: '2027-04-04' } };

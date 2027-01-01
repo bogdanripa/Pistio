@@ -380,17 +380,17 @@ export function liveRoutes({ q, HttpError, readJson, str, now, env = {}, connect
     const open = (await q(`SELECT * FROM live_jobs WHERE area = $1 AND status IN ('queued', 'running', 'merging')`, [area])).rows[0];
     const fresh = open?.status === 'merging' && open.version !== version;
     try {
-      const { updatedAt, items: board } = await readBoard(connector, { get, t });
+      const { updatedAt, listDay, items: board } = await readBoard(connector, { get, t });
       // Closed for good, but still on the resort's list: it's not on our map, and not worth a line here either.
       const gone = await closedIn(q, area), items = board.filter((i) => spec.items[i.id]?.length || !knownClosed(i, gone));
-      const stale = updatedAt !== null && t - updatedAt > STALE_S;
+      const stale = updatedAt !== null && !listDay && t - updatedAt > STALE_S;
       // A match that can't be right never reaches the map: the slope or lift stays on the list, without a place.
       const ours = await waysOf(area), { errors, doubts } = ours ? auditMatches(items, spec.items, ours) : { errors: [], doubts: [] };
       const wrong = new Set(errors.flatMap((x) => x.ways.map((w) => `${x.id} ${w}`)));
       const placed = new Map(items.map((i) => [i.id, (spec.items[i.id] || []).filter((w) => !wrong.has(`${i.id} ${w}`))]));
       const count = (kind) => { const of = items.filter((i) => i.kind === kind); return { open: of.filter((i) => i.status === 'open').length, total: of.length, mapped: of.filter((i) => placed.get(i.id).length).length }; };
       const thirdParty = spec.thirdParty ?? null;
-      const snapshot = { source: spec.source, thirdParty, updatedAt, checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
+      const snapshot = { source: spec.source, thirdParty, updatedAt, ...(listDay ? { listDay } : {}), checkedAt: t, stale, ...(thirdParty && updatedAt === null && carriedOver(row.snapshot, items, t, spec.timeZone, settledAt(spec)) ? { carried: true } : {}), lifts: count('lift'), slopes: count('slope'), items: items.map((i) => ({ ...i, ways: placed.get(i.id) })) };
       await noteDoubts(area, snapshot, row.snapshot, spec.timeZone);
       await save(area, { last_ok: t, failures: 0, first_failure: null, last_error: null, retry_after: null, version, snapshot: JSON.stringify(snapshot), closures: JSON.stringify(closuresAfter(row.closures, items, t, stale)) });
       for (const id of [area, ...Object.keys(INSIDE).filter((p) => INSIDE[p] === area)]) onRead(id);
