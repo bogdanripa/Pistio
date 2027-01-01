@@ -1,0 +1,221 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "2375",
+   "name": "61 Pinzolo - Pra Rodont",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2376",
+   "name": "62 Pra' Rodont - Doss del Sabion",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2381",
+   "name": "63 Tapis Roulant - Fiocco di neve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2378",
+   "name": "64 Fossadei - Malga Cioca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2377",
+   "name": "67 Malga Grual - Doss del Sabion",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2382",
+   "name": "68 Grual - Monte Grual",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2383",
+   "name": "69 Puza dai Fo' - Monte Grual",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2385",
+   "name": "70 Pinzolo Campiglio express I Puza dai Fo-Plaza",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2387",
+   "name": "71 Pinzolo Campiglio express II Plaza-Colarin",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2388",
+   "name": "72 Pinzolo Campiglio express III Colarin-Patascoss",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2384",
+   "name": "60 Tulot - Malga Cioca",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2386",
+   "name": "63 Tapis Roulant Biancaneve",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2379",
+   "name": "65 Malga Cioca - Zapel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2380",
+   "name": "66 Grual - Zapel",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "2299",
+   "name": "101 Rododendro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2302",
+   "name": "104 Grual rossa",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2312",
+   "name": "109 Fossadei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2313",
+   "name": "110 Campo scuola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2314",
+   "name": "111 Clump",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2315",
+   "name": "112 Brenta",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2317",
+   "name": "114 Skiweg Fossadei - Rododendro",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2318",
+   "name": "115 Variante Rododendro - Fossadei",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2328",
+   "name": "118 Skiweg Fossadei - Cioca2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2304",
+   "name": "106 Mandrel",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2305",
+   "name": "107 Cioca 1",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2329",
+   "name": "119 Campo primi passi",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2311",
+   "name": "108 Cioca 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2300",
+   "name": "102 Competition",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2301",
+   "name": "103 Grual nera",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2303",
+   "name": "105 Valagola",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2316",
+   "name": "113 Variante Rododendro - Cioca 2",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8634",
+   "name": "120 Plaza",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "2325",
+   "name": "116 Brenta Snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "8633",
+   "name": "100 Tulot B",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2326",
+   "name": "100 Tulot A",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "2327",
+   "name": "117 Variante Tulot",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}
