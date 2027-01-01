@@ -3,7 +3,8 @@ import MapKit
 import Shared
 
 /// Smart Meet Up: pick friends, pick (or get a recommended) meeting point, and everyone gets
-/// their own ordered slopes/lifts and ETA. Plans refresh live; the agreed meeting point never
+/// their own ordered slopes/lifts and ETA. "Guide everyone there" sends it: each phone then guides its own
+/// skier, and this screen shows who's where and who can't make it. Plans refresh live; the agreed meeting point never
 /// moves silently — the group is told and a new point is only proposed.
 struct MeetUpView: View {
     @Environment(AppModel.self) private var model
@@ -17,6 +18,9 @@ struct MeetUpView: View {
     @State private var plan: MeetUpPlan?
     @State private var alerts: [String] = []
     @State private var expanded: String?
+    /// The plan on screen is the meet-up everyone has; nil: one I'm still choosing.
+    @State private var shownId: String?
+    @State private var ending = false
     @State private var stretch = LineNet.stretch(zoom: 13)
 
     static let recommend = "__recommend__"
@@ -41,9 +45,11 @@ struct MeetUpView: View {
             .navigationTitle(texts.meetUp)
             .toolbar { Button(texts.done) { Analytics.tap("meet_up_done"); dismiss() } }
             .task(id: plan?.meetingNode) { await liveUpdates() }
+            .onChange(of: Shown(active: model.meetUps.active?.id, map: model.map?.id, choosing: plan != nil || !options.isEmpty), initial: true) { showActive() }
+            .endMeetUpQuestion($ending, sent)
             // Whoever is out here with me is picked already; tap someone to leave them out.
             .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
-                guard !none, !picked else { return }
+                guard !none, !picked, model.meetUps.active == nil else { return }
                 picked = true
                 for f in model.friends.friends where !f.sharingPaused && !f.isStale() && (crew?.contains(f.id) ?? true) { selected.insert(f.id) }
             }
@@ -59,7 +65,6 @@ struct MeetUpView: View {
                 Spacer()
                 Text(model.settings.ability.label).foregroundStyle(.secondary)
             }
-            // Sharing turned off: no place to route from.
             ForEach(model.friends.friends.filter { !$0.sharingPaused }) { f in
                 Button { Analytics.tap("meet_up_friend", ["on": !selected.contains(f.id)]); toggle(f.id) } label: {
                     HStack {
@@ -71,6 +76,21 @@ struct MeetUpView: View {
                         }
                         Spacer()
                         Text(f.ability.label).foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            // Sharing turned off: no place to route from here, but their own phone can still guide them.
+            ForEach(model.friends.friends.filter(\.sharingPaused)) { f in
+                Button { Analytics.tap("meet_up_friend", ["on": !selected.contains(f.id), "hidden": true]); toggle(f.id) } label: {
+                    HStack {
+                        Image(systemName: selected.contains(f.id) ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 22)).foregroundStyle(selected.contains(f.id) ? Color.brandLink : .secondary)
+                        VStack(alignment: .leading) {
+                            Text(f.name)
+                            Text(texts.locationOffStillGuided).font(.body(13)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
                     }
                 }
                 .buttonStyle(.plain)
@@ -108,6 +128,7 @@ struct MeetUpView: View {
                                 .font(.body(13)).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier("meetUpOption")
                 }
             }
         }
@@ -121,6 +142,18 @@ struct MeetUpView: View {
                 Text(plan.meetingName).font(.body(20, .bold))
                 Text(texts.everyoneThereBy + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
                     .foregroundStyle(.secondary)
+                if sent != nil, model.meetUps.view.waiting { Text(texts.sendsWhenTheresSignal).font(.body(13)).foregroundStyle(.secondary) }
+            }
+            // What this screen is for, above everything you'd scroll to.
+            if sent == nil {
+                mainButton(texts.guideEveryoneThere) {
+                    Analytics.tap("meet_up_guide_everyone", ["friends": selected.count])
+                    let people = model.friends.friends.filter { selected.contains($0.id) }
+                    model.meetUps.guideEveryone(plan, people: people.map { MeetUpPerson(id: $0.id, name: $0.name, picture: nil, status: MeetUps.shared.ASKED) })
+                    go(plan)
+                }
+            } else if let sent, sent.status == MeetUps.shared.GOING, plan.routes[Self.meID] != nil, model.navigator.title != plan.meetingName {
+                mainButton(texts.takeMeThere) { Analytics.tap("meet_up_go"); go(plan) }
             }
             AwayMap {
             GeometryReader { geo in
@@ -160,6 +193,9 @@ struct MeetUpView: View {
                                 Spacer()
                                 Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
                             }
+                            if let p = sent?.people.first(where: { $0.id == p.id }) {
+                                Text(MeetUps.shared.statusWord(status: p.status, sp: model.speech)).font(.body(13, .bold))
+                            }
                             Text(route.summary.isEmpty ? texts.alreadyThere : route.summary)
                                 .font(.body(13)).foregroundStyle(.secondary)
                         }
@@ -170,21 +206,62 @@ struct MeetUpView: View {
                 Label(texts.cantReachThisPointWith(nameOf: name(id)),
                       systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
-        }
-        Section {
-            if let mine = plan.routes[Self.meID] {
-                Button(texts.takeMeThere) {
-                    Analytics.tap("meet_up_go")
-                    model.navigator.follow(mine, title: plan.meetingName)
-                    model.selectedTab = .ski
+            // No position of theirs here (location off, or they said no): what they answered.
+            ForEach((sent?.people ?? []).filter { plan.routes[$0.id] == nil }, id: \.id) { p in
+                HStack {
+                    Text(p.name)
+                    Spacer()
+                    Text(MeetUps.shared.statusWord(status: p.status, sp: model.speech)).foregroundStyle(.secondary)
                 }
             }
-            Button(texts.suggestADifferentMeetingPoint) { Analytics.tap("meet_up_other_place"); proposeNewPoint() }
-            Button(texts.endMeetUp, role: .destructive) { Analytics.tap("meet_up_end"); self.plan = nil; alerts = [] }
+        }
+        Section {
+            if sent?.mine != false {
+                Button(texts.suggestADifferentMeetingPoint) { Analytics.tap("meet_up_other_place"); proposeNewPoint() }
+            }
+            if let sent {
+                if sent.mine { Button(texts.endMeetUp, role: .destructive) { Analytics.tap("meet_up_end"); ending = true } }
+                else { Button(texts.cantMakeIt, role: .destructive) { Analytics.tap("meet_up_leave"); model.meetUps.cantMakeIt(sent) } }
+            } else {
+                Button(texts.cancel) { Analytics.tap("meet_up_cancel"); self.plan = nil; alerts = [] }
+            }
         }
     }
 
+    private func mainButton(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { // usage: logged by the caller
+            Text(title).font(.body(17, .bold)).frame(maxWidth: .infinity, minHeight: 40)
+        }
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)).listRowBackground(Color.clear)
+    }
+
     // MARK: Logic
+
+    /// The meet-up everyone has, when that's the one on screen.
+    private var sent: MeetUp? { model.meetUps.active.flatMap { $0.id == shownId ? $0 : nil } }
+
+    private struct Shown: Equatable { let active: String?, map: String?, choosing: Bool }
+
+    /// The meet-up that's on: its place and its people. Over, or called off: back to planning.
+    private func showActive() {
+        guard let m = model.meetUps.active else {
+            if shownId != nil { shownId = nil; plan = nil }
+            return
+        }
+        guard plan == nil, options.isEmpty, let planner, let node = model.map?.nearestNode(to: m.destination.coordinate) else { return }
+        picked = true
+        selected = Set(m.people.filter { $0.status != MeetUps.shared.DECLINED }.map(\.id))
+        plan = planner.plan(group: participants, node: node.int32Value, name: model.meetUps.place(m))
+        shownId = m.id
+    }
+
+    /// My own guidance, on the Ski screen.
+    private func go(_ plan: MeetUpPlan) {
+        if let mine = plan.routes[Self.meID] { model.navigator.follow(mine, title: plan.meetingName) }
+        model.selectedTab = .ski
+        dismiss()
+    }
 
     private var participants: [Participant] {
         var list: [Participant] = []
@@ -214,6 +291,7 @@ struct MeetUpView: View {
     }
 
     private func adopt(_ p: MeetUpPlan) {
+        shownId = nil
         plan = p
         options = []
     }
@@ -225,6 +303,7 @@ struct MeetUpView: View {
         if let better, better.latestArrival + 120 < current.latestArrival {
             options = [better]
             plan = nil
+            shownId = nil
             alerts = []
         } else {
             alerts.insert(texts.itIsStillTheQuickestPlace(meetingName: current.meetingName), at: 0)

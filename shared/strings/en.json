@@ -1688,5 +1688,19 @@
   "invitePasteText": "Paste their link. You're friends once you sign in.",
   "inviteWaiting": "{name} invited you. Sign in and you're friends.",
   "inviteWaitingGroup": "Sign in and you're in \"{g}\".",
-  "invitePasteWrong": "That's not a Pistio invite. Open your friend's link again."
+  "invitePasteWrong": "That's not a Pistio invite. Open your friend's link again.",
+  "guideEveryoneThere": "Guide everyone there",
+  "setAMeetingPoint": "{name} set a meeting point",
+  "setAMeetingPointAt": "{name} set a meeting point: {place}.",
+  "cantMakeIt": "Can't make it",
+  "onTheWay": "On the way",
+  "noAnswerYet": "No answer yet",
+  "meetUpThere": "Already there: {names}",
+  "meetUpOnTheWay": "On the way: {names}",
+  "meetUpNoAnswer": "No answer yet: {names}",
+  "meetUpNotComing": "Can't make it: {names}",
+  "calledOffTheMeetUp": "{name} called off the meet-up",
+  "meetUpNotSent": "Your friends didn't get the meeting point. Try again.",
+  "endMeetUpForEveryone": "End the meet-up for everyone?",
+  "locationOffStillGuided": "Location off. Their phone still guides them."
 }

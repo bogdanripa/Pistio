@@ -182,6 +182,10 @@ final class AppModel {
     @ObservationIgnored private var _rideShares: RideShareStore?
     var rideShares: RideShareStore { _rideShares! }
     var rideSharesIfReady: RideShareStore? { _rideShares }
+    /// Meet-ups everyone gets, mine and friends' (observable itself).
+    @ObservationIgnored private var _meetUps: MeetUpStore?
+    var meetUps: MeetUpStore { _meetUps! }
+    var meetUpsIfReady: MeetUpStore? { _meetUps }
     /// "Waiting for the group" (observable itself).
     @ObservationIgnored private var _regroup: RegroupController?
     var regroup: RegroupController { _regroup! }
@@ -247,6 +251,7 @@ final class AppModel {
         _previews = Previews(model: self)
         _regroup = RegroupController(model: self)
         _rideShares = RideShareStore(model: self)
+        _meetUps = MeetUpStore(model: self)
         _watch = WatchBridge(model: self)
         _presence = PresenceMonitor(model: self)
         #if DEBUG
@@ -484,6 +489,9 @@ final class AppModel {
         case UploadQueue.companion.KIND_HOW_IS_IT:
             // What skiers say, mine with it.
             if (200..<300).contains(status), let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info), force: true) } }
+        case UploadQueue.companion.KIND_MEET_UP:
+            // The others have it now: who's coming is in the next answer.
+            if refused { meetUps.refused(u.body) } else if (200..<300).contains(status) { Task { await rideShares.poll() } }
         case UploadQueue.companion.KIND_SWITCH: if refused { Task { await notificationSettings.refresh() } }
         default: break
         }
@@ -679,6 +687,7 @@ final class AppModel {
         newSlopes.forget()
         friends.clear()
         rideShares.clear()
+        meetUps.clear()
         nearby.clear()
         events.clear()
         openFriendSheet = nil
@@ -1079,6 +1088,7 @@ final class AppModel {
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }
         if recorder.isRecording { social.skied() }
         navigator.update(point)
+        meetUpsIfReady?.moved(point)
         checkQueues()
         watch.push()
         liveActivity.refresh()

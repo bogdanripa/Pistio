@@ -42,6 +42,7 @@ import app.pistio.android.data.Settings
 import app.pistio.android.data.SocialRepository
 import app.pistio.android.data.PistioServer
 import app.pistio.android.data.ServerFriendsService
+import app.pistio.android.data.MeetUpController
 import app.pistio.android.data.RideShareController
 import app.pistio.android.data.DebugShare
 import app.pistio.core.social.RideShares
@@ -273,7 +274,7 @@ class AppContainer(app: Application) {
     val update = AppUpdate(app, server)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push: PushRegistrar = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
-        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } },
+        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } }, onMeetUp = { scope.launch { rideShares.poll() } },
         onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
         stayingAt = { Stays.shows(stays.memory, it) }, signedIn = { account.account.value != null })
@@ -371,6 +372,8 @@ class AppContainer(app: Application) {
             UploadQueue.KIND_HOW_IS_IT -> if (status in 200..299) resorts.info.value?.let { info ->
                 scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id }), force = true) }
             }
+            // The others have it now: who's coming is in the next answer.
+            UploadQueue.KIND_MEET_UP -> if (refused) meetUps.refused(u.body) else if (status in 200..299) scope.launch { rideShares.poll() }
             UploadQueue.KIND_SWITCH -> if (refused) scope.launch { notificationSettings.refresh() }
         }
         if (refused) Diag.log("sync", "action_refused", mapOf("kind" to u.kind, "status" to status), "warn")
@@ -438,6 +441,10 @@ class AppContainer(app: Application) {
     /** Share a ride / follow a friend's: polled right after friends' locations. */
     val rideShares = RideShareController(app, server, scope, navigator, mapState, ::speech,
         isGuest = { account.isGuest }, recording = { tracker.state.value.isRecording })
+    /** Meet-ups everyone gets, mine and friends'. */
+    val meetUps = MeetUpController(app, actions, navigator, mapState, tracker, ::speech, isDemo = { friends.isDemo },
+        me = { app.pistio.core.social.SharePerson(userId, settings.current.displayName) })
+        .also { rideShares.onMeetUps = it::took }
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,
         following = rideShares.view.map { v -> v.following?.let { f ->
@@ -466,6 +473,7 @@ class AppContainer(app: Application) {
         newSlopes.forget()
         friends.clear()
         rideShares.clear()
+        meetUps.clear()
         nearby.clear()
         events.clear()
         // The next account hears about "When friends start skiing" again.
@@ -513,7 +521,7 @@ class AppContainer(app: Application) {
                 .collect { previews.preview.refresh() }
         }
         social.onNewFriends = ::announceNewFriends
-        scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved() } }
+        scope.launch { tracker.state.map { it.lastPoint?.time }.distinctUntilChanged().collect { events.moved(); meetUps.moved() } }
         friends.hasAudience = { LiveSharing.hasAudience(social.graph.value, userId, Time.now()) }
         account.forgetPush = { push.forget() }
         account.onSignedOut = {

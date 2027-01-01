@@ -1712,5 +1712,19 @@
   "invitePasteText": "Wklej link. Po zalogowaniu od razu jesteście znajomymi.",
   "inviteWaiting": "Zaproszenie od: {name}. Zaloguj się i jesteście znajomymi.",
   "inviteWaitingGroup": "Zaloguj się i jesteś w grupie „{g}”.",
-  "invitePasteWrong": "To nie jest zaproszenie Pistio. Otwórz link jeszcze raz."
+  "invitePasteWrong": "To nie jest zaproszenie Pistio. Otwórz link jeszcze raz.",
+  "guideEveryoneThere": "Prowadź wszystkich",
+  "setAMeetingPoint": "{name} wyznacza miejsce spotkania",
+  "setAMeetingPointAt": "{name} wyznacza miejsce spotkania: {place}.",
+  "cantMakeIt": "Nie dam rady",
+  "onTheWay": "W drodze",
+  "noAnswerYet": "Jeszcze bez odpowiedzi",
+  "meetUpThere": "Już tam: {names}",
+  "meetUpOnTheWay": "W drodze: {names}",
+  "meetUpNoAnswer": "Jeszcze bez odpowiedzi: {names}",
+  "meetUpNotComing": "Nie dojedzie: {names}",
+  "calledOffTheMeetUp": "{name} odwołuje spotkanie",
+  "meetUpNotSent": "Miejsce spotkania nie dotarło do znajomych. Spróbuj jeszcze raz.",
+  "endMeetUpForEveryone": "Zakończyć spotkanie dla wszystkich?",
+  "locationOffStillGuided": "Lokalizacja wyłączona. Telefon i tak poprowadzi na miejsce."
 }

@@ -97,6 +97,7 @@ fun SkiScreen(vm: AppViewModel) {
     val friends by vm.friends.friends.collectAsStateWithLifecycle()
     val contributions by vm.contributions.all.collectAsStateWithLifecycle()
     val group by vm.regroup.summary.collectAsStateWithLifecycle()
+    val meeting by vm.container.meetUps.view.collectAsStateWithLifecycle()
     val shareView by vm.container.rideShares.view.collectAsStateWithLifecycle()
     // Following a friend's shared ride: their marker stands out.
     val leaderId = shareView.following?.takeIf { !it.ended }?.owner?.id
@@ -420,7 +421,9 @@ fun SkiScreen(vm: AppViewModel) {
             // are all zero, so its position is what counts).
             if (!drawerFull) Column(Modifier.fillMaxWidth().onGloballyPositioned { panelStarts = it.positionInRoot().y }.padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                shareView.offer?.let { RideShareOfferCard(vm, it) }
+                // One card at a time: a meeting point asks for an answer, a shared ride can wait.
+                meeting.offer?.let { MeetUpOfferCard(vm, it) } ?: shareView.offer?.let { RideShareOfferCard(vm, it) }
+                if (route == null && meeting.active?.ended == false) MeetUpRow(vm, meeting, goingThere = false)
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
                     GroupCard(g, sp, onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->
@@ -434,7 +437,7 @@ fun SkiScreen(vm: AppViewModel) {
                 if (awayPrompt) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
                 // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                 // Friends already skiing (on the Start card) say it better: then no nudge.
-                if (!awayPrompt && opening == null && shareView.offer == null && route == null && group == null && skiing.isEmpty() &&
+                if (!awayPrompt && opening == null && shareView.offer == null && meeting.offer == null && meeting.active == null && route == null && group == null && skiing.isEmpty() &&
                     vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.HOME, nudgeState, socialGraph.friends.size, rec.isRecording)) {
                     FriendNudgeCard(vm, sp, socialGraph.friends.size, onShake = { shaking = true })
                 }

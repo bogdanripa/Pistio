@@ -87,7 +87,10 @@ struct GuidanceBanner: View {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
             }
-            RideShareRow()
+            // Going to a meet-up: who's coming. It takes the place of "Share ride", which would say the same thing twice.
+            let meeting = model.meetUps.view.active
+            let there = meeting.map { model.meetUps.place($0) == nav.title } ?? false
+            if let meeting, there || !meeting.ended { MeetUpRow(goingThere: there) } else { RideShareRow() }
         }
         .padding(12)
         .overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))

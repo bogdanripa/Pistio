@@ -56,6 +56,8 @@
   "leftGroup": "{who} a ieșit din {group}",
   "likeYesterday": "Cam ca ieri.",
   "locale": "ro-RO",
+  "meetUpBody": "{name} vrea să vă vedeți. Apasă și vezi drumul tău.",
+  "meetUpTitle": "Loc de întâlnire: {place}",
   "message_apres": "Après-ski?",
   "message_eta": "În cât ajungi?",
   "message_eta_min": "Imediat",

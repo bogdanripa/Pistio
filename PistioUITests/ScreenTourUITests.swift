@@ -603,6 +603,43 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(el("routeGo").isHittable, "Go isn't on the screen")
     }
 
+    /// A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way.
+    func test20_meet_up() {
+        launch(Self.everyday)
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
+        sleep(4)
+        Self.turn("meetup")
+        guard here(el("meetUpOffer"), 10) else { return XCTFail("the friend's meet-up has no card") }
+        sleep(1)
+        shot("meet-up-offer")
+        guard tap("takeMeThere"), here(el("meetUpMenu"), 15) else { return XCTFail("nobody guides me there") }
+        XCTAssertFalse(el("meetUpOffer").exists, "the card stayed after the answer")
+        sleep(3)
+        shot("meet-up-guided")
+        guard tap("endRoute") else { return }
+        sleep(2)
+        shot("meet-up-not-guided")
+        guard tap(id: "meetUpMenu"), tap("cantMakeIt") else { return }
+        XCTAssertTrue(el("meetUpMenu").waitForNonExistence(timeout: 5), "I said no and it's still there")
+
+        tab(1)
+        guard tap(id: "meetUp"), tap("planMeetUp"), tap(id: "meetUpOption") else { return }
+        sleep(3)
+        shot("meet-up-plan")
+        guard tap("guideEveryoneThere"), here(el("meetUpMenu"), 15) else { return XCTFail("mine didn't start") }
+        sleep(3)
+        shot("meet-up-mine")
+        tab(1)
+        guard tap(id: "meetUp") else { return }
+        sleep(3)
+        shot("meet-up-who")
+        pageDown()
+        shot("meet-up-who-below")
+        question("meet-up-end") { tap("endMeetUp") }
+        dismissDialog()
+        close()
+    }
+
     /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
     func test12_opening_hours() {
         for (size, name) in [([], ""), (Self.largest, "-largest-text")] {

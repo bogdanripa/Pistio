@@ -153,8 +153,13 @@ struct SkiView: View {
                     .padding(.horizontal)
                 }
                 if !drawerFull { VStack(spacing: 8) {
-                    if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
+                    // One card at a time: a meeting point asks for an answer, a shared ride can wait.
+                    if let meet = model.meetUps.view.offer { MeetUpOfferCard(meetUp: meet) }
+                    else if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
+                    else if model.meetUps.view.active?.ended == false {
+                        MeetUpRow(goingThere: false).padding(12).overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
                     if awayPrompt {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
@@ -162,7 +167,8 @@ struct SkiView: View {
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                     // Friends already skiing (on the Start card) say it better: then no nudge.
                     // A short screen with the Start card leaves no room for it: it waits for another open.
-                    if !awayPrompt, opening == nil, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
+                    if !awayPrompt, opening == nil, !model.recorder.isRecording, model.rideShares.offer == nil,
+                       model.meetUps.view.offer == nil, model.meetUps.view.active == nil, model.navigator.route == nil,
                        model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
                         FriendNudgeCard(shaking: $shaking).transition(.move(edge: .bottom).combined(with: .opacity))
                     }

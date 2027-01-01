@@ -173,7 +173,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
             color = MaterialTheme.colorScheme.onSurface)
     }
-    RideShareRow(vm, route)
+    val meeting by vm.container.meetUps.view.collectAsStateWithLifecycle()
+    // Going to a meet-up: who's coming. It takes the place of "Share ride", which would say the same thing twice.
+    val there = meeting.active?.let { vm.container.meetUps.place(it) == route.title } ?: false
+    if (meeting.active != null && (there || meeting.active?.ended == false)) MeetUpRow(vm, meeting, goingThere = there) else RideShareRow(vm, route)
     // A clearly faster way showed up (busy lift, another turn taken): one tap to take it, never switched by itself.
     route.fasterLine?.let { line ->
         Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
