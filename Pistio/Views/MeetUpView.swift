@@ -145,8 +145,10 @@ struct MeetUpView: View {
                     .foregroundStyle(.secondary)
                 if sent != nil, model.meetUps.view.waiting { Text(texts.sendsWhenTheresSignal).font(.body(13)).foregroundStyle(.secondary) }
             }
-            // What this screen is for, above everything you'd scroll to.
-            if sent == nil {
+        }
+        // What this screen is for, above everything you'd scroll to.
+        if sent == nil {
+            Section {
                 mainButton(texts.guideEveryoneThere) {
                     Analytics.tap("meet_up_guide_everyone", ["friends": selected.count])
                     let people = model.friends.friends.filter { selected.contains($0.id) }
@@ -154,12 +156,14 @@ struct MeetUpView: View {
                                                 groupId: (group ?? model.social.skiGroup)?.id)
                     go(plan)
                 }
-            } else if let sent, sent.status == MeetUps.shared.GOING, plan.routes[Self.meID] != nil, model.navigator.title != plan.meetingName {
-                mainButton(texts.takeMeThere) { Analytics.tap("meet_up_go"); go(plan) }
             }
+        } else if let sent, sent.status == MeetUps.shared.GOING, plan.routes[Self.meID] != nil, model.navigator.title != plan.meetingName {
+            Section { mainButton(texts.takeMeThere) { Analytics.tap("meet_up_go"); go(plan) } }
+        }
+        Section {
             AwayMap {
             GeometryReader { geo in
-            Map(initialPosition: .automatic) {
+            Map(initialPosition: around(plan)) {
                 if let map = model.map {
                     if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13, stretch: stretch) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
@@ -198,7 +202,7 @@ struct MeetUpView: View {
                             if let p = sent?.people.first(where: { $0.id == p.id }) {
                                 Text(MeetUps.shared.statusWord(status: p.status, sp: model.speech)).font(.body(13, .bold))
                             }
-                            Text(route.summary.isEmpty ? texts.alreadyThere : route.summary)
+                            Text(MeetUps.shared.routeLine(r: route, sp: model.speech))
                                 .font(.body(13)).foregroundStyle(.secondary)
                         }
                     }
@@ -235,7 +239,7 @@ struct MeetUpView: View {
             Text(title).font(.body(17, .bold)).frame(maxWidth: .infinity, minHeight: 40)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.brandBlue)
-        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)).listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
     }
 
     // MARK: Logic
@@ -256,6 +260,16 @@ struct MeetUpView: View {
         selected = Set(m.people.filter { $0.status != MeetUps.shared.DECLINED }.map(\.id))
         plan = planner.plan(group: participants, node: node.int32Value, name: model.meetUps.place(m))
         shownId = m.id
+    }
+
+    /// The routes fill the map, not the whole ski area.
+    private func around(_ plan: MeetUpPlan) -> MapCameraPosition {
+        guard let map = model.map else { return .automatic }
+        let points = plan.routes.values.flatMap(\.geometry) + [map.nodes[Int(plan.meetingNode)]]
+        guard var r = BoundingBox.companion.enclosing(coords: points)?.region else { return .automatic }
+        r.span.latitudeDelta = max(r.span.latitudeDelta, 0.008)
+        r.span.longitudeDelta = max(r.span.longitudeDelta, 0.008)
+        return .region(r)
     }
 
     /// My own guidance, on the Ski screen.

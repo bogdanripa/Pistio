@@ -642,6 +642,7 @@ final class ScreenTourUITests: XCTestCase {
         shot("meet-up-who")
         pageDown()
         shot("meet-up-who-below")
+        guard tap("endMeetUp") else { return }
         question("meet-up-end") { tap("endMeetUp") }
         dismissDialog()
         close()

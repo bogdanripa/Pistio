@@ -70,9 +70,11 @@ struct GuidanceBanner: View {
             } else {
             Button { Analytics.tap("route_steps"); showSteps = true } label: {
                 HStack {
-                    Text(sentence(nav.title ?? texts.route)).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
+                    // One text: a long name wraps over the whole width, not in a column beside the time.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text("\(Text(sentence(nav.title ?? texts.route)).fontWeight(.bold)) · \(nav.arrivalLine)").font(.caption).multilineTextAlignment(.leading)
+                    }
                     Spacer()
                     Image(systemName: "list.bullet").font(.caption)
                 }

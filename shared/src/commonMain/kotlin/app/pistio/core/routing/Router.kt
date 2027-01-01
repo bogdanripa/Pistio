@@ -216,9 +216,10 @@ data class Route(
     /** With [liftsClosed]: only going by the usual closing time, as nobody knows the hours here. */
     val liftsClosedAssumed: Boolean = false,
 ) {
-    /** "Red 53 → Chairlift Fortini → Blue 12". */
+    /** "Red 53 → Chairlift Fortini → Blue 12", each once when it comes in several pieces. */
     val summary: String
-        get() = steps.filter { it.type != WayType.CONNECTOR }.joinToString(" → ") { it.title }
+        get() = steps.filter { it.type != WayType.CONNECTOR }.map { it.title }
+            .let { t -> t.filterIndexed { i, x -> i == 0 || t[i - 1] != x } }.joinToString(" → ")
 }
 
 /** Shortest-time tree from one start; reuse it to route to many destinations. */

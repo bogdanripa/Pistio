@@ -4,6 +4,7 @@ import app.pistio.core.Coordinate
 import app.pistio.core.i18n.Speech
 import app.pistio.core.map.ResortMap
 import app.pistio.core.routing.MeetUpPlan
+import app.pistio.core.routing.Route
 import kotlinx.serialization.Serializable
 
 /**
@@ -227,6 +228,10 @@ object MeetUps {
         DECLINED -> sp.texts.cantMakeIt
         else -> sp.texts.noAnswerYet
     }
+
+    /** Under someone's name in the plan: their slopes and lifts; "Walk" when it's only that; "Already there" once they are. */
+    fun routeLine(r: Route, sp: Speech): String =
+        r.summary.ifEmpty { if (r.duration < 60) sp.texts.alreadyThere else sp.texts.walk }
 
     /** "Ana set a meeting point" */
     fun offerLine(m: MeetUp, sp: Speech): String = sp.texts.setAMeetingPoint(m.owner.firstName)

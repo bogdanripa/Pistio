@@ -285,7 +285,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                                 Text("ETA ${Format.time(Time.now() + r.duration)}")
                             }
                             sent?.people?.firstOrNull { it.id == p.id }?.let { Text(MeetUps.statusWord(it.status, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.ink) }
-                            Text(r.summary.ifEmpty { texts.alreadyThere }, style = MaterialTheme.typography.bodySmall, color = Look.grey)
+                            Text(MeetUps.routeLine(r, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.grey)
                             if (expandedId == p.id) { Spacer(Modifier.height(8.dp)); RouteSteps(r, vm.map?.ways.orEmpty(), sp = vm.container.speech()) }
                         }
                     }
