@@ -14,7 +14,7 @@ Say "take me to slope 32", or pick a lift, a hut or a friend. Pistio works out w
 3. MEET UP, WITHOUT THE PHONE CALLS
 Make a group for your trip. When you've split up, Pistio finds the spot where everyone can be soonest.
 • Each person gets a separate way there, at their own level, with an arrival time.
-• First one down? Tap "Wait for the group" and see who's close and who took a wrong turn.
+• First one down? Tap "Wait for group" and see who's close and who took a wrong turn.
 
 ALSO IN YOUR POCKET
 • Your ski day, recorded: runs, vertical, top speed and distance.
