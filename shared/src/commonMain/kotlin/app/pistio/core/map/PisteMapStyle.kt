@@ -102,7 +102,7 @@ object PisteMapStyle {
 
     private val PEOPLE = listOf(
         0xFF00D8CCL, 0xFF7B1FA2L, 0xFFEF6C00L, 0xFFE0218AL, 0xFF8A8A00L, 0xFF6D4C41L,
-        0xFF22A0F0L, 0xFFB79CFFL, 0xFFF2B600L, 0xFF7A1037L, 0xFF2F4858L, 0xFF5B5FE0L,
+        0xFFB79CFFL, 0xFFF2B600L, 0xFF7A1037L, 0xFF22A0F0L, 0xFF2F4858L, 0xFF5B5FE0L,
     )
 
     /** Line widths in screen points: slopes fatten as you zoom in, lifts stay thin. */

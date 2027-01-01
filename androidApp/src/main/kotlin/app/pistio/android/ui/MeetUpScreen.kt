@@ -70,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val ME = "me"
+private fun personColor(index: Int) = Color(app.pistio.core.map.PisteMapStyle.personColor(index).toInt())
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
@@ -116,7 +117,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
     }
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
     fun nameOf(id: String) = if (id == ME) texts.you else friends.firstOrNull { it.id == id }?.name ?: id
-    fun colorOf(id: String) = Color(app.pistio.core.map.PisteMapStyle.personColor(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)).toInt())
+    fun colorOf(id: String) = personColor(participants().indexOfFirst { it.id == id }.coerceAtLeast(0))
 
     // The meet-up that's on: its place and its people. Over, or called off: back to planning.
     LaunchedEffect(active?.id, map, plan == null, options.isEmpty()) {
@@ -261,8 +262,13 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                     Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), colors = Look.blueButton()) { Text(texts.takeMeThere) }
                 if (sent != null && meeting.waiting) Text(texts.sendsWhenTheresSignal, color = Look.grey, style = MaterialTheme.typography.bodySmall)
                 val dest = map.nodes[current.meetingNode]
+                val density = androidx.compose.ui.platform.LocalDensity.current.density
+                val people = participants().map { it.id }
+                val lines = remember(current, people, density) {
+                    current.lines(people).map { MapItem.Line(it.points, personColor(it.person), (it.width * density).toFloat()) }
+                }
                 SkiMap(map,
-                    current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
+                    lines + MapItem.Pin(dest, current.meetingName),
                     // Room above for the flag: it stands on its point, often the highest one.
                     BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest)?.let { it.copy(maxLatitude = it.maxLatitude + (it.maxLatitude - it.minLatitude) * 0.25) },
                     Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),

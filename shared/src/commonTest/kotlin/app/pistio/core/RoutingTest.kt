@@ -201,6 +201,23 @@ class RoutingTest {
         assertTrue(options.all { o -> o.routes.values.maxOf { o.arrival(it) } == o.everyoneAt })
     }
 
+    /** Seven friends in Mayrhofen: two of them skied my way, and their lines were hidden under mine. */
+    @Test
+    fun friendsOnTheSameWayAllShowOnTheMap() {
+        val me = Participant("me", "Me", SampleResort.top, SkierProfile.INTERMEDIATE, now)
+        val plan = MeetUpPlanner(router, cond).plan(listOf(me, me.copy(id = "b"), me.copy(id = "c", position = Coordinate(45.005, 25.002))), node(SampleResort.bottom), "x")
+        val lines = plan.lines(listOf("me", "b", "c"))
+        assertEquals(lines.sortedByDescending { it.width }, lines, "the widest is drawn first")
+        assertEquals(setOf(0, 1, 2), lines.map { it.person }.toSet())
+        assertEquals(setOf(5.0), lines.filter { it.person == 0 }.map { it.width }.toSet(), "I'm on top")
+        // No two share a stretch at the same width.
+        val seen = lines.flatMap { l -> l.points.zipWithNext { a, b -> Triple(a, b, l.width) } }
+        assertEquals(seen.size, seen.toSet().size)
+        // Each way is whole: its stretches join up.
+        for (p in 0..2) assertEquals(plan.routes.values.toList()[p].geometry.size - 1, lines.filter { it.person == p }.sumOf { it.points.size - 1 })
+        assertTrue(plan.lines(listOf("nobody")).isEmpty())
+    }
+
     /** Seen in Campiglio: "Nube d'Argento" twice in the list, at two places 250 m apart. */
     @Test
     fun aMeetingPointIsSuggestedOnce() {

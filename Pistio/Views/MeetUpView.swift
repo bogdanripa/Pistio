@@ -170,9 +170,10 @@ struct MeetUpView: View {
                     if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13, stretch: stretch) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
-                ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
-                    MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
-                        .stroke(color(for: id), lineWidth: 6).mapOverlayLevel(level: .aboveLabels) // over the resort's own lines
+                ForEach(Array(plan.lines(people: participants.map(\.id)).enumerated()), id: \.offset) { _, line in
+                    MapPolyline(coordinates: line.points.map(\.cl))
+                        .stroke(Color(argb: PisteMapStyle.shared.personColor(index: line.person)), style: StrokeStyle(lineWidth: line.width, lineCap: .round, lineJoin: .round))
+                        .mapOverlayLevel(level: .aboveLabels) // over the resort's own lines
                 }
             }
             .environment(\.colorScheme, .light) // the map is light in dark mode too
