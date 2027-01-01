@@ -19,6 +19,7 @@ import app.pistio.core.routing.RouteProgress
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.routing.ranked
 import app.pistio.core.i18n.Speech
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -198,6 +199,21 @@ class RoutingTest {
         val options = MeetUpPlanner(router, cond).recommend(group, listOf(
             hut("1", "Nube d'Argento", SampleResort.top), hut("2", "Nube d'argento ", SampleResort.bottom), hut("3", "Ober1", SampleResort.ursulBottom)))
         assertEquals(listOf("Nube d'Argento", "Ober1"), options.map { it.meetingName })
+    }
+
+    /** Seen in Serre Chevalier: dozens of huts with arrivals seconds apart crashed the sort. */
+    @Test
+    fun manyMeetingPointsCloseInTimeAreRanked() {
+        val random = kotlin.random.Random(1)
+        repeat(300) {
+            val huts = List(40 + random.nextInt(200)) { random.nextDouble(300.0, 900.0) to random.nextDouble(1_000.0, 5_000.0) }
+            val order = ranked(huts, { it.first }, { it.second })
+            assertEquals(huts.sortedBy { it.first }, order.sortedBy { it.first }, "one got lost")
+            val best = huts.minOf { it.first }
+            assertEquals(huts.filter { it.first <= best + 60 }.minBy { it.second }, order.first())
+        }
+        // A minute is counted from the earliest, not from one hut to the next.
+        assertEquals(listOf(50.0 to 2.0, 0.0 to 3.0, 100.0 to 1.0), ranked(listOf(0.0 to 3.0, 50.0 to 2.0, 100.0 to 1.0), { it.first }, { it.second }))
     }
 
     @Test
