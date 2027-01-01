@@ -104,7 +104,8 @@ board can only be read with a full browser, look for its data; if there's none, 
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
 - `hours`: this season's hours, from the operator: the area's usual ones, and each lift that differs. `until`: the season's last
   day. The server shows a lift as closed outside them, whatever an old "open" says, so leave the whole thing out if you aren't
-  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time.
+  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time. When the timetable
+  changes during the season, give a list of these, in order: each counts from the day after the one before it ends (Serre Chevalier).
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
 - `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
 
