@@ -582,6 +582,8 @@ struct MessageBubble: View {
     @ScaledMetric(relativeTo: .body) private var room: CGFloat = 64
     /// An event someone sent: a tap opens it.
     private var event: EventInMessage? { message.text.flatMap { EventLinks.shared.inMessage(text: $0) } }
+    /// A group's meet-up that's on: "Take me there" on it.
+    private var canGo: Bool { model.meetUps.fromChat(message) != nil }
     private var receipt: Receipt? { mine ? message.receipt : nil }
 
     var body: some View {
@@ -603,9 +605,10 @@ struct MessageBubble: View {
                 }
                 .onEnded { _ in withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { slide = 0 } })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([said, time, receipt.map { QuickMessages.shared.receiptWord(r: $0, sp: sp) }].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel([said, canGo ? sp.texts.takeMeThere : nil, time, receipt.map { QuickMessages.shared.receiptWord(r: $0, sp: sp) }].compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(message.pin == nil && event == nil ? [] : .isButton)
             .accessibilityAction { if let pin = message.pin { go(message, pin) } else if let event { model.openEvent(slug: event.slug) } }
+            .accessibilityIdentifier(canGo ? "meetUpInChat" : "message")
             if mine, let state = QuickMessages.shared.stateLine(m: message, sp: sp) {
                 Text(state).font(.body(12, .semibold)).foregroundStyle(message.isFailed ? CardColor.failed : CardColor.muted).multilineTextAlignment(.trailing).fitLines(nil)
             }
@@ -621,6 +624,11 @@ struct MessageBubble: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(said).font(.body(16, .bold)).multilineTextAlignment(.leading).fitLines(nil)
                     if event != nil { Text(model.speech.texts.seeTheEvent).font(.body(14, .heavy)).underline().multilineTextAlignment(.leading).fitLines(nil) }
+                    if canGo {
+                        Text(model.speech.texts.takeMeThere).font(.body(16, .heavy)).foregroundStyle(.white).fitLines(nil)
+                            .padding(.horizontal, 18).padding(.vertical, 9).background(mine ? Color.brandNight : Color.brandBlue, in: Capsule())
+                            .padding(.top, 6).padding(.bottom, 2)
+                    }
                 }
             }
             if let receipt { Checkmarks(receipt: receipt, onSignal: help).padding(.bottom, 2) }
@@ -632,7 +640,7 @@ struct MessageBubble: View {
                     in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: mine ? 18 : 5, bottomTrailingRadius: mine ? 5 : 18, topTrailingRadius: 18))
         .frame(maxWidth: 290, alignment: mine ? .trailing : .leading)
         if let pin = message.pin {
-            Button { Analytics.tap("message_place"); go(message, pin) } label: { look }.buttonStyle(TilePress())
+            Button { Analytics.tap(canGo ? "meet_up_from_chat" : "message_place"); go(message, pin) } label: { look }.buttonStyle(TilePress())
         } else if let event {
             Button { Analytics.tap("event_message"); model.openEvent(slug: event.slug) } label: { look }.buttonStyle(TilePress()).accessibilityIdentifier("eventMessage")
         } else {

@@ -1699,6 +1699,7 @@
   "meetUpOnTheWay": "Unterwegs: {names}",
   "meetUpNoAnswer": "Noch keine Antwort: {names}",
   "meetUpNotComing": "Nicht dabei: {names}",
+  "meetingPointIs": "Treffpunkt: {place}",
   "calledOffTheMeetUp": "{name} hat das Treffen abgesagt",
   "meetUpNotSent": "Der Treffpunkt kam bei deinen Freunden nicht an. Versuch es nochmal.",
   "endMeetUpForEveryone": "Treffen für alle beenden?",

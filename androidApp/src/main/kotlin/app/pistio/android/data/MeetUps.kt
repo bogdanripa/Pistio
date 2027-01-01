@@ -17,6 +17,7 @@ import app.pistio.core.social.MeetUpPerson
 import app.pistio.core.social.MeetUpPhone
 import app.pistio.core.social.MeetUpNow
 import app.pistio.core.social.MeetUps
+import app.pistio.core.social.QuickMessage
 import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.SharePerson
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class MeetUpController(
     private val speech: () -> Speech,
     private val isDemo: () -> Boolean,
     private val me: () -> SharePerson,
+    private val messages: QuickMessageRepository,
 ) {
     private val prefs = context.getSharedPreferences("meet-ups", Context.MODE_PRIVATE)
     private val _view = MutableStateFlow(MeetUpNow())
@@ -51,6 +53,8 @@ class MeetUpController(
         override fun say(text: String) = navigator.announce(text, important = true)
         override fun reply(text: String) { navigator.reply(text) }
         override fun changed(view: MeetUpNow) { _view.value = view }
+        override fun post(line: QuickMessage) = messages.post(line)
+        override fun posted(lineId: String, sent: Boolean) = messages.posted(lineId, sent)
         override fun log(event: String, about: Map<String, Any>) = Diag.log("meetup", event, about)
     })
 
@@ -58,15 +62,15 @@ class MeetUpController(
 
     fun place(m: MeetUp): String = MeetUps.place(m, mapState.value?.first, speech())
 
-    /** "Guide everyone there": the plan goes to [people], and my own guidance starts. */
-    fun guideEveryone(plan: MeetUpPlan, people: List<MeetUpPerson>) {
+    /** "Guide everyone there": the plan goes to [people], and my own guidance starts. [groupId]: into that group's chat too. */
+    fun guideEveryone(plan: MeetUpPlan, people: List<MeetUpPerson>, groupId: String?) {
         val map = mapState.value?.first ?: return
-        book.make(QuickMessages.newId(), me(), MeetUps.destination(plan, map), map.id, people, local = isDemo())
+        book.make(QuickMessages.newId(), me(), MeetUps.destination(plan, map), map.id, people, groupId, local = isDemo())
     }
 
     /** "Take me there": my own way there, with my own preferences. */
     fun go(m: MeetUp) {
-        val joined = { if (m.status == MeetUps.ASKED) book.answer(m, MeetUps.GOING) }
+        val joined = { if (!m.joined) book.answer(m, MeetUps.GOING) }
         if (navigator.navigateTo(m.destination.coordinate, place(m), announce = false, then = joined)) joined()
     }
 
@@ -80,6 +84,9 @@ class MeetUpController(
         val rec = tracker.state.value
         book.round(rec.lastPoint?.coordinate, rec.lastPoint?.time ?: 0.0, onRun = rec.isRecording && !rec.isPaused && rec.activity == ActivityKind.SKIING)
     }
+
+    /** The server has a meet-up of mine. */
+    fun sent(body: String) = book.sent(body)
 
     /** The server's answer to a meet-up of mine that it won't take. */
     fun refused(body: String) = book.refused(body)

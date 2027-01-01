@@ -1699,6 +1699,7 @@
   "meetUpOnTheWay": "On the way: {names}",
   "meetUpNoAnswer": "No answer yet: {names}",
   "meetUpNotComing": "Can't make it: {names}",
+  "meetingPointIs": "Meeting point: {place}",
   "calledOffTheMeetUp": "{name} called off the meet-up",
   "meetUpNotSent": "Your friends didn't get the meeting point. Try again.",
   "endMeetUpForEveryone": "End the meet-up for everyone?",

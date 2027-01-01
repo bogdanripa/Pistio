@@ -275,7 +275,7 @@ class AppContainer(app: Application) {
     val update = AppUpdate(app, server)
     /** Friend-request pushes (FCM), when the build has a Firebase project. */
     val push: PushRegistrar = PushRegistrar(app, server, scope, { speech() }, { tracker.state.value.isRecording },
-        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } }, onMeetUp = { scope.launch { rideShares.poll() } },
+        { account.isReview }, { userId }, onFriendPush = { scope.launch { runCatching { connectServer(null) } } }, onMeetUp = { group -> scope.launch { rideShares.poll(); if (group) runCatching { connectServer(null) } } },
         onMessage = { messages.received(it) }, visibleChat = { visibleChat }, unread = { messages.unread()[it] ?: 0 },
         lastPlace = { tracker.state.value.lastPoint?.let { it.coordinate to it.time } ?: runCatching { presence.memory.last?.let { it.coordinate to it.time } }.getOrNull() },
         stayingAt = { Stays.shows(stays.memory, it) }, signedIn = { account.account.value != null })
@@ -374,7 +374,7 @@ class AppContainer(app: Application) {
                 scope.launch { weather.load(ConditionsAsk.of(info, resorts.current.value?.takeIf { it.id == info.id }), force = true) }
             }
             // The others have it now: who's coming is in the next answer.
-            UploadQueue.KIND_MEET_UP -> if (refused) meetUps.refused(u.body) else if (status in 200..299) scope.launch { rideShares.poll() }
+            UploadQueue.KIND_MEET_UP -> if (refused) meetUps.refused(u.body) else if (status in 200..299) { meetUps.sent(u.body); scope.launch { rideShares.poll() } }
             UploadQueue.KIND_SWITCH -> if (refused) scope.launch { notificationSettings.refresh() }
         }
         if (refused) Diag.log("sync", "action_refused", mapOf("kind" to u.kind, "status" to status), "warn")
@@ -444,7 +444,7 @@ class AppContainer(app: Application) {
         isGuest = { account.isGuest }, recording = { tracker.state.value.isRecording })
     /** Meet-ups everyone gets, mine and friends'. */
     val meetUps = MeetUpController(app, actions, navigator, mapState, tracker, ::speech, isDemo = { friends.isDemo },
-        me = { SharePerson(userId, settings.current.displayName) })
+        me = { SharePerson(userId, settings.current.displayName) }, messages = messages)
         .also { rideShares.onMeetUps = it::took }
     val watch = WatchBridge(app, scope, navigator, tracker.state, account.account,
         mapState.map { it?.first?.name }.stateIn(scope, SharingStarted.Eagerly, null), regroup.summary, ::speech,

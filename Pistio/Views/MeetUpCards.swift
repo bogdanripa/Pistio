@@ -24,7 +24,7 @@ struct MeetUpOfferCard: View {
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.white).foregroundStyle(Color.brandNavy)
                 Button { Analytics.tap("meet_up_decline"); model.meetUps.cantMakeIt(meetUp) } label: {
-                    Text(sp.texts.cantMakeIt).font(.body(14, .bold)).fitLines(1).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+                    Text(sp.texts.cantMakeIt).font(.body(14, .bold)).fitLines(1).padding(.horizontal, 8).frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(.white)
             }

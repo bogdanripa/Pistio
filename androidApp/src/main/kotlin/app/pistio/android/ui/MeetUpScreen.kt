@@ -64,6 +64,8 @@ import app.pistio.core.routing.Participant
 import app.pistio.core.routing.RouteProgress
 import app.pistio.core.social.MeetUpPerson
 import app.pistio.core.social.MeetUps
+import app.pistio.core.social.SkiGroup
+import app.pistio.core.social.SkiMode
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -73,10 +75,10 @@ private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), C
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
  * ordered slopes/lifts and ETA, and once I tap "Guide everyone there" each phone guides its own skier. Opened during a
- * meet-up, it shows that one: who's where and who can't make it. [crew]: the group it was opened from (null: Friends), already picked when it opens. The plan refreshes live; the agreed point never moves silently.
+ * meet-up, it shows that one: who's where and who can't make it. [group]: the one it was opened from (null: Friends), already picked when it opens; its chat gets the place too. The plan refreshes live; the agreed point never moves silently.
  */
 @Composable
-fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Unit)? = null) {
+fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)? = null) {
     TrackScreen("meet_up")
     onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
     val mapState by vm.mapState.collectAsStateWithLifecycle()
@@ -84,6 +86,9 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
     // Sharing turned off: no place to route from here, but their own phone can still guide them.
     val friends = remember(live) { live.filter { !it.sharingPaused } }
     val hidden = remember(live) { live.filter { it.sharingPaused } }
+    val crew = remember(group) { group?.memberIds?.toSet() }
+    val graph by vm.social.graph.collectAsStateWithLifecycle()
+    val mode by vm.social.mode.collectAsStateWithLifecycle()
     val meetUps = vm.container.meetUps
     val meeting by meetUps.view.collectAsStateWithLifecycle()
     val active = meeting.active?.takeIf { it.isLive(Time.now()) }
@@ -243,7 +248,8 @@ fun MeetUpScreen(vm: AppViewModel, crew: Set<String>? = null, onBack: (() -> Uni
                 // What this screen is for, above everything you'd scroll to.
                 if (sent == null) Button(onClick = {
                     Usage.tap("meet_up_guide_everyone", mapOf("friends" to selected.size))
-                    meetUps.guideEveryone(current, live.filter { it.id in selected }.map { MeetUpPerson(it.id, it.name) })
+                    meetUps.guideEveryone(current, live.filter { it.id in selected }.map { MeetUpPerson(it.id, it.name) },
+                        (group ?: SkiMode.group(graph, mode, Time.now()))?.id)
                     if (mine != null) vm.follow(mine, current.meetingName)
                     plan = null // from here on, the one everyone has
                     vm.tab.value = Tab.SKI

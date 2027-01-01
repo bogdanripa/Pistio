@@ -13,6 +13,8 @@ import app.pistio.core.social.MeetUpPerson
 import app.pistio.core.social.MeetUpPhone
 import app.pistio.core.social.MeetUpNow
 import app.pistio.core.social.MeetUps
+import app.pistio.core.social.QuickMessage
+import app.pistio.core.social.QuickMessages
 import app.pistio.core.social.ShareDestination
 import app.pistio.core.social.SharePerson
 import kotlin.test.Test
@@ -157,6 +159,10 @@ class MeetUpsTest {
         override fun say(text: String) { said += text }
         override fun reply(text: String) { shown += text }
         override fun changed(view: MeetUpNow) {}
+        val lines = mutableListOf<QuickMessage>()
+        val outcome = mutableMapOf<String, Boolean>()
+        override fun post(line: QuickMessage) { lines += line }
+        override fun posted(lineId: String, sent: Boolean) { outcome[lineId] = sent }
         override fun log(event: String, about: Map<String, Any>) { assertTrue(about.values.none { it.toString().contains("Ana") || it.toString().contains("Graffer") }) }
     }
 
@@ -186,12 +192,43 @@ class MeetUpsTest {
     @Test
     fun aRefusedMeetUpIsSaid() {
         val phone = Phone(); val book = MeetUpBook(null, phone)
-        book.make("x1", me, graffer, null, mine().people, local = false)
+        book.make("x1", me, graffer, null, mine().people, null, local = false)
         book.refused(phone.sent.single().body!!)
         assertNull(book.view.active)
         assertEquals(1, phone.shown.size)
-        book.make("x2", me, graffer, null, mine().people, local = true)
+        book.make("x2", me, graffer, null, mine().people, null, local = true)
         assertEquals(1, phone.sent.size) // demo friends: nothing leaves the phone
         assertEquals(false, book.view.waiting)
+    }
+
+    @Test
+    fun aGroupsMeetUpIsInItsChat() {
+        val phone = Phone(); val book = MeetUpBook(null, phone)
+        book.make("x1", me, graffer, null, mine().people, "g1", local = false)
+        val line = phone.lines.single()
+        assertEquals("g1", line.groupId); assertEquals(QuickMessage.PENDING, line.state)
+        assertEquals("Meeting point: Rifugio Graffer", QuickMessages.text(line, sp))
+        assertTrue(phone.sent.single().body!!.contains("\"groupId\":\"g1\""))
+        book.sent(phone.sent.single().body!!)
+        assertEquals(mapOf("mu_x1" to true), phone.outcome.toMap())
+        assertEquals("x1", MeetUps.fromChat(book.view, line, t0)?.id)
+        assertNull(MeetUps.fromChat(book.view, line, t0 + MeetUps.LASTS_S + 1))
+        // An ordinary "Meet at ...?" is still a question.
+        assertNull(MeetUps.fromChat(book.view, line.copy(id = "m2"), t0))
+        assertEquals("Meet at Rifugio Graffer?", QuickMessages.text(line.copy(id = "m2"), sp))
+    }
+
+    @Test
+    fun theChatStillTakesMeThereAfterASayNo() {
+        val phone = Phone(); val book = MeetUpBook(null, phone)
+        book.took(listOf(anas()), recording = false)
+        val line = MeetUps.chatMessage(anas(), "g1", "google:1", QuickMessage.SENT)
+        book.answer(book.view.offer!!, MeetUps.DECLINED)
+        val m = MeetUps.fromChat(book.view, line, t0)!!
+        assertEquals(false, m.joined)
+        book.answer(m, MeetUps.GOING)
+        assertEquals(m.id, book.view.active?.id)
+        book.answer(m, MeetUps.HERE)
+        assertNull(MeetUps.fromChat(book.view, line, t0)) // there already
     }
 }

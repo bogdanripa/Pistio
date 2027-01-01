@@ -7,7 +7,7 @@ import Shared
 @MainActor
 @Observable
 final class MeetUpStore {
-    private(set) var view = MeetUpNow(offer: nil, active: nil, waiting: false)
+    private(set) var view = MeetUpNow(offer: nil, active: nil, waiting: false, open: [])
     @ObservationIgnored private unowned let model: AppModel
     @ObservationIgnored private let phone = Phone()
     @ObservationIgnored private var book: MeetUpBook!
@@ -26,16 +26,19 @@ final class MeetUpStore {
 
     func place(_ m: MeetUp) -> String { MeetUps.shared.place(m: m, map: model.map, sp: model.speech) }
 
-    /// "Guide everyone there": the plan goes to `people`, and my own guidance starts.
-    func guideEveryone(_ plan: MeetUpPlan, people: [MeetUpPerson]) {
+    /// A line of a group's chat that is a meet-up still going: a tap on it guides me there.
+    func fromChat(_ line: QuickMessage) -> MeetUp? { MeetUps.shared.fromChat(v: view, line: line, now: Date().epoch) }
+
+    /// "Guide everyone there": the plan goes to `people`, and my own guidance starts. `groupId`: into that group's chat too.
+    func guideEveryone(_ plan: MeetUpPlan, people: [MeetUpPerson], groupId: String?) {
         guard let map = model.map else { return }
         book.make(id: QuickMessages.shared.doNewId(), me: SharePerson(id: model.userId, name: model.settings.displayName, picture: nil),
-                  destination: MeetUps.shared.destination(plan: plan, map: map), area: map.id, people: people, local: model.friends.isDemo)
+                  destination: MeetUps.shared.destination(plan: plan, map: map), area: map.id, people: people, groupId: groupId, local: model.friends.isDemo)
     }
 
     /// "Take me there": my own way there, with my own preferences.
     func go(_ m: MeetUp) {
-        let joined = { [book] in if m.status == MeetUps.shared.ASKED { book?.answer(m: m, status: MeetUps.shared.GOING) } }
+        let joined = { [book] in if !m.joined { book?.answer(m: m, status: MeetUps.shared.GOING) } }
         if model.navigator.navigate(to: m.destination.coordinate, name: place(m), announce: false, then: joined) { joined() }
     }
 
@@ -49,6 +52,9 @@ final class MeetUpStore {
         let rec = model.recorder
         book.round(me: p.coordinate, fixAt: p.time, onRun: rec.isRecording && !rec.isPaused && rec.currentActivity == .skiing)
     }
+
+    /// The server has a meet-up of mine.
+    func sent(_ body: String) { book.sent(body: body) }
 
     /// The server's answer to a meet-up of mine that it won't take.
     func refused(_ body: String) { book.refused(body: body) }
@@ -73,6 +79,8 @@ final class MeetUpStore {
         func say(text: String) { main { $0.navigator.announce(text, important: true) } }
         func reply(text: String) { main { $0.navigator.reply(text) } }
         func changed(view: MeetUpNow) { MainActor.assumeIsolated { store?.view = view } }
+        func post(line: QuickMessage) { main { $0.messages.post(line) } }
+        func posted(lineId: String, sent: Bool) { main { $0.messages.posted(lineId, sent: sent) } }
         func log(event: String, about: [String: Any]) { Diag.log("meetup", event, about) }
     }
 }

@@ -158,3 +158,28 @@ test('they hear it in their language, without a sound on a run, and not with mes
   await settle();
   assert.deepEqual(pushes, []);
 });
+
+test("a group's meet-up is in the group's chat, for everyone in it, without a second push", async () => {
+  const { id, t } = await crew('six');
+  await phone(t.b, 'b');
+  const g = (await call('POST', '/api/groups', t.a, { name: 'Crew', memberIds: [id('b'), id('c')] })).body;
+  const groupId = g.id || g.group?.id;
+  assert.ok(groupId, JSON.stringify(g));
+  await at(id('c'), { lat: 45.5, lon: 25.5, area: 'sinaia' }); // elsewhere: not asked, but reads the chat
+  await settle(); pushes = [];
+  const first = { id: mid(), groupId };
+  await make(t.a, [id('b'), id('c')], first);
+  await make(t.a, [id('b'), id('c')], first);
+  await settle();
+  assert.deepEqual(pushes.map((p) => p.msg.data), [{ kind: 'meet_up', id: first.id, groupId }]);
+  for (const k of ['a', 'b', 'c']) {
+    const lines = (await call('GET', '/api/social?chat=1', t[k])).body.groupMessages;
+    assert.deepEqual(lines.map((m) => [m.id, m.fromId, m.groupId, m.code, m.place, m.placeKind, m.lat, m.lon]),
+      [[`mu_${first.id}`, id('a'), groupId, 'meet_at', 'Rifugio Graffer', 'hut', graffer.lat, graffer.lon]], k);
+  }
+  // A group I'm not in: the meet-up goes out, the chat stays as it was.
+  assert.equal((await make(t.d, [id('a')], { groupId })).status, 403);
+  await befriend(id('d'), id('b'));
+  assert.equal((await make(t.d, [id('b')], { groupId })).body.ok, true);
+  assert.equal((await q('SELECT 1 FROM group_messages')).rowCount, 1);
+});

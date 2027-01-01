@@ -698,13 +698,22 @@ class ScreenTourTest {
 
     /** A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way. */
     @Test fun t20_meetUp() {
-        start(mayrhofen)
+        start(mayrhofen, "demogroup")
         step("a friend's meet-up") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
+            friends() // fills the demo group's chat
+            vm { it.tab.value = Tab.SKI }
             Thread.sleep(4_000)
             T.inst.runOnMainSync { T.c.meetUps.demoOffer() }
             rule.waitFor(hasTestTag("meet_up_offer"), 10_000)
             shot("20-meet-up-offer")
+            // The same in the group's chat, one tap from being guided there.
+            friends()
+            tapTag("group_row")
+            rule.waitFor(hasTestTag("meet_up_in_chat"), 5_000)
+            shot("20-meet-up-chat")
+            vm { it.groupChat.value = null; it.tab.value = Tab.SKI }
+            rule.waitFor(hasTestTag("meet_up_offer"), 10_000)
             rule.tapText(texts.takeMeThere)
             rule.waitFor(hasTestTag("meet_up_menu"), 15_000)
             check(!rule.exists(hasTestTag("meet_up_offer"))) { "the card stayed after the answer" }

@@ -1722,6 +1722,7 @@
   "meetUpOnTheWay": "Pe drum: {names}",
   "meetUpNoAnswer": "Fără răspuns încă: {names}",
   "meetUpNotComing": "Nu vin: {names}",
+  "meetingPointIs": "Loc de întâlnire: {place}",
   "calledOffTheMeetUp": "{name} a anulat întâlnirea",
   "meetUpNotSent": "Locul de întâlnire n-a ajuns la prieteni. Mai încearcă.",
   "endMeetUpForEveryone": "Închei întâlnirea pentru toți?",

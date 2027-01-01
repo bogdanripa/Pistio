@@ -1723,6 +1723,7 @@
   "meetUpOnTheWay": "W drodze: {names}",
   "meetUpNoAnswer": "Jeszcze bez odpowiedzi: {names}",
   "meetUpNotComing": "Nie dojedzie: {names}",
+  "meetingPointIs": "Miejsce spotkania: {place}",
   "calledOffTheMeetUp": "{name} odwołuje spotkanie",
   "meetUpNotSent": "Miejsce spotkania nie dotarło do znajomych. Spróbuj jeszcze raz.",
   "endMeetUpForEveryone": "Zakończyć spotkanie dla wszystkich?",

@@ -185,7 +185,9 @@ struct GroupChatView: View {
                         if tight { top.padding(12).background(CardColor.hero, in: RoundedRectangle(cornerRadius: 20)).padding([.horizontal, .top], 12) }
                         GroupLines(lines: lines, open: { card = FriendID(id: $0) }) { m, pin in
                             model.selectedTab = .ski
-                            model.navigator.navigate(to: pin, name: m.place ?? g.name, overview: true)
+                            // A meet-up that's on: I'm coming, and my phone guides me there.
+                            if let meet = model.meetUps.fromChat(m) { model.meetUps.go(meet) }
+                            else { model.navigator.navigate(to: pin, name: m.place ?? g.name, overview: true) }
                         }
                         Color.clear.frame(height: 1).id("end").accessibilityHidden(true)
                     }

@@ -9,8 +9,8 @@ import Shared
 struct MeetUpView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    /// The group it was opened from (nil: Friends): already picked when it opens.
-    var crew: [String]? = nil
+    /// The group it was opened from (nil: Friends): already picked when it opens, and its chat gets the place too.
+    var group: SkiGroup? = nil
     @State private var selected: Set<String> = []
     @State private var picked = false
     @State private var destination: String = Self.recommend
@@ -51,7 +51,7 @@ struct MeetUpView: View {
             .onChange(of: model.friends.friends.isEmpty, initial: true) { _, none in
                 guard !none, !picked, model.meetUps.active == nil else { return }
                 picked = true
-                for f in model.friends.friends where !f.sharingPaused && !f.isStale() && (crew?.contains(f.id) ?? true) { selected.insert(f.id) }
+                for f in model.friends.friends where !f.sharingPaused && !f.isStale() && (group?.memberIds.contains(f.id) ?? true) { selected.insert(f.id) }
             }
         }
     }
@@ -118,6 +118,7 @@ struct MeetUpView: View {
         } footer: {
             if model.recorder.lastPoint == nil { Text(texts.waitingForYourGpsPosition) }
         }
+        ForEach(alerts, id: \.self) { a in Label(a, systemImage: "bell.badge").foregroundStyle(.orange) }
         if !options.isEmpty {
             Section(texts.suggestedMeetingPoints) {
                 ForEach(options, id: \.meetingNode) { o in
@@ -149,7 +150,8 @@ struct MeetUpView: View {
                 mainButton(texts.guideEveryoneThere) {
                     Analytics.tap("meet_up_guide_everyone", ["friends": selected.count])
                     let people = model.friends.friends.filter { selected.contains($0.id) }
-                    model.meetUps.guideEveryone(plan, people: people.map { MeetUpPerson(id: $0.id, name: $0.name, picture: nil, status: MeetUps.shared.ASKED) })
+                    model.meetUps.guideEveryone(plan, people: people.map { MeetUpPerson(id: $0.id, name: $0.name, picture: nil, status: MeetUps.shared.ASKED) },
+                                                groupId: (group ?? model.social.skiGroup)?.id)
                     go(plan)
                 }
             } else if let sent, sent.status == MeetUps.shared.GOING, plan.routes[Self.meID] != nil, model.navigator.title != plan.meetingName {

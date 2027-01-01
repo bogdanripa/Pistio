@@ -157,7 +157,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("$heading · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
-                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(onClick = { Usage.tap("route_mute", mapOf("on" to !settings.voiceGuidance)); vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {

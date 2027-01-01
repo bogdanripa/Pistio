@@ -4,6 +4,8 @@ import app.pistio.core.guidance.ManeuverBuilder
 import app.pistio.core.map.OsmImporter
 import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
+import app.pistio.core.routing.Participant
+import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.LegKind
 import app.pistio.core.routing.Route
@@ -86,6 +88,17 @@ class RealTripsTest {
         val first = route.steps.first { it.type == WayType.LIFT }
         val station = mayrhofen.ways.getValue(first.wayId).geometry.first()
         assertTrue(mayrhofen.nodes[first.startNode].distanceTo(station) < 50 && first.wait > 0, first.toString())
+    }
+
+    /** One of them has stopped on a black above their level: the group still gets a place everyone can reach. */
+    @Test
+    fun aFriendOnASlopeAboveTheirLevelStillMeets() {
+        val mayrhofen = OsmImporter.build("mayrhofen", "Mayrhofen", RealTripsTest::class.java.getResource("/mayrhofen-osm.json")!!.readText())
+        val onBlack = Participant("b", "Mihai", Coordinate(47.1573633, 11.860336), SkierProfile.INTERMEDIATE, 0.0)
+        val group = listOf(Participant("a", "Ana", Coordinate(47.1640, 11.8420), SkierProfile.ADVANCED, 0.0), onBlack)
+        val best = MeetUpPlanner(Router(mayrhofen), open).recommend(group).first()
+        assertEquals(setOf("a", "b"), best.routes.keys)
+        assertEquals(emptyList(), MeetUpPlanner(Router(mayrhofen), open).plan(group, best.meetingNode, best.meetingName).unreachable)
     }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)

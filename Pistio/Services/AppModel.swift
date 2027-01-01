@@ -491,7 +491,7 @@ final class AppModel {
             if (200..<300).contains(status), let info = resorts.currentInfo { Task { await weather.load(conditionsQuery(info), force: true) } }
         case UploadQueue.companion.KIND_MEET_UP:
             // The others have it now: who's coming is in the next answer.
-            if refused { meetUps.refused(u.body) } else if (200..<300).contains(status) { Task { await rideShares.poll() } }
+            if refused { meetUps.refused(u.body) } else if (200..<300).contains(status) { meetUps.sent(u.body); Task { await rideShares.poll() } }
         case UploadQueue.companion.KIND_SWITCH: if refused { Task { await notificationSettings.refresh() } }
         default: break
         }

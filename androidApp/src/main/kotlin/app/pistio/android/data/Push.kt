@@ -42,7 +42,8 @@ class PushRegistrar(
     /** A push arrived: fetch requests now (the in-app prompt shows them). */
     private val onFriendPush: () -> Unit,
     /** A friend's meet-up arrived: fetch it now. */
-    private val onMeetUp: () -> Unit = {},
+    /** A friend set a meeting point; true: for a group, so its chat has it too. */
+    private val onMeetUp: (Boolean) -> Unit = {},
     /** A quick message arrived: into its thread (returns it, or null when the push isn't one). */
     private val onMessage: (Map<String, String>) -> app.pistio.core.social.QuickMessage? = { null },
     /** Where this phone was last seen (fresh-snow pushes show only within their radius). */
@@ -331,7 +332,7 @@ class PushRegistrar(
         }
         if (kind == "meet_up") {
             Diag.log("push", "received", mapOf("kind" to kind))
-            onMeetUp()
+            onMeetUp(data["groupId"] != null)
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return
             meetUp(data); return

@@ -5,6 +5,8 @@
 //    the same ski area are asked. Someone at home isn't bothered.
 //  - They hear it by push, silent while on a run or a lift like a message, and the app gets it with friends' rides
 //    (GET /api/shares), so there is no call of its own.
+//  - Planned for a group, it's in the group's chat too, for everyone who reads that (groupchat.js), with one tap to be
+//    guided there. No second push: whoever is at the ski area has just had the meet-up's.
 //  - Each answers: going, declined, and "here" once their phone is at the place. Everyone who didn't decline is here:
 //    the meet-up is over. Otherwise it ends when its owner ends it, makes another one, or after MEETUP_TTL_S.
 //  - People see who else is asked only when they're linked to them too, and nobody sees anyone blocked either way.
@@ -12,9 +14,9 @@
 
 import { PIC } from './accounts.js';
 import { isSkiing } from './friendrequests.js';
-import { LINKED } from './groups.js';
+import { ACTIVE, LINKED } from './groups.js';
 import { LOCATION_MAX_AGE_S, SAME_AREA_M } from './locations.js';
-import { ID_RE } from './messages.js';
+import { ID_RE, clean } from './messages.js';
 import { refused } from './moderation.js';
 import { allows } from './notifyprefs.js';
 import { logPushes, sendEach } from './push.js';
@@ -50,13 +52,15 @@ export const MEETUP_GRACE_S = 15 * 60;
 export const MEETUP_MAX_QUEUED_S = 20 * 60;
 /** Deleted this long after they end. */
 export const MEETUP_RETENTION_S = 2 * 86400;
+/** A group's meet-up in its chat is this and its id (shared MeetUps.MESSAGE_PREFIX). */
+export const MESSAGE_PREFIX = 'mu_';
 const MAX_PEOPLE = 50;
 const ANSWERS = new Set(['going', 'declined', 'here']);
 
 export function meetUpRoutes({ q, HttpError, readJson, str, now, push, limit, log = console }) {
   const over = (m, t) => m.ended_at !== null || m.ends_at <= t;
 
-  async function notify(m, fromName, people) {
+  async function notify(m, fromName, people, groupId) {
     try {
       const t = now();
       const to = (await q(
@@ -66,7 +70,7 @@ export function meetUpRoutes({ q, HttpError, readJson, str, now, push, limit, lo
       const outs = await Promise.all(to.map((p) => sendEach(q, push, [p], (lang) => {
         const say = texts(lang);
         return { title: say('meetUpTitle', { place: m.destination.name }), body: say('meetUpBody', { name: fromName }),
-          quiet: isSkiing(p, t), data: { kind: 'meet_up', id: m.id } };
+          quiet: isSkiing(p, t), data: { kind: 'meet_up', id: m.id, ...(groupId ? { groupId } : {}) } };
       })));
       logPushes(log, 'meet-up', to.length, outs, to.filter((x) => isSkiing(x, t)).length);
     } catch (e) {
@@ -105,8 +109,8 @@ export function meetUpRoutes({ q, HttpError, readJson, str, now, push, limit, lo
 
   const routes = {
     /**
-     * A meeting point for these people: { id, destination: { lat, lon, name, kind?, ref? }, area?, people: [ids], at? }.
-     * The phone makes [id], so a retry isn't a second one. Ends the one I made before. -> { ok, people: how many were asked }.
+     * A meeting point for these people: { id, destination: { lat, lon, name, kind?, ref? }, area?, people: [ids], groupId?, at? }.
+     * [groupId]: in that group's chat too, if I'm in it. The phone makes [id], so a retry isn't a second one. Ends the one I made before. -> { ok, people: how many were asked }.
      * 400 bad_meet_up, 403 nobody_here, 409 id_taken, 422 refused_words, 410 too_old (queued too long), 429 slow_down.
      */
     'POST /api/meetups': async (req, me) => {
@@ -134,18 +138,26 @@ export function meetUpRoutes({ q, HttpError, readJson, str, now, push, limit, lo
         [me, wanted, t - LOCATION_MAX_AGE_S, t])).rows
         .filter((p) => sameWorld(me, p.id) && sameArea(there, p, SAME_AREA_M)).map((p) => p.id);
       if (!people.length) throw new HttpError(403, 'nobody_here');
+      const groupId = typeof b.groupId === 'string' && (await q(
+        `SELECT 1 FROM ski_groups g JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = $2 WHERE g.id = $1 AND ${ACTIVE('g', '$3')}`,
+        [b.groupId, me, t])).rowCount ? b.groupId : null;
+      const c = clean({ place: destination.name, placeKind: 'hut', lat: destination.lat, lon: destination.lon });
       // One statement, so nobody ever sees a meet-up without its people.
       const made = await q(
         `WITH before AS (UPDATE meet_ups SET ended_at = $5 WHERE owner_id = $2 AND ended_at IS NULL AND ends_at > $5),
               m AS (INSERT INTO meet_ups (id, owner_id, area, destination, created_at, ends_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6)
-                    ON CONFLICT (id) DO NOTHING RETURNING id)
+                    ON CONFLICT (id) DO NOTHING RETURNING id),
+              line AS (INSERT INTO group_messages (id, group_id, from_id, code, place, place_kind, lat, lon, at, created_at)
+                       SELECT $8 || m.id, $9, $2, 'meet_at', $10, $11, $12, $13, $14, $5 FROM m WHERE $9::text IS NOT NULL
+                       ON CONFLICT (id) DO NOTHING)
          INSERT INTO meet_up_people (meet_up_id, user_id, status, updated_at)
          SELECT m.id, p.id, CASE WHEN p.id = $2 THEN 'going' ELSE 'asked' END, $5 FROM m, unnest($7::text[]) AS p(id)`,
-        [id, me, area, JSON.stringify(destination), t, t + MEETUP_TTL_S, [me, ...people]]);
+        [id, me, area, JSON.stringify(destination), t, t + MEETUP_TTL_S, [me, ...people],
+          MESSAGE_PREFIX, groupId, c.place, c.placeKind, c.lat, c.lon, sentAt]);
       if (!made.rowCount) return { ok: true, people: people.length }; // the same one, sent twice at once
-      log.log('meet-up: made', JSON.stringify({ people: people.length, notHere: wanted.length - people.length, queuedS: Math.round(t - sentAt) }));
+      log.log('meet-up: made', JSON.stringify({ people: people.length, notHere: wanted.length - people.length, group: groupId !== null, queuedS: Math.round(t - sentAt) }));
       const fromName = (await q('SELECT name FROM users WHERE id = $1', [me])).rows[0]?.name || 'Skier';
-      setImmediate(() => { notify({ id, destination }, fromName, people).catch(() => {}); });
+      setImmediate(() => { notify({ id, destination }, fromName, people, groupId).catch(() => {}); });
       return { ok: true, people: people.length };
     },
 

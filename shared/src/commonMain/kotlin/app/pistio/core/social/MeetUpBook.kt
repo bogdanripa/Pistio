@@ -21,6 +21,10 @@ interface MeetUpPhone {
     /** Said, and shown for a few seconds. */
     fun reply(text: String)
     fun changed(view: MeetUpNow)
+    /** A group's meet-up, into its chat on this phone at once. */
+    fun post(line: QuickMessage)
+    /** The server has that line of mine, or won't have it. */
+    fun posted(lineId: String, sent: Boolean)
     /** How many and which answer; never who or where. */
     fun log(event: String, about: Map<String, Any>)
 }
@@ -38,16 +42,17 @@ class MeetUpBook(saved: String?, private val phone: MeetUpPhone) {
         phone.changed(view)
     }
 
-    /** I picked the place: everyone in [people] gets it. [local]: demo friends, who have no phones. */
-    fun make(id: String, me: SharePerson, destination: ShareDestination, area: String?, people: List<MeetUpPerson>, local: Boolean) {
+    /** I picked the place: everyone in [people] gets it, and [groupId]'s chat if it was planned there. [local]: demo friends, who have no phones. */
+    fun make(id: String, me: SharePerson, destination: ShareDestination, area: String?, people: List<MeetUpPerson>, groupId: String?, local: Boolean) {
         val now = phone.now
         val m = MeetUps.new(if (local) MeetUps.LOCAL_PREFIX + id else id, me, destination, area,
             if (local) people.map { it.copy(status = MeetUps.GOING) } else people, now)
         val left = MeetUps.leaving(memory, m.id, now)
         set(MeetUps.make(memory, m, now))
-        if (!local) phone.send(ServerApi.createMeetUp(m))
+        if (!local) phone.send(ServerApi.createMeetUp(m, groupId))
+        groupId?.let { phone.post(MeetUps.chatMessage(m, it, me.id, if (local) QuickMessage.SENT else QuickMessage.PENDING)) }
         left.forEach(::decline)
-        phone.log("created", mapOf("people" to people.size, "demo" to local))
+        phone.log("created", mapOf("people" to people.size, "group" to (groupId != null), "demo" to local))
     }
 
     /** "Take me there", "Can't make it", or my phone is at the place. */
@@ -94,10 +99,14 @@ class MeetUpBook(saved: String?, private val phone: MeetUpPhone) {
         n.line(phone.openMap, phone.sayingIn).let { if (it.last() in ".!?") it else "$it." }
     }
 
+    /** The server has a meet-up of mine ([body] of the call). */
+    fun sent(body: String) { PistioJson.meetUpId(body)?.let { phone.posted(MeetUps.MESSAGE_PREFIX + it, sent = true) } }
+
     /** The server won't have a meet-up of mine ([body] of the call): nobody is on their way, so say so. */
     fun refused(body: String) {
         val id = PistioJson.meetUpId(body) ?: return
         val next = MeetUps.refused(memory, id)
+        phone.posted(MeetUps.MESSAGE_PREFIX + id, sent = false)
         if (next == memory) return
         set(next)
         phone.reply(phone.sayingIn.texts.meetUpNotSent)
@@ -106,15 +115,17 @@ class MeetUpBook(saved: String?, private val phone: MeetUpPhone) {
     /** Signed out. */
     fun clear() { held.clear(); set(MeetUpMemory()) }
 
-    /** Pictures and demos only: a made-up friend's meet-up at a hut on the open map. Never sent. */
+    /** Pictures and demos only: a made-up friend's meet-up at a hut on the open map, in the demo group's chat too. Never sent. */
     fun demoOffer(name: String, me: Coordinate?) {
         val map = phone.openMap ?: return
         val huts = map.pointsOfInterest.filter { it.name != null }
         val hut = (if (me == null) huts.firstOrNull() else huts.minByOrNull { kotlin.math.abs(it.coordinate.distanceTo(me) - 1500) }) ?: return
         val now = phone.now
         val owner = SharePerson("debug-friend", name)
-        set(memory.copy(said = emptyMap(), made = null, list = listOf(MeetUp(MeetUps.LOCAL_PREFIX + now.toLong(), owner,
+        val m = MeetUp(MeetUps.LOCAL_PREFIX + now.toLong(), owner,
             ShareDestination(hut.coordinate.latitude, hut.coordinate.longitude, hut.name.orEmpty(), "poi", hut.id), map.id, now, now + MeetUps.LASTS_S,
-            people = listOf(MeetUpPerson(owner.id, name, status = MeetUps.GOING), MeetUpPerson("debug-2", "Mihai", status = MeetUps.GOING), MeetUpPerson("debug-3", "Ioana"))))))
+            people = listOf(MeetUpPerson(owner.id, name, status = MeetUps.GOING), MeetUpPerson("debug-2", "Mihai", status = MeetUps.GOING), MeetUpPerson("debug-3", "Ioana")))
+        set(memory.copy(said = emptyMap(), made = null, list = listOf(m)))
+        phone.post(MeetUps.chatMessage(m, "demo-group", "demo-ana", QuickMessage.SENT))
     }
 }

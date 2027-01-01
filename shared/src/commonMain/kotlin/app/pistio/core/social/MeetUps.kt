@@ -62,6 +62,8 @@ data class MeetUpNow(
     val active: MeetUp? = null,
     /** I made it and it's still waiting for a signal: nobody else has it yet. */
     val waiting: Boolean = false,
+    /** Every one that's still going, whatever I answered: for the button in the group's chat. */
+    val open: List<MeetUp> = emptyList(),
 )
 
 /** What changed since the last answer from the server, to say once. */
@@ -87,6 +89,9 @@ object MeetUps {
     /** Made on this phone for demo friends and pictures: never sent. */
     const val LOCAL_PREFIX = "debug:"
     fun isLocal(id: String): Boolean = id.startsWith(LOCAL_PREFIX)
+
+    /** A group's meet-up in its chat: this and the meet-up's id (as in server/meetups.js). */
+    const val MESSAGE_PREFIX = "mu_"
 
     /** As on the server (MEETUP_TTL_S). */
     const val LASTS_S = 2 * 3600.0
@@ -176,8 +181,20 @@ object MeetUps {
             offer = open.firstOrNull { it.status == ASKED && it.isLive(now) && !it.mine },
             active = active,
             waiting = active != null && active.id == memory.made?.id && !isLocal(active.id),
+            open = open.filter { it.isLive(now) },
         )
     }
+
+    // In the group's chat.
+
+    /** The line a group's meet-up is in its chat: the place, one tap from being guided there. */
+    fun chatMessage(m: MeetUp, groupId: String, fromId: String, state: String): QuickMessage = QuickMessage(
+        id = MESSAGE_PREFIX + m.id, fromId = fromId, code = QuickCode.MEET_AT.wire, place = m.destination.name, placeKind = QuickPlaceKind.HUT,
+        lat = m.destination.lat, lon = m.destination.lon, at = m.createdAt, state = state, groupId = groupId)
+
+    /** The meet-up behind a line of the chat, while I can still be guided there as part of it; null once it's over or I'm there. */
+    fun fromChat(v: MeetUpNow, line: QuickMessage, now: Double): MeetUp? =
+        line.meetUpId?.let { id -> v.open.firstOrNull { it.id == id && it.isLive(now) && it.status != HERE } }
 
     // Words.
 

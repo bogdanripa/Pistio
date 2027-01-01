@@ -117,6 +117,13 @@ final class QuickMessageStore {
         return true
     }
 
+    /// A group's meet-up, in its chat at once: it reaches the others with the meet-up itself, not as a message.
+    func post(_ line: QuickMessage) { inbox.add(m: line); changed() }
+    func posted(_ id: String, sent: Bool) {
+        if sent { inbox.sent(id: id) } else { inbox.failed(id: id) }
+        changed()
+    }
+
     private func send(_ m: QuickMessage, to friendId: String) {
         inbox.add(m: m)
         changed()

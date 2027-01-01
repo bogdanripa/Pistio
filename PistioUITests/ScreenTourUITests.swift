@@ -612,6 +612,13 @@ final class ScreenTourUITests: XCTestCase {
         guard here(el("meetUpOffer"), 10) else { return XCTFail("the friend's meet-up has no card") }
         sleep(1)
         shot("meet-up-offer")
+        // The same in the group's chat, one tap from being guided there.
+        tab(1)
+        guard tap(id: "groupRow"), here(el("meetUpInChat"), 5) else { return XCTFail("the group's chat doesn't have the meet-up") }
+        shot("meet-up-chat")
+        XCTAssertTrue(el("meetUpInChat").label.contains(Self.texts["takeMeThere"] as? String ?? "?"), "no way there from the chat")
+        el("back").tap()
+        tab(0)
         guard tap("takeMeThere"), here(el("meetUpMenu"), 15) else { return XCTFail("nobody guides me there") }
         XCTAssertFalse(el("meetUpOffer").exists, "the card stayed after the answer")
         sleep(3)

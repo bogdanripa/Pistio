@@ -98,6 +98,10 @@ class QuickMessageRepository(dir: File, private val uploads: UploadStore, privat
         return true
     }
 
+    /** A group's meet-up, in its chat at once: it reaches the others with the meet-up itself, not as a message. */
+    fun post(line: QuickMessage) = change { inbox.add(line) }
+    fun posted(id: String, sent: Boolean) = change { if (sent) inbox.sent(id) else inbox.failed(id) }
+
     private fun send(m: QuickMessage, to: String) {
         change { inbox.add(m) }
         Diag.log("messages", "sent", mapOf("code" to m.code, "reply" to (m.replyTo != null), "group" to (m.groupId != null), "online" to Connectivity.isOnline))
