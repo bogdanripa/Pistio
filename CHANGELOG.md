@@ -9,6 +9,8 @@ Every version bump adds its entry on top, in the same pull request; the checks f
 - Set a meeting point and every friend in the meet-up gets it: each phone guides its own skier there, and you see who's on the way and who can't make it.
 - Planned from a group, the spot shows up in the group's chat with a "Take me there" button.
 - Tell Pistio if you ski or snowboard, and your routes follow: greens are fine on skis, and avoided where possible on a snowboard.
+- Routes keep walking to a minimum: a short walk is fine, a long one only when every other way takes much longer.
+- While Pistio guides you, the map keeps you and your way in view above the cards, on small phones too.
 - Arrival times now count the walk to the first lift.
 - Live lift and slope status in the SkiWelt Wilder Kaiser - Brixental.
 
