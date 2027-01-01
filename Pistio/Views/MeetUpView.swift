@@ -40,6 +40,7 @@ struct MeetUpView: View {
                     setup
                 }
             } }
+            .id(plan == nil) // a plan picked from the end of the list starts at its top
             .brandList()
             .font(.body(16))
             .navigationTitle(texts.meetUp)
@@ -163,14 +164,15 @@ struct MeetUpView: View {
         Section {
             AwayMap {
             GeometryReader { geo in
-            Map(initialPosition: around(plan)) {
+            // Two fingers zoom; one scrolls the page, or on a small phone nobody got past the map.
+            Map(initialPosition: around(plan), interactionModes: [.zoom]) {
                 if let map = model.map {
                     if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13, stretch: stretch) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
                 ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
                     MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
-                        .stroke(color(for: id), lineWidth: 5)
+                        .stroke(color(for: id), lineWidth: 6).mapOverlayLevel(level: .aboveLabels) // over the resort's own lines
                 }
             }
             .environment(\.colorScheme, .light) // the map is light in dark mode too
