@@ -96,7 +96,11 @@ const SKY = {
 const skyOf = (c) => (c === null || c === undefined ? null : c <= 1 ? ['sun', c ? 'Mostly sunny' : 'Sunny'] : c === 2 ? ['partly', 'Partly cloudy'] : c === 3 ? ['cloud', 'Cloudy'] : c <= 48 ? ['fog', 'Fog'] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ['snow', 'Snow'] : c >= 95 ? ['storm', 'Thunderstorm'] : ['rain', 'Rain']);
 export const sky = (c) => { const s = skyOf(c); return s ? `<svg viewBox="0 0 24 24" role="img" aria-label="${s[1]}">${SKY[s[0]]}</svg>` : ''; };
 /** A small sun and the day's hours of it, as in the apps. */
-const sunHours = (h) => `<span class="rz-sun" role="img" aria-label="${h} h of sun"><svg viewBox="0 0 24 24" aria-hidden="true">${SKY.sun}</svg>${h} h</span>`;
+const sunHours = (h) => small('sun', SKY.sun, `${h} h of sun`, `${h} h`);
+const FLAKE = '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3 11l4.1-1.1L6 5.8M21 13l-4.1 1.1 1.1 4.1M3 13l4.1 1.1L6 18.2M21 11l-4.1-1.1L18 5.8" fill="none" stroke="#0045FB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+/** ... or a snowflake and the new snow: "7 cm". */
+const newSnow = (cm) => small('snow', FLAKE, `${cm} cm of snow`, `${cm} cm`);
+const small = (kind, icon, spoken, text) => `<span class="rz-mini rz-${kind}" role="img" aria-label="${spoken}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${text}</span>`;
 const deg = (v) => `${Math.round(v) || 0}°`;
 export function weatherHtml(live, now, tz) {
   const w = live?.weather;
@@ -106,7 +110,7 @@ export function weatherHtml(live, now, tz) {
   const spots = fresh ? [['Top', w.top], ['Middle', w.mid], ['Bottom', w.base]].filter(([, p]) => p && p.tempC !== null) : [];
   return `<section class="rz-part" id="weather"><h2>Weather</h2>
 ${spots.length ? `<div class="rz-spots">${spots.map(([n, p]) => `<div>${sky(p.code)}<b>${deg(p.tempC)}</b><span>${n}${p.alt === null ? '' : ` · ${p.alt} m`}</span>${p.windKmh >= 25 ? `<span>Wind ${Math.round(p.windKmh)} km/h</span>` : ''}</div>`).join('')}</div>` : ''}
-<ol class="rz-days">${days.map((d) => `<li><b>${d.day === today ? 'Today' : weekday(d.day)}</b>${sky(d.code)}<span>${deg(d.hiC)} <i>${deg(d.loC)}</i></span><small>${d.snowCm >= 1 ? `${Math.round(d.snowCm)} cm snow` : d.sunH >= 1 ? sunHours(Math.round(d.sunH)) : ''}</small></li>`).join('')}</ol>
+<ol class="rz-days">${days.map((d) => `<li><b>${d.day === today ? 'Today' : weekday(d.day)}</b>${sky(d.code)}<span>${deg(d.hiC)} <i>${deg(d.loC)}</i></span><small>${d.snowCm >= 1 ? newSnow(Math.round(d.snowCm)) : d.sunH >= 1 ? sunHours(Math.round(d.sunH)) : ''}</small></li>`).join('')}</ol>
 <p class="rz-fine">${fresh ? '' : `Forecast from ${esc(stamp(w.at, tz))}. `}Weather data by <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a> (CC BY 4).</p></section>`;
 }
 
