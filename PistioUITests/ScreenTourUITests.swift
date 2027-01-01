@@ -606,8 +606,8 @@ final class ScreenTourUITests: XCTestCase {
         // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
         Self.running = nil
         defer { Self.running = nil }
-        // On blue 28: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
-        launch(Self.everyday, at: CLLocation(latitude: 47.1759521, longitude: 11.8146483), env: ["TZ": Self.lateMorning])
+        // On red 49, a few hundred metres from each friend: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        launch(Self.everyday, at: CLLocation(latitude: 47.1653765, longitude: 11.8045527), env: ["TZ": Self.lateMorning])
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
         el("startButton").tap() // friends meet up during a ski day: theirs is running, with a morning behind it

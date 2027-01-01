@@ -706,8 +706,8 @@ class ScreenTourTest {
     }
 
     private fun meetUpStop() {
-        // On blue 28: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
-        val slope = Coordinate(47.1759521, 11.8146483)
+        // On red 49, a few hundred metres from each friend: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        val slope = Coordinate(47.1653765, 11.8045527)
         start(slope, "demogroup")
         step("a friend's meet-up") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
