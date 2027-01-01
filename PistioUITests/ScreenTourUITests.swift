@@ -1008,6 +1008,7 @@ final class ScreenTourUITests: XCTestCase {
         launch(["-onboarding", "YES"])
         sleep(2)
         shot("first-questions")
+        if tap(id: "sportSnowboard") { shot("first-questions-snowboard") }
         if tap(id: "sportSki") { shot("first-questions-skis") }
         pageDown()
         shot("first-questions-below")

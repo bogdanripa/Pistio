@@ -643,7 +643,9 @@ class ScreenTourTest {
         step("first questions") {
             T.inst.runOnMainSync { T.c.settings.update { it.copy(askedLevel = false) } }
             rule.waitFor(hasTestTag("where_do_you_live"))
-            shot("15-first-questions"); rule.onNode(hasTestTag("sport_ski")).performClickSafe(); rule.waitForIdle(); shot("15-first-questions-skis"); down(); shot("15-first-questions-below")
+            shot("15-first-questions")
+            rule.onNode(hasTestTag("sport_snowboard")).performClickSafe(); rule.waitForIdle(); shot("15-first-questions-snowboard")
+            rule.onNode(hasTestTag("sport_ski")).performClickSafe(); rule.waitForIdle(); shot("15-first-questions-skis"); down(); shot("15-first-questions-below")
             rule.onNode(hasTestTag("slope_colours")).performClickSafe()
             // Drawn first: a swipe on the page as it was before it grew goes nowhere.
             rule.waitForIdle(); down(); down(); rule.waitForIdle()

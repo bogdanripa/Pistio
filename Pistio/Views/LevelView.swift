@@ -46,15 +46,19 @@ struct SportTiles: View {
     private func tile(_ s: Sport) -> some View {
         // usage: logged by the caller
         Button { pick(s) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: s == .ski ? "figure.skiing.downhill" : "figure.snowboarding").font(.title2).accessibilityHidden(true)
+            VStack(spacing: 4) {
+                // Its own height, or the skier (a taller picture) makes the tile taller than the snowboarder's.
+                Image(systemName: s == .ski ? "figure.skiing.downhill" : "figure.snowboarding").font(.system(size: 26)).frame(height: 30).accessibilityHidden(true)
                 Text(s.label(texts: texts)).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                if chosen == s { Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityHidden(true) }
             }
             .foregroundStyle(Color.brandInk)
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            // In the corner: beside the word it took the word's room, which shrank when picked.
+            .overlay(alignment: .topTrailing) {
+                if chosen == s { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Color.brandInk).padding(8).accessibilityHidden(true) }
+            }
             .background(chosen == s ? Color.brandPick : Color.brandTile, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(TilePress())

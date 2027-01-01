@@ -64,6 +64,7 @@ import app.pistio.android.AppViewModel
 import app.pistio.android.data.Ability
 import app.pistio.core.routing.SlopeChoice
 import app.pistio.core.routing.Sport
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Snowboarding
 import androidx.compose.ui.platform.LocalDensity
@@ -108,13 +109,16 @@ private fun SportTiles(chosen: Sport?, pick: (Sport) -> Unit) {
     @Composable
     fun tile(sport: Sport, modifier: Modifier) {
         val on = chosen == sport
-        Row(modifier.background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
+        Box(modifier.background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
             // usage: logged by the caller
             .clickable(role = Role.RadioButton) { pick(sport) }.semantics { selected = on }.testTag("sport_" + sport.name.lowercase())
-            .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (sport == Sport.SKI) Icons.Filled.DownhillSkiing else Icons.Filled.Snowboarding, null, Modifier.size(28.dp), tint = Look.ink)
-            Box(Modifier.weight(1f, fill = false)) { FitText(sport.label(labels) + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink) }
+            .heightIn(min = 76.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(if (sport == Sport.SKI) Icons.Filled.DownhillSkiing else Icons.Filled.Snowboarding, null, Modifier.size(28.dp), tint = Look.ink)
+                FitText(sport.label(labels), style = MaterialTheme.typography.titleMedium, color = Look.ink, maxLines = 1)
+            }
+            // In the corner: beside the word it fell to a second line.
+            if (on) Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp), tint = Look.ink)
         }
     }
     if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Sport.entries.forEach { tile(it, Modifier.fillMaxWidth()) } }
