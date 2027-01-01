@@ -73,10 +73,8 @@ class RealTripsTest {
         val to = valleys.nearestNode(Coordinate(45.4088637, 6.629398))!!
         fun route(s: Sport) = Router(valleys).options(Coordinate(45.3142, 6.544), null, to,
             RoutePreferences.INTERMEDIATE.on(s).applyTo(SkierProfile.INTERMEDIATE), open).first()
-        fun greens(r: Route) = r.steps.filter { valleys.ways.getValue(it.wayId).difficulty == PisteDifficulty.NOVICE }.sumOf { it.distance }
+        fun greens(r: Route) = r.steps.filter { valleys.ways[it.wayId]?.difficulty == PisteDifficulty.NOVICE }.sumOf { it.distance }
         val ski = route(Sport.SKI); val board = route(Sport.SNOWBOARD)
-        println("skis ${ski.duration / 60} min, ${greens(ski)} m green: ${Itinerary.legs(ski, valleys.ways).map { it.title }}")
-        println("snowboard ${board.duration / 60} min, ${greens(board)} m green: ${Itinerary.legs(board, valleys.ways).map { it.title }}")
         assertTrue(greens(board) < greens(ski))
         assertTrue(ski.duration <= board.duration && board.duration < ski.duration + 10 * 60)
     }
