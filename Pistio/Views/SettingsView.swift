@@ -36,12 +36,6 @@ struct SettingsView: View {
                 Section(SettingsWords.shared.you(sp: sp)) {
                     MyPhotoRow()
                     TextField(SettingsWords.shared.displayName(sp: sp), text: $settings.displayName)
-                    Picker(texts.sportQuestion, selection: Binding(get: { settings.sport }, set: { if let to = $0 { settings.setSport(to) } })) {
-                        ForEach(Sport.entries, id: \.self) { Text($0.label(texts: sp.texts)).tag(Optional($0)) }
-                    }
-                    .pickerStyle(.segmented)
-                    .controlSize(.large) // gloves
-                    .labelsHidden()
                     Picker(SettingsWords.shared.ability(sp: sp), selection: Binding(get: { settings.ability }, set: { settings.setLevel($0) })) {
                         ForEach(AppSettings.Ability.allCases) { Text(SettingsWords.shared.level(key: $0.rawValue, sp: sp)).tag($0) }
                     }
@@ -109,6 +103,15 @@ struct SettingsView: View {
                     Text(SettingsWords.shared.voice(sp: sp))
                 } footer: {
                     Text(SettingsWords.shared.voiceHelp(sp: sp))
+                }
+                // Nobody changes this often: down here, not with the level (Bogdan, 1 Jan 2027).
+                Section(texts.sportQuestion) {
+                    Picker(texts.sportQuestion, selection: Binding(get: { settings.sport }, set: { if let to = $0 { settings.setSport(to) } })) {
+                        ForEach(Sport.entries, id: \.self) { Text($0.label(texts: sp.texts)).tag(Optional($0)) }
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large) // gloves
+                    .labelsHidden()
                 }
                 if let a = model.account.account {
                     if PistioServer.demoBadge || (!model.isGuest && !a.id.hasPrefix("review:")) {
