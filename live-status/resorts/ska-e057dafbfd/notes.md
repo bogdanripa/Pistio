@@ -15,7 +15,9 @@ saved it from a browser on 2026-12-27 at 11:01. The connector and its fixture we
   day) is open too: the page has it groomed and in good condition, with warnings for thin snow and stones. Anything else is unknown.
 - Each of the three lists has its own date, without a time. At 11:01 the slopes had the 27th, the lifts still the 26th. So an "open" from the
   day before is believed. Until 2026-12-29 only from 10:00, but the lists come out after the lifts start: skiers there at 9:15 that day saw nothing in the app
-  while the page had statuses. Older than the day before, a slope's "open" is unknown.
+  while the page had statuses. On 2027-01-01 at 14:16 all three
+  lists were still from 2026-12-30, with slopes and lifts open, and the app showed nothing again. So a slope's "open" counts for 3 days now
+  (`SLOPE_DAYS`), and `listDay` tells skiers which day the list is from. Older than that it's unknown.
   "Closed" always counts. `updatedAt` is left out, since a day isn't a time.
 - The lifts' date lags behind: on 2026-12-28 at 10:21 the slopes' list was current with five open, and the lifts' still older than the 27th. So it seems to
   move only when a lift changes. A lift's "open" is therefore believed for up to 7 days, on a day with an open slope in a current list. A lift that stops

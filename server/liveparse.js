@@ -3,7 +3,8 @@
 // A connector is a folder live-status/resorts/<area id>/ with
 // - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
 // - connector.js: two plain functions. requests(responses, ctx) says what to fetch next ([] when it has everything) and
-//   read(responses, ctx) turns the answers into { updatedAt?, items: [{ id, name, kind, status }] }.
+//   read(responses, ctx) turns the answers into { updatedAt?, listDay?, items: [{ id, name, kind, status }] }. listDay ("2026-12-30"): the
+//   day on a list that has no time. The connector says itself how old a list it still believes; skiers see the day, or its age.
 // Claude writes them after reading web pages, so they run in a locked process (livechild.js) and never fetch anything themselves.
 
 import { spawn } from 'node:child_process';
@@ -103,7 +104,7 @@ export function runConnector(code, call, input) {
 
 const clean = (s, max) => (typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, max) : '');
 
-/** What read() returned, checked and tidied: { updatedAt (epoch s or null), items }. Throws bad_answer rather than show half a board. */
+/** What read() returned, checked and tidied: { updatedAt (epoch s or null), listDay (only when it's not today), items }. Throws bad_answer rather than show half a board. */
 export function checkAnswer(answer, spec, t) {
   const no = (why) => { throw new ConnectorError('bad_answer', why); };
   if (!answer || !Array.isArray(answer.items) || !answer.items.length || answer.items.length > 2000) no('no items');
@@ -126,7 +127,14 @@ export function checkAnswer(answer, spec, t) {
     updatedAt = Date.parse(answer.updatedAt) / 1000;
     if (!Number.isFinite(updatedAt) || updatedAt > t + 6 * 3600 || !/(Z|[+-]\d\d:?\d\d)$/.test(answer.updatedAt)) no('updatedAt is not a past time with its zone');
   }
-  return { updatedAt, items };
+  let listDay = null;
+  if (answer.listDay !== undefined && answer.listDay !== null) {
+    const day = /^20\d\d-\d\d-\d\d$/.test(answer.listDay) ? Date.parse(`${answer.listDay}T12:00:00Z`) / 1000 : NaN;
+    if (!Number.isFinite(day) || updatedAt !== null) no('listDay is a day, and only without updatedAt');
+    // Builds of the app that don't know listDay show an age: that of the day's noon.
+    if (answer.listDay < contextAt(t, spec.timeZone).localDate) { listDay = answer.listDay; updatedAt = day; }
+  }
+  return { updatedAt, ...(listDay && { listDay }), items };
 }
 
 /** What a connector is told about now. */

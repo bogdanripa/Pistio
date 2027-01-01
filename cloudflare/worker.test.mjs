@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { latin, latinTags } from '../tools/resorts/latin.mjs';
 import { across } from '../tools/resorts/towns.mjs';
+import { headHtml } from '../tools/resorts/web/render.js';
 import worker from './worker.mjs';
 
 const FILES = { '/index.html': 'home', '/articles/index.html': 'articles', '/404.html': 'off piste', '/503.html': 'back soon' };
@@ -59,6 +60,12 @@ const status = (age) => { const t = nowS() - age, i = (id, kind, name, st, way) 
 test('a resort: what is live is in the HTML, and nothing in it can break out', async () => {
   const r = await ask('/resorts/poiana/', async (q) => { assert.equal(q.url, 'https://pistioapp.com/api/resorts/ska-1/live'); assert.equal(q.method, 'GET'); return Response.json(status(0)); });
   assert.equal(r.status, 200); assert.match(r.body, /Live</); assert.match(r.body, /rz-state open/); assert.doesNotMatch(r.body, /<\/script><b>/);
+});
+
+test('a list from an earlier day is not called live, and says its day', () => {
+  const live = status(60); live.status.listDay = '2026-12-30';
+  const html = headHtml(live, nowS());
+  assert.match(html, /List of Wed 30 Dec/); assert.match(html, /The resort’s latest list is from Wed 30 Dec\./); assert.doesNotMatch(html, /Live</); assert.match(html, /<b>1<i>\/1/);
 });
 
 test('a resort with the Pi off: the last copy with its time, or the page as it is', async () => {

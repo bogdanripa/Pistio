@@ -1,7 +1,7 @@
 // The parts of a resort's page that change: made at Cloudflare when the page is asked for (cloudflare/resorts.mjs), so they read
 // without JavaScript, and again in the browser every minute. No imports besides the board: build.mjs puts these files together.
 
-import { GOOD_FOR, ago, boardAt, localAt, stamp, wasWords, weekday, words } from '../../../server/liveboard.js';
+import { GOOD_FOR, ago, boardAt, dayName, localAt, stamp, wasWords, weekday, words } from '../../../server/liveboard.js';
 
 export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const TONES = { green: '#14A04B', blue: '#1462D6', red: '#E11B22', black: '#111111', unrated: '#7B8794' };
@@ -19,6 +19,7 @@ const hostOf = (u) => u.replace(/^https:\/\/(www\.)?/, '').split(/[/?#]/)[0];
 /** Whose word it is, and how old. */
 export function source(live, now) {
   const s = live.status, who = s.thirdParty || 'the resort';
+  if (s.listDay) return `${cap(who)}’s latest list is from ${dayName(s.listDay)}`;
   return s.updatedAt ? `${cap(who)} updated this ${ago(s.updatedAt, now, s.tz)}` : `Read from ${who} ${ago(s.checkedAt, now, s.tz)}`;
 }
 const tile = (n, what) => `<div class="rz-count${n ? '' : ' none'}"><b>${n ? `${n.open}<i>/${n.total}</i>` : '–'}</b><span>${what}</span></div>`;
@@ -26,7 +27,7 @@ const tile = (n, what) => `<div class="rz-count${n ? '' : ' none'}"><b>${n ? `${
 export function headHtml(live, now) {
   const b = boardAt(live, now), s = live?.status, last = b.mode === 'last';
   if (b.mode === 'none') return `<p class="rz-chip off">No live status right now</p><p class="rz-source">The map and the lists below are still good.</p>`;
-  const chip = b.mode === 'now' ? '<p class="rz-chip"><i></i>Live</p>' : b.mode === 'night' ? `<p class="rz-chip night">Lifts open at ${esc(b.opens)}</p>` : `<p class="rz-chip off">Last known: ${esc(stamp(s.checkedAt, s.tz))}</p>`;
+  const chip = b.mode === 'now' && s.listDay ? `<p class="rz-chip off">List of ${esc(dayName(s.listDay))}</p>` : b.mode === 'now' ? '<p class="rz-chip"><i></i>Live</p>' : b.mode === 'night' ? `<p class="rz-chip night">Lifts open at ${esc(b.opens)}</p>` : `<p class="rz-chip off">Last known: ${esc(stamp(s.checkedAt, s.tz))}</p>`;
   const link = web(s.source), old = live.copy && now - live.now > 600;
   // At night "0 of 8" would only look like bad news.
   const tiles = b.mode === 'night' ? '' : ['lift', 'slope'].filter((k) => s.items.some((i) => i.kind === k)).map((k) => tile(b[`${k}s`], `${k}s ${last ? 'were ' : ''}open`)).join('');

@@ -3,6 +3,8 @@ const PAGE = 'https://www.brasovcity.ro/vino-la-ski/starea-partiilor-si-a-instal
 const WORDS = { deschisa: 'open', 'deschisa cu restrictii': 'open', inchisa: 'closed', functioneaza: 'open', 'nu functioneaza': 'closed' };
 /** The lifts' list keeps its date while nothing changes. It's believed this many days, on a day the slopes' list is current. */
 const LIFT_DAYS = 7;
+/** The slopes' list isn't written every day (none on New Year's Eve and New Year's Day). Skiers see which day it's from. */
+const SLOPE_DAYS = 3;
 
 function requests(responses, ctx) {
   return responses.length ? [] : [{ url: PAGE }];
@@ -12,9 +14,8 @@ const plain = (s) => text(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').re
 
 function read(responses, ctx) {
   const cards = responses[0].body.replace(/<!--[\s\S]*?-->/g, '').split(/<section\b/).slice(1).filter((s) => /ski-zone-card/.test(s.slice(0, 200)));
-  // The town hall writes the day's list once people are skiing already: until then yesterday's is the best there is.
-  const yesterday = new Date(Date.parse(`${ctx.localDate}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-  const weekAgo = new Date(Date.parse(`${ctx.localDate}T12:00:00Z`) - LIFT_DAYS * 864e5).toISOString().slice(0, 10);
+  const daysAgo = (n) => new Date(Date.parse(`${ctx.localDate}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+  let listDay = null;
   const slopes = new Map(), lifts = [], zones = new Set();
   for (const card of cards) {
     const head = plain((/<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(card) || [])[1] || ''), day = /\b(\d\d)-(\d\d)-(\d{4})\b/.exec(card.split(/ski-partie\b|ski-instalatie\b/)[0]);
@@ -22,8 +23,9 @@ function read(responses, ctx) {
     if (!zone && !head.startsWith('starea instalatiilor')) continue;
     if (!day) throw new Error(`no date for "${head}"`);
     zones.add(zone || 'lifts');
-    const date = `${day[3]}-${day[2]}-${day[1]}`, fresh = date >= yesterday;
-    const recent = date >= weekAgo;
+    const date = `${day[3]}-${day[2]}-${day[1]}`, fresh = date >= daysAgo(SLOPE_DAYS);
+    const recent = date >= daysAgo(LIFT_DAYS);
+    if (zone && (!listDay || date < listDay)) listDay = date;
     for (const row of card.split(/class="[^"]*\bski-(?:partie|instalatie)"/).slice(1)) {
       const name = text((/<h[34]\b[^>]*>([\s\S]*?)<\/h[34]>/.exec(row) || [])[1] || '').trim();
       const word = plain((/ski-status">([\s\S]*?)<\/span>/.exec(row) || [])[1] || '');
@@ -57,5 +59,5 @@ function read(responses, ctx) {
       parts.forEach((z, i) => slope(i ? `${id}-other-zone` : id, `${s.name}, ${NAMES[z]}`, s[z]));
     }
   }
-  return { items: [...items, ...lifts] };
+  return { listDay, items: [...items, ...lifts] };
 }
