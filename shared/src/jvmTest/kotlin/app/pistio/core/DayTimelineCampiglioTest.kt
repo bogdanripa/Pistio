@@ -35,7 +35,9 @@ class DayTimelineCampiglioTest {
         assertEquals(items.sortedBy { it.start }, items)
         assertEquals(live.runs, items.mapNotNull { it.run })
         val lifts = items.mapNotNull { it.lift }
-        assertEquals(live.stats.liftRides, lifts.size)
+        // The demo skier never stops at a middle station, so Grostè 1 straight into Grostè 2 counts as one ride.
+        val straightOn = items.zipWithNext().count { (a, b) -> a.lift != null && b.lift != null && b.start - a.lift!!.end < 60 }
+        assertEquals(live.stats.liftRides, lifts.size - straightOn)
         assertTrue(lifts.isNotEmpty())
         // Every ride is placed on a mapped lift, so it has its name and its icon.
         for (l in lifts) {
