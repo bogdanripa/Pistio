@@ -576,8 +576,11 @@ class Router(val map: ResortMap) {
     fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions): Route? =
         route(to, tree, profile, conditions, 0.0)
 
-    /** [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right. */
-    private fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double,
+    /**
+     * [startAt]: seconds before this route starts (the rest of a lift ride), so waits and closing times are timed right.
+     * [from]: where the skier stands, for the walk to where the network starts; without it that walk is left out.
+     */
+    internal fun route(to: Int, tree: ShortestPathTree, profile: SkierProfile, conditions: RoutingConditions, startAt: Double,
                       from: Coordinate? = null): Route? {
         if (!tree.isReachable(to)) return null
         val edgeIds = mutableListOf<Int>()

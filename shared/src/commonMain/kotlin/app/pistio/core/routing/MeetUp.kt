@@ -91,7 +91,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
         val routes = LinkedHashMap<String, Route>()
         val unreachable = mutableListOf<String>()
         ways.forEach { w ->
-            val r = router.route(node, w.tree, w.profile, conditions)
+            val r = router.route(node, w.tree, w.profile, conditions, 0.0, w.person.position)
             if (r != null) routes[w.person.id] = r else unreachable += w.person.id
         }
         val durations = routes.values.map { it.duration }

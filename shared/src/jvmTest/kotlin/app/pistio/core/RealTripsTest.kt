@@ -99,6 +99,9 @@ class RealTripsTest {
         val best = MeetUpPlanner(Router(mayrhofen), open).recommend(group).first()
         assertEquals(setOf("a", "b"), best.routes.keys)
         assertEquals(emptyList(), MeetUpPlanner(Router(mayrhofen), open).plan(group, best.meetingNode, best.meetingName).unreachable)
+        // Ana is up in the woods: her walk to the first lift counts, and her line starts where she stands.
+        val ana = best.routes.getValue("a")
+        assertTrue(ana.geometry.first().distanceTo(group[0].position) < 20 && ana.duration > 600, "${ana.duration} s")
     }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)
