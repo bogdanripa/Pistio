@@ -54,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,8 +108,8 @@ private fun Words(text: String, size: Int, weight: FontWeight = FontWeight.SemiB
 
 /** A title in capitals, whole however long: it shrinks before a word would be split. */
 @Composable
-private fun Poster(text: String, size: Int, modifier: Modifier = Modifier) = FitText(text.uppercase(), modifier.semantics { heading() }, color = Color.White, fontFamily = PistioType.Display,
-    fontSize = size.sp, style = TextStyle(lineHeight = (size * 1.2f).sp), maxLines = 12, minScale = 0.4f)
+private fun Poster(text: String, size: Int, modifier: Modifier = Modifier, onFit: (Float) -> Unit = {}) = FitText(text.uppercase(), modifier.semantics { heading() }, color = Color.White, fontFamily = PistioType.Display,
+    fontSize = size.sp, style = TextStyle(lineHeight = (size * 1.2f).sp), maxLines = 12, minScale = 0.4f, onFit = onFit)
 
 @Composable
 private fun WideButton(control: String, text: String, modifier: Modifier = Modifier, fill: Color = Brand.Blue, ink: Color = Color.White, icon: ImageVector? = null, busy: Boolean = false, onClick: () -> Unit) =
@@ -288,10 +289,12 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(Brand.hero).statusBarsPadding().padding(bottom = 22.dp)) {
         Column(Modifier.padding(start = TitleStart, end = 20.dp, top = 6.dp)) { Tag(e, words) }
         // Back beside the first line of the name, however many lines it takes and however large the text is.
-        val halfCaps = with(LocalDensity.current) { (36 * ANTON_CAPS / 2).sp.roundToPx() }
+        // A very long word makes the name smaller ([fit]): the button follows the letters as drawn.
+        var fit by remember { mutableFloatStateOf(1f) }
+        val halfCaps = with(LocalDensity.current) { (36 * fit * ANTON_CAPS / 2).sp.roundToPx() }
         Row(Modifier.fillMaxWidth().padding(end = 20.dp)) {
             Back(sp, on.back, Modifier.alignBy { it.measuredHeight / 2 + halfCaps })
-            Poster(words.title(e), 36, Modifier.weight(1f).alignBy(FirstBaseline))
+            Poster(words.title(e), 36, Modifier.weight(1f).alignBy(FirstBaseline)) { fit = it }
         }
         Column(Modifier.padding(start = TitleStart, end = 20.dp, top = 8.dp), Arrangement.spacedBy(8.dp)) {
             Words(words.whenLine(e), 18, FontWeight.ExtraBold, Brand.Teal)

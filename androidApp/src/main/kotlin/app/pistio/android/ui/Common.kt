@@ -528,6 +528,7 @@ fun FitText(
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,
     maxLines: Int = 2,
     minScale: Float = 0.7f,
+    onFit: (Float) -> Unit = {}, // how much of its full size it's drawn at
 ) {
     val base = (if (fontSize != androidx.compose.ui.unit.TextUnit.Unspecified) fontSize else style.fontSize).let { if (it == androidx.compose.ui.unit.TextUnit.Unspecified) 14.sp else it }
     val baseLine = style.lineHeight
@@ -549,7 +550,7 @@ fun FitText(
                 val e = r.getLineEnd(i)
                 e in 1 until text.length && !text[e - 1].isWhitespace() && !text[e].isWhitespace() && text[e - 1] != '-' && text[e - 1] != HYPHEN_BREAK
             }
-            if ((r.hasVisualOverflow || split) && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else ready = true
+            if ((r.hasVisualOverflow || split) && scale > minScale) scale = maxOf(minScale, scale - 0.1f) else { ready = true; onFit(scale) }
         },
     )
 }
