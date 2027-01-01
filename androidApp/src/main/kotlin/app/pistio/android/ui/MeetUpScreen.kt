@@ -264,7 +264,8 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                 val dest = map.nodes[current.meetingNode]
                 SkiMap(map,
                     current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
-                    BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest),
+                    // Room above for the flag: it stands on its point, often the highest one.
+                    BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest)?.let { it.copy(maxLatitude = it.maxLatitude + (it.maxLatitude - it.minLatitude) * 0.25) },
                     Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),
                     closed = remember(map) { map.closedToday(vm.contributions.forResort(map.id), Time.now(), vm.container.boards.of(map.id)) })
                 alerts.forEach { a ->
