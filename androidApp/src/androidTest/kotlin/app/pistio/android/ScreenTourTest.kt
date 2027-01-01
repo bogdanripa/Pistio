@@ -706,14 +706,16 @@ class ScreenTourTest {
     }
 
     private fun meetUpStop() {
-        start(mayrhofen, "demogroup")
+        // On blue 28: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        val slope = Coordinate(47.1759521, 11.8146483)
+        start(slope, "demogroup")
         step("a friend's meet-up") {
             rule.waitFor(hasTestTag("start_panel"), 120_000)
             // Friends meet up during a ski day: theirs is running, with a morning behind it.
             rule.tapText(texts.start)
             rule.waitFor(hasTestTag("recording_panel"))
             val map = T.c.mapState.value?.first ?: error("no map open")
-            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, mayrhofen, app.pistio.core.Time.now()), isDemo = false) }
+            T.inst.runOnMainSync { T.c.tracker.loadDemo(app.pistio.core.activity.DemoDay.track(map, slope, app.pistio.core.Time.now()), isDemo = false) }
             friends() // fills the demo group's chat
             vm { it.tab.value = Tab.SKI }
             Thread.sleep(4_000)

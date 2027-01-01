@@ -262,9 +262,7 @@ final class ScreenTourUITests: XCTestCase {
         sleep(3)
         el("startButton").tap()
         sleep(3)
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard") // "also when you're not using the app?"
-        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
-        if here(keep, 5) { keep.tap() }
+        keepWhileUsing()
         sleep(3)
         shot("recording")
         XCTAssertTrue(here(el("voiceButton"), 5), "the microphone isn't on the map")
@@ -608,12 +606,15 @@ final class ScreenTourUITests: XCTestCase {
         // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
         Self.running = nil
         defer { Self.running = nil }
-        launch(Self.everyday, env: ["TZ": Self.lateMorning])
+        // On blue 28: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        launch(Self.everyday, at: CLLocation(latitude: 47.1759521, longitude: 11.8146483), env: ["TZ": Self.lateMorning])
         guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
         sleep(4)
         el("startButton").tap() // friends meet up during a ski day: theirs is running, with a morning behind it
         XCTAssertTrue(el("startButton").waitForNonExistence(timeout: 10), "the day didn't start")
-        sleep(4)
+        sleep(3)
+        keepWhileUsing()
+        sleep(3)
         Self.turn("meetup")
         guard here(el("meetUpOffer"), 10) else { return XCTFail("the friend's meet-up has no card") }
         sleep(1)
@@ -1116,6 +1117,13 @@ final class ScreenTourUITests: XCTestCase {
     }
 
     // MARK: getting around
+
+    /// A day that starts asks for the location "also when you're not using the app": answered, or it covers the picture.
+    private func keepWhileUsing() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if here(keep, 5) { keep.tap() }
+    }
 
     /// The time zone where it's eleven-something now.
     private static var lateMorning: String {
