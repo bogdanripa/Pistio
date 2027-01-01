@@ -148,7 +148,7 @@ internal fun LevelScreen(vm: AppViewModel) {
                 Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
                     .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
                     Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
-                    Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
+                    Text(a.blurb(s.sport), style = MaterialTheme.typography.bodyMedium, color = Look.grey)
                 }
             }
             Column(Modifier.bringIntoViewRequester(nameSpot), verticalArrangement = Arrangement.spacedBy(14.dp)) { NameField(vm, name) }
