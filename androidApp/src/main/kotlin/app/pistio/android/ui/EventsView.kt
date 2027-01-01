@@ -90,6 +90,7 @@ import app.pistio.core.i18n.Speech
 import app.pistio.core.social.Friend
 import app.pistio.core.map.Fuzzy
 import app.pistio.core.social.FriendCard
+import kotlin.math.roundToInt
 
 /* How the Events tab looks. It only draws: [EventsScreen] works out what to show and does what the taps ask. */
 
@@ -291,7 +292,7 @@ fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover:
         // Back beside the first line of the name, however many lines it takes and however large the text is.
         // A very long word makes the name smaller ([fit]): the button follows the letters as drawn.
         var fit by remember { mutableFloatStateOf(1f) }
-        val halfCaps = with(LocalDensity.current) { (36 * fit * ANTON_CAPS / 2).sp.roundToPx() }
+        val halfCaps = with(LocalDensity.current) { ((36 * fit).sp.toPx() * ANTON_CAPS / 2).roundToInt() } // in px first: Android enlarges small sizes more than big ones
         Row(Modifier.fillMaxWidth().padding(end = 20.dp)) {
             Back(sp, on.back, Modifier.alignBy { it.measuredHeight / 2 + halfCaps })
             Poster(words.title(e), 36, Modifier.weight(1f).alignBy(FirstBaseline)) { fit = it }
