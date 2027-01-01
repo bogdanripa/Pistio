@@ -102,6 +102,8 @@ struct SkiView: View {
     @State private var track = LiveTrackLayer()
     /// The view people had when they left the app: a map that was put away meanwhile comes back there.
     @State private var leftAt: MapCamera?
+    /// Where the cards at the bottom begin, on the screen: guided, the map keeps me above them.
+    @State private var cardsTop: CGFloat = .infinity
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
     @State private var drawer: RecordingPanel.Stop = .peek
     @MainActor private static var openedFriend = false
@@ -173,7 +175,8 @@ struct SkiView: View {
                         FriendNudgeCard(shaking: $shaking).transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .padding(.horizontal) }
+                .padding(.horizontal)
+                .onGeometryChange(for: CGFloat.self) { ($0.frame(in: .global).minY / 8).rounded() * 8 } action: { cardsTop = $0 } }
                 // Away from a resort or only looking at one: no START (the away card, or the Exploring bar with
                 // "Back to where I am"). START needs me in the area.
                 if model.recorder.isRecording {
@@ -636,6 +639,7 @@ struct SkiView: View {
             // centre) below them instead of under the clock.
             // A finger in that strip doesn't move the map: a preview has no search bar there, and wants all of it.
             .safeAreaPadding(.top, model.previews.active ? 0 : 116)
+            .modifier(KeepMeInView(camera: $camera, map: geo.frame(in: .global), top: 116, cardsTop: cardsTop, stepsOpen: showRoute))
             .mapControls {
                 if !model.previews.active {
                     MapCompass()

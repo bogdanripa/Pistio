@@ -129,6 +129,8 @@ class MapControl {
 
     class Camera internal constructor(internal val center: GeoPoint, internal val zoom: Double)
 
+    val width: Int get() = view?.width ?: 0
+
     fun save(): Camera? = view?.let { Camera(GeoPoint(it.mapCenter.latitude, it.mapCenter.longitude), it.zoomLevelDouble) }
     fun restore(c: Camera?) { if (c != null) view?.controller?.animateTo(c.center, c.zoom, 400L) }
 
@@ -196,6 +198,8 @@ fun SkiMap(
     onAreaTap: (String) -> Unit = {},
     /** The map was moved by a finger; how many metres it shows from top to bottom now. */
     onMoved: (Double) -> Unit = {},
+    /** A finger starts moving the map. */
+    onTouched: () -> Unit = {},
     /** The camera has been still for a second on this view; whether a finger moved it there. */
     onCameraSettled: (BoundingBox, Boolean) -> Unit = { _, _ -> },
     /** Your track is drawn: fade the slopes and lifts under it. */
@@ -217,6 +221,7 @@ fun SkiMap(
     val areaTap = rememberUpdatedState(onAreaTap)
     val settled = rememberUpdatedState(onCameraSettled)
     val movedByHand = rememberUpdatedState(onMoved)
+    val touchedNow = rememberUpdatedState(onTouched)
     val mapView = remember {
         MapView(context).apply {
             // Relief and contours, desaturated and washed towards white like a printed map.
@@ -232,7 +237,7 @@ fun SkiMap(
             controller.setZoom(14.0)
             // A finger down since the last rest: the next one is the skier's doing, not the camera following something.
             var touched = false
-            setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) touched = true; false }
+            setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) { if (!touched) touchedNow.value(); touched = true }; false }
             // Report where the map came to rest, a second after the last scroll or zoom.
             val report = Runnable {
                 val b = boundingBox
