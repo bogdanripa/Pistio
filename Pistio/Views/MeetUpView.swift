@@ -370,8 +370,6 @@ struct MeetUpView: View {
     }
 
     private func color(for id: String) -> Color {
-        let palette: [Color] = [.brandTeal, .purple, .orange, .pink, .indigo, .mint]
-        let ids = participants.map(\.id)
-        return palette[(ids.firstIndex(of: id) ?? 0) % palette.count]
+        Color(argb: PisteMapStyle.shared.personColor(index: Int32(participants.firstIndex { $0.id == id } ?? 0)))
     }
 }

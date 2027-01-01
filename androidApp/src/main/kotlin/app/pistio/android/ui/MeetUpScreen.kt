@@ -70,7 +70,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val ME = "me"
-private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFF3949AB))
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
@@ -117,7 +116,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
     }
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
     fun nameOf(id: String) = if (id == ME) texts.you else friends.firstOrNull { it.id == id }?.name ?: id
-    fun colorOf(id: String) = palette[(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)) % palette.size]
+    fun colorOf(id: String) = Color(app.pistio.core.map.PisteMapStyle.personColor(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)).toInt())
 
     // The meet-up that's on: its place and its people. Over, or called off: back to planning.
     LaunchedEffect(active?.id, map, plan == null, options.isEmpty()) {

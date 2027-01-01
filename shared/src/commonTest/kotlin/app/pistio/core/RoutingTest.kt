@@ -216,6 +216,14 @@ class RoutingTest {
         assertEquals(listOf(50.0 to 2.0, 0.0 to 3.0, 100.0 to 1.0), ranked(listOf(0.0 to 3.0, 50.0 to 2.0, 100.0 to 1.0), { it.first }, { it.second }))
     }
 
+    /** Seven friends. Two of them were both turquoise. */
+    @Test
+    fun everyoneInAGroupHasTheirOwnColour() {
+        val colours = (0 until 40).map { app.pistio.core.map.PisteMapStyle.personColor(it) }
+        assertEquals(40, colours.toSet().size)
+        assertTrue(colours.all { it ushr 24 == 0xFFL }, "see-through")
+    }
+
     @Test
     fun routeProgressDetectsDeviation() {
         val r = assertNotNull(router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.INTERMEDIATE, cond))
