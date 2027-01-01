@@ -574,12 +574,24 @@ struct EndChoice: View {
     }
 }
 
+/// Each part of a `HStack(alignment: .titleLine)` is centred on the first line of its WholeWordsTitle.
+extension VerticalAlignment {
+    private enum TitleLine: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] } }
+    static let titleLine = VerticalAlignment(TitleLine.self)
+}
+
 /// A title in Anton (scaled with the text size), a little smaller when its longest word
 /// (PANORAMAABFAHRT) would otherwise break mid-word.
 struct WholeWordsTitle: View {
     let text: String
     var size: CGFloat = 30
     @State private var width: CGFloat = 0
+
+    /// Half the height of a capital letter as drawn.
+    private var halfCaps: CGFloat {
+        let drawn = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size * scale)
+        return (UIFont(name: "Anton-Regular", size: drawn)?.capHeight ?? drawn * 0.86) / 2
+    }
 
     private var scale: CGFloat {
         let scaled = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size)
@@ -592,6 +604,7 @@ struct WholeWordsTitle: View {
         Text(text).font(.display(size * scale)).foregroundStyle(.white)
             .fitLines(nil).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.titleLine) { d in d[.firstTextBaseline] - halfCaps }
             .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
     }
 }

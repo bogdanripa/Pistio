@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -274,15 +275,25 @@ data class EventExtras(val going: Boolean, val canGo: Boolean, val over: Boolean
 class EventPageActions(val back: () -> Unit, val save: () -> Unit, val calendar: () -> Unit, val group: () -> Unit, val share: () -> Unit,
                        val site: (String) -> Unit, val map: (Coordinate) -> Unit, val resort: () -> Unit, val report: (String) -> Unit, val friends: () -> Unit)
 
+/** Where an event's name starts: after Back's 6 + 48 dp. The lines under it start there too. */
+private val TitleStart = 54.dp
+
+/** How tall Anton's capitals are, as a part of the text size (from the font file: 1760 / 2048). */
+private const val ANTON_CAPS = 0.86f
+
 /** One event: when, where, what, and what to do about it. */
 @Composable
 fun EventPage(e: SkiEvent, x: EventExtras, words: EventWords, sp: Speech, cover: EventCover, on: EventPageActions) {
     val t = sp.texts
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(Brand.hero).statusBarsPadding().padding(bottom = 22.dp)) {
-        Back(sp, on.back)
-        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-            Tag(e, words)
-            Poster(words.title(e), 36)
+        Column(Modifier.padding(start = TitleStart, end = 20.dp, top = 6.dp)) { Tag(e, words) }
+        // Back beside the first line of the name, however many lines it takes and however large the text is.
+        val halfCaps = with(LocalDensity.current) { (36 * ANTON_CAPS / 2).sp.roundToPx() }
+        Row(Modifier.fillMaxWidth().padding(end = 20.dp)) {
+            Back(sp, on.back, Modifier.alignBy { it.measuredHeight / 2 + halfCaps })
+            Poster(words.title(e), 36, Modifier.weight(1f).alignBy(FirstBaseline))
+        }
+        Column(Modifier.padding(start = TitleStart, end = 20.dp, top = 8.dp), Arrangement.spacedBy(8.dp)) {
             Words(words.whenLine(e), 18, FontWeight.ExtraBold, Brand.Teal)
             // The resort itself, in one tap: its weather, webcams and lifts.
             if (x.resort == null) Words(words.place(e), 16, color = OnNight)
@@ -366,7 +377,7 @@ private fun MessageMenu(t: Texts, onReport: () -> Unit) {
 }
 
 @Composable
-private fun Back(sp: Speech, onClick: () -> Unit) = Box(Modifier.padding(start = 6.dp, top = 6.dp).clip(CircleShape).clickable(role = Role.Button, onClick = { Usage.tap("event_back"); onClick() })
+private fun Back(sp: Speech, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp).clip(CircleShape).clickable(role = Role.Button, onClick = { Usage.tap("event_back"); onClick() })
     .testTag("back").size(48.dp), Alignment.Center) { Icon(Icons.AutoMirrored.Filled.ArrowBack, sp.texts.back, Modifier.size(26.dp), tint = Color.White) }
 
 @Composable
@@ -378,7 +389,7 @@ private fun Fact(name: String, value: String) = Column(Modifier.fillMaxWidth().p
 /** A link's event that isn't on the phone: on its way, not found, or not loaded ([retry]). */
 @Composable
 fun EventMissing(text: String?, sp: Speech, back: () -> Unit, retry: (() -> Unit)?) = Column(Modifier.fillMaxSize().background(Look.page)) {
-    Column(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding().padding(bottom = 6.dp)) { Back(sp, back) }
+    Column(Modifier.fillMaxWidth().background(Brand.Night).statusBarsPadding()) { Back(sp, back) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         if (text == null) CircularProgressIndicator(color = Look.link) else Words(text, 19, FontWeight.ExtraBold, align = TextAlign.Center)
         if (retry != null) WideButton("events_try_again", sp.texts.tryAgain, onClick = retry)
