@@ -73,14 +73,16 @@ struct FriendsView: View {
                     }
                     .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
-                    HStack {
-                        FriendCardHeading(text: sp.texts.groups)
-                        Spacer()
-                        Button { Analytics.tap("new_group"); newGroup = true } label: {
-                            Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
-                                .frame(minHeight: 48).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                    // Side by side when both fit on one line, else the button goes under the heading: at the largest
+                    // text it used to break mid-word ("Nouvea/u groupe").
+                    let newGroupButton = Button { Analytics.tap("new_group"); newGroup = true } label: {
+                        Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                            .lineLimit(1).frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    ViewThatFits(in: .horizontal) {
+                        HStack { FriendCardHeading(text: sp.texts.groups).fixedSize(); Spacer(); newGroupButton.fixedSize() }
+                        VStack(alignment: .leading, spacing: 0) { FriendCardHeading(text: sp.texts.groups); newGroupButton }
                     }
                     .textCase(nil)
                 }

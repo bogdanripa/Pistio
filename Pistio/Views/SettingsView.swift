@@ -20,11 +20,14 @@ struct SettingsView: View {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("PISTIO").font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                            // One line, shrunk to fit beside Done: at the largest text "OPTIONEN"/"USTAWIENIA" broke mid-word.
                             Text(SettingsWords.shared.title(sp: sp).uppercased()).font(.display(34)).foregroundStyle(.white)
+                                .lineLimit(1).minimumScaleFactor(0.4)
                         }
                         Spacer()
                         Button { Analytics.tap("settings_done"); dismiss() } label: {
                             Text(SettingsWords.shared.done(sp: sp)).font(.body(15, .bold)).foregroundStyle(Color.brandNavy)
+                                .lineLimit(1).fixedSize() // never "Ferti/g"
                                 .padding(.horizontal, 18).frame(minHeight: 48).background(Capsule().fill(.white))
                         }
                         .buttonStyle(.plain)
