@@ -100,6 +100,7 @@ private struct PlaceSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Color.brandPage)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sp.texts.cancel) { Analytics.tap("add_place_cancel"); dismiss() } } }
+            .solidTopBar(.brandPage)
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear { finder.look() }

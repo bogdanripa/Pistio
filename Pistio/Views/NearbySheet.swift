@@ -110,7 +110,9 @@ struct NearbySheet: View {
             if !large { Spacer(minLength: 8) }
             do {
                 // Away it shows the way from the middle of the area; guidance starts on arrival.
-                Button((panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere).replacingOccurrences(of: "-", with: "\u{2011}")) { // never "Emmène-/moi" Analytics.tap("nearby_take_me", ["away": panel.away]); model.navigator.go(to: o) }
+                Button((panel.away ? sp.texts.showTheWay : sp.texts.takeMeThere).replacingOccurrences(of: "-", with: "\u{2011}")) { // never "Emmène-/moi"
+                    Analytics.tap("nearby_take_me", ["away": panel.away]); model.navigator.go(to: o)
+                }
                     .buttonStyle(.borderedProminent)
                     .tint(Color.brandBlue)
                     .font(.subheadline.weight(.semibold))

@@ -819,6 +819,7 @@ struct SkiView: View {
             .navigationBarTitleDisplayMode(.inline)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar { Button(model.speech.texts.done) { Analytics.tap("route_steps_done"); showRoute = false } }
+            .solidTopBar()
         }
         // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
         .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])

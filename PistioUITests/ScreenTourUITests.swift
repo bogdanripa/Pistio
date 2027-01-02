@@ -554,7 +554,9 @@ final class ScreenTourUITests: XCTestCase {
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
         let step = app.buttons.matching(identifier: "step").firstMatch
         // The steps start below the fold, under Go: a swipe there would press Go.
-        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY) { pageDown() }
+        // Nor under the sheet's top bar, where OK takes the swipe.
+        let top = app.navigationBars.firstMatch.frame.maxY
+        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY && step.frame.minY > top) { pageDown() }
         if step.exists {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
