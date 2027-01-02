@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val ME = "me"
-private val palette = listOf(Brand.Teal, Color(0xFF7B1FA2), Color(0xFFEF6C00), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFF3949AB))
+private fun personColor(index: Int) = Color(app.pistio.core.map.PisteMapStyle.personColor(index).toInt())
 
 /**
  * Smart Meet Up: pick friends and a meeting point (or get one recommended); everyone gets their own
@@ -117,7 +117,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
     }
     fun planner() = vm.router?.let { MeetUpPlanner(it, vm.conditions()) }
     fun nameOf(id: String) = if (id == ME) texts.you else friends.firstOrNull { it.id == id }?.name ?: id
-    fun colorOf(id: String) = palette[(participants().indexOfFirst { it.id == id }.coerceAtLeast(0)) % palette.size]
+    fun colorOf(id: String) = personColor(participants().indexOfFirst { it.id == id }.coerceAtLeast(0))
 
     // The meet-up that's on: its place and its people. Over, or called off: back to planning.
     LaunchedEffect(active?.id, map, plan == null, options.isEmpty()) {
@@ -245,7 +245,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                 }
             } else {
                 Text(current.meetingName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
-                Text(texts.everyoneThereBy + " ${Format.time(Time.now() + current.latestArrival)}", color = Look.grey)
+                Text(texts.everyoneThereBy + " ${Format.time(current.everyoneAt)}", color = Look.grey)
                 val sent = active?.takeIf { it.id == shownId }
                 val mine = current.routes[ME]
                 // What this screen is for, above everything you'd scroll to.
@@ -262,8 +262,13 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                     Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), colors = Look.blueButton()) { Text(texts.takeMeThere) }
                 if (sent != null && meeting.waiting) Text(texts.sendsWhenTheresSignal, color = Look.grey, style = MaterialTheme.typography.bodySmall)
                 val dest = map.nodes[current.meetingNode]
+                val density = androidx.compose.ui.platform.LocalDensity.current.density
+                val people = participants().map { it.id }
+                val lines = remember(current, people, density) {
+                    current.lines(people).map { MapItem.Line(it.points, personColor(it.person), (it.width * density).toFloat()) }
+                }
                 SkiMap(map,
-                    current.routes.map { (id, r) -> MapItem.Line(r.geometry, colorOf(id)) } + MapItem.Pin(dest, current.meetingName),
+                    lines + MapItem.Pin(dest, current.meetingName),
                     // Room above for the flag: it stands on its point, often the highest one.
                     BoundingBox.enclosing(current.routes.values.flatMap { it.geometry } + dest)?.let { it.copy(maxLatitude = it.maxLatitude + (it.maxLatitude - it.minLatitude) * 0.25) },
                     Modifier.fillMaxWidth().height(260.dp).padding(vertical = 8.dp),
@@ -286,7 +291,7 @@ fun MeetUpScreen(vm: AppViewModel, group: SkiGroup? = null, onBack: (() -> Unit)
                                 Box(Modifier.size(10.dp).background(colorOf(p.id), CircleShape))
                                 Spacer(Modifier.width(8.dp))
                                 Text(p.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                Text("ETA ${Format.time(Time.now() + r.duration)}")
+                                Text("ETA ${Format.time(current.arrival(r))}")
                             }
                             sent?.people?.firstOrNull { it.id == p.id }?.let { Text(MeetUps.statusWord(it.status, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.ink) }
                             Text(MeetUps.routeLine(r, vm.container.speech()), style = MaterialTheme.typography.bodySmall, color = Look.grey)

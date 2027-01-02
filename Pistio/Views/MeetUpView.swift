@@ -142,7 +142,7 @@ struct MeetUpView: View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.meetingName).font(.body(20, .bold))
-                Text(texts.everyoneThereBy + " \(Format.time(Date().addingTimeInterval(plan.latestArrival)))")
+                Text(texts.everyoneThereBy + " \(Format.time(plan.everyoneAt))")
                     .foregroundStyle(.secondary)
                 if sent != nil, model.meetUps.view.waiting { Text(texts.sendsWhenTheresSignal).font(.body(13)).foregroundStyle(.secondary) }
             }
@@ -170,9 +170,10 @@ struct MeetUpView: View {
                     if let layers = MapLayerCache.shared.layers(for: map) { ResortOverlay(layers: layers, zoom: 13, stretch: stretch) }
                     Marker(plan.meetingName, systemImage: "flag.checkered", coordinate: map.nodes[Int(plan.meetingNode)].cl)
                 }
-                ForEach(Array(plan.routes.keys.sorted()), id: \.self) { id in
-                    MapPolyline(coordinates: plan.routes[id]!.geometry.map(\.cl))
-                        .stroke(color(for: id), lineWidth: 6).mapOverlayLevel(level: .aboveLabels) // over the resort's own lines
+                ForEach(Array(plan.lines(people: participants.map(\.id)).enumerated()), id: \.offset) { _, line in
+                    MapPolyline(coordinates: line.points.map(\.cl))
+                        .stroke(Color(argb: PisteMapStyle.shared.personColor(index: line.person)), style: StrokeStyle(lineWidth: line.width, lineCap: .round, lineJoin: .round))
+                        .mapOverlayLevel(level: .aboveLabels) // over the resort's own lines
                 }
             }
             .environment(\.colorScheme, .light) // the map is light in dark mode too
@@ -199,7 +200,7 @@ struct MeetUpView: View {
                                 Circle().fill(color(for: p.id)).frame(width: 10, height: 10)
                                 Text(p.displayName).font(.body(16, .bold))
                                 Spacer()
-                                Text("ETA \(Format.time(Date().addingTimeInterval(route.duration)))").monospacedDigit()
+                                Text("ETA \(Format.time(plan.arrival(route: route)))").monospacedDigit()
                             }
                             if let p = sent?.people.first(where: { $0.id == p.id }) {
                                 Text(MeetUps.shared.statusWord(status: p.status, sp: model.speech)).font(.body(13, .bold))
@@ -370,8 +371,6 @@ struct MeetUpView: View {
     }
 
     private func color(for id: String) -> Color {
-        let palette: [Color] = [.brandTeal, .purple, .orange, .pink, .indigo, .mint]
-        let ids = participants.map(\.id)
-        return palette[(ids.firstIndex(of: id) ?? 0) % palette.count]
+        Color(argb: PisteMapStyle.shared.personColor(index: Int32(participants.firstIndex { $0.id == id } ?? 0)))
     }
 }

@@ -85,6 +85,14 @@ class RoutingTest {
         assertEquals(1, map.search("red 53").size)
     }
 
+    /** Seen in Livigno: "Gondola 19 Fontane Vetta (19)". */
+    @Test
+    fun aLiftsNumberIsSaidOnce() {
+        fun nameOf(lift: String) = OsmImporter.build("s", "S", SampleResort.JSON.replace("\"name\":\"Fortini\"", lift)).ways.values.first { it.ref == "19" }.displayName
+        assertEquals("Chairlift Fontane Vetta (19)", nameOf("\"name\":\"Fontane Vetta (19)\",\"ref\":\"19\""))
+        assertEquals("Chairlift 19 Fontane Vetta (9)", nameOf("\"name\":\"Fontane Vetta (9)\",\"ref\":\"19\""))
+    }
+
     @Test
     fun intermediateTakesRedRun() {
         assertEquals("Red 53 Lupului", router.route(SampleResort.top, node(SampleResort.bottom), SkierProfile.INTERMEDIATE, cond)?.summary)
@@ -189,6 +197,26 @@ class RoutingTest {
         assertTrue(options.isNotEmpty())
         assertTrue(options.first().latestArrival <= plan.latestArrival + 60)
         assertTrue(options.all { it.unreachable.isEmpty() })
+        // The last person's time of day is the one everyone is there by.
+        assertTrue(options.all { o -> o.routes.values.maxOf { o.arrival(it) } == o.everyoneAt })
+    }
+
+    /** Seven friends in Mayrhofen: two of them skied my way, and their lines were hidden under mine. */
+    @Test
+    fun friendsOnTheSameWayAllShowOnTheMap() {
+        val me = Participant("me", "Me", SampleResort.top, SkierProfile.INTERMEDIATE, now)
+        val plan = MeetUpPlanner(router, cond).plan(listOf(me, me.copy(id = "b"), me.copy(id = "c", position = Coordinate(45.005, 25.002))), node(SampleResort.bottom), "x")
+        val lines = plan.lines(listOf("me", "b", "c"))
+        assertEquals(lines.sortedByDescending { it.width }, lines, "the widest is drawn first")
+        assertEquals(setOf(0, 1, 2), lines.map { it.person }.toSet())
+        assertEquals(setOf(5.0), lines.filter { it.person == 0 }.map { it.width }.toSet(), "I'm on top")
+        assertTrue(lines.takeLastWhile { it.person == 0 }.size == lines.count { it.person == 0 }, "nothing is drawn over mine")
+        // No two share a stretch at the same width.
+        val seen = lines.flatMap { l -> l.points.zipWithNext { a, b -> Triple(a, b, l.width) } }
+        assertEquals(seen.size, seen.toSet().size)
+        // Each way is whole: its stretches join up.
+        for (p in 0..2) assertEquals(plan.routes.values.toList()[p].geometry.size - 1, lines.filter { it.person == p }.sumOf { it.points.size - 1 })
+        assertTrue(plan.lines(listOf("nobody")).isEmpty())
     }
 
     /** Seen in Campiglio: "Nube d'Argento" twice in the list, at two places 250 m apart. */
@@ -214,6 +242,14 @@ class RoutingTest {
         }
         // A minute is counted from the earliest, not from one hut to the next.
         assertEquals(listOf(50.0 to 2.0, 0.0 to 3.0, 100.0 to 1.0), ranked(listOf(0.0 to 3.0, 50.0 to 2.0, 100.0 to 1.0), { it.first }, { it.second }))
+    }
+
+    /** Seven friends. Two of them were both turquoise. */
+    @Test
+    fun everyoneInAGroupHasTheirOwnColour() {
+        val colours = (0 until 40).map { app.pistio.core.map.PisteMapStyle.personColor(it) }
+        assertEquals(40, colours.toSet().size)
+        assertTrue(colours.all { it ushr 24 == 0xFFL }, "see-through")
     }
 
     @Test

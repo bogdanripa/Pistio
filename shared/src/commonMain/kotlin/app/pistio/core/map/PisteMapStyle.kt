@@ -88,6 +88,23 @@ object PisteMapStyle {
         null -> 0xFF7B8794L
     }
 
+    /**
+     * One colour per person for a group's routes on the map, by their place in the group (0 is me). No two people share
+     * one; the first seven are the furthest apart, from each other and from the slopes under them.
+     */
+    fun personColor(index: Int): Long = PEOPLE.getOrElse(index) {
+        // A bigger group than the list: the same colours again, each time a step darker.
+        val dim = 0.8.pow(index / PEOPLE.size)
+        val c = PEOPLE[index.mod(PEOPLE.size)]
+        fun part(shift: Int): Long = (((c shr shift) and 0xFF) * dim).toLong() shl shift
+        (0xFFL shl 24) or part(16) or part(8) or part(0)
+    }
+
+    private val PEOPLE = listOf(
+        0xFF00D8CCL, 0xFF7B1FA2L, 0xFFEF6C00L, 0xFFE0218AL, 0xFF8A8A00L, 0xFF6D4C41L,
+        0xFFB79CFFL, 0xFFF2B600L, 0xFF7A1037L, 0xFF22A0F0L, 0xFF2F4858L, 0xFF5B5FE0L,
+    )
+
     /** Line widths in screen points: slopes fatten as you zoom in, lifts stay thin. */
     fun pisteWidth(zoom: Double): Double = (1.7 * (zoom - 11.0)).coerceIn(2.0, 9.0)
     fun liftWidth(zoom: Double): Double = (0.55 * (zoom - 11.0)).coerceIn(1.2, 3.0)
@@ -175,7 +192,7 @@ object PisteMapStyle {
 
         val stations = mutableListOf<Coordinate>()
         for (lift in map.ways.values.filter { it.isLift && it.geometry.size >= 2 && !it.closedForGood }) {
-            val text = listOfNotNull(lift.ref, lift.name).joinToString(" ")
+            val text = listOfNotNull(lift.refBesideName, lift.name).joinToString(" ")
             if (text.isNotEmpty() && lift.length > 150) {
                 val mid = pointAlong(lift.geometry, 0.5)
                 val a = pointAlong(lift.geometry, 0.45)

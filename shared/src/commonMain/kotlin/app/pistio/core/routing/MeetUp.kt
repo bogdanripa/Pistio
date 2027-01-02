@@ -24,7 +24,45 @@ data class MeetUpPlan(
     val unreachable: List<String>,
     /** Seconds until the last person arrives — what the planner minimises. */
     val latestArrival: Double,
-)
+    /** When this was worked out (epoch seconds). Every time of day on the page counts from it, or the last person could be later than "everyone". */
+    val madeAt: Double,
+) {
+    val everyoneAt: Double get() = madeAt + latestArrival
+    fun arrival(route: Route): Double = madeAt + route.duration
+
+    /**
+     * Everyone's way for the map, in drawing order. Friends meet by skiing the same slopes, and lines of one width would
+     * hide all but the top one: where several go the same way the lines lie on each other, wider the further down, so
+     * each one's colour shows at the edges. [people] are the ids in the order of their colours; the first is on top.
+     */
+    fun lines(people: List<String>): List<MeetUpLine> {
+        val on = HashMap<Pair<Coordinate, Coordinate>, MutableList<Int>>()
+        fun piece(a: Coordinate, b: Coordinate) = if (compareValuesBy(a, b, { it.latitude }, { it.longitude }) <= 0) a to b else b to a
+        val ways = people.map { routes[it]?.geometry.orEmpty() }
+        ways.forEachIndexed { i, g -> g.zipWithNext { a, b -> on.getOrPut(piece(a, b)) { mutableListOf() }.let { if (i !in it) it += i } } }
+        val out = mutableListOf<MeetUpLine>()
+        ways.forEachIndexed { i, g ->
+            var from = 0
+            fun width(at: Int): Double = on.getValue(piece(g[at], g[at + 1])).let { LINE + it.indexOf(i) * minOf(EDGE, MOST / max(1, it.size - 1)) }
+            for (at in 1 until g.size) if (at == g.size - 1 || width(at) != width(from)) {
+                out += MeetUpLine(i, g.subList(from, at + 1), width(from))
+                from = at
+            }
+        }
+        // Mine last: a friend's line of the same width, joining or crossing, doesn't cover it.
+        return out.sortedWith(compareByDescending<MeetUpLine> { it.width }.thenByDescending { it.person })
+    }
+
+    private companion object {
+        /** In screen points: one line, how much wider the next one under it, and how much wider the lowest at most. */
+        const val LINE = 5.0
+        const val EDGE = 4.0
+        const val MOST = 15.0
+    }
+}
+
+/** A stretch of the way of [person] (their place in the group), [width] screen points wide. */
+data class MeetUpLine(val person: Int, val points: List<Coordinate>, val width: Double)
 
 /** Smart Meet Up: individual routes for the whole group to one meeting point. */
 class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
@@ -97,7 +135,7 @@ class MeetUpPlanner(val router: Router, val conditions: RoutingConditions) {
             if (r != null) routes[w.person.id] = r else unreachable += w.person.id
         }
         val durations = routes.values.map { it.duration }
-        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0)
+        return MeetUpPlan(node, name, routes, unreachable, durations.maxOrNull() ?: 0.0, conditions.now)
     }
 }
 
