@@ -73,14 +73,16 @@ struct FriendsView: View {
                     }
                     .listRowInsets(EdgeInsets()).listRowBackground(CardColor.tile)
                 } header: {
-                    HStack {
-                        FriendCardHeading(text: sp.texts.groups)
-                        Spacer()
-                        Button { Analytics.tap("new_group"); newGroup = true } label: {
-                            Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
-                                .frame(minHeight: 48).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                    // Side by side when both fit on one line, else the button goes under the heading: at the largest
+                    // text it used to break mid-word ("Nouvea/u groupe").
+                    let newGroupButton = Button { Analytics.tap("new_group"); newGroup = true } label: {
+                        Text(sp.texts.aNewGroup).font(.body(15, .bold)).foregroundStyle(Color.brandLink)
+                            .multilineTextAlignment(.leading).frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    ViewThatFits(in: .horizontal) {
+                        HStack { FriendCardHeading(text: sp.texts.groups).fixedSize(); Spacer(); newGroupButton.fixedSize() }
+                        VStack(alignment: .leading, spacing: 0) { FriendCardHeading(text: sp.texts.groups); newGroupButton.fixedSize(horizontal: false, vertical: true) } // wraps at a space, never "Nouveau gro…"
                     }
                     .textCase(nil)
                 }
@@ -269,15 +271,18 @@ private struct ChatRow<Picture: View, Title: View>: View {
     let unread: Int
     @ViewBuilder var picture: Picture
     @ViewBuilder var title: Title
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
             picture
             VStack(alignment: .leading, spacing: 2) {
                 title
-                // A long message ends in "…": the whole one is a tap away.
+                // A long message ends in "…": the whole one is a tap away. At the largest text two lines held only
+                // a few words ("Amis depuis le 23 nov. 20…"), so they get four.
                 if let detail {
-                    Text(detail).font(.body(14, unread > 0 ? .heavy : .semibold)).foregroundStyle(unread > 0 ? CardColor.ink : CardColor.muted).lineLimit(2)
+                    Text(detail).font(.body(14, unread > 0 ? .heavy : .semibold)).foregroundStyle(unread > 0 ? CardColor.ink : CardColor.muted)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 }
             }
             .multilineTextAlignment(.leading)

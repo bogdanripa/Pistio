@@ -10,6 +10,7 @@ Every version bump adds its entry on top, in the same pull request; the checks f
 - Meet-up suggests each place only once.
 - When a friend is nearby, a small line says so and leaves the map in view.
 - On a snowboard, routes now avoid greens where possible for beginners too.
+- iPhone: at the largest text size, titles and buttons no longer break in the middle of a word.
 - Lift opening hours at Serre Chevalier, and live status at Pinzolo.
 
 ## 1.0.21 - 1 January 2027
