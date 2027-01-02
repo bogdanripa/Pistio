@@ -164,6 +164,7 @@ class AppContainer(app: Application) {
     val autoResort = AutoResort(resorts, scope, app.filesDir, { SkiAreas.catalog(app) }, { tracker.state.value.isRecording })
         .also { auto -> resorts.inUse = { tracker.state.value.isRecording || !auto.away.value && !auto.browsing.value } }
     val problems = ProblemRepository(app.filesDir, server, scope)
+    val firstPlace = app.pistio.android.data.FirstPlace(app, server, user = { account.account.value?.userId?.takeUnless { account.isGuest } }, areaAt = { autoResort.areaAt(it) })
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)
     private val queueWatcher = LiveQueueWatcher().apply { restore(queuePrefs.getString("sent", null)) }
@@ -588,6 +589,9 @@ class AppContainer(app: Application) {
         // Where you ski is where you are.
         scope.launch {
             tracker.state.collect { s -> s.lastPoint?.let { autoResort.onLocation(it.coordinate) } }
+        }
+        scope.launch {
+            tracker.state.map { s -> s.lastPoint.takeUnless { s.demo } }.distinctUntilChanged().collect { p -> p?.let { firstPlace.at(it.coordinate) } }
         }
         // Staying at a ski area (the 7 AM weather briefing): from the same fixes, and when its switch changes.
         // Dispatchers.Main, not the scope's Main.immediate: these first run after onCreate has set the container,

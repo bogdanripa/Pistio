@@ -27,6 +27,9 @@ class ServerApiTest {
         assertEquals("""{"id":"g1","name":"Crew \"A\"","memberIds":["a","b"]}""", ServerApi.createGroup("g1", "Crew \"A\"", listOf("a", "b")).body)
         assertEquals("""{"country":null}""", ServerApi.setHomeCountry(null).body)
         assertEquals("""{"country":"RO"}""", ServerApi.setHomeCountry("RO").body)
+        // Never closer than about 5 km.
+        assertEquals("""{"lat":46.75,"lon":23.6}""", ServerApi.firstPlace(46.7712, 23.6236, null).body)
+        assertEquals("""{"lat":45.6,"lon":25.55,"area":"poiana-brasov"}""", ServerApi.firstPlace(45.5951, 25.5533, "poiana-brasov").body)
         assertEquals("{}", ServerApi.groupLink("g", reset = false).body)
         assertEquals("""{"reset":true}""", ServerApi.groupLink("g", reset = true).body)
         assertEquals("""{"destination":{"lat":46.2,"lon":10.8,"name":"Graffer","kind":"poi"},"area":"x"}""",

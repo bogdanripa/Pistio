@@ -269,5 +269,6 @@ internal fun WhereDoYouLive(vm: AppViewModel, country: String?, set: (String?) -
         trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Look.ink) }, colors = ListItemDefaults.colors(containerColor = Look.tile),
         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Look.tile).clickable(role = Role.Button) { Usage.tap("where_do_you_live"); choosing = true }.testTag("where_do_you_live"))
     Text(sp.texts.doYouLiveInWhy, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
+    Text(sp.texts.doYouLiveInTeam, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
     if (choosing) CountrySheet(sp, country, clear = false, { choosing = false }, set)
 }

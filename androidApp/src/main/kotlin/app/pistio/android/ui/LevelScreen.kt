@@ -160,12 +160,13 @@ internal fun LevelScreen(vm: AppViewModel) {
                 Icon(if (colours) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Look.ink)
             }
             if (colours) RoutePrefsRows(vm)
-            TextButton({ Usage.tap("onboarding_skip"); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
+            TextButton({ Usage.tap("onboarding_skip"); vm.container.firstPlace.owe(s.nameConfirmed); name.save(vm); vm.settings.update { it.copy(askedLevel = true) } }, Modifier.fillMaxWidth(), enabled = !checking) { Text(texts.skip, color = Look.grey) }
         }
         // Always in sight: at the end of the page, people picked a level over and over and never found the way on.
         HorizontalDivider()
         Button({
             Usage.tap("onboarding_done", mapOf("country" to (country != null), "sport" to (s.sport?.name?.lowercase() ?: "none")))
+            vm.container.firstPlace.owe(s.nameConfirmed)
             if (name.save(vm)) {
                 country?.let { vm.container.events.liveIn(it, "onboarding") }
                 vm.settings.update { it.copy(askedLevel = true) }
