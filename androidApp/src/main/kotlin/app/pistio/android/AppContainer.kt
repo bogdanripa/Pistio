@@ -1,5 +1,6 @@
 package app.pistio.android
 
+import app.pistio.android.data.FirstPlace
 import app.pistio.android.data.AppLanguage
 import app.pistio.core.conditions.ConditionsAsk
 import app.pistio.core.group.FriendFix
@@ -164,7 +165,7 @@ class AppContainer(app: Application) {
     val autoResort = AutoResort(resorts, scope, app.filesDir, { SkiAreas.catalog(app) }, { tracker.state.value.isRecording })
         .also { auto -> resorts.inUse = { tracker.state.value.isRecording || !auto.away.value && !auto.browsing.value } }
     val problems = ProblemRepository(app.filesDir, server, scope)
-    val firstPlace = app.pistio.android.data.FirstPlace(app, server, user = { account.account.value?.userId?.takeUnless { account.isGuest } }, areaAt = { autoResort.areaAt(it) })
+    val firstPlace = FirstPlace(app, server, user = { account.account.value?.userId?.takeUnless { account.isGuest } }, areaAt = { autoResort.areaAt(it) })
     /** Remembers across launches which waits it already shared, so a relaunch mid-day doesn't send them again. */
     private val queuePrefs = app.getSharedPreferences("queues", android.content.Context.MODE_PRIVATE)
     private val queueWatcher = LiveQueueWatcher().apply { restore(queuePrefs.getString("sent", null)) }
