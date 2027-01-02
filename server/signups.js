@@ -15,7 +15,7 @@
 import { isSandbox } from './testaccounts.js';
 import { countryName, isCountry } from './eventrules.js';
 import { HttpError, readJson, str } from './http.js';
-import { townAt } from './towns.js';
+import { whereIs } from './towns.js';
 import { nameInText, wait, whatsappToBogdan } from './whatsapp.js';
 
 /** How often to look for what they fill in, and how long. On an invite page there is nothing to wait for. */
@@ -30,7 +30,12 @@ export function signupNotice({ q, env, resorts, nameWait = WAIT, log = console, 
   /** Accounts whose message hasn't gone yet: id -> where they are, once the phone said. */
   const waiting = new Map();
 
-  const placeText = (p, home) => (p.area ? `at ${p.area}` : `in ${p.town}${p.country && p.country !== home ? `, ${countryName(p.country)}` : ''}`);
+  /** "in Sinaia", "at Val Gardena, near Ortisei, Italy": the country only when it isn't where they live. */
+  const placeText = ({ area, town, country, near }, home) => {
+    const abroad = country && country !== home ? `, ${countryName(country)}` : '';
+    if (!area || area === town) return `${near ? 'near' : 'in'} ${town}${abroad}`;
+    return `at ${area}${town ? `, near ${town}` : ''}${abroad}`;
+  };
 
   /** What they filled in so far. */
   async function look(id) {
@@ -81,12 +86,10 @@ export function signupNotice({ q, env, resorts, nameWait = WAIT, log = console, 
         const { lat, lon } = b;
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new HttpError(400, 'bad_place');
         if (!send || isSandbox(me)) return { ok: true };
-        const area = resorts.place(str(b.area, 80))?.name;
-        const town = area ? null : await townAt(lat, lon);
-        if (!area && !town) return { ok: true };
+        const place = await whereIs(lat, lon, str(b.area, 80), resorts);
+        if (!place) return { ok: true };
         const first = await q(`UPDATE users SET place_told_at = now() WHERE id = $1 AND place_told_at IS NULL AND created_at > now() - interval '${NEW_DAYS} days'`, [me]);
         if (!first.rowCount) return { ok: true };
-        const place = area ? { area } : { town: town.name, country: town.country };
         if (waiting.has(me)) waiting.set(me, place);
         else setImmediate(() => tellPlace(me, place).catch(failed));
         return { ok: true };

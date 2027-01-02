@@ -26,14 +26,14 @@ export const desk = ({ HttpError, readJson }, { list: all, decide }) => async (r
   return json(await decide(body));
 };
 
-/** The ski areas of the catalog: name(id); place(id), its { name, lat, lon } or undefined; nearest(lat, lon), the id of the closest one within 15 km or null; near(lat, lon), that one's name. */
+/** The ski areas of the catalog: name(id); place(id), its { name, lat, lon } (and box, villages for the catalog's) or undefined; all(), every one; nearest(lat, lon), the id of the closest one within 15 km or null; near(lat, lon), that one's name. */
 export function resortNames() {
   let areas = null;
   const load = () => {
     if (areas) return areas;
     const file = [new URL('./skiareas.tsv', import.meta.url), new URL('../shared/catalog/skiareas.tsv', import.meta.url)].find((f) => existsSync(f));
     const rows = file ? readFileSync(file, 'utf8').split('\n').slice(1).map((l) => l.split('\t')).filter((r) => r.length >= 7) : [];
-    areas = new Map(rows.map((r) => ['ska-' + r[0], { name: r[1], lat: (+r[3] + +r[5]) / 2, lon: (+r[4] + +r[6]) / 2 }]));
+    areas = new Map(rows.map((r) => ['ska-' + r[0], { name: r[1], lat: (+r[3] + +r[5]) / 2, lon: (+r[4] + +r[6]) / 2, box: [+r[3], +r[4], +r[5], +r[6]], villages: (r[7] || '').trim().split('|').filter(Boolean) }]));
     areas.set('madonna-di-campiglio', { name: 'Madonna di Campiglio', lat: 46.24, lon: 10.82 });
     areas.set('poiana-brasov', { name: 'Poiana Brașov', lat: 45.587, lon: 25.55 });
     return areas;
@@ -46,6 +46,7 @@ export function resortNames() {
   return {
     name: (id) => load().get(id)?.name || id,
     place: (id) => load().get(id),
+    all: () => [...load().values()],
     nearest,
     near: (lat, lon) => load().get(nearest(lat, lon))?.name ?? null,
   };
