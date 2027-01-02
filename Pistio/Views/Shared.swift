@@ -282,6 +282,14 @@ private struct SolidTopBar: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbarBackground(color ?? (scheme == .dark ? Color.brandPage : Color(.systemGroupedBackground)), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .modifier(HardTopEdge())
+    }
+}
+
+/// Since iOS 26 the bar's buttons float as glass whatever its background: a hard edge keeps the rows out from under them.
+private struct HardTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.hard, for: .top) } else { content }
     }
 }
 
