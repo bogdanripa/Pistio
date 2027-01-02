@@ -1,0 +1,3005 @@
+{
+ "updatedAt": null,
+ "items": [
+  {
+   "id": "avoriaz:slope:chavanette/cubore:aller chavanette",
+   "name": "Aller chavanette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:blanchots",
+   "name": "Blanchots",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:bleue chavanette",
+   "name": "Bleue chavanette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:fornet",
+   "name": "Fornet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:marmotte snowcross",
+   "name": "Marmotte snowcross",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:retour chavanette",
+   "name": "Retour chavanette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:alpages",
+   "name": "Alpages",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:lanches",
+   "name": "Lanches",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:patenaille",
+   "name": "Patenaille",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:chavanette/cubore:pschott snowcross",
+   "name": "Pschott snowcross",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:td4 choucas",
+   "name": "Td4 choucas",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:td6 fornet",
+   "name": "Td6 fornet",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:ts3 cubore montriond",
+   "name": "Ts3 cubore montriond",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:ts3 cubore morzine",
+   "name": "Ts3 cubore morzine",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:tk chavanette 1",
+   "name": "Tk chavanette 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:chavanette/cubore:tk chavanette 2",
+   "name": "Tk chavanette 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:barmettes",
+   "name": "Barmettes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:lecherette",
+   "name": "Lecherette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:abricotine",
+   "name": "Abricotine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:blue velvet",
+   "name": "Blue velvet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:cascade",
+   "name": "Cascade",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:combe a floret",
+   "name": "Combe a floret",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:covagnes",
+   "name": "Covagnes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:grand plan",
+   "name": "Grand plan",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:la crete",
+   "name": "La crete",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:parchets",
+   "name": "Parchets",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:sapinette",
+   "name": "Sapinette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:stade francois dides",
+   "name": "Stade francois dides",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:tornafou",
+   "name": "Tornafou",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:la ferme",
+   "name": "La ferme",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:chaux fleurie",
+   "name": "Chaux fleurie",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:cubore montriond",
+   "name": "Cubore montriond",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:tannes",
+   "name": "Tannes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:vautna",
+   "name": "Vautna",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:lindarets/mossette:frontaliere snowcross",
+   "name": "Frontaliere snowcross",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:tlc ardent",
+   "name": "Tlc ardent",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td4 lindarets",
+   "name": "Td4 lindarets",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td4 mossettes",
+   "name": "Td4 mossettes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td6 brochaux",
+   "name": "Td6 brochaux",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td6 cases",
+   "name": "Td6 cases",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td6 chaux fleurie",
+   "name": "Td6 chaux fleurie",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td6 lechere",
+   "name": "Td6 lechere",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:td6 prolays",
+   "name": "Td6 prolays",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:lindarets/mossette:tk barmettes",
+   "name": "Tk barmettes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:1 glisse",
+   "name": "1 glisse",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:seraussaix",
+   "name": "Seraussaix",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:proclou",
+   "name": "Proclou",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:alpage de seraussaix",
+   "name": "Alpage de seraussaix",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:le q'mont",
+   "name": "Le q'mont",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:les gernes",
+   "name": "Les gernes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:tetras",
+   "name": "Tetras",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:zore",
+   "name": "Zore",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:super morzine:plan des bolles",
+   "name": "Plan des bolles",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:super morzine:tlc super",
+   "name": "Tlc super",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "avoriaz:lift:super morzine:td4 zore",
+   "name": "Td4 zore",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:super morzine:td6 proclou",
+   "name": "Td6 proclou",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "avoriaz:lift:super morzine:td6 seraussaix",
+   "name": "Td6 seraussaix",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:super morzine:tk baron",
+   "name": "Tk baron",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:plateau/station:champ ski plateau",
+   "name": "Champ ski plateau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:plateau/station:dromonts",
+   "name": "Dromonts",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:plateau/station:trashers",
+   "name": "Trashers",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:plateau/station:boulevard skieurs",
+   "name": "Boulevard skieurs",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:plateau/station:melezes",
+   "name": "Melezes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:ts3 plateau",
+   "name": "Ts3 plateau",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:ts6 tour",
+   "name": "Ts6 tour",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk chapelle",
+   "name": "Tk chapelle",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk des trashers",
+   "name": "Tk des trashers",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk dromonts 1",
+   "name": "Tk dromonts 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk dromonts 2",
+   "name": "Tk dromonts 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk ecoles 1",
+   "name": "Tk ecoles 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk ecoles 2",
+   "name": "Tk ecoles 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tk prodains",
+   "name": "Tk prodains",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:plateau/station:tph prodains 3s",
+   "name": "Tph prodains 3s",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:bleue d'arare",
+   "name": "Bleue d'arare",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:bleue du lac",
+   "name": "Bleue du lac",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:le crot",
+   "name": "Le crot",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:stade d'arare",
+   "name": "Stade d'arare",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:bleue surf",
+   "name": "Bleue surf",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:bleue snowpark",
+   "name": "Bleue snowpark",
+   "kind": "slope",
+   "status": "open"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:jean vuarnet",
+   "name": "Jean vuarnet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:stade tete aux boeufs",
+   "name": "Stade tete aux boeufs",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:vaineuve",
+   "name": "Vaineuve",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:creux de la neige",
+   "name": "Creux de la neige",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:arete des intrets",
+   "name": "Arete des intrets",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:combe du machon",
+   "name": "Combe du machon",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:combette",
+   "name": "Combette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:coupe du monde",
+   "name": "Coupe du monde",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:slope:arare/hauts-forts:crozats snowcross",
+   "name": "Crozats snowcross",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:arare/hauts-forts:td6 lac-intrets",
+   "name": "Td6 lac-intrets",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:arare/hauts-forts:td6 grandes combes",
+   "name": "Td6 grandes combes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:arare/hauts-forts:tsd stade",
+   "name": "Tsd stade",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:arare/hauts-forts:tk arare 2",
+   "name": "Tk arare 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "avoriaz:lift:arare/hauts-forts:tk arare1",
+   "name": "Tk arare1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:la chouette",
+   "name": "La chouette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:zone debutants",
+   "name": "Zone débutants",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:le lievre",
+   "name": "le lievre",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les freux",
+   "name": "Les freux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les granges",
+   "name": "Les granges",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les paquerages",
+   "name": "Les paquerages",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les poireaux",
+   "name": "Les poireaux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les raverettes",
+   "name": "Les raverettes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:l'aigle rouge",
+   "name": "L'aigle rouge",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:la combe",
+   "name": "La combe",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:le chamois",
+   "name": "Le chamois",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:les lanches",
+   "name": "Les lanches",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:nyon:l'aigle noir",
+   "name": "L'aigle noir",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:tph de nyon",
+   "name": "Tph de nyon",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:tsd les troncs",
+   "name": "Tsd les troncs",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:ts des raverettes",
+   "name": "Ts des raverettes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:ts du pre favre",
+   "name": "Ts du pré favre",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:ts pointe de nyon",
+   "name": "Ts pointe de nyon",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:tk du poireau 1",
+   "name": "Tk du poireau 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:tk du poireau 2",
+   "name": "Tk du poireau 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:nyon:tapis de l'aiglon",
+   "name": "Tapis de l'aiglon",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:zone debutants",
+   "name": "Zone débutants",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:le bouchet",
+   "name": "Le bouchet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:mas verjus",
+   "name": "Mas verjus",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:belvedere",
+   "name": "Belvédère",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:corbeau",
+   "name": "Corbeau",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:daguet",
+   "name": "Daguet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:grizzli",
+   "name": "Grizzli",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:nabor",
+   "name": "Nabor",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:retour des nants",
+   "name": "Retour des nants",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:piste b",
+   "name": "piste b",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:renard",
+   "name": "Renard",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:daim",
+   "name": "Daim",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:abeille",
+   "name": "Abeille",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:fouine",
+   "name": "Fouine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:hermine",
+   "name": "hermine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:le stade",
+   "name": "Le stade",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:pleney:variante a barbier",
+   "name": "Variante à barbier",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:olympique",
+   "name": "olympique",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tc du pleney",
+   "name": "Tc du pleney",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:ts de nabor",
+   "name": "Ts de nabor",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:ts des fys",
+   "name": "Ts des fys",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:ts des mouilles",
+   "name": "Ts des mouilles",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tsd belvedere",
+   "name": "Tsd belvédère",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:ts de la crusaz",
+   "name": "Ts de la crusaz",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tapis viking",
+   "name": "Tapis viking",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tapis de nabor",
+   "name": "Tapis de nabor",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tk bouchet",
+   "name": "Tk bouchet",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:pleney:tk mas verjus",
+   "name": "Tk mas verjus",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:le tetras",
+   "name": "Le tétras",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:les choucas",
+   "name": "Les choucas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:bellemouille",
+   "name": "Bellemouille",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:l'eterlou",
+   "name": "L'eterlou",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:les arbis",
+   "name": "Les arbis",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:les blanchots",
+   "name": "Les blanchots",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:les chevrelles",
+   "name": "Les chevrelles",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:slope:chamossiere:les creux",
+   "name": "Les creux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:chamossiere:tsd chamossiere",
+   "name": "Tsd chamossière",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "morzine:lift:chamossiere:ts les tetes",
+   "name": "Ts les têtes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:coquelet",
+   "name": "Coquelet",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:debutant",
+   "name": "DÉbutant",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:poussin",
+   "name": "Poussin",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:tapis super",
+   "name": "Tapis super",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:bellevue",
+   "name": "Bellevue",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:chalet neuf",
+   "name": "Chalet neuf",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:chanterelle",
+   "name": "Chanterelle",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:chermeu",
+   "name": "Chermeu",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:piste green",
+   "name": "Piste green",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:le boude",
+   "name": "le boude",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:le lac",
+   "name": "Le lac",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:maxime",
+   "name": "Maxime",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:panoramique",
+   "name": "panoramique",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:chermillon bleu",
+   "name": "Chermillon bleu",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:chermillon",
+   "name": "chermillon",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:foliere",
+   "name": "FoliÈre",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:la combe",
+   "name": "la combe",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:slope:super chatel:la variante",
+   "name": "La variante",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:barbossine",
+   "name": "Barbossine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:super chatel:ombrieux",
+   "name": "Ombrieux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:super chatel:tc super-chatel",
+   "name": "Tc super-chÂtel",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tsd morclan",
+   "name": "Tsd morclan",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tsd portes du soleil",
+   "name": "Tsd portes du soleil",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tsd conche",
+   "name": "Tsd conche",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk chalet neuf 1",
+   "name": "Tk chalet neuf 1",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk chalet neuf 2",
+   "name": "Tk chalet neuf 2",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk chermeu",
+   "name": "Tk chermeu",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des bossons",
+   "name": "Tk des bossons",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des coqs 1",
+   "name": "Tk des coqs 1",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des coqs 2",
+   "name": "Tk des coqs 2",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des coquelets",
+   "name": "Tk des coquelets",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des debutants",
+   "name": "Tk des debutants",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des poussinets",
+   "name": "Tk des poussinets",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk des poussins",
+   "name": "Tk des poussins",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk du lac",
+   "name": "Tk du lac",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tk pre la vieille",
+   "name": "Tk pre la vieille",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:super chatel:tapis super-chatel",
+   "name": "Tapis super-chÂtel",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:slope:l'itineraire",
+   "name": "l'itineraire",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:la forgne",
+   "name": "La forgne",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:la leiche",
+   "name": "La leiche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:l'aity",
+   "name": "l'aity",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:le linga",
+   "name": "le linga",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:les combes",
+   "name": "Les combes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:le stade du linga",
+   "name": "Le stade du linga",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:le stade de la forgne",
+   "name": "Le stade de la forgne",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:linga:francoise macchi",
+   "name": "Francoise macchi",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:linga:tsd du linga",
+   "name": "Tsd du linga",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:linga:tsd de l'echo alpin",
+   "name": "Tsd de l'echo alpin",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:linga:tsd gabelou",
+   "name": "Tsd gabelou",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:linga:tsd les combes",
+   "name": "Tsd les combes",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:linga:tk du stade",
+   "name": "Tk du stade",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:douanier",
+   "name": "Douanier",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:tour de don",
+   "name": "Tour de don",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:onnaz",
+   "name": "Onnaz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:contrebandiers",
+   "name": "Contrebandiers",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:l'epervier",
+   "name": "L'epervier",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:barbossine:l'ecureuil",
+   "name": "L'ecureuil",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:barbossine:ts de barbossine",
+   "name": "Ts de barbossine",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:ts petit-chatel",
+   "name": "Ts petit-chÂtel",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:tk des contrebandiers",
+   "name": "Tk des contrebandiers",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:tk du douanier",
+   "name": "Tk du douanier",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:tk tour de don",
+   "name": "Tk tour de don",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:tk de chaux longe",
+   "name": "Tk de chaux longe",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:barbossine:tk onnaz",
+   "name": "Tk onnaz",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:slope:la belette",
+   "name": "la belette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:les covagnys",
+   "name": "Les covagnys",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:les rubis",
+   "name": "Les rubis",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:tapis",
+   "name": "Tapis",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:le chesery",
+   "name": "Le chÉsery",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:les blattins",
+   "name": "Les blattins",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:la casse-noisette",
+   "name": "la casse-noisette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:la perdrix blanche",
+   "name": "la perdrix blanche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux:les rennes",
+   "name": "Les rennes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:les rochassons",
+   "name": "les rochassons",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:pre la joux",
+   "name": "pre la joux",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:slope:les renards",
+   "name": "les renards",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:slope:les rhododendrons",
+   "name": "les rhododendrons",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tapis de pre la joux",
+   "name": "Tapis de prÉ la joux",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tsd chaux des rosees",
+   "name": "Tsd chaux des rosÉes",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tsd de cornebois",
+   "name": "Tsd de cornebois",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tsd de pre la joux",
+   "name": "Tsd de prÉ la joux",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tsd des rochassons",
+   "name": "Tsd des rochassons",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tsd de pierre longue",
+   "name": "Tsd de pierre longue",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tk de covagnys",
+   "name": "Tk de covagnys",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tk du queyset",
+   "name": "Tk du queyset",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "chatel:lift:pre la joux:tk du rubis",
+   "name": "Tk du rubis",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:marmotte",
+   "name": "Marmotte",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:acces braitaz",
+   "name": "Accès braitaz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:belette",
+   "name": "Belette",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:blanchot haut",
+   "name": "Blanchot haut",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:boardercross braitaz",
+   "name": "Boardercross braitaz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:blanchot bas",
+   "name": "Blanchot bas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:stade slalom",
+   "name": "Stade slalom",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:braitaz:lynx",
+   "name": "Lynx",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:lift:braitaz:tc la panthiaz",
+   "name": "Tc la panthiaz",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:lift:braitaz:ts de braitaz",
+   "name": "Ts de braitaz",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:bamby",
+   "name": "Bamby",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:dahu",
+   "name": "Dahu",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:ourson",
+   "name": "Ourson",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:pingouin",
+   "name": "Pingouin",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:biche bas",
+   "name": "Biche bas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:biche haut",
+   "name": "Biche haut",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:hermine",
+   "name": "Hermine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:huski 1",
+   "name": "Huski 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:huski 2",
+   "name": "Huski 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:renard",
+   "name": "Renard",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:sanglier",
+   "name": "Sanglier",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:stade slalom",
+   "name": "Stade slalom",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:chable",
+   "name": "Chable",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:cerf bas",
+   "name": "Cerf bas",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:cerf haut",
+   "name": "Cerf haut",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:loup",
+   "name": "Loup",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:slope:cret-beni:cerf intermediaire",
+   "name": "Cerf intermédiaire",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tsd cret-beni",
+   "name": "Tsd cret-beni",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:ts les fontaines",
+   "name": "Ts les fontaines",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tk la combe",
+   "name": "Tk la combe",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tk le bambi",
+   "name": "Tk le bambi",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tk le dahu",
+   "name": "Tk le dahu",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tk les pres 1",
+   "name": "Tk les pres 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "la-chapelle:lift:cret-beni:tk les pres 2",
+   "name": "Tk les pres 2",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:slope:torgon:espace debutant",
+   "name": "Espace débutant",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:slope:torgon:recon",
+   "name": "Recon",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:slope:torgon:col de croix",
+   "name": "Col de croix",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:slope:torgon:lac leman",
+   "name": "Lac léman",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:slope:torgon:stade de slalom",
+   "name": "Stade de slalom",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:slope:torgon:djeu des tetes",
+   "name": "Djeu des têtes",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:slope:torgon:conche",
+   "name": "Conche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "torgon:lift:torgon:tk conche 2000",
+   "name": "Tk conche 2000",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:lift:torgon:tk djeu des tetes",
+   "name": "Tk djeu des tÊtes",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:lift:torgon:ts du tronchey",
+   "name": "Ts du tronchey",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:lift:torgon:fil neige mini moilles",
+   "name": "Fil neige mini moilles",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "torgon:lift:torgon:tapis plan de croix",
+   "name": "Tapis plan de croix",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:brion",
+   "name": "Brion",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:offaz",
+   "name": "Offaz",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:petit covagny",
+   "name": "Petit covagny",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:petit fremoux",
+   "name": "Petit fremoux",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:corne bleue",
+   "name": "Corne bleue",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:grand fremoux",
+   "name": "Grand fremoux",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:l'ecuelle",
+   "name": "L'ecuelle",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:la chaux",
+   "name": "La chaux",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:la variante",
+   "name": "La variante",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:le lac",
+   "name": "Le lac",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:les follys",
+   "name": "Les follys",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:retour village b",
+   "name": "Retour village b",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "abondance:slope:abondance:corne rouge",
+   "name": "Corne rouge",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:slope:abondance:corne noire",
+   "name": "Corne noire",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tc de l'essert",
+   "name": "Tc de l'essert",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk a corde du brion",
+   "name": "Tk a corde du brion",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk de covagny",
+   "name": "Tk de covagny",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk follys",
+   "name": "Tk follys",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk grand fremoux",
+   "name": "Tk grand fremoux",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk la corne 2",
+   "name": "Tk la corne 2",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk le lac",
+   "name": "Tk le lac",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tk petit fremoux",
+   "name": "Tk petit fremoux",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "abondance:lift:abondance:tapis des lutins",
+   "name": "Tapis des lutins",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les favieres verte",
+   "name": "Les favieres verte",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:ecole 1",
+   "name": "Ecole 1",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les etangs",
+   "name": "Les etangs",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les sapins",
+   "name": "Les sapins",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les sapins bis",
+   "name": "Les sapins bis",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:alpages",
+   "name": "Alpages",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les favieres bleue",
+   "name": "Les favieres bleue",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:ecole 2",
+   "name": "Ecole 2",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:le chal",
+   "name": "Le chal",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:savine",
+   "name": "Savine",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:le mur",
+   "name": "Le mur",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:grand-souvroz",
+   "name": "Grand-souvroz",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:la chevrerie:les vous",
+   "name": "Les vous",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:le torchon",
+   "name": "Le torchon",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:les follys",
+   "name": "Les follys",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:cabri",
+   "name": "Cabri",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:ecole 2",
+   "name": "Ecole 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:ecole 1",
+   "name": "Ecole 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:la chevrerie:les etangs",
+   "name": "Les etangs",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:la bray",
+   "name": "La bray",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:les lanches verte",
+   "name": "Les lanches verte",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:terchette",
+   "name": "Terchette",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:graydon bleue",
+   "name": "Graydon bleue",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:les lanches bleue",
+   "name": "Les lanches bleue",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:les tetes bleue",
+   "name": "Les tetes bleue",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:chanterelles",
+   "name": "Chanterelles",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:graydon bis",
+   "name": "Graydon bis",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:follys",
+   "name": "Follys",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:chargeau",
+   "name": "Chargeau",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:graydon rouge",
+   "name": "Graydon rouge",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:la grande terche",
+   "name": "La grande terche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:le lac",
+   "name": "Le lac",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:les lanches rouge",
+   "name": "Les lanches rouge",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:les tetes rouge",
+   "name": "Les tetes rouge",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:esserailloux",
+   "name": "Esserailloux",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:eterlou",
+   "name": "Eterlou",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:la terche",
+   "name": "La terche",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:slope:saint jean d'aulps:l'aigle",
+   "name": "L'aigle",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tc grande terche",
+   "name": "Tc grande terche",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:ts de graydon",
+   "name": "Ts de graydon",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:ts des tetes",
+   "name": "Ts des tetes",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:ts du chargeau",
+   "name": "Ts du chargeau",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tk d'esserailloux",
+   "name": "Tk d'esserailloux",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tk de la bray",
+   "name": "Tk de la bray",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tk de la terchette",
+   "name": "Tk de la terchette",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tk du lac",
+   "name": "Tk du lac",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "st-jean-daulps:lift:saint jean d'aulps:tk lanches",
+   "name": "Tk lanches",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "morzine:lift:charniaz:tsd la charniaz",
+   "name": "TSD la Charniaz",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:ambresalles",
+   "name": "AMBRESALLES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:arnica",
+   "name": "ARNICA",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:cyclamen",
+   "name": "CYCLAMEN",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:fenerets",
+   "name": "FENERETS",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:rhodos",
+   "name": "RHODOS",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:sautenailles",
+   "name": "SAUTENAILLES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:tulipe",
+   "name": "TULIPE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur ranfoilly-nauchets:violette",
+   "name": "VIOLETTE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:bruyere",
+   "name": "BRUYERE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:crocus",
+   "name": "CROCUS",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:fougere",
+   "name": "FOUGERE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:gentiane",
+   "name": "GENTIANE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:orchis",
+   "name": "ORCHIS",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:perce-neige",
+   "name": "PERCE-NEIGE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:piste 64",
+   "name": "PISTE 64",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:vieux chene",
+   "name": "VIEUX CHENE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:campanule",
+   "name": "CAMPANULE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:eglantine",
+   "name": "EGLANTINE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:melezes",
+   "name": "MELEZES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:myrtilles",
+   "name": "MYRTILLES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:reine des pres",
+   "name": "REINE DES PRES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:renardiere",
+   "name": "RENARDIERE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:vorosses",
+   "name": "VOROSSES",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:yeti",
+   "name": "YETI",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:chamois",
+   "name": "CHAMOIS",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:chevreuil",
+   "name": "CHEVREUIL",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:epervier",
+   "name": "EPERVIER",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:lievre",
+   "name": "LIEVRE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:marmotte",
+   "name": "MARMOTTE",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:mouflon",
+   "name": "MOUFLON",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:ourson",
+   "name": "OURSON",
+   "kind": "slope",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:fil-neige ebauds",
+   "name": "FIL-NEIGE EBAUDS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tapis chavannes",
+   "name": "TAPIS CHAVANNES",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tapis platais",
+   "name": "TAPIS PLATAIS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tc chavannes",
+   "name": "TC CHAVANNES",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:telecorde mouille au ble",
+   "name": "TELECORDE MOUILLE AU BLE",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk boule de gomme",
+   "name": "TK BOULE DE GOMME",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk grand cry",
+   "name": "TK GRAND CRY",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk mouille au roi",
+   "name": "TK MOUILLE AU ROI",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk tete des crets",
+   "name": "TK TETE DES CRETS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk vieux chene",
+   "name": "TK VIEUX CHENE",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:ts croix",
+   "name": "TS CROIX",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:ts folliets du golf",
+   "name": "TS FOLLIETS DU GOLF",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tsd chavannes express",
+   "name": "TSD CHAVANNES EXPRESS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur mont-chery:tc chery",
+   "name": "TC CHERY",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur mont-chery:ts chery nord",
+   "name": "TS CHERY NORD",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur mont-chery:ts planeys",
+   "name": "TS PLANEYS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur mont-chery:tsf pointe",
+   "name": "TSF POINTE",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur rosta-perrieres:tk turche",
+   "name": "TK TURCHE",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur rosta-perrieres:tsd perrieres express",
+   "name": "TSD PERRIERES EXPRESS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur rosta-perrieres:tsd rosta express",
+   "name": "TSD ROSTA EXPRESS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur ranfoilly-nauchets:tsd nauchets express",
+   "name": "TSD NAUCHETS EXPRESS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:lift:secteur ranfoilly-nauchets:tsd ranfoilly express",
+   "name": "TSD RANFOILLY EXPRESS",
+   "kind": "lift",
+   "status": "unknown"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:bleuet",
+   "name": "BLEUET",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:slope:secteur chavannes:chardon bleu",
+   "name": "CHARDON BLEU",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:bouquetin",
+   "name": "BOUQUETIN",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:slope:secteur mont-chery:cabri",
+   "name": "CABRI",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:slope:secteur rosta-perrieres:les trembles",
+   "name": "LES TREMBLES",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "les-gets:lift:secteur chavannes:tk stade",
+   "name": "TK STADE",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:ripaille 2",
+   "name": "Ripaille 2",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:ripaille 1",
+   "name": "Ripaille 1",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:chavanette",
+   "name": "Chavanette",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:grand-paradis",
+   "name": "Grand-Paradis",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:planachaux",
+   "name": "Planachaux",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:champery - croix de culet",
+   "name": "Champéry - Croix de Culet",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "suisse:lift:marcheuson",
+   "name": "Marcheuson",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:hameau",
+   "name": "Hameau",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:crosets",
+   "name": "Crosets",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:chapelle",
+   "name": "Chapelle",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:pauvre conche",
+   "name": "Pauvre Conche",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:cubore",
+   "name": "Cuboré",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:grand-conche",
+   "name": "Grand-Conche",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:mossettes",
+   "name": "Mossettes",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:tapis planachaux",
+   "name": "Tapis Planachaux",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:gueilly",
+   "name": "Gueilly",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:champeys",
+   "name": "Champeys",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:pointe de l'au",
+   "name": "Pointe de l'Au",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:derriere-pertuis",
+   "name": "Derrière-Pertuis",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:sepaya i",
+   "name": "Sépaya I",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:sepaya ii",
+   "name": "Sépaya II",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:aiguille des champeys",
+   "name": "Aiguille des Champeys",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:morgins",
+   "name": "Morgins",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "suisse:lift:chaux",
+   "name": "Chaux",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:tapis foilleuse",
+   "name": "Tapis Foilleuse",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "suisse:lift:la truche",
+   "name": "La Truche",
+   "kind": "lift",
+   "status": "open"
+  },
+  {
+   "id": "suisse:lift:bochasses",
+   "name": "Bochasses",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:corbeau",
+   "name": "Corbeau",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:ecottis",
+   "name": "Ecottis",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:culet",
+   "name": "Culet",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:geant",
+   "name": "Géant",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:lift:snowly",
+   "name": "Snowly",
+   "kind": "lift",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:yellow:chavanette",
+   "name": "Chavanette (yellow)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:grand-conche",
+   "name": "Grand-Conche (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:cubore",
+   "name": "Cuboré (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:planachaux",
+   "name": "Planachaux (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:abricotine",
+   "name": "Abricotine (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:ripaille",
+   "name": "Ripaille (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:le hameau",
+   "name": "Le Hameau (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:lechereuse",
+   "name": "Léchereuse (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:marcheuson",
+   "name": "Marcheuson (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:les crosets",
+   "name": "Les Crosets (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:la chapelle",
+   "name": "La Chapelle (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:portes du soleil",
+   "name": "Portes du Soleil (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:pauvre-conche",
+   "name": "Pauvre-Conche (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:grand-conche",
+   "name": "Grand-Conche (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:les crosets",
+   "name": "Les Crosets (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:ripaille-grand paradis",
+   "name": "Ripaille-Grand Paradis (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:planachaux",
+   "name": "Planachaux (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:les mossettes",
+   "name": "Les Mossettes (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:marcheuson",
+   "name": "Marcheuson (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:vautna",
+   "name": "Vautna (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:grand-conche",
+   "name": "Grand-Conche (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:pauvre-conche",
+   "name": "Pauvre-Conche (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:marcheuson",
+   "name": "Marcheuson (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:vautna",
+   "name": "Vautna (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:le loquet",
+   "name": "Le Loquet (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:pertuis",
+   "name": "Pertuis (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:geant",
+   "name": "Géant (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:tovassiere - morgins",
+   "name": "Tovassière - Morgins (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:piste tapis foilleuse",
+   "name": "Piste tapis Foilleuse (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:gueilly",
+   "name": "Gueilly (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:sepaya",
+   "name": "Sépaya (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:ecottis",
+   "name": "Ecottis (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:bochasses",
+   "name": "Bochasses (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:traverse bochasses",
+   "name": "Traverse Bochasses (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:corbeau",
+   "name": "Corbeau (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:foilleuse",
+   "name": "Foilleuse (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:planaille",
+   "name": "Planaille (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:la truche",
+   "name": "La Truche (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:culet",
+   "name": "Culet (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:didier defago",
+   "name": "Didier Défago (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:blue:bochasses par restaurant",
+   "name": "Bochasses par restaurant (blue)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:plan-joyeux",
+   "name": "Plan-Joyeux (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:la chaux",
+   "name": "La Chaux (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:dronnaire",
+   "name": "Dronnaire (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:champeys",
+   "name": "Champeys (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:l'hermine",
+   "name": "L'Hermine (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:foilleuse - les bochasses",
+   "name": "Foilleuse - Les Bochasses (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:bochasses",
+   "name": "Bochasses (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:pierre a cornieule",
+   "name": "Pierre à Cornieule (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:millenium",
+   "name": "Millenium (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:red:les chapelles",
+   "name": "Les Chapelles (red)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:aiguille des champeys",
+   "name": "Aiguille des Champeys (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:hermine",
+   "name": "Hermine (black)",
+   "kind": "slope",
+   "status": "closed"
+  },
+  {
+   "id": "suisse:slope:black:didier defago",
+   "name": "Didier Défago (black)",
+   "kind": "slope",
+   "status": "closed"
+  }
+ ]
+}

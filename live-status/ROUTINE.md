@@ -308,3 +308,6 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
 - Ask for a list with exactly the settings the page uses: one more filter (a season) can drop rows without a word. Compare the count with the drawn page.
 - A board can say "open" from early morning for every lift that runs that day. When its data has each lift's periods, take today's hours in `read()`, and look for lifts without any: their "open" stays all night.
 - Before you search, `grep` the other resorts' folders for this one's name: a neighbour's connector may already read a shared board, with ids and matches you can take over.
+- A page without a time can sit in a cache whose headers allow a day. Read its `age` a few times, also just after the quarter hours: if it starts again from zero, you know how old it can be.
+- Read a site's legal page before you build on it, not only robots.txt: the ban on automated collection can be there alone. Resorts next door can share the same website maker and have other terms.
+- An alliance's board can have a page per resort that no menu shows: look in its sitemap. Compare the resorts across a border with their own operator's page, as that copy can lag.
