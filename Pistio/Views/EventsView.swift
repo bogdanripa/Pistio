@@ -457,14 +457,12 @@ struct EventDetailView: View {
         let myGroups = model.social.activeGroups.sorted { $0.name < $1.name }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Button { Analytics.tap("event_back"); dismiss() } label: {
-                            Image(systemName: "chevron.backward").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).frame(width: 48, height: 48).contentShape(Rectangle())
-                        }
-                        .buttonStyle(TilePress()).accessibilityLabel(sp.texts.back).accessibilityIdentifier("back")
-                        Spacer()
+                // Back beside the first line of the name, as in a group's chat.
+                HStack(alignment: .titleLine, spacing: 0) {
+                    Button { Analytics.tap("event_back"); dismiss() } label: {
+                        Image(systemName: "chevron.backward").font(.system(size: 21, weight: .bold)).foregroundStyle(.white).frame(width: 48, height: 48).contentShape(Rectangle())
                     }
+                    .buttonStyle(TilePress()).accessibilityLabel(sp.texts.back).accessibilityIdentifier("back")
                     VStack(alignment: .leading, spacing: 8) {
                         EventTag(event: e, words: words)
                         WholeWordsTitle(text: words.title(e: e).uppercased(), size: 36).accessibilityAddTraits(.isHeader)
@@ -483,7 +481,7 @@ struct EventDetailView: View {
                             Text(words.place(e: e)).font(.body(16, .semibold)).foregroundStyle(CardColor.onHero).fitLines(nil)
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.trailing, 14)
                 }
                 .padding(.leading, 4).padding(.trailing, 10).padding(.top, 8).padding(.bottom, 22)
                 .frame(maxWidth: .infinity, alignment: .leading)
