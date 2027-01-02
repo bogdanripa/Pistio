@@ -239,7 +239,7 @@ private final class NavigatorPhone: NSObject, NavigationPhone {
     var doing: ActivityKind { model { $0.recorder.currentActivity } }
     var sayingIn: Speech { model { $0.speech } }
     var skier: SkierProfile { model { $0.routingProfile } }
-    var skierLevel: String { model { $0.settings.ability.rawValue } }
+    var skierLevel: String { model { m in m.settings.ability.rawValue + (m.settings.sport.map { " " + $0.name.lowercased() } ?? "") } }
     var routingNow: RoutingConditions { model { $0.conditions } }
     var recordingDay: Bool { model { $0.recorder.isRecording } }
     var friendFixes: [FriendFix] {

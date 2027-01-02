@@ -56,6 +56,8 @@
   "leftGroup": "{group} : {who} n'en fait plus partie",
   "likeYesterday": "À peu près comme hier.",
   "locale": "fr-FR",
+  "meetUpBody": "{name} propose un rendez-vous. Touche pour voir ton itinéraire.",
+  "meetUpTitle": "Point de rendez-vous : {place}",
   "message_apres": "Après ?",
   "message_eta": "T'arrives quand ?",
   "message_eta_min": "Bientôt",

@@ -9,7 +9,7 @@ import pg from 'pg';
 import { createApp, migrate } from '../server.js';
 import { CLOSURE_S, WAITS_S, closuresAfter, createRoutine, dueNow, shownNow, together } from '../live.js';
 import { FetchError, allowedUrl, createLiveFetch, isPublic } from '../livefetch.js';
-import { checkAnswer, checkSpec, contextAt, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
+import { checkAnswer, checkSpec, contextAt, hoursOn, loadConnector, loadConnectors, readBoard, runConnector } from '../liveparse.js';
 import { doubtedLifts } from '../livereach.js';
 import { alike, auditMatches, knownClosed, likeOurs, proposeMatches } from '../livematch.js';
 import { problems } from '../../live-status/check.mjs';
@@ -407,6 +407,11 @@ test('after closing time an old "open" is gone, and yesterday\'s is not today\'s
   assert.equal(all(8, 31, {}, { checkedAt: rome(8, 29) }), 'open,open,open'); assert.equal(all(8, 31, {}, { checkedAt: rome(8, 10) }), 'open,unknown,unknown');
   assert.equal(all(8, 29, {}, { checkedAt: rome(8, 28) }), 'open,closed,unknown');
   assert.throws(() => checkSpec({ ...SPEC, hours: { area: '16:30-08:30', until: '2027-04-30' } }, 'ska-x'), /hours/);
+  // A timetable that changes during the season: a list, in order.
+  const jan = { area: '09:00-16:15', until: '2027-01-29' }, feb = { area: '09:00-16:45', until: '2027-03-26' }, season = checkSpec({ ...SPEC, hours: [jan, feb] }, 'ska-x');
+  assert.deepEqual(['2027-01-02', '2027-01-29', '2027-01-30', '2027-05-01'].map((d) => hoursOn(season, d)), [jan, jan, feb, feb]);
+  assert.equal(hoursOn(SPEC, '2027-01-02'), null); assert.equal(hoursOn(undefined, '2027-01-02'), null); assert.equal(hoursOn({ hours: jan }, '2027-01-02'), jan);
+  for (const hours of [[feb, jan], [], [jan, null]]) assert.throws(() => checkSpec({ ...SPEC, hours }, 'ska-x'), /hours/);
 });
 
 test('a board read before opening with nothing open says it is early, not that all is closed today', () => {
@@ -487,6 +492,24 @@ test('a lift on two maps is told by the part that was read last enough', () => {
   const t = rome(12), part = (area, status, checkedAt) => ({ area, status: { source: area, thirdParty: null, updatedAt: null, checkedAt, stale: false, tz: 'Europe/Vienna', hours: null, failing: false, items: [{ id: 'a', name: 'A', kind: 'lift', status, ways: ['osm-way-1'] }] } });
   const { items, lifts } = together([part('old', 'closed', t - 4 * 3600), part('new', 'open', t)], t);
   assert.deepEqual(items.map((i) => [i.id, i.status]), [['new:a', 'open']]); assert.deepEqual(lifts, { open: 1, total: 1, mapped: 1 });
+});
+
+test('a list with a day but no time: its day goes along once it is over, and the connector judges its age', async () => {
+  t = rome(10); const today = contextAt(t, SPEC.timeZone).localDate, before = new Date((t - 2 * 86400) * 1000).toISOString().slice(0, 10), items = board().items;
+  const old = checkAnswer({ listDay: before, items }, SPEC, t);
+  assert.equal(old.listDay, before); assert.equal(old.updatedAt, Date.parse(`${before}T12:00:00Z`) / 1000);
+  const fresh = checkAnswer({ listDay: today, items }, SPEC, t);
+  assert.equal(fresh.updatedAt, null); assert.ok(!('listDay' in fresh));
+  assert.throws(() => checkAnswer({ listDay: 'yesterday', items }, SPEC, t), /listDay/);
+});
+
+test("Poiana Brașov's list of 2 days ago still counts and says its day, one of 4 days ago doesn't", async () => {
+  const dir = new URL('../../live-status/resorts/ska-e057dafbfd/', import.meta.url), c = loadConnector(fileURLToPath(dir), 'ska-e057dafbfd');
+  const body = JSON.parse(readFileSync(new URL('fixture.json', dir), 'utf8')).responses[0].body.replace(/\b\d\d-\d\d-20\d\d\b/g, '30-12-2026');
+  const on = (day) => readBoard(c, { t: Date.parse(`${day}T12:16:00Z`) / 1000, get: async () => ({ url: c.spec.source, status: 200, type: 'text/html', body }) });
+  const open = (a, kind) => a.items.filter((i) => i.kind === kind && i.status === 'open').length;
+  const now = await on('2027-01-01'); assert.equal(now.listDay, '2026-12-30'); assert.ok(open(now, 'slope') > 0 && open(now, 'lift') > 0);
+  const late = await on('2027-01-03'); assert.equal(open(late, 'slope') + open(late, 'lift'), 0);
 });
 
 test('Ski amadé is its parts put together: what we read there, and the routine for the others one by one', async () => {

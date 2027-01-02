@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import Shared
 
@@ -70,9 +71,11 @@ struct GuidanceBanner: View {
             } else {
             Button { Analytics.tap("route_steps"); showSteps = true } label: {
                 HStack {
-                    Text(sentence(nav.title ?? texts.route)).font(.caption.bold())
                     // The clock keeps moving, so "arrive 14:32" slides later while you stand still or queue.
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in Text("· " + nav.arrivalLine).font(.caption) }
+                    // One text: a long name wraps over the whole width, not in a column beside the time.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text("\(Text(sentence(nav.title ?? texts.route)).fontWeight(.bold)) · \(nav.arrivalLine)").font(.caption).multilineTextAlignment(.leading)
+                    }
                     Spacer()
                     Image(systemName: "list.bullet").font(.caption)
                 }
@@ -87,7 +90,10 @@ struct GuidanceBanner: View {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
             }
-            RideShareRow()
+            // Going to a meet-up: who's coming. It takes the place of "Share ride", which would say the same thing twice.
+            let meeting = model.meetUps.view.active
+            let there = meeting.map { model.meetUps.place($0) == nav.title } ?? false
+            if let meeting, there || !meeting.ended { MeetUpRow(goingThere: there) } else { RideShareRow() }
         }
         .padding(12)
         .overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -243,5 +249,56 @@ struct RideShareOfferCard: View {
         }
         .padding(12)
         .background(Brand.hero, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// Guided, the map keeps me in what's left of it above the cards: on a short phone its middle is under them, and neither
+/// my dot nor the way could be seen. Only while nobody moves the map, and only when I'm about to leave that part, so it
+/// costs next to nothing. The location button, the next route or closing the list of steps brings it back.
+struct KeepMeInView: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var camera: MapCameraPosition
+    /// The map's frame on the screen, what the search bar covers of it, and where the cards begin.
+    let map: CGRect
+    let top: CGFloat
+    let cardsTop: CGFloat
+    let stepsOpen: Bool
+    @State private var mine: MapCameraPosition?
+
+    private static let metresPerPoint = 7.0
+
+    private var guiding: Bool {
+        let nav = model.navigator
+        return nav.route != nil && !nav.awaitingStart && nav.previewArea == nil && !model.autoResort.browsing && !model.previews.active
+    }
+
+    private var covered: CGFloat { guiding && cardsTop < map.maxY ? min(map.maxY - cardsTop, max(0, map.height - top - 90)) : 0 }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.bottom, covered)
+            .onChange(of: guiding, initial: true) { _, on in
+                mine = nil
+                // Once the cards have taken their place.
+                if on { Task { try? await Task.sleep(for: .milliseconds(400)); if guiding { show() } } }
+            }
+            .onChange(of: stepsOpen) { _, open in if !open, guiding { show() } }
+            .onChange(of: covered) { _, _ in if guiding, mine != nil, camera == mine { show() } }
+            .onChange(of: model.recorder.lastPoint?.time) { _, _ in
+                guard guiding, let mine, camera == mine, let c = mine.camera?.centerCoordinate, let me = model.recorder.lastPoint?.coordinate else { return }
+                let away = MKMapPoint(c), here = MKMapPoint(me.cl), points = MKMapPointsPerMeterAtLatitude(c.latitude) * Self.metresPerPoint
+                if abs(here.x - away.x) > room.width * 0.35 * points || abs(here.y - away.y) > room.height * 0.35 * points { show() }
+            }
+    }
+
+    private var room: CGSize { CGSize(width: map.width, height: max(90, map.height - top - covered)) }
+
+    private func show() {
+        guard let me = model.recorder.lastPoint?.coordinate, model.map?.boundingBox?.contains(c: me) == true else { return }
+        // A distance, not a region: a region is fitted into what's free at that instant, so cards still growing made the map zoom out.
+        // The camera sees 30 degrees from the top of the map to its bottom.
+        let r = MapCameraPosition.camera(MapCamera(centerCoordinate: me.cl, distance: map.height * Self.metresPerPoint / (2 * tan(.pi / 12))))
+        mine = r
+        withAnimation { camera = r }
     }
 }

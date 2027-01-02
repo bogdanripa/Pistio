@@ -97,6 +97,7 @@ fun SkiScreen(vm: AppViewModel) {
     val friends by vm.friends.friends.collectAsStateWithLifecycle()
     val contributions by vm.contributions.all.collectAsStateWithLifecycle()
     val group by vm.regroup.summary.collectAsStateWithLifecycle()
+    val meeting by vm.container.meetUps.view.collectAsStateWithLifecycle()
     val shareView by vm.container.rideShares.view.collectAsStateWithLifecycle()
     // Following a friend's shared ride: their marker stands out.
     val leaderId = shareView.following?.takeIf { !it.ended }?.owner?.id
@@ -110,6 +111,9 @@ fun SkiScreen(vm: AppViewModel) {
     /** Where the map rests (is it still over the area being explored?). */
     var cameraView by remember { mutableStateOf<BoundingBox?>(null) }
     var focusedLeg by remember { mutableStateOf<Int?>(null) }
+    /** The view the map opened on by itself, and whether it still keeps me in view while I'm guided. */
+    var openedOn by remember { mutableStateOf<BoundingBox?>(null) }
+    var keepsMe by remember { mutableStateOf(false) }
     var problemPoi by remember { mutableStateOf<PointOfInterest?>(null) }
     var reporting by remember { mutableStateOf(false) }
     var shaking by remember { mutableStateOf(false) }
@@ -187,6 +191,22 @@ fun SkiScreen(vm: AppViewModel) {
         if (browsing && !auto.exploringOnPurpose(map?.id)) return@LaunchedEffect
         val me = rec.lastPoint?.coordinate
         focus = if (map != null && me != null && map.boundingBox?.contains(me) == true) BoundingBox.around(me, 1_500.0) else map?.boundingBox
+        openedOn = focus
+    }
+    // Guided, the map keeps me in what's left of it above the cards: on a short phone its middle is under them, and
+    // neither my dot nor the way could be seen. Only while nobody moves the map, and only when I'm about to leave that
+    // part. The location button, the next route or closing the list of steps brings it back.
+    val guiding = route?.let { !it.awaitingStart && it.previewArea == null } == true && !browsing && plan == null
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    LaunchedEffect(focus) { if (focus != openedOn) keepsMe = false }
+    LaunchedEffect(guiding, showRoute) {
+        keepsMe = guiding && !showRoute
+        if (!keepsMe) return@LaunchedEffect
+        kotlinx.coroutines.delay(400) // the cards have taken their place
+        keepMeInView(control, map, rec.lastPoint?.coordinate, topEnds, panelStarts, edge, always = true)
+    }
+    LaunchedEffect(rec.lastPoint?.time, panelStarts.toInt()) {
+        if (guiding && keepsMe) keepMeInView(control, map, rec.lastPoint?.coordinate, topEnds, panelStarts, edge, always = false)
     }
     // Picked in Explore: over there right away, as on the iPhone, not over the old valley until the map is here.
     LaunchedEffect(opening?.id) { opening?.let { if (browsing && auto.exploringOnPurpose(it.id)) focus = it.box } }
@@ -354,8 +374,13 @@ fun SkiScreen(vm: AppViewModel) {
             onFriendTap = { Usage.tap("map_friend"); friendSheet = it },
             onTogetherTap = { Usage.tap("map_friends_together", mapOf("n" to it.size)); together = it },
             onAreaTap = { id -> Usage.tap("map_area_name", mapOf("area" to id)); areaNames.firstOrNull { it.id == id }?.let { focus = BoundingBox.around(it.box.center, 3_500.0) } },
-            onMoved = { if (plan == null) Usage.mapMoved(it) },
-            onCameraSettled = { view, byHand -> cameraView = view; if (plan == null) auto.cameraSettled(view, byHand) }, fadedPistes = tracking && plan == null, closed = closed, control = control)
+            onMoved = { if (plan == null) Usage.mapMoved(it) }, onTouched = { keepsMe = false },
+            onCameraSettled = { view, byHand ->
+                cameraView = view
+                if (plan == null) auto.cameraSettled(view, byHand)
+                // Guided from another page, the map's own opening move can come after mine and leave me under the cards.
+                if (guiding && keepsMe && !byHand) keepMeInView(control, map, rec.lastPoint?.coordinate, topEnds, panelStarts, edge, always = false)
+            }, fadedPistes = tracking && plan == null, closed = closed, control = control)
         MapTopShade()
 
         val previewing = plan
@@ -387,6 +412,7 @@ fun SkiScreen(vm: AppViewModel) {
                     Usage.tap("my_location", mapOf("exploring" to (map != null && !atArea)))
                     // Exploring or away: back to where I am (out of Explore, the away card or my resort). At my resort: follow.
                     if (browsing || !atArea) backToMe()
+                    else if (guiding) { keepsMe = true; keepMeInView(control, map, rec.lastPoint?.coordinate, topEnds, panelStarts, edge, always = true) }
                     else focus = rec.lastPoint?.let { BoundingBox.around(it.coordinate, 400.0) } ?: map?.boundingBox
                 },
             )
@@ -420,7 +446,9 @@ fun SkiScreen(vm: AppViewModel) {
             // are all zero, so its position is what counts).
             if (!drawerFull) Column(Modifier.fillMaxWidth().onGloballyPositioned { panelStarts = it.positionInRoot().y }.padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                shareView.offer?.let { RideShareOfferCard(vm, it) }
+                // One card at a time: a meeting point asks for an answer, a shared ride can wait.
+                meeting.offer?.let { MeetUpOfferCard(vm, it) } ?: shareView.offer?.let { RideShareOfferCard(vm, it) }
+                if (route == null && meeting.active?.ended == false) MeetUpRow(vm, meeting, goingThere = false)
                 route?.let { RouteBanner(vm, it, onOpen = { showRoute = true }, onClose = { vm.follow(null, "") }) }
                 group?.let { g ->
                     GroupCard(g, sp, onStop = { vm.regroup.stop() }, onMeetElsewhere = g.alternative?.let { alt ->
@@ -434,7 +462,7 @@ fun SkiScreen(vm: AppViewModel) {
                 if (awayPrompt) WelcomeCard(vm, sp, onClose = if (map != null) ({ awayDismissed = true }) else null)
                 // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                 // Friends already skiing (on the Start card) say it better: then no nudge.
-                if (!awayPrompt && opening == null && shareView.offer == null && route == null && group == null && skiing.isEmpty() &&
+                if (!awayPrompt && opening == null && shareView.offer == null && meeting.offer == null && meeting.active == null && route == null && group == null && skiing.isEmpty() &&
                     vm.container.friendNudge.shows(app.pistio.core.social.FriendNudgePlace.HOME, nudgeState, socialGraph.friends.size, rec.isRecording)) {
                     FriendNudgeCard(vm, sp, socialGraph.friends.size, onShake = { shaking = true })
                 }
@@ -636,23 +664,23 @@ private fun TogetherSheet(ids: List<String>, friends: List<app.pistio.android.da
     }
 }
 
-/** "George is nearby": a friend from my crew just came within a few hundred metres after a while away. */
+/**
+ * "George is nearby": a friend from my crew just came within a few hundred metres after a while away. One small line, and
+ * not for long: it stands over the map, where the friend is. The notification says it too.
+ */
 @Composable
 private fun NearbyBanner(vm: AppViewModel) {
     val alert by vm.container.nearby.last.collectAsStateWithLifecycle()
     val a = alert ?: return
-    LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(20_000); vm.container.nearby.dismiss() }
-    Surface(Modifier.fillMaxWidth().clickable { Usage.tap("nearby_banner_close"); vm.container.nearby.dismiss() }, shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+    LaunchedEffect(a.friendId, a.title) { kotlinx.coroutines.delay(8_000); vm.container.nearby.dismiss() }
+    Surface(Modifier.testTag("nearby_banner").clickable { Usage.tap("nearby_banner_close"); vm.container.nearby.dismiss() }, shape = RoundedCornerShape(18.dp), shadowElevation = 4.dp,
         color = Color.Transparent) {
-        Row(Modifier.background(Brand.glow).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 18.sp, color = Brand.Blue)
+        Row(Modifier.background(Brand.glow).padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(24.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 13.sp, color = Brand.Blue)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(a.title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
-                Text(a.text, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            Spacer(Modifier.width(8.dp))
+            Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -685,4 +713,12 @@ internal fun routeItems(route: app.pistio.core.routing.Route, ways: Map<String, 
         listOfNotNull(s.points.firstOrNull(), s.points.lastOrNull()).forEach { out += MapItem.Dot(it, Color(style.LIFT.toInt()).copy(alpha = a), "", 6.0) }
     }
     return out
+}
+
+/** Me in the middle of the map between [top] and [cards] (pixels): [always], or only when I'm outside it or within [edge] of its end. */
+private fun keepMeInView(control: MapControl, map: app.pistio.core.map.ResortMap?, me: app.pistio.core.Coordinate?, top: Float, cards: Float, edge: Float, always: Boolean) {
+    if (me == null || map?.boundingBox?.contains(me) != true || cards == Float.MAX_VALUE) return
+    val p = control.pixel(me) ?: return
+    val near = minOf(edge, (cards - top) / 4)
+    if (always || p.y < top + near || p.y > cards - near || p.x < edge || p.x > control.width - edge) control.put(me, (top + cards) / 2, 14.0)
 }

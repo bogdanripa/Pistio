@@ -262,9 +262,7 @@ final class ScreenTourUITests: XCTestCase {
         sleep(3)
         el("startButton").tap()
         sleep(3)
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard") // "also when you're not using the app?"
-        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
-        if here(keep, 5) { keep.tap() }
+        keepWhileUsing()
         sleep(3)
         shot("recording")
         XCTAssertTrue(here(el("voiceButton"), 5), "the microphone isn't on the map")
@@ -601,6 +599,60 @@ final class ScreenTourUITests: XCTestCase {
         sleep(3)
         shot("go-there-anyway-route")
         XCTAssertTrue(el("routeGo").isHittable, "Go isn't on the screen")
+    }
+
+    /// A friend's meet-up (the card, guided there, who's coming) and mine, from the plan to everyone on their way.
+    func test20_meet_up() {
+        // It's always late morning here: after the lifts close the group has nowhere to meet, and the stop failed every evening.
+        Self.running = nil
+        defer { Self.running = nil }
+        // On red 49, a few hundred metres from each friend: everyone has a few slopes and lifts to the meeting point, not a walk through the woods.
+        launch(Self.everyday, at: CLLocation(latitude: 47.1653765, longitude: 11.8045527), env: ["TZ": Self.lateMorning])
+        guard here(el("startButton"), 90) else { return XCTFail("START isn't there") }
+        sleep(4)
+        el("startButton").tap() // friends meet up during a ski day: theirs is running, with a morning behind it
+        XCTAssertTrue(el("startButton").waitForNonExistence(timeout: 10), "the day didn't start")
+        sleep(3)
+        keepWhileUsing()
+        sleep(3)
+        Self.turn("meetup")
+        guard here(el("meetUpOffer"), 10) else { return XCTFail("the friend's meet-up has no card") }
+        sleep(1)
+        shot("meet-up-offer")
+        // The same in the group's chat, one tap from being guided there.
+        tab(1)
+        guard tap(id: "groupRow"), here(el("meetUpInChat"), 5) else { return XCTFail("the group's chat doesn't have the meet-up") }
+        shot("meet-up-chat")
+        XCTAssertTrue(el("meetUpInChat").label.contains(Self.texts["takeMeThere"] as? String ?? "?"), "no way there from the chat")
+        el("back").tap()
+        tab(0)
+        guard tap("takeMeThere"), here(el("meetUpMenu"), 15) else { return XCTFail("nobody guides me there") }
+        XCTAssertFalse(el("meetUpOffer").exists, "the card stayed after the answer")
+        sleep(3)
+        shot("meet-up-guided")
+        guard tap("endRoute") else { return }
+        sleep(2)
+        shot("meet-up-not-guided")
+        guard tap(id: "meetUpMenu"), tap("cantMakeIt") else { return }
+        XCTAssertTrue(el("meetUpMenu").waitForNonExistence(timeout: 5), "I said no and it's still there")
+
+        tab(1)
+        guard tap(id: "meetUp"), tap("planMeetUp"), tap(id: "meetUpOption") else { return }
+        sleep(3)
+        shot("meet-up-plan")
+        guard tap("guideEveryoneThere"), here(el("meetUpMenu"), 15) else { return XCTFail("mine didn't start") }
+        sleep(3)
+        shot("meet-up-mine")
+        tab(1)
+        guard tap(id: "meetUp") else { return }
+        sleep(3)
+        shot("meet-up-who")
+        pageDown()
+        shot("meet-up-who-below")
+        guard tap("endMeetUp") else { return }
+        question("meet-up-end") { tap("endMeetUp") }
+        dismissDialog()
+        close()
     }
 
     /// Opening hours, where they show: a lift's card and a resort's page, at the normal and the largest text.
@@ -1008,6 +1060,8 @@ final class ScreenTourUITests: XCTestCase {
         launch(["-onboarding", "YES"])
         sleep(2)
         shot("first-questions")
+        if tap(id: "sportSnowboard") { shot("first-questions-snowboard") }
+        if tap(id: "sportSki") { shot("first-questions-skis") }
         pageDown()
         shot("first-questions-below")
         if tap(id: "slopeColours") { pageDown(); shot("first-questions-colours") }
@@ -1066,8 +1120,23 @@ final class ScreenTourUITests: XCTestCase {
 
     // MARK: getting around
 
+    /// A day that starts asks for the location "also when you're not using the app": answered, or it covers the picture.
+    private func keepWhileUsing() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let keep = system.buttons.matching(NSPredicate(format: "label ==[c] 'Keep Only While Using'")).firstMatch
+        if here(keep, 5) { keep.tap() }
+    }
+
+    /// The time zone where it's eleven-something now.
+    private static var lateMorning: String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let ahead = 11 - utc.component(.hour, from: Date())
+        return "Etc/GMT" + (ahead > 0 ? "-\(ahead)" : "+\(-ahead)") // these names count the other way round
+    }
+
     private func launch(_ extra: [String] = [], at place: CLLocation = LongNamesUITests.mayrhofen, signedIn: Bool = true, name: String = "Tester",
-                        lang: String = ScreenTourUITests.lang) {
+                        lang: String = ScreenTourUITests.lang, env: [String: String] = [:]) {
         app = XCUIApplication()
         if let r = Self.running, r.switches == extra, r.place == place, signedIn, app.state == .runningForeground, home(start: extra.contains("-demoDay")) { return }
         Self.running = signedIn && lang == Self.lang && (extra.isEmpty || extra.contains("-demoDay")) ? (extra, place) : nil
@@ -1076,6 +1145,7 @@ final class ScreenTourUITests: XCTestCase {
         let me = signedIn ? ["-devSignIn", "YES", "-nameConfirmed", "YES", "-displayName", name] : ["-AppleLanguages", "(\(lang))"]
         app.launchArguments = me + ["-splashSeconds", "0.1", "-discardDay", "YES", "-messageRulesAgreed", "YES",
                                     "-truncationProbe", "YES", "-tourLang", lang] + extra
+        app.launchEnvironment = env
         app.launch()
         if extra.contains("-demoGroup") { tab(0) } // the made-up group opens on Friends
         if signedIn { LocationForTests.allow(app) }

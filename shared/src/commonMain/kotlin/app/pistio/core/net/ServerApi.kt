@@ -180,6 +180,17 @@ object ServerApi {
     fun unfollowShare(id: String) = delete("/api/shares/${enc(id)}/follow")
     fun endShare(id: String) = post("/api/shares/${enc(id)}/end")
 
+    /** A meeting point for these people, each guided there by their own phone (server/meetups.js), and for [groupId]'s chat. They come back with [shares]. */
+    fun createMeetUp(m: app.pistio.core.social.MeetUp, groupId: String? = null) = post("/api/meetups") {
+        put("id", m.id); put("destination", Json.parseToJsonElement(PistioJson.encodeShareDestination(m.destination)))
+        m.area?.let { put("area", it) }
+        groupId?.let { put("groupId", it) }
+        strings("people", m.people.map { it.id }); put("at", m.createdAt)
+    }
+    /** [status]: MeetUps.GOING, DECLINED or HERE. */
+    fun answerMeetUp(id: String, status: String) = post("/api/meetups/${enc(id)}/answer") { put("status", status) }
+    fun endMeetUp(id: String) = post("/api/meetups/${enc(id)}/end")
+
     /** Just arrived at a ski area: friends skiing here right now. My position is used for the check only. */
     fun arrival(area: String, at: Coordinate) = post("/api/arrival") { put("area", area); put("lat", at.latitude); put("lon", at.longitude) }
 

@@ -230,7 +230,7 @@ ${posts.slice(0, 40).map((p) => `<item><title>${esc(p.title)}</title><link>${HOS
   writeFileSync(new URL('sitemap.xml', site), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${HOST}${u}</loc></url>`).join('\n')}\n${posts.map((p) => `<url><loc>${HOST}${urlOf(p)}</loc><lastmod>${p.updated || p.date}</lastmod></url>`).join('\n')}\n</urlset>\n`);
   writeFileSync(new URL('llms.txt', site), `# Pistio
 
-> Pistio is a free ski and snowboard app for iPhone, Android, Apple Watch and Wear OS. It shows your friends live on the piste map when you're at the same ski area, gives spoken directions to slopes, lifts and huts, and records your ski day. The map and directions work without signal.
+> Pistio is a free ski and snowboard app for iPhone, Android, Apple Watch and Wear OS. It does three things first. It shows your friends live on the piste map when you're at the same ski area. It gives spoken, turn-by-turn directions to any slope, lift, hut or friend, on a route that fits the skier's level and the slope colours they want to avoid (beginners are kept off black slopes, snowboarders can turn off flat greens), and at the ski areas with live status it avoids closed slopes and lifts. And it finds the meeting point a whole group can reach soonest, with a separate route and arrival time for each person. It also records your ski day. The map and directions work without signal.
 
 - [Home](${HOST}/)
 - [Support and questions](${HOST}/support.html)

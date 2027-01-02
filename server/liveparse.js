@@ -1,9 +1,10 @@
 // Resorts' live status connectors: loading them, running them, and checking what they say before anyone sees it.
 //
 // A connector is a folder live-status/resorts/<area id>/ with
-// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours?, expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
+// - connector.json: { area, name, source, thirdParty?, hosts, timeZone, closes?, hours? (one, or a list by part of the season), expect: { lifts, slopes }, items: { <operator's id>: [our way ids] } }
 // - connector.js: two plain functions. requests(responses, ctx) says what to fetch next ([] when it has everything) and
-//   read(responses, ctx) turns the answers into { updatedAt?, items: [{ id, name, kind, status }] }.
+//   read(responses, ctx) turns the answers into { updatedAt?, listDay?, items: [{ id, name, kind, status }] }. listDay ("2026-12-30"): the
+//   day on a list that has no time. The connector says itself how old a list it still believes; skiers see the day, or its age.
 // Claude writes them after reading web pages, so they run in a locked process (livechild.js) and never fetch anything themselves.
 
 import { spawn } from 'node:child_process';
@@ -27,6 +28,8 @@ const bad = (why) => { throw new ConnectorError('bad_connector', why); };
 const time = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 /** "08:30-16:30" -> { opens, closes }, or null. */
 export const span = (s) => { const [opens, closes, more] = String(s).split('-'); return time(opens) && time(closes) && !more && opens < closes ? { opens, closes } : null; };
+/** The hours of [spec] on [date]: its only ones, or of several parts of the season, in order, the first that hasn't ended (else the last). Null without any. */
+export const hoursOn = (spec, date) => { const all = [spec?.hours ?? []].flat(); return all.find((h) => date <= h.until) ?? all.at(-1) ?? null; };
 const zone = (tz) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 
 /** Throws unless [spec], a connector.json, is one for [area]. */
@@ -41,8 +44,12 @@ export function checkSpec(spec, area) {
   if (typeof spec.timeZone !== 'string' || !zone(spec.timeZone)) bad('timeZone');
   if (spec.closes !== undefined && !time(spec.closes)) bad('closes');
   if (spec.hours !== undefined) {
-    const { area: usual, lifts = {}, until } = spec.hours || {};
-    if (!span(usual) || typeof lifts !== 'object' || !Object.values(lifts).every(span) || !/^20\d\d-\d\d-\d\d$/.test(until)) bad('hours');
+    const all = [spec.hours].flat();
+    if (!all.length || all.length > 12) bad('hours');
+    all.forEach((h, i) => {
+      const { area: usual, lifts = {}, until } = h || {};
+      if (!span(usual) || !lifts || typeof lifts !== 'object' || !Object.values(lifts).every(span) || !/^20\d\d-\d\d-\d\d$/.test(until) || (i && until <= all[i - 1].until)) bad('hours');
+    });
   }
   if (!KINDS.every((k) => Number.isInteger(spec.expect?.[`${k}s`]) && spec.expect[`${k}s`] >= 0) || spec.expect.lifts + spec.expect.slopes < 1) bad('expect');
   const items = spec.items && typeof spec.items === 'object' && !Array.isArray(spec.items) ? Object.entries(spec.items) : bad('items');
@@ -103,7 +110,7 @@ export function runConnector(code, call, input) {
 
 const clean = (s, max) => (typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, max) : '');
 
-/** What read() returned, checked and tidied: { updatedAt (epoch s or null), items }. Throws bad_answer rather than show half a board. */
+/** What read() returned, checked and tidied: { updatedAt (epoch s or null), listDay (only when it's not today), items }. Throws bad_answer rather than show half a board. */
 export function checkAnswer(answer, spec, t) {
   const no = (why) => { throw new ConnectorError('bad_answer', why); };
   if (!answer || !Array.isArray(answer.items) || !answer.items.length || answer.items.length > 2000) no('no items');
@@ -126,7 +133,14 @@ export function checkAnswer(answer, spec, t) {
     updatedAt = Date.parse(answer.updatedAt) / 1000;
     if (!Number.isFinite(updatedAt) || updatedAt > t + 6 * 3600 || !/(Z|[+-]\d\d:?\d\d)$/.test(answer.updatedAt)) no('updatedAt is not a past time with its zone');
   }
-  return { updatedAt, items };
+  let listDay = null;
+  if (answer.listDay !== undefined && answer.listDay !== null) {
+    const day = /^20\d\d-\d\d-\d\d$/.test(answer.listDay) ? Date.parse(`${answer.listDay}T12:00:00Z`) / 1000 : NaN;
+    if (!Number.isFinite(day) || updatedAt !== null) no('listDay is a day, and only without updatedAt');
+    // Builds of the app that don't know listDay show an age: that of the day's noon.
+    if (answer.listDay < contextAt(t, spec.timeZone).localDate) { listDay = answer.listDay; updatedAt = day; }
+  }
+  return { updatedAt, ...(listDay && { listDay }), items };
 }
 
 /** What a connector is told about now. */

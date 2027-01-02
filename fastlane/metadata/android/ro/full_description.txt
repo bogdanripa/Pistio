@@ -1,32 +1,30 @@
-Pistio vine cu tine la schi: îți înregistrează ziua, te duce cu vocea pe munte și strânge gașca la loc.
+Pistio îți arată unde îți sunt prietenii pe pârtii, te duce la ei pe un traseu pe nivelul tău și strânge gașca la loc.
 
-ÎNREGISTREAZĂ ZIUA
-• Pornești ziua de schi și bagi telefonul în buzunar. Pistio știe singur ce e coborâre, ce e instalație și ce e pauză.
-• Coborâri, diferență de nivel, distanță, viteză maximă și timp pe zăpadă: pe zi, pe sezon și de când schiezi.
-• Importă istoricul din Ski Tracks (.skiz) și fișiere GPX. Ce ai deja nu se dublează.
+1. VEZI UNDE ÎȚI SUNT PRIETENII
+Deschizi harta și îi vezi: cine schiază, cine e pe o instalație, cine s-a oprit. Apeși pe un prieten și vezi cât e până acolo, îi scrii sau mergi la el.
+• Vă vedeți live când sunteți în aceeași stațiune. Pui pauză oricând.
+• Adaugi un prieten în câteva secunde: scuturați telefoanele împreună, scanezi un cod sau trimiți un link.
 
-DESCURCĂ-TE PE MUNTE
-• Harta cu pârtii, instalații, cabane, restaurante și toalete, din OpenStreetMap.
-• Trasee pe nivelul tău: zici „du-mă la pârtia 32” și vocea te duce, viraj cu viraj.
-• Vocea tace până ai de ales: atunci îți zice ce instalație să iei și pe ce parte.
-• Întreabă-l „e deschis Fortini?” sau „pe unde cobor mai ușor?” și îți răspunde.
-• Vezi ce instalații și pârtii a deschis stațiunea azi, iar traseul le ocolește pe cele închise.
-• Merge în română și engleză, cu recunoaștere vocală pe telefon.
+2. DIN A ÎN B, PE STILUL TĂU
+Zici „du-mă la pârtia 32” sau alegi o instalație, o cabană ori un prieten. Pistio găsește pârtiile și instalațiile potrivite și îți zice cu vocea fiecare viraj.
+• Ești la început? Pistio te ține departe de pârtiile negre și te întreabă întâi dacă nu e alt drum.
+• Ești pe snowboard? Scoți pârtiile verzi, prea plate, și le ocolește.
+• La stațiunile care publică asta, Pistio știe ce instalații și pârtii sunt deschise azi și le ocolește pe cele închise.
 
-SCHIAZĂ CU GAȘCA
-• „Unde sunt toți?” îți arată cine a ajuns, cine mai are câteva minute și cine a luat-o pe altă parte.
-• Meet Up alege locul unde vă strângeți cel mai repede.
-• Scuturați telefoanele unul lângă altul și sunteți prieteni.
-• Dintre schiori, doar prietenii și grupurile tale văd unde ești, și pui pauză oricând.
+3. VĂ STRÂNGEȚI FĂRĂ TELEFOANE
+Faci un grup pentru excursie. Când v-ați împrăștiat, Pistio găsește locul unde ajungeți toți cel mai repede.
+• Fiecare are drumul lui până acolo, pe nivelul lui, cu ora la care ajunge.
+• Ai ajuns primul jos? Vezi cine e aproape și cine a luat-o pe altă parte.
 
-FACEM HARTA ÎMPREUNĂ
-• Anunță o pârtie închisă, gheață sau o instalație oprită. Dispar singure după o vreme.
-• Lipsește o pârtie, o instalație sau un loc de mâncat? Îl adaugi din câteva atingeri.
-• Pistio învață din zilele schiate pârtiile care lipsesc de pe hartă.
-
-PE CEAS
+ȘI ÎNCĂ CEVA
+• Ziua ta de schi, înregistrată: coborâri, diferență de nivel, viteză maximă și distanță.
+• Cele mai apropiate toalete și locuri de mâncat, și ce toalete nu au scări.
+• Harta și traseele merg și fără semnal.
+• Vreme și webcam-uri.
 • Statisticile și drumul tău, pe Wear OS.
+• Sezoanele vechi, din Ski Tracks (.skiz) și fișiere GPX.
+• În română, engleză, germană, franceză, italiană și poloneză.
 
-Pistio e susținut de La Monitori.
+Pistio e susținut de La Monitori. Harta vine din OpenStreetMap.
 
 Pistio îți folosește locația cât înregistrezi o zi de schi sau urmezi un traseu, și cu ecranul stins, ca să poată înregistra și ghida în continuare. Nu îți vinde niciodată locația.

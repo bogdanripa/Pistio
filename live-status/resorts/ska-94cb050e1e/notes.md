@@ -13,8 +13,12 @@ live piste map). www.serrechevalier.com, without the hyphen, is somebody else's 
 - Words: `ouvert(e)` is open, `fermé(e)` closed, `ouverture prévue` (expected to open) is scheduled. Anything else is unknown.
 - The resort's site says that outside 9:00-16:15 all slopes and lifts show as "prévision d'ouverture". So from 16:15 on, or when the
   update is from another day, `ouverture prévue` is unknown: it's about tomorrow.
-- `closes` is from that same sentence. `hours` is left out: it isn't said which lifts run earlier or later, nor is the last day
-  certain (Skipass says 18 April 2027, others 11 April).
+- `closes` is from that same sentence.
+- `hours`, since 2027-01-01: the lift company's own timetable, a picture ("Fiche 'Horaires d'ouverture au public' 2026-2027") on
+  https://www.serrechevalier-pass.com/en/info, first and last ride up of every lift, in three parts: to 29 January, to 26 March, to 18 April.
+  From 7 February to 5 March the lifts of "Serre Che Ski XXL" open at 8:30 (https://www.serrechevalier-pass.com/en/and-also), "subject
+  to operating conditions". The area's own hours are ours: 9:00 to what most lifts do. Not in the timetable: Télécorde PRA LONG, Télécorde VILLENEUVE.
+  Briançon's lifts stop on 4 April; the board has to say so. Next winter's table comes in autumn.
 - Left out on purpose, as they aren't slopes: "Espaces raquettes" (snowshoes), "Espaces ludiques" (snowparks, boardercross), "Ski
   nordique", and "Liaisons" (Briançon to Chantemerle, Monêtier to Villeneuve): each is a way through several slopes and lifts.
 - Terms (https://www.skipass.com/connect/?action=conditions): nothing found about robots, automated reading or copying.

@@ -63,6 +63,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pistio.android.AppViewModel
 import app.pistio.android.data.Ability
 import app.pistio.core.routing.SlopeChoice
+import app.pistio.core.routing.Sport
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DownhillSkiing
+import androidx.compose.material.icons.filled.Snowboarding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 /** Blue / red / black: Fine, Rather not, Avoid. Used in onboarding and Settings. */
 @Composable
@@ -95,6 +102,29 @@ internal fun RoutePrefsRows(vm: AppViewModel) {
     row(app.pistio.core.i18n.SettingsWords.black(sp), Color.Black, p.black) { c -> vm.settings.update { it.copy(routePrefs = it.routePrefs.copy(black = c)) } }
 }
 
+/** Skis or snowboard, as two big tiles: side by side, one under the other at large text. */
+@Composable
+private fun SportTiles(chosen: Sport?, pick: (Sport) -> Unit) {
+    val labels = texts
+    @Composable
+    fun tile(sport: Sport, modifier: Modifier) {
+        val on = chosen == sport
+        Box(modifier.background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
+            // usage: logged by the caller
+            .clickable(role = Role.RadioButton) { pick(sport) }.semantics { selected = on }.testTag("sport_" + sport.name.lowercase())
+            .heightIn(min = 76.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(if (sport == Sport.SKI) Icons.Filled.DownhillSkiing else Icons.Filled.Snowboarding, null, Modifier.size(28.dp), tint = Look.ink)
+                FitText(sport.label(labels), style = MaterialTheme.typography.titleMedium, color = Look.ink, maxLines = 1)
+            }
+            // In the corner: beside the word it fell to a second line.
+            if (on) Icon(Icons.Filled.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp), tint = Look.ink)
+        }
+    }
+    if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Sport.entries.forEach { tile(it, Modifier.fillMaxWidth()) } }
+    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Sport.entries.forEach { tile(it, Modifier.weight(1f)) } }
+}
+
 /** First run, after sign-in: "How do you ski?", so Pistio never sends a beginner down a black. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -112,12 +142,13 @@ internal fun LevelScreen(vm: AppViewModel) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(texts.howDoYouSki, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Look.ink)
             Text(texts.pistioPicksRoutesYoullEnjoy, color = Look.grey)
+            SportTiles(s.sport) { to -> Usage.tap("sport", mapOf("sport" to to.name.lowercase())); vm.settings.update { it.withSport(to) } }
             Ability.entries.forEach { a ->
                 val on = s.ability == a
                 Column(Modifier.fillMaxWidth().background(if (on) Look.pick else Look.tile, RoundedCornerShape(16.dp))
                     .clickable { Usage.tap("level", mapOf("level" to a.name)); vm.settings.update { it.withLevel(a) } }.padding(16.dp)) {
                     Text(a.label + if (on) "  ✓" else "", style = MaterialTheme.typography.titleMedium, color = Look.ink)
-                    Text(a.blurb, style = MaterialTheme.typography.bodyMedium, color = Look.grey)
+                    Text(a.blurb(s.sport), style = MaterialTheme.typography.bodyMedium, color = Look.grey)
                 }
             }
             Column(Modifier.bringIntoViewRequester(nameSpot), verticalArrangement = Arrangement.spacedBy(14.dp)) { NameField(vm, name) }
@@ -134,7 +165,7 @@ internal fun LevelScreen(vm: AppViewModel) {
         // Always in sight: at the end of the page, people picked a level over and over and never found the way on.
         HorizontalDivider()
         Button({
-            Usage.tap("onboarding_done", mapOf("country" to (country != null)))
+            Usage.tap("onboarding_done", mapOf("country" to (country != null), "sport" to (s.sport?.name?.lowercase() ?: "none")))
             if (name.save(vm)) {
                 country?.let { vm.container.events.liveIn(it, "onboarding") }
                 vm.settings.update { it.copy(askedLevel = true) }

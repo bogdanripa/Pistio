@@ -157,7 +157,7 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
                     }
                 } else androidx.compose.runtime.key(tick) {
                     Text("$heading · ${vm.navigator.arrivalLine(route.remainingSeconds)}",
-                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(onClick = { Usage.tap("route_mute", mapOf("on" to !settings.voiceGuidance)); vm.settings.update { it.copy(voiceGuidance = !it.voiceGuidance) } }) {
@@ -173,7 +173,10 @@ internal fun RouteBanner(vm: AppViewModel, route: ActiveRoute, onOpen: () -> Uni
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
             color = MaterialTheme.colorScheme.onSurface)
     }
-    RideShareRow(vm, route)
+    val meeting by vm.container.meetUps.view.collectAsStateWithLifecycle()
+    // Going to a meet-up: who's coming. It takes the place of "Share ride", which would say the same thing twice.
+    val there = meeting.active?.let { vm.container.meetUps.place(it) == route.title } ?: false
+    if (meeting.active != null && (there || meeting.active?.ended == false)) MeetUpRow(vm, meeting, goingThere = there) else RideShareRow(vm, route)
     // A clearly faster way showed up (busy lift, another turn taken): one tap to take it, never switched by itself.
     route.fasterLine?.let { line ->
         Row(Modifier.fillMaxWidth().background(Brand.hero, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -390,6 +393,12 @@ internal fun SettingsSheet(vm: AppViewModel, header: @Composable androidx.compos
         ToggleRow(SettingsWords.shareWaits(sp), s.contributeTraces) { v -> vm.settings.update { it.copy(contributeTraces = v) } }
         ToggleRow(SettingsWords.newSlopes(sp), s.shareNewSlopes) { v -> vm.container.newSlopes.turn(v) }
         Text(SettingsWords.privacyHelp(sp), style = MaterialTheme.typography.bodySmall)
+        // Nobody changes this often: down here, not with the level (Bogdan, 1 Jan 2027).
+        SectionTitle(sp.texts.sportQuestion)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // usage: logged as ui/setting
+            app.pistio.core.routing.Sport.entries.forEach { r -> FilterChip(s.sport == r, { vm.settings.update { it.withSport(r) } }, { Text(r.label(sp.texts)) }) }
+        }
         SectionTitle(SettingsWords.account(sp))
         val account by vm.account.account.collectAsStateWithLifecycle()
         account?.let { a -> Text(listOfNotNull(a.name, a.email).joinToString(" · "), style = MaterialTheme.typography.bodyMedium) }

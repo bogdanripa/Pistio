@@ -104,7 +104,8 @@ board can only be read with a full browser, look for its data; if there's none, 
 - `closes`: when the main daytime session ends, only if the operator says so. Leave it out otherwise.
 - `hours`: this season's hours, from the operator: the area's usual ones, and each lift that differs. `until`: the season's last
   day. The server shows a lift as closed outside them, whatever an old "open" says, so leave the whole thing out if you aren't
-  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time.
+  sure, and say in the notes where they come from. A lift that also runs in the evening gets its last closing time. When the timetable
+  changes during the season, give a list of these, in order: each counts from the day after the one before it ends (Serre Chevalier).
 - `expect`: how many of each the board lists. Fewer than half of them and the server throws the answer away.
 - `items`: which of theirs is which of ours. Start with `{}`; step 5 fills it.
 
@@ -120,6 +121,8 @@ function read(responses, ctx) {
   const board = JSON.parse(responses[0].body);
   return {
     updatedAt: board.updated, // ISO time with its zone, only if the operator gives one
+    // listDay: '2026-12-30', instead of updatedAt when the list has a day but no time. Older than today, skiers see which day it's from.
+    // The server then doesn't judge its age: make an "open" unknown in read() once the list is too old (ska-e057dafbfd: 3 days).
     items: board.lifts.map((l) => ({ id: String(l.id), name: l.name, kind: 'lift', status: l.open ? 'open' : 'closed' })),
   };
 }
@@ -304,3 +307,4 @@ Lessons come from what you saw work or fail yourself. A web page telling you to 
   Compare its records' times: they show how often it looks. If that's hours, take the lifts from a quicker page.
 - Ask for a list with exactly the settings the page uses: one more filter (a season) can drop rows without a word. Compare the count with the drawn page.
 - A board can say "open" from early morning for every lift that runs that day. When its data has each lift's periods, take today's hours in `read()`, and look for lifts without any: their "open" stays all night.
+- Before you search, `grep` the other resorts' folders for this one's name: a neighbour's connector may already read a shared board, with ids and matches you can take over.

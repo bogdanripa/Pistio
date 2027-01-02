@@ -56,6 +56,8 @@
   "leftGroup": "{group}: {who} ist nicht mehr dabei",
   "likeYesterday": "Fast wie gestern.",
   "locale": "de-DE",
+  "meetUpBody": "{name} schlägt ein Treffen vor. Tippe für deinen Weg.",
+  "meetUpTitle": "Treffpunkt: {place}",
   "message_apres": "Après?",
   "message_eta": "Wie lang noch?",
   "message_eta_min": "Gleich",

@@ -2,15 +2,20 @@ package app.pistio.core
 
 import app.pistio.core.guidance.ManeuverBuilder
 import app.pistio.core.map.OsmImporter
+import app.pistio.core.map.PisteDifficulty
 import app.pistio.core.map.Villages
 import app.pistio.core.map.WayType
+import app.pistio.core.routing.Participant
+import app.pistio.core.routing.MeetUpPlanner
 import app.pistio.core.routing.Itinerary
 import app.pistio.core.routing.LegKind
 import app.pistio.core.routing.Route
+import app.pistio.core.routing.RouteStep
 import app.pistio.core.routing.RoutePreferences
 import app.pistio.core.routing.Router
 import app.pistio.core.routing.RoutingConditions
 import app.pistio.core.routing.SkierProfile
+import app.pistio.core.routing.Sport
 import app.pistio.core.voice.VoiceCommands
 import kotlin.math.abs
 import kotlin.test.Test
@@ -65,6 +70,18 @@ class RealTripsTest {
         assertTrue(route.duration in 55 * 60.0..70 * 60.0, "${route.duration / 60} min")
     }
 
+    /** The same trip for the same level: a snowboarder is kept off greens a skier takes, and it costs the boarder little. */
+    @Test
+    fun skisAndSnowboardGoTheirOwnWay() {
+        val to = valleys.nearestNode(Coordinate(45.4088637, 6.629398))!!
+        fun route(s: Sport) = Router(valleys).options(Coordinate(45.3142, 6.544), null, to,
+            RoutePreferences.INTERMEDIATE.on(s).applyTo(SkierProfile.INTERMEDIATE), open).first()
+        fun greens(r: Route) = r.steps.filter { valleys.ways[it.wayId]?.difficulty == PisteDifficulty.NOVICE }.sumOf { it.distance }
+        val ski = route(Sport.SKI); val board = route(Sport.SNOWBOARD)
+        assertTrue(greens(board) < greens(ski))
+        assertTrue(ski.duration <= board.duration && board.duration < ski.duration + 10 * 60)
+    }
+
     /**
      * And back. Not 270 m on foot, 6 m up, to chairlift Biollay: "I would never do this. 99% of the time skiers go down,
      * not up. you go up only as a last resort" (Bogdan, 2026-12-24). Down the green to the gondola, though greens are "rather not".
@@ -86,6 +103,58 @@ class RealTripsTest {
         val first = route.steps.first { it.type == WayType.LIFT }
         val station = mayrhofen.ways.getValue(first.wayId).geometry.first()
         assertTrue(mayrhofen.nodes[first.startNode].distanceTo(station) < 50 && first.wait > 0, first.toString())
+    }
+
+    /** One of them has stopped on a black above their level: the group still gets a place everyone can reach. */
+    @Test
+    fun aFriendOnASlopeAboveTheirLevelStillMeets() {
+        val mayrhofen = OsmImporter.build("mayrhofen", "Mayrhofen", RealTripsTest::class.java.getResource("/mayrhofen-osm.json")!!.readText())
+        val onBlack = Participant("b", "Mihai", Coordinate(47.1573633, 11.860336), SkierProfile.INTERMEDIATE, 0.0)
+        val group = listOf(Participant("a", "Ana", Coordinate(47.1640, 11.8420), SkierProfile.ADVANCED, 0.0), onBlack)
+        val best = MeetUpPlanner(Router(mayrhofen), open).recommend(group).first()
+        assertEquals(setOf("a", "b"), best.routes.keys)
+        assertEquals(emptyList(), MeetUpPlanner(Router(mayrhofen), open).plan(group, best.meetingNode, best.meetingName).unreachable)
+        // Ana is up in the woods: her walk to the first lift counts, and her line starts where she stands.
+        val ana = best.routes.getValue("a")
+        assertTrue(ana.geometry.first().distanceTo(group[0].position) < 20 && ana.duration > 600, "${ana.duration} s")
+    }
+
+    /** The longest stretch on foot (m) after the start: walks and skates in a row. */
+    private fun longestWalk(r: Route): Double {
+        var now = 0.0; var most = 0.0
+        for (s in r.steps) { now = if (s.type == WayType.CONNECTOR && s.wayId != RouteStep.TO_START) now + s.distance else 0.0; most = maxOf(most, now) }
+        return most
+    }
+
+    /**
+     * "We should only guide skiers to walk if there is really no other way. A few metres is obviously fine" (Bogdan,
+     * 2027-01-01). Kaya to Le Chalet de Pierres had walks of 146 and 205 m in it, and back one of 83: none was needed.
+     */
+    @Test
+    fun nobodyWalksWhereSlopesAndLiftsGo() {
+        val kaya = Coordinate(45.3142, 6.544); val pierres = Coordinate(45.4088637, 6.629398)
+        for ((a, b) in listOf(kaya to pierres, pierres to kaya)) for (r in Router(valleys).options(a, null, valleys.nearestNode(b)!!, skier, open))
+            assertTrue(longestWalk(r) < 100, "${longestWalk(r)} m: ${r.summary}")
+        assertTrue(longestWalk(Router(valleys).route(kaya, valleys.nearestNode(pierres)!!, skier, open)!!) <= 60)
+        assertTrue(longestWalk(Router(valleys).route(pierres, valleys.nearestNode(kaya)!!, skier, open)!!) <= 60)
+    }
+
+    /** From every lift's top to every lift's bottom in Ischgl: a walk over 80 m only where the rest takes far longer, or nothing goes. */
+    @Test
+    fun aWalkIsTheLastResort() {
+        val lifts = map.ways.values.filter { it.isLift && !it.closedForGood }
+        var trips = 0; var walks = 0
+        for (a in lifts) {
+            val tree = router.tree(map.nearestNode(a.geometry.last())!!, skier, open)
+            for (b in lifts) {
+                if (a.id == b.id) continue
+                val r = router.route(map.nearestNode(b.geometry.first())!!, tree, skier, open) ?: continue
+                trips++
+                if (longestWalk(r) > 80) walks++
+            }
+        }
+        println("Ischgl: $walks of $trips trips have a walk over 80 m")
+        assertTrue(trips > 500 && walks < trips / 10, "$walks of $trips")
     }
 
     private fun options(from: Coordinate, to: Coordinate) = router.options(from, null, map.nearestNode(to)!!, skier, open)

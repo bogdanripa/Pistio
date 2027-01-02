@@ -56,6 +56,8 @@
   "leftGroup": "{who} left {group}",
   "likeYesterday": "Much like yesterday.",
   "locale": "en-GB",
+  "meetUpBody": "{name} wants to meet up. Tap for your own way there.",
+  "meetUpTitle": "Meeting point: {place}",
   "message_apres": "Après?",
   "message_eta": "ETA?",
   "message_eta_min": "Soon",

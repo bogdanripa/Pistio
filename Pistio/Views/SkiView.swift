@@ -102,6 +102,8 @@ struct SkiView: View {
     @State private var track = LiveTrackLayer()
     /// The view people had when they left the app: a map that was put away meanwhile comes back there.
     @State private var leftAt: MapCamera?
+    /// Where the cards at the bottom begin, on the screen: guided, the map keeps me above them.
+    @State private var cardsTop: CGFloat = .infinity
     /// The live drawer's height; pulled all the way up it covers the search bar and the cards.
     @State private var drawer: RecordingPanel.Stop = .peek
     @MainActor private static var openedFriend = false
@@ -153,8 +155,13 @@ struct SkiView: View {
                     .padding(.horizontal)
                 }
                 if !drawerFull { VStack(spacing: 8) {
-                    if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
+                    // One card at a time: a meeting point asks for an answer, a shared ride can wait.
+                    if let meet = model.meetUps.view.offer { MeetUpOfferCard(meetUp: meet) }
+                    else if let offer = model.rideShares.offer { RideShareOfferCard(share: offer) }
                     if model.navigator.route != nil { GuidanceBanner(showSteps: $showRoute) }
+                    else if model.meetUps.view.active?.ended == false {
+                        MeetUpRow(goingThere: false).padding(12).overMap(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    }
                     if let g = model.regroup.summary { GroupCard(summary: g) }
                     if awayPrompt {
                         ResortPickerPrompt { withAnimation { awayDismissed = true } }
@@ -162,12 +169,14 @@ struct SkiView: View {
                     // "Skiing is better with friends": only when nothing else is on the map, and never while recording.
                     // Friends already skiing (on the Start card) say it better: then no nudge.
                     // A short screen with the Start card leaves no room for it: it waits for another open.
-                    if !awayPrompt, opening == nil, !model.recorder.isRecording, model.rideShares.offer == nil, model.navigator.route == nil,
+                    if !awayPrompt, opening == nil, !model.recorder.isRecording, model.rideShares.offer == nil,
+                       model.meetUps.view.offer == nil, model.meetUps.view.active == nil, model.navigator.route == nil,
                        model.regroup.summary == nil, skiing.isEmpty, !(compactHeight && here), model.friendNudge.shows(.home) {
                         FriendNudgeCard(shaking: $shaking).transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .padding(.horizontal) }
+                .padding(.horizontal)
+                .onGeometryChange(for: CGFloat.self) { ($0.frame(in: .global).minY / 8).rounded() * 8 } action: { cardsTop = $0 } }
                 // Away from a resort or only looking at one: no START (the away card, or the Exploring bar with
                 // "Back to where I am"). START needs me in the area.
                 if model.recorder.isRecording {
@@ -630,6 +639,7 @@ struct SkiView: View {
             // centre) below them instead of under the clock.
             // A finger in that strip doesn't move the map: a preview has no search bar there, and wants all of it.
             .safeAreaPadding(.top, model.previews.active ? 0 : 116)
+            .modifier(KeepMeInView(camera: $camera, map: geo.frame(in: .global), top: 116, cardsTop: cardsTop, stepsOpen: showRoute))
             .mapControls {
                 if !model.previews.active {
                     MapCompass()
@@ -816,29 +826,29 @@ struct SkiView: View {
     }
 }
 
-/// "George is nearby": a crew friend just came within a few hundred metres after a while away.
+/// "George is nearby": a crew friend just came within a few hundred metres after a while away. One small line, and not
+/// for long: it stands over the map, where the friend is. The notification says it too.
 struct NearbyBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let a = model.nearby.last {
-            HStack(spacing: 12) {
-                Text(String(a.name.prefix(1)).uppercased()).font(.display(18)).foregroundStyle(Color.brandBlue)
-                    .frame(width: 38, height: 38).background(Circle().fill(.white))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(a.title).font(.body(16, .heavy)).foregroundStyle(.white)
-                    Text(a.text).font(.body(13)).foregroundStyle(.white.opacity(0.9)).lineLimit(2)
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Text(String(a.name.prefix(1)).uppercased()).font(.display(13)).foregroundStyle(Color.brandBlue)
+                    .frame(width: 24, height: 24).background(Circle().fill(.white))
+                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(Brand.glow, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.leading, 6).padding(.trailing, 14).padding(.vertical, 6)
+            .background(Brand.glow, in: RoundedRectangle(cornerRadius: 18))
             .compositingGroup() // the shadow of the shape only, not of the words on it
-            .shadow(radius: 6, y: 3)
+            .shadow(radius: 4, y: 2)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("nearbyBanner")
             .onTapGesture { Analytics.tap("nearby_banner_close"); model.nearby.last = nil }
             .task(id: a.title) {
-                try? await Task.sleep(for: .seconds(20))
-                model.nearby.last = nil
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { model.nearby.last = nil } // a second friend has their own 8 seconds
             }
         }
     }

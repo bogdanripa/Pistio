@@ -24,7 +24,9 @@ export const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const weekday = (day) => WEEKDAYS[new Date(`${day}T12:00:00Z`).getUTCDay()];
 /** "Sat 26 Dec, 14:34": the resort's own time. */
-export function stamp(t, tz) { const { day, min } = localAt(t, tz); return `${weekday(day)} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}, ${clock(min)}`; }
+export function stamp(t, tz) { const { day, min } = localAt(t, tz); return `${dayName(day)}, ${clock(min)}`; }
+/** "Wed 30 Dec", of "2026-12-30". */
+export const dayName = (day) => `${weekday(day)} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 /** "4 min ago", and the day and hour once that's more telling. */
 export function ago(t, now, tz) {
   const s = Math.max(0, now - t);
