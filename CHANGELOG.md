@@ -4,6 +4,14 @@ What's new in every version, for skiers. The website's https://pistioapp.com/cha
 
 Every version bump adds its entry on top, in the same pull request; the checks fail without it. Same format as below: `## version - date`, one bold line that sums it up, then a short list. Write what a skier notices, most important first. Leave out server, staff and build work.
 
+## 1.0.22 - 2 January 2027
+**Meet-ups in colour.**
+- Meeting up: everyone has their own colour on the map, also where you ski the same slopes, and "Everyone there by" matches the last one to arrive.
+- Meet-up suggests each place only once.
+- When a friend is nearby, a small line says so and leaves the map in view.
+- On a snowboard, routes now avoid greens where possible for beginners too.
+- Lift opening hours at Serre Chevalier, and live status at Pinzolo.
+
 ## 1.0.21 - 1 January 2027
 **Meet-ups that guide everyone there.**
 - Set a meeting point and every friend in the meet-up gets it: each phone guides its own skier there, and you see who's on the way and who can't make it.
