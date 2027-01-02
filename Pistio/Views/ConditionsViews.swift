@@ -637,6 +637,7 @@ struct ResortPageView: View {
     /// "Every lift and slope", and every lift's hours, unfolded.
     @State private var listOpen = false
     @State private var hoursOpen = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View { trackedBody.tracked("ResortPageView") }
 
@@ -739,11 +740,24 @@ struct ResortPageView: View {
     /// The ski area's hours; a tap unfolds every lift's.
     @ViewBuilder private func hoursTile(_ line: String, _ rows: [HoursRow]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            let title = HStack(spacing: 8) {
-                Label(line, systemImage: "clock.fill")
-                    .font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading).fitLines(nil)
-                Spacer(minLength: 0)
-                if !rows.isEmpty { chevron(hoursOpen ? "chevron.up" : "chevron.down") }
+            // "08:00–16:00" stays on one line. At the largest text the icon and the arrow sit on a row of their own, so
+            // the words get the tile's whole width ("Remontée/s ouvertes" broke beside them on an iPhone SE).
+            let words = line.replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}")
+            let arrow = Group { if !rows.isEmpty { chevron(hoursOpen ? "chevron.up" : "chevron.down") } }
+            let title = Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack { Image(systemName: "clock.fill").foregroundStyle(Color.brandInk); Spacer(minLength: 0); arrow }
+                        Text(words).font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading).fitLines(nil)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        Label(words, systemImage: "clock.fill")
+                            .font(.body(16, .bold)).foregroundStyle(Color.brandInk).multilineTextAlignment(.leading).fitLines(nil)
+                        Spacer(minLength: 0)
+                        arrow
+                    }
+                }
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
             if rows.isEmpty {

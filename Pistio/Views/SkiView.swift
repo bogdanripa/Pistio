@@ -830,13 +830,14 @@ struct SkiView: View {
 /// for long: it stands over the map, where the friend is. The notification says it too.
 struct NearbyBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let a = model.nearby.last {
             HStack(spacing: 8) {
                 Text(String(a.name.prefix(1)).uppercased()).font(.display(13)).foregroundStyle(Color.brandBlue)
                     .frame(width: 24, height: 24).background(Circle().fill(.white))
-                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
+                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
             .padding(.leading, 6).padding(.trailing, 14).padding(.vertical, 6)
             .background(Brand.glow, in: RoundedRectangle(cornerRadius: 18))

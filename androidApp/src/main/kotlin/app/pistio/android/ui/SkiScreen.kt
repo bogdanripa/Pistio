@@ -680,7 +680,9 @@ private fun NearbyBanner(vm: AppViewModel) {
                 Text(a.name.take(1).uppercase(), fontFamily = PistioType.Display, fontSize = 13.sp, color = Brand.Blue)
             }
             Spacer(Modifier.width(8.dp))
-            Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Four lines at the biggest font sizes: two cut "Georgiana è a 180 m: Blaue 52 Hasenmuldena…" on a big phone.
+            val lines = if (LocalDensity.current.fontScale > 1.3f) 4 else 2
+            Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
