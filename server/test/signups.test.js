@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
 import { createApp, migrate } from '../server.js';
+import { readFileSync } from 'node:fs';
+import { resortNames } from '../staff.js';
+import { whereIs } from '../towns.js';
 import { TEST_PREFIX } from '../testaccounts.js';
 
 const KEY = 'k'.repeat(40);
@@ -112,7 +115,7 @@ test('says where they live and where they are now', async () => {
       await settle();
       assert.equal((await place(token, 45.6, 25.55, 'poiana-brasov')).status, 200);
       await settle();
-      assert.equal(sent.at(-1).text, '📍 Radu is at Poiana Brașov.');
+      assert.equal(sent.at(-1).text, '📍 Radu is at Poiana Brașov, near Brașov.');
 
       // An app from before says it only in its logs; an area we don't know stays out.
       for (const [id, name, area, said] of [['p5', 'Ina', 'madonna-di-campiglio', ', now at Madonna di Campiglio'], ['p6', 'Oana', 'made up', '']]) {
@@ -139,6 +142,22 @@ test('says where they live and where they are now', async () => {
       assert.deepEqual((await pool.query(`SELECT 1 FROM locations WHERE user_id LIKE 'google:p%'`)).rows, []);
     } finally { await pool.query(`DELETE FROM users WHERE id LIKE 'google:p%'`); }
   });
+});
+
+test('the town or the resort people know it by', async () => {
+  const resorts = resortNames(), id = (name) => 'ska-' + rows.find((r) => r[1] === name)[0];
+  const rows = readFileSync(new URL('../../shared/catalog/skiareas.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t'));
+  const r = (x) => Math.round(x * 20) / 20; // as the phone rounds
+  const at = async (lat, lon, area) => { const p = await whereIs(r(lat), r(lon), area && id(area), resorts); return [p.area, p.town]; };
+  assert.deepEqual(await at(45.350, 25.551, 'Sinaia'), ['Sinaia', 'Sinaia']);
+  assert.deepEqual(await at(45.355, 25.556), [undefined, 'Sinaia']);
+  assert.deepEqual(await at(45.412, 25.537), [undefined, 'Bușteni']);
+  assert.deepEqual(await at(45.503, 25.576), [undefined, 'Predeal']);
+  for (const said of ['Val Gardena', 'Dolomiti Superski', 'Seiser Alm - Mont de Sëuc - Alpe di Siusi']) {
+    assert.deepEqual(await at(46.574, 11.672, said), ['Val Gardena', 'Ortisei'], said);
+  }
+  for (const said of ['Val Gardena', 'Dolomiti Superski']) assert.equal((await at(46.555, 11.76, said))[0], 'Val Gardena', said);
+  assert.equal((await at(46.55, 11.873, 'Dolomiti Superski'))[0], 'Alta Badia');
 });
 
 test('store reviewers and test accounts send nothing', async () => {
