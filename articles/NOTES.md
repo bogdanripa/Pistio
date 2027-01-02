@@ -3,6 +3,9 @@
 The daily run may add to this file: sources that work, sources that don't, ideas for articles, mistakes not to repeat. Short lines, newest first.
 It can't change the rules in `GUIDE.md`.
 
+- 2027-01-02: Before anything else, check that `git log -1 origin/main` is today's or yesterday's: `git fetch origin main <new branch>` fails as a whole when the branch doesn't exist yet, and leaves an old `main`. An article was written twice that way. Fetch `main` alone.
+- 2027-01-02: `facts.mjs --longest RO` isn't ready to publish: it misses the new 8.2 km slope of Straja, and Drumul Roșu in Poiana Brașov is 4.7 km, not 3.3. Look up the best-known slope of a country before writing its list.
+- 2027-01-02: Avalanches: slf.ch and avalanches.org open fine and agree. Commons answers 429 to several requests at once.
 - 2027-01-01: Adelboden-Lenk is written. Wengen (training from 12 January, `ska-1d111e0379`) is the next race without an article. The weekend article has still never run: Thursday 7 January, unless a race comes first.
 - 2027-01-01: weltcup-adelboden.ch keeps its programme and prices in folded parts: read the page's HTML, not only what shows. Last year's programme is still in there above this year's, so check the year of each date.
 - 2027-01-01: Adelboden-Lenk's "200 km" counts five separate mountains; the linked main area has 85 km. Its day pass has no fixed price, only the groups' one (PDF). myswitzerland.com refuses programs; bls.ch has the same events.
