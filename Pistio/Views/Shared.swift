@@ -276,6 +276,23 @@ private struct BrandList: ViewModifier {
     }
 }
 
+private struct SolidTopBar: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let color: Color?
+    func body(content: Content) -> some View {
+        content.toolbarBackground(color ?? (scheme == .dark ? Color.brandPage : Color(.systemGroupedBackground)), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .modifier(HardTopEdge())
+    }
+}
+
+/// Since iOS 26 the bar's buttons float as glass whatever its background: a hard edge keeps the rows out from under them.
+private struct HardTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.hard, for: .top) } else { content }
+    }
+}
+
 /// What floats over the map (search, chips, cards). The map is light in both modes, and glass over it would be a muddy
 /// grey in dark mode: there it's solid Navy.
 private struct OverMap<S: InsettableShape>: ViewModifier {
@@ -334,6 +351,9 @@ private struct MapTopShade: View {
 extension View {
     /// The page behind a List or Form (its rows: [BrandRows]).
     func brandList() -> some View { modifier(BrandList()) }
+    /// A sheet's top bar that scrolled content goes under, not through: since iOS 26 its buttons float as glass over the
+    /// rows, and at the largest text Cancel or OK stood on a chip or a step's name (and took the swipes meant for it).
+    func solidTopBar(_ color: Color? = nil) -> some View { modifier(SolidTopBar(color: color)) }
     func overMap(_ light: Material = .regularMaterial, in shape: some InsettableShape) -> some View { modifier(OverMap(shape: shape, light: light)) }
     func mapTopShade(dark: Bool) -> some View { overlay { MapTopShade(dark: dark) } }
 }

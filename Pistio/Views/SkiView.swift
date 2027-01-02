@@ -819,6 +819,7 @@ struct SkiView: View {
             .navigationBarTitleDisplayMode(.inline)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar { Button(model.speech.texts.done) { Analytics.tap("route_steps_done"); showRoute = false } }
+            .solidTopBar()
         }
         // Before the start: tall enough for where to, how long and a warning, whole above Go, also on the smallest phone.
         .presentationDetents(!model.navigator.awaitingStart ? [.medium, .large] : typeSize.isAccessibilitySize ? [.large] : [.height(520), .large])
@@ -830,13 +831,14 @@ struct SkiView: View {
 /// for long: it stands over the map, where the friend is. The notification says it too.
 struct NearbyBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let a = model.nearby.last {
             HStack(spacing: 8) {
                 Text(String(a.name.prefix(1)).uppercased()).font(.display(13)).foregroundStyle(Color.brandBlue)
                     .frame(width: 24, height: 24).background(Circle().fill(.white))
-                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(2)
+                Text(a.text).font(.body(14, .bold)).foregroundStyle(.white).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
             .padding(.leading, 6).padding(.trailing, 14).padding(.vertical, 6)
             .background(Brand.glow, in: RoundedRectangle(cornerRadius: 18))

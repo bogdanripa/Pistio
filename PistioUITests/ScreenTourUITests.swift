@@ -552,13 +552,29 @@ final class ScreenTourUITests: XCTestCase {
         sleep(5)
         shot("ski-route")
         // A step that isn't there: the way is planned again without it, with Undo under the steps.
-        let step = app.buttons.matching(identifier: "step").firstMatch
-        // The steps start below the fold, under Go: a swipe there would press Go.
-        for _ in 0..<5 where !(step.exists && step.isHittable && step.frame.maxY < el("routeGo").frame.minY) { pageDown() }
-        if step.exists {
+        // The steps start below the fold, under Go: a swipe there would press Go. Nor under the sheet's top bar, where OK
+        // takes the swipe: the first step whole between the two.
+        let steps = app.buttons.matching(identifier: "step")
+        let top = app.navigationBars.firstMatch.frame.maxY
+        func clear() -> XCUIElement? {
+            let go = el("routeGo").frame.minY
+            for i in 0..<steps.count {
+                let s = steps.element(boundBy: i)
+                if s.isHittable, s.frame.minY > top, s.frame.maxY < go { return s }
+            }
+            return nil
+        }
+        var found = clear()
+        for _ in 0..<5 where found == nil { pageDown(); found = clear() }
+        if let step = found {
             step.swipeLeft(velocity: .slow)
             shot("ski-route-step-swiped", bothLanguages: false)
-            if tap("notHere") {
+            // The one the swipe opened: the other rows' hidden ones have no place to tap, and asking fails the test.
+            let said = Self.texts["notHere"] as? String ?? ""
+            let opened = app.buttons.matching(NSPredicate(format: "label ==[c] %@", said)).allElementsBoundByIndex
+                .first { $0.frame.width > 0 && $0.frame.height > 0 && $0.frame.minX.isFinite && $0.frame.midX < app.frame.width }
+            if let opened { opened.tap() } else { XCTFail("the swipe didn't open “\(said)”") }
+            if opened != nil {
                 sleep(3)
                 shot("ski-route-without-it")
                 for _ in 0..<5 where !(el("fixUndo").exists && el("fixUndo").isHittable) { pageDown() }

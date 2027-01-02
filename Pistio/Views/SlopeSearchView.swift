@@ -62,6 +62,8 @@ struct SlopeSearchView: View {
                 MissingSheet(sp: model.speech, place: start == nil ? nil : model.speech.texts.missingStartsHere) { model.addMissing($0, start: start) }
             }
             .searchable(text: $query, prompt: texts.nameNumberOrColour)
+            // Since iOS 26 the field floats as glass at the bottom: the rows under it showed through the field and around it.
+            .modifier(SolidSearchEdge())
             .safeAreaInset(edge: .top) {
                 VStack(alignment: .leading, spacing: 8) {
                     Picker(texts.type, selection: $filter) {
@@ -195,5 +197,12 @@ struct SlopeDetailView: View {
         case .inferred: return texts.inferredNotVerifiedTitle
         default: return nil
         }
+    }
+}
+
+/// A hard, solid edge behind the floating search field (iOS 26 and later); nothing to do before.
+private struct SolidSearchEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectStyle(.hard, for: .bottom) } else { content }
     }
 }
