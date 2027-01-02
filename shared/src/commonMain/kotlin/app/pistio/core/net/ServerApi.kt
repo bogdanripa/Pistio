@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.abs
+import kotlin.math.round
 import kotlin.math.roundToLong
 
 /** One call to the Pistio server, for the phone to make. [body] is JSON; [auth]: with my session. */
@@ -247,6 +248,15 @@ object ServerApi {
     fun reportEventMessage(id: String) = post("/api/event-messages/${enc(id)}/report")
     fun homeCountry() = get("/api/home-country")
     fun setHomeCountry(code: String?) = put("/api/home-country") { put("country", code?.let(::JsonPrimitive) ?: JsonNull) }
+
+    /**
+     * Where a new skier is, once, for Pistio's team (the page "How do you ski?" says so): rounded to 0.05 degrees, about
+     * 5 km, and [area], the ski area they're at.
+     */
+    fun firstPlace(lat: Double, lon: Double, area: String?) = put("/api/first-place") {
+        put("lat", round(lat * 20) / 20); put("lon", round(lon * 20) / 20)
+        area?.let { put("area", it) }
+    }
 
     /** The country this phone's connection comes from, only to fill in "Where do you live?". */
     fun connectionCountry() = get("/api/country-guess")

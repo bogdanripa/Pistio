@@ -264,6 +264,7 @@ final class PistioServer {
     func sawEvents(_ ids: [String]) async throws { _ = try await ask(api.sawEvents(ids: ids)) }
     func homeCountry() async throws -> String? { replies.country(s: try await ask(api.homeCountry())) }
     func setHomeCountry(_ code: String?) async throws { _ = try await ask(api.setHomeCountry(code: code)) }
+    func setFirstPlace(_ c: Coordinate, area: String?) async throws { _ = try await ask(api.firstPlace(lat: c.latitude, lon: c.longitude, area: area)) }
     func connectionCountry() async -> String? { (try? await ask(api.connectionCountry())).flatMap { replies.country(s: $0) } }
 
     // MARK: Notifications

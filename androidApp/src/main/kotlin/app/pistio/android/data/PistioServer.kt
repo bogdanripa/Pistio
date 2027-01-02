@@ -225,6 +225,7 @@ class PistioServer(context: Context) {
     suspend fun sawEvents(ids: List<String>) { ask(ServerApi.sawEvents(ids)) }
     suspend fun homeCountry(): String? = ServerReply.country(ask(ServerApi.homeCountry()))
     suspend fun setHomeCountry(code: String?) { ask(ServerApi.setHomeCountry(code)) }
+    suspend fun setFirstPlace(c: Coordinate, area: String?) { ask(ServerApi.firstPlace(c.latitude, c.longitude, area)) }
     suspend fun connectionCountry(): String? = runCatching { ServerReply.country(ask(ServerApi.connectionCountry())) }.getOrNull()
 
     // Notifications

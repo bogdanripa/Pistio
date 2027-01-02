@@ -589,6 +589,26 @@ final class AppModel {
         if ok, clean != before { Task { try? await server.setName(clean) } }
     }
 
+    /// The page "How do you ski?" is answered on a new account: the first fix from here on tells Pistio's team the town
+    /// or ski area, once. Call it before the name is confirmed: an account that exists has its name already.
+    func oweFirstPlace() {
+        guard !isGuest, !settings.nameConfirmed, let id = account.account?.id else { return }
+        UserDefaults.standard.set(id, forKey: "firstPlaceFor")
+    }
+
+    private func sendFirstPlace(_ c: Coordinate) {
+        guard let id = UserDefaults.standard.string(forKey: "firstPlaceFor"), id == account.account?.id, server.hasSession,
+              !recorder.isDemo, Date().timeIntervalSince(firstPlaceTriedAt) > 5 * 60 else { return }
+        firstPlaceTriedAt = Date()
+        let area = autoResort.areaAt(c)?.id
+        Task {
+            guard (try? await server.setFirstPlace(c, area: area)) != nil else { return } // the next fix, five minutes on
+            UserDefaults.standard.removeObject(forKey: "firstPlaceFor")
+            Diag.log("onboarding", "first_place_sent", ["at_area": area != nil])
+        }
+    }
+    @ObservationIgnored private var firstPlaceTriedAt = Date.distantPast
+
     /// Explore's location button: one fix, then the map frames me and the area.
     var fitMeAndArea: Date?
     func locateMe() {
@@ -1083,6 +1103,7 @@ final class AppModel {
     private func handle(_ point: TrackPoint) {
         autoResort.onLocation(point.coordinate)
         if events.placeIsOld { placeEvents() }
+        sendFirstPlace(point.coordinate)
         stays.passing(point.coordinate, at: point.time)
         checkNearby(point.coordinate)
         if settings.shareLiveLocation { friends.publish(point, activity: recorder.currentActivity) }

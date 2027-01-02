@@ -123,6 +123,7 @@ struct LevelView: View {
                     .buttonStyle(TilePress())
                     .accessibilityIdentifier("whereDoYouLive")
                     Text(texts.doYouLiveInWhy).font(.footnote).foregroundStyle(Color(uiColor: .secondaryLabel))
+                    Text(texts.doYouLiveInTeam).font(.footnote).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 .padding(.top, 6)
                 Button { Analytics.tap("slope_colours", ["open": !colours]); withAnimation(.easeOut(duration: 0.2)) { colours.toggle() } } label: {
@@ -138,7 +139,7 @@ struct LevelView: View {
                 .accessibilityHint(texts.showMoreOrLess)
                 .accessibilityIdentifier("slopeColours")
                 if colours { RoutePrefsRows() }
-                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.confirmName(name); settings.askedLevel = true }
+                Button(texts.skip) { Analytics.tap("onboarding_skip"); model.oweFirstPlace(); model.confirmName(name); settings.askedLevel = true }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(Color(uiColor: .secondaryLabel))
                     .disabled(model.checkingName)
@@ -157,6 +158,7 @@ struct LevelView: View {
             Analytics.tap("onboarding_done", ["country": country != nil, "sport": model.settings.sport?.name.lowercased() ?? "none"])
             // Something typed that isn't a name (an email, one letter): the field says why, and may be off the screen.
             if !name.isEmpty, DisplayName.shared.problem(raw: name) != nil { withAnimation { page.scrollTo("name", anchor: .center) }; return }
+            model.oweFirstPlace()
             model.confirmName(name)
             if let country { model.events.live(in: country, from: "onboarding") }
             model.settings.askedLevel = true
