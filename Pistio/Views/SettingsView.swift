@@ -17,9 +17,10 @@ struct SettingsView: View {
         NavigationStack {
             Form { BrandRows {
                 Section {
-                    HStack(alignment: .bottom) {
+                    HStack(alignment: .bottom, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("PISTIO").font(.body(12, .bold)).tracking(1.5).foregroundStyle(Color.brandTeal)
+                                .lineLimit(1).fixedSize() // never "PISTI/O"
                             // One line, shrunk to fit beside Done: at the largest text "OPTIONEN"/"USTAWIENIA" broke mid-word.
                             Text(SettingsWords.shared.title(sp: sp).uppercased()).font(.display(34)).foregroundStyle(.white)
                                 .lineLimit(1).minimumScaleFactor(0.4)
