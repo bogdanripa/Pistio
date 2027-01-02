@@ -5,7 +5,7 @@
 // after the account is made, and Apple often gives none: so it waits a little for that name.
 //
 // It also says which country they live in, if they picked one on that screen, and where they are now, if they let Pistio
-// use their location (Bogdan, 2027-01-02): the ski area or the town, never the exact spot. Apps from 1.0.23 send that
+// use their location (Bogdan, 2027-01-02): the ski area or the town, never the exact spot. Apps from 1.0.22 send that
 // once, rounded (`PUT /api/first-place`); of older ones we only know when they arrived at a ski area, from the logs. It
 // isn't kept: only that it was said. When location is allowed after the message went, a second, short one says where.
 //
