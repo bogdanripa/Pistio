@@ -64,7 +64,7 @@ import { TELEMETRY_SCHEMA, purgeTelemetry } from './telemetry.js';
 import { HttpError, RAW, clientIp, now, readJson, send, sha256, str } from './http.js';
 import { GOOGLE_WEB_CLIENT, appleRefreshToken, appleRevoke, verifyAny } from './idtokens.js';
 import { PIC, userRoutes } from './accounts.js';
-import { signupNotice } from './signups.js';
+import { FIRST_PLACE_SCHEMA, signupNotice } from './signups.js';
 import { skiDayNotice } from './skidays.js';
 import { inviteRoutes } from './invites.js';
 import { areaDataRoutes } from './areadata.js';
@@ -363,12 +363,14 @@ export function createApp({
   const backup = backupRoutes({ q, HttpError, env, raw: RAW, store: backupStore,
     onRecording: (me, day) => badgeStep('day', () => syncBadgeDay(pool, me, day, resortBoxes, now())) });
 
+  const signups = signupNotice({ q, env, resorts, ...signupOptions });
   const users = userRoutes({ q, env, verify, apple, reviewLimit, testLimit, backup, groups, foundSlopes,
-    onSignup: signupNotice({ q, env, ...signupOptions }) });
+    onSignup: signups.onSignup });
 
   const routes = {
     ...sessions.routes,
     ...users.routes,
+    ...signups.routes,
     ...inviteRoutes({ q, pool, verify, shakes, social, groups, moderation, saveUser: users.saveUser }).routes,
     ...areaDataRoutes({ q, auth, maps, overpass, live, areaLimit, areaFetchLimit, areaFetchTotal, queueLimit, logLimit, logBudget, anonLogBudget,
       onLog: [skiDayNotice({ q, env, resorts, now, ...skiDayOptions }), (me, e) => live.dayStarted(me, e).catch((err) => console.error('live:', err.message))] }).routes,
@@ -510,7 +512,7 @@ export function createApp({
 
 export async function migrate(pool) {
   await pool.query(SCHEMA); await pool.query(OVERPASS_SCHEMA); await pool.query(TESTFLIGHT_SCHEMA);
-  await pool.query(FOUNDER_SCHEMA);
+  await pool.query(FOUNDER_SCHEMA); await pool.query(FIRST_PLACE_SCHEMA);
   await pool.query(COMMUNITY_SCHEMA);
   await pool.query(REACTIVATION_SCHEMA);
   await pool.query(TELEMETRY_SCHEMA); await pool.query(RIDESHARE_SCHEMA);

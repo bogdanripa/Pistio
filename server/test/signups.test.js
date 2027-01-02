@@ -20,7 +20,7 @@ before(async () => {
 after(() => pool.end());
 
 /** Runs [fn] with a server; `answers` are the gateway's, one per call, the last one repeated. */
-async function withApp(fn, { env = ENV, answers = [200], nameWait = { every: 20, named: 40, unnamed: 80 } } = {}) {
+async function withApp(fn, { env = ENV, answers = [200], nameWait = { every: 20, most: 80 } } = {}) {
   const sent = [], errors = [];
   const fetchImpl = async (url, options) => {
     const status = answers[Math.min(sent.length, answers.length - 1)];
@@ -65,7 +65,7 @@ test('waits for the name they pick on the first screen', async () => {
     assert.deepEqual(sent.map((s) => s.text.split('\n')[0]),
       ['🎿 New Pistio account: Gabriel (Apple, in the app).', '🎿 New Pistio account: Annie B. (Google, in the app).']);
     await pool.query(`DELETE FROM users WHERE id IN ('apple:8', 'google:9')`);
-  }, { nameWait: { every: 20, named: 5000, unnamed: 5000 } }); // long enough for a slow machine to send the name
+  }, { nameWait: { every: 20, most: 150 } }); // long enough for a slow machine to send the name
 });
 
 test('an account made on an invite page counts too', async () => {
@@ -75,6 +75,69 @@ test('an account made on an invite page counts too', async () => {
     assert.equal((await post('/api/invites/inv-signup/web', { credential: '3' })).status, 200);
     await settle();
     assert.deepEqual(sent.map((s) => s.text), ['🎿 New Pistio account: Ana 3 (Google, on an invite page).\n3 skiers so far.']);
+  });
+});
+
+test('says where they live and where they are now', async () => {
+  await withApp(async ({ post, sent }) => {
+    const join = async (idToken, name, country) => {
+      const { token } = (await post('/api/session', { idToken })).body;
+      await post('/api/me', { name }, token, 'PUT');
+      if (country) await post('/api/home-country', { country }, token, 'PUT');
+      return token;
+    };
+    const place = (token, lat, lon, area) => post('/api/first-place', { lat, lon, area }, token, 'PUT');
+    const last = () => sent.at(-1).text.split('\n').slice(0, -1).join(' | ');
+    try {
+      await join('p1', 'Ioana', 'RO');
+      await settle();
+      assert.equal(last(), '🎿 New Pistio account: Ioana (Google, in the app). | Lives in Romania.');
+
+      let token = await join('p2', 'Dan', 'RO');
+      assert.equal((await place(token, 46.75, 23.6)).status, 200);
+      await settle();
+      assert.equal(last(), '🎿 New Pistio account: Dan (Google, in the app). | Lives in Romania, now in Cluj-Napoca.');
+      const before = sent.length;
+      await place(token, 44.45, 26.1); // once
+      await settle();
+      assert.equal(sent.length, before);
+
+      token = await join('p3', 'Eva');
+      await place(token, 46.5, 11.35);
+      await settle();
+      assert.equal(last(), '🎿 New Pistio account: Eva (Google, in the app). | Now in Bolzano, Italy.');
+
+      // Location allowed after the message went.
+      token = await join('p4', 'Radu', 'RO');
+      await settle();
+      assert.equal((await place(token, 45.6, 25.55, 'poiana-brasov')).status, 200);
+      await settle();
+      assert.equal(sent.at(-1).text, '📍 Radu is at Poiana Brașov.');
+
+      // An app from before says it only in its logs; an area we don't know stays out.
+      for (const [id, name, area, said] of [['p5', 'Ina', 'madonna-di-campiglio', ', now at Madonna di Campiglio'], ['p6', 'Oana', 'made up', '']]) {
+        token = await join(id, name, 'IT');
+        await post('/api/logs', { deviceId: id, platform: 'ios', events: [{ id, ts: Date.now() / 1000, category: 'area', event: 'arrived', data: { area } }] }, token);
+        await settle();
+        assert.equal(last(), `🎿 New Pistio account: ${name} (Google, in the app). | Lives in Italy${said}.`);
+      }
+
+      // Nothing for somebody who isn't new, in the middle of the sea, or for nonsense.
+      const n = sent.length;
+      token = await join('p7', 'Old', 'RO');
+      await settle();
+      await pool.query(`UPDATE users SET created_at = now() - interval '40 days' WHERE id = 'google:p7'`);
+      await place(token, 46.75, 23.6);
+      token = await join('p8', 'Sea', 'RO');
+      await settle();
+      await place(token, 40, -40);
+      assert.equal((await place(token, 'x', 3)).status, 400);
+      assert.equal((await post('/api/first-place', { lat: 1, lon: 1 }, null, 'PUT')).status, 401);
+      await settle();
+      assert.equal(sent.length, n + 2);
+      // The position is nowhere in what we keep.
+      assert.deepEqual((await pool.query(`SELECT 1 FROM locations WHERE user_id LIKE 'google:p%'`)).rows, []);
+    } finally { await pool.query(`DELETE FROM users WHERE id LIKE 'google:p%'`); }
   });
 });
 
